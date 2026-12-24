@@ -94,6 +94,15 @@ export { expect };
 export const row = (page: Page, id: string) => page.locator(`[data-id="claude-code:${id}"]`);
 export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
+/** 設定を変え、保存が終わるまで待つ。画面は保存より先に変わるので、見た目では終わりが分からない。 */
+export async function saveSettings(page: Page, change: () => Promise<unknown>) {
+  const saved = page.waitForResponse(
+    (reply) => reply.request().postDataJSON()?.type === "update-settings",
+  );
+  await change();
+  await saved;
+}
+
 export async function openMenu(page: Page, id: string) {
   await row(page, id).hover();
   await row(page, id).locator(".session-more").click();
