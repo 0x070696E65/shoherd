@@ -165,10 +165,10 @@ p.group { padding: 11px var(--inset); }
   .session-row { padding-right: 38px; }
   .session-more { display: block; position: absolute; right: 4px; width: 30px; height: 30px; border-radius: 5px; opacity: 0; color: var(--sub); font-size: 18px; }
   /* 左の余白に収める。広げるとワークスペース名を押しにくくなる。 */
-  .session-mark { display: grid; place-items: center; position: absolute; left: 1px; top: 50%; translate: 0 -50%; width: 10px; height: 28px; border-radius: 4px; opacity: 0; }
+  .session-mark { display: grid; place-items: center; position: absolute; left: 2px; top: 50%; translate: 0 -50%; width: 10px; height: 28px; border-radius: 4px; opacity: 0; }
+  @media (min-width: 641px) { .session-list:not(.grid) .session-mark { left: 5px; } }
   .session-mark::before { content: ""; width: 8px; height: 8px; border: 1.5px solid var(--sub); border-radius: 50%; }
-  /* 帯と同じ色なので、縁を空けて丸だと分かるようにする。 */
-  .marked .session-mark::before { border-color: var(--mark); background: var(--mark); box-shadow: 0 0 0 1.5px var(--hover); }
+  .marked .session-mark::before { border-color: var(--mark); background: var(--mark); }
   .session-mark:hover::before { border-color: var(--fg); }
   .session-row:hover :is(.session-more, .session-mark), :is(.session-more, .session-mark):focus-visible { opacity: 1; }
 }
