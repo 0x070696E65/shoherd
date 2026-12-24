@@ -168,7 +168,6 @@ export function SessionsPanel(props: Props) {
     },
   };
 
-  const unreadCount = available.filter((session) => isUnread(session, seen, since)).length;
   const menuSession = open && "id" in open ? byId.get(open.id) : undefined;
   const closeMenu = () => setOpen((now) => (now && "id" in now ? undefined : now));
   const fileManager = info.platform === "macos" ? "Finder" : t("menu.fileManager");
@@ -315,16 +314,6 @@ export function SessionsPanel(props: Props) {
             >
               {tabLabel(value, t)}
               <span>{available.filter((session) => matchesState(session, value)).length}</span>
-              {value === "completed" && unreadCount > 0 && (
-                <span
-                  className="unread-count"
-                  role="img"
-                  aria-label={t("tabs.unread", { count: unreadCount })}
-                  title={t("tabs.unread", { count: unreadCount })}
-                >
-                  {unreadCount}
-                </span>
-              )}
             </button>
           ))}
         </div>

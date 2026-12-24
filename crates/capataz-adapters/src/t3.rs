@@ -7,6 +7,7 @@ use std::time::{Duration, SystemTime};
 
 use capataz_core::Millis;
 use rusqlite::{Connection, OpenFlags};
+use serde::Deserialize;
 
 use crate::log::parse_time;
 
@@ -18,6 +19,37 @@ pub struct T3Thread {
     pub worktree: Option<PathBuf>,
     /// 利用者がこのスレッドを最後に見た時刻
     pub visited_at: Option<Millis>,
+}
+
+/// 終わるまで、スレッドを完了とみなさない裏の処理。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct T3Pending {
+    pub count: usize,
+    /// サインインなど、利用者が何かをするまで終わらない
+    pub needs_user: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PendingTask {
+    kind: String,
+    #[serde(default)]
+    awaited: bool,
+    #[serde(default)]
+    needs_user_action: bool,
+}
+
+/// 完了とみなさない条件は T3 Code と同じ。動かしたままの開発サーバーなどは数えない。
+fn pending(tasks: &str) -> Option<T3Pending> {
+    let tasks: Vec<PendingTask> = serde_json::from_str(tasks).ok()?;
+    let held = tasks
+        .iter()
+        .filter(|task| task.awaited || !["command", "monitor"].contains(&task.kind.as_str()));
+    let count = held.count();
+    (count > 0).then(|| T3Pending {
+        count,
+        needs_user: tasks.iter().any(|task| task.needs_user_action),
+    })
 }
 
 /// 委譲した作業の1件。
@@ -33,6 +65,8 @@ pub struct T3Data {
     pub natives: HashMap<String, String>,
     pub threads: HashMap<String, T3Thread>,
     pub children: HashMap<String, Vec<T3Child>>,
+    /// ハーネスのセッション ID から、応答が終わっても続いている処理を引く
+    pub pending: HashMap<String, T3Pending>,
 }
 
 impl T3Data {
@@ -110,11 +144,22 @@ fn read(path: &Path) -> rusqlite::Result<T3Data> {
 
     // 同じセッションに複数の記録があれば、新しいほうを使う。
     let mut query = db.prepare(
-        "SELECT json_extract(payload_json, '$.nativeThreadRef.nativeId'), thread_id
+        "SELECT json_extract(payload_json, '$.nativeThreadRef.nativeId'), thread_id,
+                json_extract(payload_json, '$.pendingBackgroundTasks')
          FROM orchestration_v2_projection_provider_threads ORDER BY updated_at",
     )?;
-    for row in query.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))? {
-        if let (Some(native), Some(thread)) = row? {
+    let rows = query.query_map([], |row| {
+        let native: Option<String> = row.get(0)?;
+        let thread: Option<String> = row.get(1)?;
+        let tasks: Option<String> = row.get(2)?;
+        Ok((native, thread, tasks))
+    })?;
+    for row in rows {
+        if let (Some(native), Some(thread), tasks) = row? {
+            match tasks.as_deref().and_then(pending) {
+                Some(pending) => data.pending.insert(native.clone(), pending),
+                None => data.pending.remove(&native),
+            };
             data.natives.insert(native, thread);
         }
     }
@@ -271,5 +316,21 @@ mod tests {
             .unwrap();
         assert!(reader.refresh(dir.path()).thread_of("n1").is_some());
         assert_eq!(T3Reader::default().refresh(dir.path()), &T3Data::default());
+    }
+
+    #[test]
+    fn only_work_the_agent_waits_for_holds_the_completion() {
+        let held = |tasks: &str| pending(tasks).map(|one| (one.count, one.needs_user));
+        assert_eq!(held("[]"), None);
+        assert_eq!(held(r#"[{"kind":"command"},{"kind":"monitor"}]"#), None);
+        assert_eq!(
+            held(r#"[{"kind":"command","awaited":true},{"kind":"subagent"},{"kind":"command"}]"#),
+            Some((2, false))
+        );
+        assert_eq!(
+            held(r#"[{"kind":"command","awaited":true,"needsUserAction":true}]"#),
+            Some((1, true))
+        );
+        assert_eq!(held("broken"), None);
     }
 }

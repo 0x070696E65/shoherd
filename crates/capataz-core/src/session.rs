@@ -165,6 +165,10 @@ pub enum Summary {
     BackgroundAgents {
         count: usize,
     },
+    /// 結果を受けて再開すると、エージェントが宣言した裏の処理
+    BackgroundTasks {
+        count: usize,
+    },
     NoOutput {
         call: Option<ToolCall>,
         since: Millis,

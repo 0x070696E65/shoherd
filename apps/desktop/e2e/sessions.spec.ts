@@ -238,7 +238,7 @@ test("完了すると印が付いて上へ動き、通知と音が1回だけ出�
   await expect(row(page, "run")).toContainText("直しました。");
   await expect(row(page, "run").locator(".state")).toContainText("完了");
   expect((await titles(page))[0]).toBe("一覧の並べ替えを修正");
-  await expect(page.getByRole("img", { name: "未確認 1", exact: true })).toHaveText("1");
+  await expect(row(page, "run").locator(".unread")).toBeVisible();
   await page.waitForTimeout(1500);
   const { notified, sounds } = await app.control("state");
   expect(notified.filter(([, body]) => body.includes("一覧の並べ替えを修正"))).toHaveLength(1);
@@ -247,7 +247,7 @@ test("完了すると印が付いて上へ動き、通知と音が1回だけ出�
   // 起動したターミナルを特定できないので、案内が出る。
   await row(page, "run").locator(".session-title").click();
   await expect(page.getByRole("dialog", { name: "元のツールを特定できません" })).toBeVisible();
-  await expect(page.locator(".unread-count")).toHaveCount(0);
+  await expect(page.locator(".unread")).toHaveCount(0);
 });
 
 test("アプリを開けない環境では、案内を出して確認済みにする", async ({ page, app }) => {
@@ -260,7 +260,7 @@ test("アプリを開けない環境では、案内を出して確認済みに�
 test("トレイから開いた結果を、どの画面でも受け取る", async ({ page, app }) => {
   await row(page, "run").waitFor();
   await app.control("complete", { session: "run" });
-  await expect(page.locator(".unread-count")).toHaveText("1");
+  await expect(page.locator(".unread")).toHaveCount(1);
   await button(page, "ストレージ").click();
   const opened = (error: object | null) =>
     page.evaluate((detail) => dispatchEvent(new CustomEvent("session-opened", { detail })), {
@@ -270,7 +270,7 @@ test("トレイから開いた結果を、どの画面でも受け取る", async
   await opened(null);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await button(page, "セッション").click();
-  await expect(page.locator(".unread-count")).toHaveCount(0);
+  await expect(page.locator(".unread")).toHaveCount(0);
 
   await button(page, "設定").click();
   await opened({ kind: "not-found" });
@@ -285,7 +285,7 @@ test("続けて確認しても、未確認の印が戻らない", async ({ page,
   await app.control("complete", { session: "run" });
   await app.control("add", { session: "new", repo: "new-app" });
   await app.control("complete", { session: "new", repo: "new-app" });
-  await expect(page.locator(".unread-count")).toHaveText("2");
+  await expect(page.locator(".unread")).toHaveCount(2);
   // 1件目の結果が届く前に、2件目を押す。
   await page.evaluate(() => {
     for (const id of ["run", "new"]) {
@@ -294,7 +294,7 @@ test("続けて確認しても、未確認の印が戻らない", async ({ page,
         ?.click();
     }
   });
-  await expect(page.locator(".unread-count")).toHaveCount(0);
+  await expect(page.locator(".unread")).toHaveCount(0);
 });
 
 test("新しく始まったセッションが一覧に加わる", async ({ page, app }) => {

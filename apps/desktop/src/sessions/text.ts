@@ -20,6 +20,8 @@ export function summaryText(summary: Summary, now: number, t: Translator): strin
       return t("summary.compacting");
     case "background-agents":
       return t("summary.agents", { count: summary.count });
+    case "background-tasks":
+      return t("summary.tasks", { count: summary.count });
     case "no-output": {
       const minutes = Math.floor((now - summary.since) / 60_000);
       return summary.call

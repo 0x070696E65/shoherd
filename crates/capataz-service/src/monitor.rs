@@ -152,6 +152,19 @@ impl Monitor {
                 continue;
             };
             let (mut status, mut summary) = (judged.status, judged.summary);
+            // 応答は終わっていても、裏の処理の結果を待って自分で再開する。
+            let has_ended = matches!(status, Status::Completed | Status::Waiting);
+            if has_ended
+                && attached.facts.liveness == Liveness::Alive
+                && let Some(pending) = t3.pending.get(&log.session_id)
+            {
+                if pending.needs_user {
+                    status = Status::Waiting;
+                } else {
+                    let count = pending.count;
+                    (status, summary) = (Status::Running, Summary::BackgroundTasks { count });
+                }
+            }
             let mut process = attached.view;
 
             let started_at = log.turn.as_ref().and_then(|turn| turn.started_at);

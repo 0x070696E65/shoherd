@@ -90,8 +90,6 @@ main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .state-tab:hover { background: none; }
 .state-tab[aria-pressed="true"] { color: var(--fg); border-color: currentColor; font-weight: 550; }
 .state-tab span { margin-left: 4px; color: var(--sub); font-weight: 400; font-variant-numeric: tabular-nums; }
-.state-tab .unread-count { color: var(--done); font-size: 11px; }
-.unread-count::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
 .group { margin: 0; background: var(--code); font-size: 12px; font-weight: 550; }
 p.group { padding: 11px var(--inset); }
 .group-toggle { display: flex; align-items: center; width: 100%; padding: 11px var(--inset); }

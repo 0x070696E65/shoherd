@@ -465,20 +465,7 @@ fn a_completion_while_the_menu_is_open_keeps_its_mark() {
 #[test]
 fn a_thread_of_t3_code_is_noticed_when_it_is_visited() {
     let scene = scene();
-    let dir = scene.world.root.join("t3/userdata");
-    fs::create_dir_all(&dir).unwrap();
-    let db = rusqlite::Connection::open(dir.join("statev2.sqlite")).unwrap();
-    db.execute_batch(
-        "PRAGMA journal_mode = WAL;
-         CREATE TABLE orchestration_v2_projection_provider_threads (thread_id, updated_at, payload_json);
-         CREATE TABLE orchestration_v2_projection_threads (thread_id, title, payload_json);
-         CREATE TABLE orchestration_v2_projection_subagents (thread_id, status, started_at, payload_json);
-         INSERT INTO orchestration_v2_projection_provider_threads VALUES
-           ('a', '1', '{\"nativeThreadRef\":{\"nativeId\":\"s1\"}}'),
-           ('b', '1', '{\"nativeThreadRef\":{\"nativeId\":\"s2\"}}');
-         INSERT INTO orchestration_v2_projection_threads VALUES ('a', 'A', '{}'), ('b', 'B', '{}');",
-    )
-    .unwrap();
+    let db = t3_database(&scene);
     for id in ["s1", "s2"] {
         scene.begin(id, "cli");
         scene.end(id);
@@ -500,4 +487,51 @@ fn a_thread_of_t3_code_is_noticed_when_it_is_visited() {
     scene.bring_to_front("com.google.Chrome");
     let left = (1, vec!["claude-code:s2".to_owned()]);
     assert_eq!(unnoticed(&scene.service), left);
+}
+
+/// 2つのスレッドがある T3 Code の DB。
+fn t3_database(scene: &Scene) -> rusqlite::Connection {
+    let dir = scene.world.root.join("t3/userdata");
+    fs::create_dir_all(&dir).unwrap();
+    let db = rusqlite::Connection::open(dir.join("statev2.sqlite")).unwrap();
+    db.execute_batch(
+        "PRAGMA journal_mode = WAL;
+         CREATE TABLE orchestration_v2_projection_provider_threads (thread_id, updated_at, payload_json);
+         CREATE TABLE orchestration_v2_projection_threads (thread_id, title, payload_json);
+         CREATE TABLE orchestration_v2_projection_subagents (thread_id, status, started_at, payload_json);
+         INSERT INTO orchestration_v2_projection_provider_threads VALUES
+           ('a', '1', '{\"nativeThreadRef\":{\"nativeId\":\"s1\"}}'),
+           ('b', '1', '{\"nativeThreadRef\":{\"nativeId\":\"s2\"}}');
+         INSERT INTO orchestration_v2_projection_threads VALUES ('a', 'A', '{}'), ('b', 'B', '{}');",
+    )
+    .unwrap();
+    db
+}
+
+/// 応答が終わっても、裏の処理の結果を待って再開するスレッドは、まだ完了ではない。
+#[test]
+fn a_thread_waiting_for_its_background_work_is_still_running() {
+    let scene = scene();
+    let db = t3_database(&scene);
+    let wait = |tasks: &str| {
+        std::thread::sleep(Duration::from_millis(20));
+        let sql = "UPDATE orchestration_v2_projection_provider_threads SET payload_json =
+             json_set(payload_json, '$.pendingBackgroundTasks', json(?1)) WHERE thread_id = 'a'";
+        db.execute(sql, [tasks]).unwrap();
+        scene.service.step();
+    };
+    scene.begin("s1", "cli");
+    wait(r#"[{"kind":"command","awaited":true}]"#);
+    scene.end("s1");
+    assert_eq!(scene.status(), Status::Running);
+    assert_eq!(scene.notified(), 0);
+    assert_eq!(unnoticed(&scene.service).0, 0);
+
+    // 利用者を待っているときは、入力待ちとして知らせる。
+    wait(r#"[{"kind":"command","awaited":true,"needsUserAction":true}]"#);
+    assert_eq!(scene.status(), Status::Waiting);
+
+    // 動かしたままの処理は、完了を止めない。
+    wait(r#"[{"kind":"command"}]"#);
+    assert_eq!(scene.status(), Status::Completed);
 }

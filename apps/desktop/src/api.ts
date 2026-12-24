@@ -39,7 +39,7 @@ export type Summary =
   | { kind: "none" | "compacting" | "stopped-by-user" | "stopped-by-capataz" }
   | { kind: "tool"; call: ToolCall }
   | { kind: "text" | "question"; text: string }
-  | { kind: "background-agents"; count: number }
+  | { kind: "background-agents" | "background-tasks"; count: number }
   | { kind: "no-output"; call: ToolCall | null; since: number }
   | { kind: "limited"; limit: "usage" | "rate" | "context" | "unknown"; resetsAt: number | null }
   | { kind: "orphan"; leftovers: { pid: number; command: string }[] }

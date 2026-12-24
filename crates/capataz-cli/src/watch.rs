@@ -148,6 +148,9 @@ fn summary(summary: &Summary, now: Millis) -> String {
         Summary::BackgroundAgents { count } => {
             format!("バックグラウンドのエージェント {count} 件を待っています")
         }
+        Summary::BackgroundTasks { count } => {
+            format!("裏で動く処理 {count} 件の結果を待っています")
+        }
         Summary::NoOutput { call, since } => {
             let minutes = (now - since) / 60_000;
             match call {
