@@ -197,6 +197,12 @@ impl Service {
                 let inside = desktop_session(self.ports.home.as_deref()?, id)?;
                 Some(link("claude://claude.ai/claude-code-desktop", &[&inside]))
             }
+            Origin::Cmux => {
+                let homes = self.homes();
+                let surface = self.lock_monitor().cmux_surface(&homes, id)?;
+                let ids = [&surface.workspace_id, "surface", &surface.surface_id];
+                Some(link("cmux://workspace", &ids))
+            }
             _ => None,
         }
     }

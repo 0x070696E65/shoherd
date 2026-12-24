@@ -4,6 +4,7 @@
 
 mod claude;
 mod claude_desktop;
+mod cmux;
 mod codex;
 mod created;
 mod discover;
@@ -25,6 +26,7 @@ use capataz_core::{Harness, LogSource, SourceState};
 
 pub use claude::{ClaudeProcess, claude_processes};
 pub use claude_desktop::desktop_session;
+pub use cmux::{CmuxReader, CmuxSurface};
 pub use created::{Created, RecordStore};
 pub use discover::{LogFile, recent_logs};
 pub use disk::{
@@ -42,6 +44,7 @@ pub struct HarnessHomes {
     pub claude: PathBuf,
     pub codex: PathBuf,
     pub t3: PathBuf,
+    pub cmux: PathBuf,
 }
 
 impl HarnessHomes {
@@ -69,6 +72,7 @@ impl HarnessHomes {
             claude: pick(claude, ".claude"),
             codex: pick(codex, ".codex"),
             t3: home.join(".t3"),
+            cmux: home.join(".cmuxterm"),
         }
     }
 }

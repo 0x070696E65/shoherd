@@ -38,6 +38,7 @@ pub enum DiskSource {
     #[serde(rename = "t3-code")]
     T3Code,
     ClaudeDesktop,
+    Cmux,
 }
 
 impl From<Harness> for DiskSource {

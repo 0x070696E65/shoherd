@@ -7,6 +7,7 @@ export const SOURCE_NAMES: Record<DiskSource, string> = {
   codex: "Codex",
   "t3-code": "T3 Code",
   "claude-desktop": "Claude Desktop",
+  cmux: "cmux",
 };
 
 const TOOL_DATA: DiskKind[] = [

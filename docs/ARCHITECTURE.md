@@ -34,7 +34,7 @@ flowchart TB
 | 部品 | 受け持ち | してはいけないこと |
 |---|---|---|
 | `capataz-core` | 型、状態の判定、伏せ字、警告の抑制 | ファイルやプロセスに触る |
-| `capataz-adapters` | ログ、プロセス、Git、T3 Code、容量の読み取り | 書き込み、状態の判定 |
+| `capataz-adapters` | ログ、プロセス、Git、T3 Code、cmux、容量の読み取り | 書き込み、状態の判定 |
 | `capataz-service` | 2秒ごとの監視、設定の保存、ツールを開く・終了・ゴミ箱 | 画面の都合を持つ |
 | `apps/desktop`（Rust 側） | 画面との受け渡し、トレイ、通知 | 判定 |
 | `apps/desktop`（React 側） | 表示、絞り込み、並び替え | ファイルやプロセスに触る |

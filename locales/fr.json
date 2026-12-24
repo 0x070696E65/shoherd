@@ -181,7 +181,7 @@
   "disk.measuring": "Mesure en cours…",
   "disk.measuringLogs": "Recherche des fichiers créés… journaux : {done} / {total}",
   "disk.space": "{free} libres sur {total}",
-  "disk.storageNote": "Espace réellement utilisé sur cet ordinateur par Claude Desktop, Claude Code, Codex et T3 Code. L’historique et la mémoire des conversations ont leurs propres écrans. « Peut être placé dans la corbeille » liste les fichiers créés par les agents et non gérés par Git.",
+  "disk.storageNote": "Espace réellement utilisé sur cet ordinateur par Claude Desktop, Claude Code, Codex, T3 Code et cmux. L’historique et la mémoire des conversations ont leurs propres écrans. « Peut être placé dans la corbeille » liste les fichiers créés par les agents et non gérés par Git.",
   "disk.showAll": "Afficher les autres ({count})",
   "disk.nothingMovable": "Il n’y a rien à nettoyer.",
   "disk.managed": "Données utilisées par les outils",

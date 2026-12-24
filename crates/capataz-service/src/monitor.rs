@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 
 use capataz_adapters::git::{name_of, worktree_of};
 use capataz_adapters::{
-    ClaudeProcess, HarnessHomes, LogFile, LogTail, ProcessSource, ProcessTable, T3Data, T3Reader,
-    claude_processes, codex_thread_names, recent_logs,
+    ClaudeProcess, CmuxReader, CmuxSurface, HarnessHomes, LogFile, LogTail, ProcessSource,
+    ProcessTable, T3Data, T3Reader, claude_processes, codex_thread_names, recent_logs,
 };
 use capataz_core::{
     Alert, AlertTracker, Delegation, Harness, Liveness, LogFacts, Millis, Origin, Session,
@@ -14,7 +14,8 @@ use capataz_core::{
 };
 
 use crate::codex_cli::CodexCli;
-use crate::processes::{ProcessId, ProcessTracker, Scan, origin_of};
+use crate::open::app_of;
+use crate::processes::{ProcessId, ProcessTracker, REUSED, Scan, origin_of};
 use crate::settings::Store;
 
 /// 一覧に出すのは、この期間に更新があったか、プロセスが動いているセッション。
@@ -53,6 +54,9 @@ pub struct Monitor {
     codex_cli: CodexCli,
     alerts: AlertTracker,
     t3: T3Reader,
+    cmux: CmuxReader,
+    /// 最後に動いているのを見たとき、cmux の中にいたか
+    in_cmux: HashMap<String, bool>,
     terminating: HashSet<String>,
     last_tick: Option<Millis>,
     awake_since: Millis,
@@ -88,6 +92,8 @@ impl Monitor {
             codex_cli: CodexCli::default(),
             alerts: AlertTracker::default(),
             t3: T3Reader::default(),
+            cmux: CmuxReader::default(),
+            in_cmux: HashMap::new(),
             terminating: HashSet::new(),
             last_tick: None,
             awake_since: 0,
@@ -112,6 +118,12 @@ impl Monitor {
             self.t3.refresh(&homes.t3)
         } else {
             &empty
+        };
+        let no_surfaces = HashMap::new();
+        let surfaces = if settings.cmux {
+            self.cmux.refresh(&homes.cmux)
+        } else {
+            &no_surfaces
         };
 
         let mut sessions = Vec::new();
@@ -138,6 +150,17 @@ impl Monitor {
                 origin => origin,
             };
             let attached = self.tracker.attach(&id, harness, origin, &log, &scan);
+            let surface = surfaces.get(&log.session_id);
+            if let Some(found) = is_in_cmux(attached.view.pid, surface, scan.table.as_ref()) {
+                self.in_cmux.insert(id.clone(), found);
+            }
+            let is_cli = matches!(origin, Origin::ClaudeCli | Origin::CodexCli);
+            let known = self.in_cmux.get(&id).copied();
+            let origin = if settings.cmux && is_cli && known.unwrap_or(surface.is_some()) {
+                Origin::Cmux
+            } else {
+                origin
+            };
             // 前のプロセスと一緒に終わったエージェントは、終わったという記録が残らない。
             if let Some(started_at) = attached.started_at {
                 log.background_agents.retain(|_, at| *at >= started_at);
@@ -223,6 +246,7 @@ impl Monitor {
 
         let listed: HashSet<_> = sessions.iter().map(|session| session.id.clone()).collect();
         self.tracker.retain(|id| listed.contains(id));
+        self.in_cmux.retain(|id, _| listed.contains(id));
         add_conflicts(&mut sessions, &edited);
         sessions.sort_by(|a, b| b.last_io.cmp(&a.last_io).then_with(|| a.id.cmp(&b.id)));
 
@@ -322,6 +346,11 @@ impl Monitor {
         thread.visited_at
     }
 
+    /// ハーネスのセッションが動いている、または最後に動いていた cmux の画面。
+    pub fn cmux_surface(&mut self, homes: &HarnessHomes, session_id: &str) -> Option<CmuxSurface> {
+        self.cmux.refresh(&homes.cmux).get(session_id).cloned()
+    }
+
     /// ハーネスのセッションに対応する、T3 Code のスレッド ID。
     pub fn t3_thread(&mut self, homes: &HarnessHomes, session_id: &str) -> Option<String> {
         let (id, _) = self.t3.refresh(&homes.t3).thread_of(session_id)?;
@@ -387,6 +416,28 @@ impl Monitor {
             let _ = watched.tail.update();
         }
     }
+}
+
+/// 動いているプロセスが cmux のターミナルの中にいるか。プロセスが分からなければ `None`
+fn is_in_cmux(
+    pid: Option<u32>,
+    surface: Option<&CmuxSurface>,
+    table: Option<&ProcessTable>,
+) -> Option<bool> {
+    let table = table?;
+    let process = table.get(pid?)?;
+    // tmux の中などでは、親をたどっても cmux に着かない。
+    let is_recorded = surface.is_some_and(|surface| {
+        let started_at = surface.started_at();
+        surface.pid == Some(process.pid)
+            && started_at.is_none_or(|at| (process.started_at - at).abs() <= REUSED)
+    });
+    let mut apps = table.ancestors(process.pid).into_iter().filter_map(app_of);
+    let has_cmux = apps.any(|app| {
+        let name = app.file_name().unwrap_or_default().to_string_lossy();
+        name.starts_with("cmux")
+    });
+    Some(is_recorded || has_cmux)
 }
 
 fn session_key(harness: Harness, log: &LogFacts) -> String {

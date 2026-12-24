@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use capataz_core::{DiskView, InUse, ProcessState, Status, TerminateBlock};
 use capataz_e2e::world::{MINUTE, World, claude, codex, now};
-use capataz_service::{Error, Service, Settings, TerminateResult};
+use capataz_service::{Destination, Error, Service, Settings, TerminateResult};
 use serde_json::json;
 
 const A: &str = "00000000-0000-0000-0000-00000000000a";
@@ -534,4 +534,23 @@ fn a_thread_waiting_for_its_background_work_is_still_running() {
     // 動かしたままの処理は、完了を止めない。
     wait(r#"[{"kind":"command"}]"#);
     assert_eq!(scene.status(), Status::Completed);
+}
+
+/// 終わったセッションでも、動いていた cmux の画面を開く。
+#[test]
+fn a_session_in_cmux_opens_its_surface() {
+    let scene = scene();
+    let home = scene.world.homes().cmux;
+    fs::create_dir_all(&home).unwrap();
+    let pid = 100 + u32::from(b'1');
+    let records =
+        json!({"sessions": {"s1": {"workspaceId": "W-1", "surfaceId": "S/1", "pid": pid}}});
+    fs::write(home.join("claude-hook-sessions.json"), records.to_string()).unwrap();
+    scene.begin("s1", "cli");
+    scene.world.fake.state().processes.remove(&pid);
+    scene.end("s1");
+
+    scene.service.open_session("claude-code:s1").unwrap();
+    let url = Destination::Url("cmux://workspace/W-1/surface/S%2F1".into());
+    assert_eq!(scene.world.fake.state().opened, [url]);
 }

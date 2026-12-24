@@ -47,6 +47,7 @@ impl World {
             claude: dir.path().join("claude"),
             codex: dir.path().join("codex"),
             t3: dir.path().join("t3"),
+            cmux: dir.path().join("cmux"),
         };
         fs::create_dir_all(homes.claude.join("sessions")).unwrap();
         let processes = FakeProcesses::default();
@@ -385,4 +386,63 @@ fn source_files_are_never_modified() {
     }
     list(&root, &mut after);
     assert_eq!(before, after);
+}
+
+/// cmux のプロセスから動いているか、cmux の記録と同じプロセスなら、起動元を cmux とする。
+#[test]
+fn sessions_in_cmux_are_told_from_other_terminals() {
+    let mut world = World::new();
+    let repo = world.repo("web");
+    for (id, pid) in [
+        ("child", 101),
+        ("tmux", 102),
+        ("moved", 103),
+        ("other", 104),
+    ] {
+        world.claude(id, pid, &repo, &[]);
+    }
+    let mut processes = world.processes.0.lock().unwrap();
+    for process in processes.iter_mut().filter(|process| process.pid == 101) {
+        process.parent = Some(50);
+    }
+    let shell = |pid, parent, program: &str| ProcessInfo {
+        pid,
+        parent: Some(parent),
+        args: vec![program.into()],
+        ..ProcessInfo::default()
+    };
+    processes.push(shell(50, 40, "-zsh"));
+    processes.push(shell(40, 1, "/Applications/cmux.app/Contents/MacOS/cmux"));
+    drop(processes);
+    // `moved` は cmux で動かした後、ほかのターミナルで再開した。
+    let seconds = START / 1000;
+    let records = json!({"sessions": {
+        "tmux": {"workspaceId": "w", "surfaceId": "s", "pid": 102, "pidStartSeconds": seconds},
+        "moved": {"workspaceId": "w", "surfaceId": "s", "pid": 90, "pidStartSeconds": seconds},
+    }});
+    let home = world.dir.path().join("cmux");
+    fs::create_dir_all(&home).unwrap();
+    fs::write(home.join("claude-hook-sessions.json"), records.to_string()).unwrap();
+
+    let origins = |world: &mut World| -> Vec<_> {
+        let mut sessions = world.sessions(0);
+        sessions.sort_by_key(|session| session.process.pid);
+        sessions.iter().map(|session| session.origin).collect()
+    };
+    let (cmux, cli) = (Origin::Cmux, Origin::ClaudeCli);
+    assert_eq!(origins(&mut world), [cmux, cmux, cli, cli]);
+    // 終わった後は、最後に動いていた場所のままにする。
+    let running = std::mem::take(&mut *world.processes.0.lock().unwrap());
+    let mut ended = world.sessions(1);
+    ended.sort_by(|a, b| a.session_id.cmp(&b.session_id));
+    let ended: Vec<_> = ended.iter().map(|session| session.origin).collect();
+    assert_eq!(ended, [cmux, cli, cli, cmux]);
+    *world.processes.0.lock().unwrap() = running;
+
+    let off = Settings {
+        cmux: false,
+        ..Settings::default()
+    };
+    world.store.update_settings(off).unwrap();
+    assert_eq!(origins(&mut world), [cli; 4]);
 }

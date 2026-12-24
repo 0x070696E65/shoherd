@@ -181,7 +181,7 @@
   "disk.measuring": "計測中…",
   "disk.measuringLogs": "作成記録を探しています… ログ {done} / {total} 件",
   "disk.space": "端末の空き容量 {free} / {total}",
-  "disk.storageNote": "Claude Desktop、Claude Code、Codex、T3 Code が、この PC で実際に使っている容量です。会話履歴と会話メモリは、それぞれの画面にあります。「ゴミ箱に移せるもの」は、エージェントが作ったファイルのうち、Git で管理していないものです。",
+  "disk.storageNote": "Claude Desktop、Claude Code、Codex、T3 Code、cmux が、この PC で実際に使っている容量です。会話履歴と会話メモリは、それぞれの画面にあります。「ゴミ箱に移せるもの」は、エージェントが作ったファイルのうち、Git で管理していないものです。",
   "disk.showAll": "ほか {count} 件を表示",
   "disk.nothingMovable": "片付けられるものはありません。",
   "disk.managed": "ツールが使っているデータ",

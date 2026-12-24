@@ -10,6 +10,7 @@ export type Origin =
   | "chat-gpt"
   | "t3-code"
   | "orca"
+  | "cmux"
   | "vs-code"
   | "unknown";
 export type Status =
@@ -93,6 +94,7 @@ export interface Settings {
   claudeCode: boolean;
   codex: boolean;
   t3Code: boolean;
+  cmux: boolean;
   claudeHome: string | null;
   codexHome: string | null;
   stalledMinutes: number;
@@ -133,7 +135,7 @@ export interface Info {
 }
 
 export type DiskView = "storage" | "memory" | "history";
-export type DiskSource = "claude-code" | "codex" | "t3-code" | "claude-desktop";
+export type DiskSource = "claude-code" | "codex" | "t3-code" | "claude-desktop" | "cmux";
 /** ツールが自分で管理しているデータの種類 */
 export type ToolDataKind =
   | "virtual-machine"

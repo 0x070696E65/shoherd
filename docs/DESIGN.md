@@ -8,7 +8,7 @@
 | 区分 | 作る | v0.1 では作らない（理由） |
 |---|---|---|
 | ハーネス | Claude Code、Codex（CLI、デスクトップアプリ、T3 Code などからの起動） | Antigravity、Grok Build（要件書で v0.2） |
-| オーケストレーター | T3 Code（スレッド名、親子関係、worktree） | Orca、Herdr のデータの読み取り（手元に確認できる実データがない）。Orca から起動した Claude Code は起動元の名前だけ表示する |
+| オーケストレーター | T3 Code（スレッド名、親子関係、worktree）、cmux（起動元の表示と、画面を開くリンク） | Orca、Herdr のデータの読み取り（手元に確認できる実データがない）。Orca から起動した Claude Code は起動元の名前だけ表示する |
 | 画面 | セッション、ストレージ、会話メモリ、会話履歴、設定、トレイ | Evidence Gate、Retrospective |
 | 配布 | ローカルビルド、CI | 署名、公証、`install.sh`、リリース（ドメインが未定） |
 
@@ -253,9 +253,14 @@ T3 Code の委譲は、親の行に「委譲 2件中1件完了」、子の行に
 | T3 Code | `t3code://threads/<環境 ID>/<スレッド ID>` を開く。環境 ID は `~/.t3/userdata/environment-id` にある |
 | ChatGPT（Codex のアプリ） | `codex://threads/<ID>` を開く |
 | Claude のアプリ | `claude://claude.ai/claude-code-desktop/<アプリの中の ID>` を開く。ID はアプリの対応表から引く。`claude://resume` は、アプリで開いているセッションを複製するため使わない |
+| cmux | `cmux://workspace/<ワークスペース ID>/surface/<画面の ID>` を開く。ID は、cmux が書く `~/.cmuxterm/<claude か codex>-hook-sessions.json` から引く。記録がなければ cmux を前面に出す |
 | Orca、VS Code の拡張 | アプリを前面に出す（セッションを指すリンクがない） |
 | CLI、ACP | 親プロセスをたどり、見つかったターミナルやエディタを前面に出す |
 | 不明 | 作業パスとセッション ID を表示する |
+
+cmux のセッションは、Claude Code と Codex のログでは普通の CLI と区別できない。動いているプロセスの親をたどって cmux に着くか、cmux の記録にある PID と一致すれば、起動元を cmux とする。終わった後は、最後に動いていたときの判定を使い、見ていなければ記録の有無で決める。
+
+macOS のターミナルは、root で動く `login` を挟んでシェルを動かす。`sysinfo` はほかの利用者のプロセスの親を返さないため、`proc_pidinfo` で補う。
 
 リンクを開けなければ、アプリを前面に出す。Linux では、リンクを開くこと以外は作業パスとセッション ID の表示にする。
 

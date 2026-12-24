@@ -197,6 +197,8 @@ pub enum Origin {
     ChatGpt,
     T3Code,
     Orca,
+    /// cmux のターミナルで動く Claude Code か Codex
+    Cmux,
     VsCode,
     Unknown,
 }

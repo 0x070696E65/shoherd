@@ -65,6 +65,7 @@ pub fn bundle_id(origin: Origin) -> Option<&'static str> {
         Origin::T3Code => Some("com.t3tools.t3code"),
         Origin::ClaudeDesktop => Some("com.anthropic.claudefordesktop"),
         Origin::Orca => Some("com.stablyai.orca"),
+        Origin::Cmux => Some("com.cmuxterm.app"),
         Origin::VsCode => Some("com.microsoft.VSCode"),
         Origin::ChatGpt => Some("com.openai.codex"),
         Origin::ClaudeCli | Origin::CodexCli | Origin::Unknown => None,
@@ -103,7 +104,7 @@ pub fn link(base: &str, values: &[&str]) -> String {
 }
 
 /// `/Applications/A.app/Contents/MacOS/A` から `/Applications/A.app` を取り出す。
-fn app_of(process: &ProcessInfo) -> Option<PathBuf> {
+pub fn app_of(process: &ProcessInfo) -> Option<PathBuf> {
     let program = process.args.first()?;
     // 補助プロセスは、それを含む外側のアプリのものとして扱う。
     let end = program.find(".app/Contents/")? + ".app".len();

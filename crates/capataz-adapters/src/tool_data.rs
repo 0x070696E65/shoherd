@@ -53,6 +53,9 @@ pub fn tool_data(homes: &HarnessHomes, home: &Path, sources: &[DiskSource]) -> V
         (DiskSource::T3Code, homes.t3.join("userdata")),
         (DiskSource::T3Code, data("t3code-v2")),
         (DiskSource::ClaudeDesktop, claude_desktop_home(home)),
+        (DiskSource::Cmux, homes.cmux.clone()),
+        (DiskSource::Cmux, data("cmux")),
+        (DiskSource::Cmux, data("com.cmuxterm.app")),
     ];
     // 全体を1つの種類として数える場所。
     let whole = [
@@ -83,6 +86,8 @@ pub fn tool_data(homes: &HarnessHomes, home: &Path, sources: &[DiskSource]) -> V
             DiskKind::Log,
             home.join("Library/Logs/Claude"),
         ),
+        (DiskSource::Cmux, DiskKind::Cache, cache("cmux")),
+        (DiskSource::Cmux, DiskKind::Cache, cache("com.cmuxterm.app")),
     ];
 
     let mut places = Vec::new();
@@ -145,7 +150,7 @@ fn is_counted_elsewhere(source: DiskSource, name: &str) -> bool {
             ["sessions", "archived_sessions"].contains(&name) || name.starts_with("memories")
         }
         DiskSource::T3Code => ["worktrees", "userdata"].contains(&name),
-        DiskSource::ClaudeDesktop => false,
+        DiskSource::ClaudeDesktop | DiskSource::Cmux => false,
     }
 }
 
@@ -186,6 +191,7 @@ mod tests {
             claude: home.join(".claude"),
             codex: home.join(".codex"),
             t3: home.join(".t3"),
+            cmux: home.join(".cmuxterm"),
         };
         let write = |path: PathBuf, size: usize| {
             fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -202,12 +208,14 @@ mod tests {
         write(claude_desktop_home(home).join("vm_bundles/v"), 90_000);
         write(claude_desktop_home(home).join("Code Cache/c"), 9000);
         write(claude_desktop_home(home).join("GPUCache/c"), 90_000);
+        write(homes.cmux.join("events.jsonl"), 9000);
 
         let all = [
             DiskSource::ClaudeCode,
             DiskSource::Codex,
             DiskSource::T3Code,
             DiskSource::ClaudeDesktop,
+            DiskSource::Cmux,
         ];
         let found = tool_data(&homes, home, &all);
         let names: Vec<_> = found
@@ -222,6 +230,7 @@ mod tests {
                 (DiskSource::T3Code, DiskKind::Log, 1),
                 (DiskSource::ClaudeDesktop, DiskKind::VirtualMachine, 1),
                 (DiskSource::ClaudeDesktop, DiskKind::Cache, 2),
+                (DiskSource::Cmux, DiskKind::Other, 1),
             ]
         );
         assert_eq!(found[0].location, homes.claude.join("plugins"));

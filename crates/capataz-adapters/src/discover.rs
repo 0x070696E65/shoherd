@@ -126,6 +126,7 @@ mod tests {
             claude: dir.path().join("claude"),
             codex: dir.path().join("codex"),
             t3: dir.path().join("t3"),
+            cmux: dir.path().join("cmux"),
         };
         let project = homes.claude.join("projects/-w-app");
         write(project.join("s1.jsonl"));
