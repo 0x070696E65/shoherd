@@ -15,7 +15,7 @@ import { useT, type Key } from "../common/i18n";
 import { Menu, MenuItem, type Anchor } from "../common/Menu";
 import { useToast } from "../common/toast";
 import { CleanupDialog } from "./CleanupDialog";
-import { entryName, entryNote, isFile, isToolData, SOURCE_NAMES } from "./text";
+import { cleanupNote, cleanupTarget, entryName, entryNote, isFile, isToolData, SOURCE_NAMES } from "./text";
 import { REFRESH_MINUTES, useDiskReport } from "./useDiskReport";
 
 /** 一度に並べる行数。作成したファイルは数百件になることがある。 */
@@ -200,9 +200,10 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
       )}
       {open && !open.anchor && (
         <CleanupDialog
-          view={view}
-          entry={open.entry}
-          shorten={shorten}
+          prepare={() => api.planCleanup(view, open.entry.id)}
+          target={(plan) => cleanupTarget(open.entry, plan?.count, shorten, t)}
+          mono
+          note={t(cleanupNote(open.entry))}
           onClose={() => setOpen(undefined)}
           onDone={() => reload().catch(showError)}
         />

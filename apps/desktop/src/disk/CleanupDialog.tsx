@@ -1,20 +1,24 @@
 import { useEffect, useState } from "react";
-import { api, type CleanupPlan, type DiskEntry, type DiskView } from "../api";
+import { api, type CleanupPlan } from "../api";
 import { Dialog } from "../common/Dialog";
 import { describeError } from "../common/errors";
 import { formatSize } from "../common/format";
-import { useT, type Key } from "../common/i18n";
+import { useT } from "../common/i18n";
 import { useToast } from "../common/toast";
 
 interface Props {
-  view: DiskView;
-  entry: DiskEntry;
-  shorten: (path: string) => string;
+  /** 移す対象を調べる */
+  prepare: () => Promise<CleanupPlan>;
+  /** 対象の名前。調べ終わるまで `plan` はない */
+  target: (plan?: CleanupPlan) => string;
+  mono?: boolean;
+  /** 移すとどうなるか */
+  note: string;
   onClose: () => void;
   onDone: () => void;
 }
 
-export function CleanupDialog({ view, entry, shorten, onClose, onDone }: Props) {
+export function CleanupDialog({ prepare, target, mono, note, onClose, onDone }: Props) {
   const t = useT();
   const toast = useToast();
   const [plan, setPlan] = useState<CleanupPlan>();
@@ -24,7 +28,7 @@ export function CleanupDialog({ view, entry, shorten, onClose, onDone }: Props) 
   // 件数と容量は計測した後に変わるので、開いた時点で調べ直す。
   useEffect(() => {
     let current = true;
-    api.planCleanup(view, entry.id).then(
+    prepare().then(
       (next) => {
         if (current) setPlan(next);
       },
@@ -39,7 +43,7 @@ export function CleanupDialog({ view, entry, shorten, onClose, onDone }: Props) 
     };
     // 開いたときに1回だけ調べる。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, entry.id]);
+  }, []);
 
   const confirm = async (planId: number) => {
     setWorking(true);
@@ -55,16 +59,11 @@ export function CleanupDialog({ view, entry, shorten, onClose, onDone }: Props) 
     onDone();
   };
 
-  const path = shorten(entry.location);
   return (
     <Dialog title={t("cleanup.title")} onClose={onClose} locked={working}>
       <dl>
         <dt>{t("cleanup.target")}</dt>
-        <dd className="mono">
-          {entry.kind === "history"
-            ? t("cleanup.historyTarget", { path, count: plan?.count ?? entry.count })
-            : path}
-        </dd>
+        <dd className={mono ? "mono" : undefined}>{target(plan)}</dd>
         <dt>{t("cleanup.size")}</dt>
         <dd>{plan ? formatSize(plan.bytes) : t("common.loading")}</dd>
       </dl>
@@ -72,9 +71,7 @@ export function CleanupDialog({ view, entry, shorten, onClose, onDone }: Props) 
         <p key={reason}>{t(`cleanup.inUse.${reason}`, { count })}</p>
       ))}
       {plan?.changed && <p role="alert">{t("cleanup.changed")}</p>}
-      <p className="note">
-        {plan?.count === 0 ? t("cleanup.nothing") : t(noteKey(entry))}
-      </p>
+      <p className="note">{plan?.count === 0 ? t("cleanup.nothing") : note}</p>
       <div className="dialog-actions">
         <button type="button" className="btn" autoFocus disabled={working} onClick={onClose}>
           {t("common.cancel")}
@@ -90,10 +87,4 @@ export function CleanupDialog({ view, entry, shorten, onClose, onDone }: Props) 
       </div>
     </Dialog>
   );
-}
-
-function noteKey(entry: DiskEntry): Key {
-  if (entry.kind === "history") return "cleanup.historyNote";
-  if (entry.kind !== "memory") return "cleanup.fileNote";
-  return entry.source === "codex" ? "cleanup.codexMemoryNote" : "cleanup.memoryNote";
 }

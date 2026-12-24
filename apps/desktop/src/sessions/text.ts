@@ -87,6 +87,16 @@ export const harnessName = (session: Session) =>
 export const sourceName = (session: Session) =>
   session.origin === "unknown" ? harnessName(session) : ORIGIN_NAMES[session.origin];
 
+/** 会話を一覧で管理しているアプリ。ログを移しても、アプリの一覧には残る。 */
+const KEEPS_THREADS: Origin[] = ["t3-code", "claude-desktop", "chat-gpt", "orca"];
+
+/** 会話をゴミ箱に移すと、どうなるか。 */
+export function conversationNote(session: Session, t: Translator): string {
+  const note = t("cleanup.sessionNote");
+  if (!KEEPS_THREADS.includes(session.origin)) return note;
+  return `${note} ${t("cleanup.appNote", { app: sourceName(session) })}`;
+}
+
 function windowName(minutes: number | null, t: Translator): string {
   if (minutes === null) return t("limit.other");
   if (minutes === 7 * 24 * 60) return t("limit.week");

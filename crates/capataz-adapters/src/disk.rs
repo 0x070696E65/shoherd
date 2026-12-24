@@ -273,6 +273,14 @@ fn parts_of(dir: &Path) -> Vec<(String, Size)> {
         .collect()
 }
 
+/// 会話ログ1つから、一緒に移すものをまとめる。
+pub fn conversation_at(homes: &HarnessHomes, harness: Harness, log: &Path) -> Option<Conversation> {
+    match harness {
+        Harness::ClaudeCode => claude_conversation(log.to_owned()),
+        Harness::Codex => codex_conversation(&homes.codex, log, &fs::symlink_metadata(log).ok()?),
+    }
+}
+
 fn claude_conversation(path: PathBuf) -> Option<Conversation> {
     let session_id = path.file_stem()?.to_str()?.to_owned();
     let folder = path.with_extension("");

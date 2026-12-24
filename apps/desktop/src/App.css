@@ -1,4 +1,4 @@
-/* 配色と配置は docs/mock/index.html に合わせる。プライマリーはモノクロ、色は状態の表示にだけ使う。 */
+/* 配色と配置は docs/mock/index.html に合わせる。プライマリーはモノクロ、色は状態の表示と、利用者が行に付ける印にだけ使う。 */
 :root {
   color-scheme: dark;
   --fg: #e8ecf2;
@@ -110,7 +110,7 @@ p.group { padding: 11px var(--inset); }
 
 /* セッションの行 */
 .session-item { cursor: pointer; border-top: 1px solid var(--border); }
-.session-item:hover { background: var(--hover); }
+.session-item:hover { background-color: var(--hover); }
 .session-item.running, .session-item.compacting { --state: var(--running); }
 .session-item.completed { --state: var(--done); }
 .session-item.waiting { --state: #a397ec; }
@@ -151,11 +151,26 @@ p.group { padding: 11px var(--inset); }
 @media (min-width: 641px) { .state svg { order: -1; } }
 .unread { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--state); }
 .waiting .state svg { width: 17px; height: 17px; }
-.session-more { display: none; }
+/* 利用者が付ける色。背景として描き、カードの角の丸みに沿わせる。 */
+.red { --mark: #e5534b; }
+.orange { --mark: #e8833a; }
+.yellow { --mark: #e6c84f; }
+.green { --mark: #4fae62; }
+.blue { --mark: #4c8df0; }
+.purple { --mark: #a371f7; }
+.gray { --mark: #8b8b95; }
+.session-item.marked { background-image: linear-gradient(to right, var(--mark) 4px, transparent 4px); background-repeat: no-repeat; }
+.session-more, .session-mark { display: none; }
 @media (hover: hover) and (pointer: fine) {
   .session-row { padding-right: 38px; }
   .session-more { display: block; position: absolute; right: 4px; width: 30px; height: 30px; border-radius: 5px; opacity: 0; color: var(--sub); font-size: 18px; }
-  .session-row:hover .session-more, .session-more:focus-visible { opacity: 1; }
+  /* 左の余白に収める。広げるとワークスペース名を押しにくくなる。 */
+  .session-mark { display: grid; place-items: center; position: absolute; left: 2px; top: 50%; translate: 0 -50%; width: 10px; height: 28px; border-radius: 4px; opacity: 0; }
+  @media (min-width: 641px) { .session-list:not(.grid) .session-mark { left: 5px; } }
+  .session-mark::before { content: ""; width: 8px; height: 8px; border: 1.5px solid var(--sub); border-radius: 50%; }
+  .marked .session-mark::before { border-color: var(--mark); background: var(--mark); }
+  .session-mark:hover::before { border-color: var(--fg); }
+  .session-row:hover :is(.session-more, .session-mark), :is(.session-more, .session-mark):focus-visible { opacity: 1; }
 }
 .excluded-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px var(--inset); border-top: 1px solid var(--border); }
 .excluded-row > div { min-width: 0; }
@@ -183,7 +198,7 @@ p.group { padding: 11px var(--inset); }
 @media (pointer: coarse) { .session-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
 @media (pointer: fine) { .session-title, .disk-path { -webkit-user-select: text; user-select: text; } }
 body.dragging, body.dragging * { -webkit-user-select: none; user-select: none; }
-.session-item.lifted { position: relative; z-index: 10; cursor: grabbing; background: var(--hover); box-shadow: 0 10px 28px #0009; }
+.session-item.lifted { position: relative; z-index: 10; cursor: grabbing; background-color: var(--hover); box-shadow: 0 10px 28px #0009; }
 .grid .session-item.lifted { border-color: var(--primary); }
 
 @media (max-width: 860px) {
@@ -221,9 +236,9 @@ body.dragging, body.dragging * { -webkit-user-select: none; user-select: none; }
 /* 選択 */
 .select-box { position: absolute; left: var(--inset); top: 50%; translate: 0 -50%; width: 14px; height: 14px; margin: 0; pointer-events: none; accent-color: var(--primary); }
 .selecting .session-row { padding-left: calc(var(--inset) + 26px); }
-.selecting .session-more { display: none; }
+.selecting :is(.session-more, .session-mark) { display: none; }
 .selecting .ws-wrap { pointer-events: none; }
-.session-item.selected { background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.session-item.selected { background-color: color-mix(in srgb, var(--primary) 8%, transparent); }
 /* グリッドではチェックボックスを1行目の列に置き、ワークスペース名と上下中央を揃える。 */
 .grid.selecting .session-row { grid-template-columns: auto minmax(0, 1fr) auto; padding-left: 12px; }
 .grid.selecting .select-box { position: static; translate: none; grid-area: 1 / 1; }
@@ -256,6 +271,11 @@ body.dragging, body.dragging * { -webkit-user-select: none; user-select: none; }
 .menu::backdrop { background: transparent; }
 .menu hr { height: 1px; margin: 4px; border: 0; background: var(--border); }
 .menu-item { display: block; width: 100%; padding: 8px 10px; border-radius: 5px; font-size: 13px; text-align: left; }
+.colors { display: flex; justify-content: space-between; padding: 4px 5px; }
+.color { display: grid; flex: 1; place-items: center; height: 28px; border-radius: 5px; }
+.color::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--mark); }
+.color.none::before { border: 1.5px solid var(--sub); background: linear-gradient(135deg, transparent 45%, var(--sub) 45% 55%, transparent 55%); }
+.color[aria-pressed="true"]::before { outline: 2px solid var(--fg); outline-offset: 2px; }
 .menu-item.danger { color: var(--alert); }
 .menu-item:disabled { color: var(--sub); background: none; }
 .menu-item small { display: block; margin-top: 2px; font-size: 10.5px; }

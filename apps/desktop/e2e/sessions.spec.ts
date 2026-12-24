@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { button, expect, openMenu, row, test, titles } from "./app";
 
 test("一覧に状態と概要が出て、秘密情報は伏せられる", async ({ page }) => {
@@ -369,6 +370,93 @@ test("CPU とメモリは、見出しの合計と行で縦に揃う", async ({ p
   const rows = await edges(".session-item");
   expect(rows.length).toBeGreaterThan(4);
   rows.forEach((edge, index) => expect(edge).toEqual(index % 2 ? memory : cpu));
+});
+
+/** 行の左端に描かれている色。なければ空 */
+const band = (page: Page, id: string) =>
+  row(page, id).evaluate((item) => {
+    const { backgroundImage } = getComputedStyle(item);
+    return backgroundImage === "none" ? "" : backgroundImage.match(/rgb\([^)]*\)/)![0];
+  });
+
+test("左端の丸から色を付けられ、起動し直しても残り、外せる", async ({ page, app }) => {
+  const mark = row(page, "run").locator(".session-mark");
+  await expect(mark).toHaveCSS("opacity", "0");
+  await row(page, "run").hover();
+  await expect(mark).toHaveCSS("opacity", "1");
+  await mark.click();
+  const colors = page.getByRole("dialog", { name: "色" });
+  await expect(colors.getByRole("button")).toHaveCount(8);
+  await expect(button(page, "なし")).toHaveAttribute("aria-pressed", "true");
+  await button(page, "赤").click();
+  await expect(colors).toHaveCount(0);
+  await expect.poll(() => band(page, "run")).toBe("rgb(229, 83, 75)");
+  expect(await band(page, "done")).toBe("");
+  expect((await app.control("state")).opened).toEqual([]);
+
+  await app.control("restart");
+  await page.reload();
+  await row(page, "run").waitFor();
+  expect(await band(page, "run")).toBe("rgb(229, 83, 75)");
+  await button(page, "グリッド表示").click();
+  expect(await band(page, "run")).toBe("rgb(229, 83, 75)");
+
+  await openMenu(page, "run");
+  await expect(button(page, "赤")).toHaveAttribute("aria-pressed", "true");
+  await button(page, "なし").click();
+  await expect.poll(() => band(page, "run")).toBe("");
+});
+
+test("キーボードだけで色を付けられる", async ({ page }) => {
+  const mark = row(page, "run").locator(".session-mark");
+  await mark.focus();
+  await page.keyboard.press("Enter");
+  await button(page, "青").press("Enter");
+  await expect.poll(() => band(page, "run")).toBe("rgb(76, 141, 240)");
+  await expect(mark).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(button(page, "青")).toBeFocused();
+});
+
+test("色を選ぶ丸は、ワークスペース名やチェックボックスと重ならない", async ({ page }) => {
+  for (const [mode, width] of [
+    ["リスト表示", 1100],
+    ["グリッド表示", 1100],
+    ["リスト表示", 600],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await button(page, mode).click();
+    await row(page, "run").hover();
+    const mark = (await row(page, "run").locator(".session-mark").boundingBox())!;
+    const text = (await row(page, "run").locator(".ws-tag svg").boundingBox())!;
+    expect(mark.x + mark.width, `${mode} ${width}`).toBeLessThanOrEqual(text.x);
+  }
+  await button(page, "選択").click();
+  await row(page, "run").hover();
+  await expect(row(page, "run").locator(".session-mark")).toBeHidden();
+});
+
+// 確定はしない。移す処理は、偽のゴミ箱を使う Rust のテストで確かめる。
+test("行のメニューから会話をゴミ箱に移す前に、対象と影響を確かめられる", async ({ page, app }) => {
+  const dialog = page.getByRole("dialog", { name: "ゴミ箱に移しますか？" });
+  await openMenu(page, "broken");
+  await button(page, "会話をゴミ箱に移す").click();
+  await expect(dialog).toContainText("batch / 依存を更新");
+  await expect(dialog).toContainText("この会話は再開できなくなります");
+  await expect(dialog).not.toContainText("一覧には残ることがあります");
+  await expect(button(page, "ゴミ箱に移す")).toBeEnabled();
+  await expect(button(page, "キャンセル")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  // 使用中なら、理由を出して押せなくする。
+  await openMenu(page, "run");
+  await button(page, "会話をゴミ箱に移す").click();
+  await expect(dialog).toContainText("使用中の可能性がある会話 1 件は移動しません");
+  await expect(button(page, "ゴミ箱に移す")).toBeDisabled();
+  await button(page, "キャンセル").click();
+  await expect(row(page, "broken")).toBeVisible();
+  expect((await app.control("state")).trashed).toEqual([]);
 });
 
 test("作業フォルダをターミナルで開ける", async ({ page, app }) => {

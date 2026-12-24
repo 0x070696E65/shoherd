@@ -213,7 +213,7 @@ export function useDragSort(options: Options) {
     if (!item?.dataset.id || options.disabled || !event.isPrimary || event.button !== 0) return;
     // macOS では Control を押しながらのクリックがメニューを開く操作になる。
     if (event.ctrlKey) return;
-    if (target.closest(".ws-wrap, .session-more")) return;
+    if (target.closest(".ws-wrap, .session-more, .session-mark")) return;
     clearTimeout(press.current?.timer);
     const { pointerId, pointerType: type, clientX: x, clientY: y } = event;
     const pressed: Press = { id: item.dataset.id, type, pointerId, x, y };

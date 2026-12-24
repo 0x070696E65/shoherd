@@ -80,7 +80,11 @@ export interface Session {
   conflicts: string[];
   delegation: { parentTitle: string | null; childrenDone: number; childrenTotal: number } | null;
   excluded: boolean;
+  color: MarkColor | null;
 }
+
+/** 利用者が行に付ける印の色 */
+export type MarkColor = "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "gray";
 
 export interface Snapshot {
   takenAt: number;
@@ -174,7 +178,6 @@ export type InUse = "running" | "recent" | "unknown";
 
 export interface CleanupPlan {
   planId: number;
-  entryId: string;
   count: number;
   bytes: number;
   inUse: [InUse, number][];
@@ -214,6 +217,7 @@ export const api = {
   settings: () => call<Settings>("settings"),
   updateSettings: (settings: Settings) => call<Settings>("update-settings", { settings }),
   setExcluded: (ids: string[], excluded: boolean) => call<null>("set-excluded", { ids, excluded }),
+  setColor: (id: string, color: MarkColor | null) => call<null>("set-color", { id, color }),
   openSession: (id: string) => call<null>("open-session", { id }),
   openWorkspace: (id: string, openWith: OpenWith) =>
     call<null>("open-workspace", { id, with: openWith }),
@@ -223,6 +227,7 @@ export const api = {
   measure: (view: DiskView) => call<DiskReport>("measure", { view }),
   planCleanup: (view: DiskView, entryId: string) =>
     call<CleanupPlan>("plan-cleanup", { view, entryId }),
+  planConversation: (id: string) => call<CleanupPlan>("plan-conversation", { id }),
   cleanup: (planId: number) => call<CleanupResult>("cleanup", { planId }),
   openDisk: (view: DiskView, entryId: string, openWith: OpenWith) =>
     call<null>("open-disk", { view, entryId, with: openWith }),

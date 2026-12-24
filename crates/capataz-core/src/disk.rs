@@ -129,7 +129,6 @@ pub enum InUse {
 #[serde(rename_all = "camelCase")]
 pub struct CleanupPlan {
     pub plan_id: u64,
-    pub entry_id: String,
     pub count: usize,
     pub bytes: u64,
     /// 対象から外した会話の件数と理由

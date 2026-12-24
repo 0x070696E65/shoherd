@@ -215,6 +215,19 @@ pub enum ProcessState {
     Unknown,
 }
 
+/// 利用者がセッションに付ける印の色。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MarkColor {
+    Red,
+    Orange,
+    Yellow,
+    Green,
+    Blue,
+    Purple,
+    Gray,
+}
+
 /// 「プロセスを終了する」を選べない理由。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -277,6 +290,7 @@ pub struct Session {
     pub conflicts: Vec<String>,
     pub delegation: Option<Delegation>,
     pub excluded: bool,
+    pub color: Option<MarkColor>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize)]

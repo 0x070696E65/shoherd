@@ -1,5 +1,5 @@
 -------------------------------- MODULE Trash --------------------------------
-(* 「ゴミ箱に移す」の仕様。実装は crates/capataz-service/src/trash.rs        *)
+(* 「ゴミ箱に移す」の仕様。実装は crates/capataz-service/src/disk.rs         *)
 (* 確認画面を開いてから移し終えるまでの間に、ファイルは書き換えられ、消え、 *)
 (* 会話は再び使われ始める。                                                  *)
 EXTENDS Naturals, FiniteSets

@@ -1,6 +1,7 @@
-import type { OpenWith, Session } from "../api";
+import type { MarkColor, OpenWith, Session } from "../api";
 import { useT } from "../common/i18n";
 import { Menu, MenuItem, type Anchor } from "../common/Menu";
+import { ColorPicker } from "./ColorPicker";
 import { sourceName } from "./text";
 
 interface SessionMenuProps {
@@ -11,6 +12,8 @@ interface SessionMenuProps {
   onOpen: () => void;
   onTerminate: () => void;
   onExclude: () => void;
+  onTrash: () => void;
+  onColor: (color: MarkColor | null) => void;
 }
 
 export function SessionMenu(props: SessionMenuProps) {
@@ -20,6 +23,8 @@ export function SessionMenu(props: SessionMenuProps) {
     <Menu label={t("menu.label")} anchor={props.anchor} onClose={props.onClose}>
       <MenuItem onSelect={props.onOpen}>{t("menu.open")}</MenuItem>
       <hr />
+      <ColorPicker value={props.session.color} onSelect={props.onColor} />
+      <hr />
       {canTerminate && (
         <MenuItem danger onSelect={props.onTerminate}>
           {t("menu.terminate")}
@@ -28,6 +33,11 @@ export function SessionMenu(props: SessionMenuProps) {
       <MenuItem danger onSelect={props.onExclude}>
         {t("menu.exclude")}
       </MenuItem>
+      {!props.readOnly && (
+        <MenuItem danger onSelect={props.onTrash}>
+          {t("menu.trash")}
+        </MenuItem>
+      )}
     </Menu>
   );
 }

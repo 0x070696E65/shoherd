@@ -9,7 +9,8 @@ use capataz_adapters::{
     HarnessHomes, ProcessSource, desktop_session, detect_log_sources, environment_id,
 };
 use capataz_core::{
-    Alert, Attention, DiskView, LogSource, Millis, Origin, Session, Snapshot, TerminateBlock,
+    Alert, Attention, DiskView, LogSource, MarkColor, Millis, Origin, Session, Snapshot,
+    TerminateBlock,
 };
 use serde::Serialize;
 
@@ -164,6 +165,12 @@ impl Service {
         Ok(())
     }
 
+    pub fn set_color(&self, id: &str, color: Option<MarkColor>) -> Result<(), Error> {
+        lock(&self.store).set_color(id, color)?;
+        self.reflect();
+        Ok(())
+    }
+
     pub fn log_sources(&self) -> Vec<LogSource> {
         detect_log_sources(&self.homes())
     }
@@ -226,7 +233,7 @@ impl Service {
         Ok(self.ports.opener.open(&with.destination(path))?)
     }
 
-    fn session(&self, id: &str) -> Result<Session, Error> {
+    pub(crate) fn session(&self, id: &str) -> Result<Session, Error> {
         let snapshot = self.snapshot();
         let found = snapshot.sessions.iter().find(|session| session.id == id);
         found.cloned().ok_or(Error::NotFound)

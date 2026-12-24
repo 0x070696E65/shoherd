@@ -244,6 +244,7 @@ impl Monitor {
                 conflicts: Vec::new(),
                 delegation: thread.and_then(|(id, _)| delegation(t3, id, started_at)),
                 excluded,
+                color: store.color(&id),
                 session_id: log.session_id,
                 id,
             });
@@ -287,6 +288,16 @@ impl Monitor {
 
     pub fn end_terminating(&mut self, id: &str) {
         self.terminating.remove(id);
+    }
+
+    /// 一覧の行の元になった会話ログ。
+    pub fn logs_of(&self, id: &str) -> Vec<PathBuf> {
+        let is_own = |watched: &Watched| {
+            let log = watched.tail.facts();
+            !log.is_subagent && session_key(watched.tail.harness(), log) == id
+        };
+        let own = self.logs.iter().filter(|(_, watched)| is_own(watched));
+        own.map(|(path, _)| path.clone()).collect()
     }
 
     /// そのセッションのプロセスを、今の一覧と記録から決め直す。

@@ -172,6 +172,7 @@ mod tests {
             conflicts: vec![],
             delegation: None,
             excluded: false,
+            color: None,
         }
     }
 

@@ -34,6 +34,7 @@ function session(id: string, changes: Changes = {}): Session {
     conflicts: [],
     delegation: null,
     excluded: false,
+    color: null,
     ...changes,
     process: {
       state: "alive",

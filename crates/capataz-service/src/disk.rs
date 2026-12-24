@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use capataz_adapters::{
     Conversation, ConversationGroup, Created, DiskScanner, HarnessHomes, Memory, RecordStore,
-    Stamps, ToolData, free_space, size_of, stamps_of, tool_data,
+    Stamps, ToolData, conversation_at, free_space, size_of, stamps_of, tool_data,
 };
 use capataz_core::{
     CleanupPlan, CleanupResult, DiskEntry, DiskKind, DiskLock, DiskPart, DiskReport, DiskSource,
@@ -46,8 +46,8 @@ struct Unit {
 
 struct Plan {
     id: u64,
-    view: DiskView,
-    entry_id: String,
+    /// 容量の画面の行。一覧のセッションから移すときは `None`
+    row: Option<(DiskView, String)>,
     /// 対象がこの中にあることを、移す直前にも確かめる
     root: Option<PathBuf>,
     units: Vec<Unit>,
@@ -197,13 +197,36 @@ impl Service {
         Some(entry.location.clone())
     }
 
-    /// 確認画面に出す内容を決め、移すときに比べるための控えを取る。
+    /// 容量の画面の行について、確認画面に出す内容を決める。
     pub fn plan_cleanup(&self, view: DiskView, entry_id: &str) -> Result<CleanupPlan, Error> {
         self.refuse_if_read_only()?;
         let target = lock(&self.disk.measured)
             .get(&view)
             .and_then(|measured| measured.targets.get(entry_id).cloned())
             .ok_or(Error::NotFound)?;
+        self.plan(target, Some((view, entry_id.to_owned())))
+    }
+
+    /// 一覧のセッション1件について、確認画面に出す内容を決める。
+    pub fn plan_conversation(&self, id: &str) -> Result<CleanupPlan, Error> {
+        self.refuse_if_read_only()?;
+        let session = self.session(id)?;
+        let homes = self.homes();
+        let logs = self.lock_monitor().logs_of(id);
+        let conversations: Vec<_> = logs
+            .iter()
+            .filter_map(|log| conversation_at(&homes, session.harness, log))
+            // ファイル名と中の ID が違えば、使用中かを正しく調べられない。
+            .filter(|conversation| conversation.session_id == session.session_id)
+            .collect();
+        if conversations.is_empty() {
+            return Err(Error::NotFound);
+        }
+        self.plan(Target::Conversations(conversations), None)
+    }
+
+    /// 移すときに比べるための控えを取る。
+    fn plan(&self, target: Target, row: Option<(DiskView, String)>) -> Result<CleanupPlan, Error> {
         let homes = self.homes();
         let mut in_use: Vec<(InUse, usize)> = Vec::new();
         let mut changed = false;
@@ -265,7 +288,6 @@ impl Service {
         };
         let plan = CleanupPlan {
             plan_id: id,
-            entry_id: entry_id.to_owned(),
             count: units.len(),
             bytes: units
                 .iter()
@@ -277,8 +299,7 @@ impl Service {
         };
         *lock(&self.disk.plan) = Some(Plan {
             id,
-            view,
-            entry_id: entry_id.to_owned(),
+            row,
             root,
             units,
         });
@@ -332,17 +353,27 @@ impl Service {
             }
         }
 
-        if plan.view == DiskView::Storage {
-            // 全ログを調べ直すと時間がかかるので、移した行だけを消す。
-            if result.moved > 0
-                && let Some(measured) = lock(&self.disk.measured).get_mut(&plan.view)
-            {
-                measured.targets.remove(&plan.entry_id);
-                let entries = &mut measured.report.entries;
-                entries.retain(|entry| entry.id != plan.entry_id);
+        match plan.row {
+            Some((view @ DiskView::Storage, entry_id)) => {
+                // 全ログを調べ直すと時間がかかるので、移した行だけを消す。
+                if result.moved > 0
+                    && let Some(measured) = lock(&self.disk.measured).get_mut(&view)
+                {
+                    measured.targets.remove(&entry_id);
+                    let entries = &mut measured.report.entries;
+                    entries.retain(|entry| entry.id != entry_id);
+                }
             }
-        } else {
-            self.measure(plan.view);
+            Some((view, _)) => {
+                self.measure(view);
+            }
+            None => {
+                self.reflect();
+                // まだ開いていない画面のために、全体を調べることはしない。
+                if self.disk_report(DiskView::History).measured_at.is_some() {
+                    self.measure(DiskView::History);
+                }
+            }
         }
         Ok(result)
     }

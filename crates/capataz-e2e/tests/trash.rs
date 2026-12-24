@@ -66,6 +66,17 @@ impl Scene {
             .unwrap()
     }
 
+    fn listed(&self) -> Vec<String> {
+        let snapshot = self.service.snapshot();
+        let mut ids: Vec<_> = snapshot
+            .sessions
+            .iter()
+            .map(|session| session.session_id.clone())
+            .collect();
+        ids.sort();
+        ids
+    }
+
     fn trashed(&self) -> usize {
         self.world.fake.state().trashed.len()
     }
@@ -320,6 +331,65 @@ fn read_only_mode_refuses_every_step() {
         scene.service.plan_cleanup(DiskView::History, &entry.id),
         Err(Error::ReadOnly)
     );
+    assert_eq!(
+        scene.service.plan_conversation("claude-code:s1"),
+        Err(Error::ReadOnly)
+    );
     assert_eq!(scene.service.cleanup(1), Err(Error::ReadOnly));
+    assert_eq!(scene.trashed(), 0);
+}
+
+/// 一覧に出ている s1〜s3 の1つだけを移す。
+#[test]
+fn a_session_moves_only_its_own_conversation_and_leaves_the_list() {
+    let scene = scene(false);
+    let extra = scene.log("s1").with_extension("").join("tool.txt");
+    scene.world.write(&extra, "x", OLD);
+    scene.service.step();
+    assert_eq!(scene.listed(), ["s1", "s2", "s3"]);
+
+    let plan = scene.service.plan_conversation("claude-code:s1").unwrap();
+    assert_eq!((plan.count, plan.in_use), (1, vec![]));
+    assert_eq!(scene.trashed(), 0);
+    assert_eq!(scene.service.cleanup(plan.plan_id), Ok(result(1, 0, 0)));
+    assert_eq!(scene.trashed(), 2);
+    assert!(!extra.exists());
+    // 次の監視を待たずに、一覧からも消える。
+    assert_eq!(scene.listed(), ["s2", "s3"]);
+    let gone = scene.service.plan_conversation("claude-code:s1");
+    assert_eq!(gone, Err(Error::NotFound));
+}
+
+#[test]
+fn a_codex_session_moves_only_its_own_log() {
+    let scene = scene(false);
+    for number in [1, 2] {
+        let id = codex_id(number);
+        let mut lines = codex::start(OLD, &id, &scene.repo, "codex-tui", "直して");
+        lines.push(codex::complete(OLD, "直しました。"));
+        scene.world.append(&scene.world.codex_log(&id), &lines, OLD);
+    }
+    scene.service.step();
+    let id = format!("codex:{}", codex_id(1));
+    let plan = scene.service.plan_conversation(&id).unwrap();
+    assert_eq!(scene.service.cleanup(plan.plan_id), Ok(result(1, 0, 0)));
+    let moved = scene.world.codex_log(&codex_id(1));
+    assert_eq!(scene.world.fake.state().trashed, [moved]);
+}
+
+#[test]
+fn a_session_in_use_is_not_moved() {
+    let scene = scene(false);
+    scene.service.step();
+    // 確認の前から使われている。
+    scene.world.run_claude(10, "s1", now());
+    let plan = scene.service.plan_conversation("claude-code:s1").unwrap();
+    assert_eq!((plan.count, plan.in_use), (0, vec![(InUse::Running, 1)]));
+    assert_eq!(scene.service.cleanup(plan.plan_id), Ok(result(0, 0, 0)));
+
+    // 確認の後に使われ始めた。
+    let plan = scene.service.plan_conversation("claude-code:s2").unwrap();
+    scene.world.run_claude(11, "s2", now());
+    assert_eq!(scene.service.cleanup(plan.plan_id), Ok(result(0, 0, 1)));
     assert_eq!(scene.trashed(), 0);
 }

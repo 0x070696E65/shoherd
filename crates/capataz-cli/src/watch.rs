@@ -248,6 +248,7 @@ mod tests {
             conflicts: vec!["codex:b".into()],
             delegation: None,
             excluded: false,
+            color: None,
         };
         let text = render_session(&session, 0);
         assert_eq!(text.lines().count(), 4);

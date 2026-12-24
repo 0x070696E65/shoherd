@@ -1,13 +1,13 @@
 //! 設定と、監視対象外のセッション。1つの JSON ファイルに保存する。
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use capataz_adapters::HarnessHomes;
-use capataz_core::{Millis, Thresholds};
+use capataz_core::{MarkColor, Millis, Thresholds};
 use serde::{Deserialize, Serialize};
 
 /// アプリのバンドル ID。設定のフォルダの名前にも使う
@@ -122,6 +122,7 @@ pub struct Terminated {
 struct Stored {
     settings: Settings,
     excluded: BTreeSet<String>,
+    colors: BTreeMap<String, MarkColor>,
     terminated: Vec<Terminated>,
 }
 
@@ -169,6 +170,10 @@ impl Store {
         &self.stored.excluded
     }
 
+    pub fn color(&self, id: &str) -> Option<MarkColor> {
+        self.stored.colors.get(id).copied()
+    }
+
     pub fn terminated(&self) -> &[Terminated] {
         &self.stored.terminated
     }
@@ -186,6 +191,16 @@ impl Store {
                     stored.excluded.remove(id);
                 }
             }
+        })
+    }
+
+    /// `None` で印を外す。
+    pub fn set_color(&mut self, id: &str, color: Option<MarkColor>) -> io::Result<()> {
+        self.change(|stored| {
+            match color {
+                Some(color) => stored.colors.insert(id.to_owned(), color),
+                None => stored.colors.remove(id),
+            };
         })
     }
 
@@ -263,12 +278,19 @@ mod tests {
             })
             .unwrap();
         store.mark_terminated("codex:c", 5).unwrap();
+        for id in ["codex:a", "codex:b"] {
+            store.set_color(id, Some(MarkColor::Red)).unwrap();
+        }
+        store.set_color("codex:a", Some(MarkColor::Blue)).unwrap();
+        store.set_color("codex:b", None).unwrap();
 
         let store = Store::open(&dir.path().join("new/dir"));
         assert_eq!(store.excluded().iter().collect::<Vec<_>>(), ["codex:b"]);
         assert_eq!(store.settings().stalled_minutes, 120);
         assert_eq!(store.settings().claude_home, None);
         assert_eq!(store.terminated().len(), 1);
+        assert_eq!(store.color("codex:a"), Some(MarkColor::Blue));
+        assert_eq!(store.color("codex:b"), None);
     }
 
     #[test]

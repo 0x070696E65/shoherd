@@ -1,6 +1,6 @@
 import type { DiskEntry, DiskKind, DiskSource, ToolDataKind } from "../api";
 import { formatTime } from "../common/format";
-import type { Translator } from "../common/i18n";
+import type { Key, Translator } from "../common/i18n";
 
 export const SOURCE_NAMES: Record<DiskSource, string> = {
   "claude-code": "Claude Code",
@@ -60,4 +60,23 @@ export function entryNote(
     parts.push(t("disk.updated", { time: formatTime(entry.modifiedAt, now, t.language) }));
   }
   return parts.join(" · ");
+}
+
+/** 確認画面に出す、移す対象。 */
+export function cleanupTarget(
+  entry: DiskEntry,
+  count: number | undefined,
+  shorten: (path: string) => string,
+  t: Translator,
+): string {
+  const path = shorten(entry.location);
+  if (entry.kind !== "history") return path;
+  return t("cleanup.historyTarget", { path, count: count ?? entry.count });
+}
+
+/** 確認画面に出す、移すとどうなるか。 */
+export function cleanupNote(entry: DiskEntry): Key {
+  if (entry.kind === "history") return "cleanup.historyNote";
+  if (entry.kind !== "memory") return "cleanup.fileNote";
+  return entry.source === "codex" ? "cleanup.codexMemoryNote" : "cleanup.memoryNote";
 }

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
-use capataz_core::{DiskView, Harness, LogSource, Origin};
+use capataz_core::{DiskView, Harness, LogSource, MarkColor, Origin};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -31,6 +31,10 @@ pub enum Request {
         ids: Vec<String>,
         excluded: bool,
     },
+    SetColor {
+        id: String,
+        color: Option<MarkColor>,
+    },
     OpenSession {
         id: String,
     },
@@ -54,6 +58,10 @@ pub enum Request {
     PlanCleanup {
         view: DiskView,
         entry_id: String,
+    },
+    /// 一覧のセッション1件の会話を移す準備。移すのは `Cleanup`
+    PlanConversation {
+        id: String,
     },
     Cleanup {
         plan_id: u64,
@@ -118,6 +126,7 @@ impl Service {
             Request::Settings => json(&self.settings()),
             Request::UpdateSettings { settings } => json(&self.update_settings(settings)?),
             Request::SetExcluded { ids, excluded } => json(&self.set_excluded(&ids, excluded)?),
+            Request::SetColor { id, color } => json(&self.set_color(&id, color)?),
             Request::OpenSession { id } => json(&self.open_session(&id)?),
             Request::OpenWorkspace { id, with } => json(&self.open_workspace(&id, with)?),
             Request::TerminateTargets { id } => json(&self.terminate_targets(&id)?),
@@ -125,6 +134,7 @@ impl Service {
             Request::DiskReport { view } => json(&self.disk_report(view)),
             Request::Measure { view } => json(&self.measure(view)),
             Request::PlanCleanup { view, entry_id } => json(&self.plan_cleanup(view, &entry_id)?),
+            Request::PlanConversation { id } => json(&self.plan_conversation(&id)?),
             Request::Cleanup { plan_id } => json(&self.cleanup(plan_id)?),
             Request::OpenDisk {
                 view,

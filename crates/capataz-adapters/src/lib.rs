@@ -30,8 +30,8 @@ pub use cmux::{CmuxReader, CmuxSurface};
 pub use created::{Created, RecordStore};
 pub use discover::{LogFile, recent_logs};
 pub use disk::{
-    Conversation, ConversationGroup, DiskScanner, FileStamp, Memory, Size, Stamps, free_space,
-    size_of, stamps_of,
+    Conversation, ConversationGroup, DiskScanner, FileStamp, Memory, Size, Stamps, conversation_at,
+    free_space, size_of, stamps_of,
 };
 pub use log::{LogTail, codex_thread_names};
 pub use process::{ProcessInfo, ProcessSource, ProcessTable, SystemProcesses};
