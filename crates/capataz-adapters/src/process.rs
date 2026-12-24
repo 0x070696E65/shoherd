@@ -179,7 +179,10 @@ impl ProcessSource for SystemProcesses {
             let pid = process.pid().as_u32();
             ProcessInfo {
                 pid,
-                parent: process.parent().map(sysinfo::Pid::as_u32),
+                parent: process
+                    .parent()
+                    .map(sysinfo::Pid::as_u32)
+                    .or_else(|| parent_of(pid)),
                 group: group_of(pid),
                 started_at: Millis::try_from(process.start_time()).unwrap_or_default() * 1000,
                 name: process.name().to_string_lossy().into_owned(),
@@ -228,9 +231,47 @@ fn group_of(_: u32) -> Option<u32> {
     None
 }
 
+/// macOS の `sysinfo` は、ほかの利用者のプロセスの親を返さない。ターミナルは root で動く `login` を
+/// 挟んでシェルを動かすので、補わないとターミナルのアプリまでたどれない。
+#[cfg(target_os = "macos")]
+fn parent_of(pid: u32) -> Option<u32> {
+    let mut info = std::mem::MaybeUninit::<libc::proc_bsdshortinfo>::zeroed();
+    let size = i32::try_from(size_of::<libc::proc_bsdshortinfo>()).ok()?;
+    // SAFETY: 渡した大きさまでしか書かれない。整数だけの構造体なので、0 で埋めた値も正しい。
+    let info = unsafe {
+        let written = libc::proc_pidinfo(
+            i32::try_from(pid).ok()?,
+            libc::PROC_PIDT_SHORTBSDINFO,
+            0,
+            info.as_mut_ptr().cast(),
+            size,
+        );
+        (written == size).then(|| info.assume_init())?
+    };
+    (info.pbsi_ppid != 0).then_some(info.pbsi_ppid)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn parent_of(_: u32) -> Option<u32> {
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// root で動くプロセスでも、親が分かる。
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_parent_of_a_process_of_another_user_is_known() {
+        let table = SystemProcesses::default().list().unwrap();
+        let system = |process: &&ProcessInfo| process.name == "logd";
+        assert_eq!(table.iter().find(system).unwrap().parent, Some(1));
+        assert_eq!(
+            parent_of(std::process::id()),
+            Some(std::os::unix::process::parent_id())
+        );
+    }
 
     fn process(pid: u32, parent: u32, name: &str) -> ProcessInfo {
         ProcessInfo {

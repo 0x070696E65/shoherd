@@ -9,7 +9,7 @@ use capataz_core::{
 };
 
 /// 記録の時刻と起動時刻がこれ以上違えば、PID が使い回されたとみなす。
-const REUSED: Millis = 30_000;
+pub const REUSED: Millis = 30_000;
 /// 起動した直後は、ログより記録が後に書かれることがある。
 const RECORD_GRACE: Millis = 10_000;
 /// 起動時刻は秒単位なので、ツール呼び出しとの照合に幅を持たせる。

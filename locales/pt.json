@@ -181,7 +181,7 @@
   "disk.measuring": "Medindo…",
   "disk.measuringLogs": "Procurando arquivos criados… logs: {done} / {total}",
   "disk.space": "{free} livres de {total}",
-  "disk.storageNote": "Espaço que Claude Desktop, Claude Code, Codex e T3 Code realmente usam neste computador. O histórico e a memória das conversas têm telas próprias. “Pode ir para a Lixeira” lista arquivos criados pelos agentes que não são gerenciados pelo Git.",
+  "disk.storageNote": "Espaço que Claude Desktop, Claude Code, Codex, T3 Code e cmux realmente usam neste computador. O histórico e a memória das conversas têm telas próprias. “Pode ir para a Lixeira” lista arquivos criados pelos agentes que não são gerenciados pelo Git.",
   "disk.showAll": "Mostrar mais {count}",
   "disk.nothingMovable": "Não há nada para limpar.",
   "disk.managed": "Dados usados pelas ferramentas",

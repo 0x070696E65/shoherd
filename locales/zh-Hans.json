@@ -181,7 +181,7 @@
   "disk.measuring": "正在统计…",
   "disk.measuringLogs": "正在查找创建的文件… 日志 {done} / {total}",
   "disk.space": "可用空间 {free}，共 {total}",
-  "disk.storageNote": "Claude Desktop、Claude Code、Codex 和 T3 Code 在这台电脑上实际占用的空间。对话历史和对话记忆在各自的页面中。“可移到废纸篓”列出由代理创建且不受 Git 管理的文件。",
+  "disk.storageNote": "Claude Desktop、Claude Code、Codex、T3 Code 和 cmux 在这台电脑上实际占用的空间。对话历史和对话记忆在各自的页面中。“可移到废纸篓”列出由代理创建且不受 Git 管理的文件。",
   "disk.showAll": "再显示 {count} 项",
   "disk.nothingMovable": "没有可清理的内容。",
   "disk.managed": "工具使用的数据",

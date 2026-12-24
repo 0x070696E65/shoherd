@@ -77,6 +77,7 @@ const ORIGIN_NAMES: Record<Exclude<Origin, "unknown">, string> = {
   "chat-gpt": "ChatGPT",
   "t3-code": "T3 Code",
   orca: "Orca",
+  cmux: "cmux",
   "vs-code": "VS Code",
 };
 

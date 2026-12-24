@@ -72,6 +72,14 @@ export function SettingsPanel({ settings, info, change }: Props) {
           checked={settings.t3Code}
           onChange={(t3Code) => change({ t3Code })}
         />
+        {info.platform === "macos" && (
+          <Toggle
+            label="cmux"
+            note={<span className="mono">~/.cmuxterm/</span>}
+            checked={settings.cmux}
+            onChange={(cmux) => change({ cmux })}
+          />
+        )}
       </Card>
 
       <Card title={t("settings.thresholds")}>

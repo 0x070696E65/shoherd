@@ -79,7 +79,11 @@ export function SessionsPanel(props: Props) {
   const [open, setOpen] = useState<Open>();
 
   // 無効にしたツールの絞り込みは、初期値に戻す。
-  const tool = storedTool === "t3" && !settings.t3Code ? "all" : storedTool;
+  // cmux は macOS にしかない。
+  const usesCmux = info.platform === "macos" && settings.cmux;
+  const isOff =
+    (storedTool === "t3" && !settings.t3Code) || (storedTool === "cmux" && !usesCmux);
+  const tool = isOff ? "all" : storedTool;
   useEffect(() => {
     if (tool !== storedTool) setTool(tool);
   }, [tool, storedTool, setTool]);
@@ -215,7 +219,8 @@ export function SessionsPanel(props: Props) {
     Object.entries(columns).map(([size, count]) => [`--cols-${size}`, count]),
   ) as CSSProperties;
   const listClass = [mode === "grid" && "grid", selecting && "selecting"].filter(Boolean).join(" ");
-  const sources = [settings.claudeCode, settings.codex, settings.t3Code].filter(Boolean).length;
+  const enabled = [settings.claudeCode, settings.codex, settings.t3Code, usesCmux];
+  const sources = enabled.filter(Boolean).length;
 
   return (
     <section className="panel" aria-label={t("nav.sessions")}>
@@ -239,6 +244,7 @@ export function SessionsPanel(props: Props) {
             <optgroup label={t("tool.orchestrator")}>
               {settings.t3Code && <option value="t3">T3 Code</option>}
               <option value="orca">Orca</option>
+              {usesCmux && <option value="cmux">cmux</option>}
             </optgroup>
           </select>
         </label>

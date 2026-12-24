@@ -181,7 +181,7 @@
   "disk.measuring": "Midiendo…",
   "disk.measuringLogs": "Buscando archivos creados… registros: {done} / {total}",
   "disk.space": "{free} libres de {total}",
-  "disk.storageNote": "Espacio que Claude Desktop, Claude Code, Codex y T3 Code usan realmente en este equipo. El historial y la memoria de las conversaciones tienen sus propias pantallas. «Se puede mover a la papelera» muestra archivos creados por los agentes que Git no gestiona.",
+  "disk.storageNote": "Espacio que Claude Desktop, Claude Code, Codex, T3 Code y cmux usan realmente en este equipo. El historial y la memoria de las conversaciones tienen sus propias pantallas. «Se puede mover a la papelera» muestra archivos creados por los agentes que Git no gestiona.",
   "disk.showAll": "Mostrar {count} más",
   "disk.nothingMovable": "No hay nada que limpiar.",
   "disk.managed": "Datos que usan las herramientas",

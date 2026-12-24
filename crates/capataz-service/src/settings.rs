@@ -23,6 +23,7 @@ pub struct Settings {
     pub claude_code: bool,
     pub codex: bool,
     pub t3_code: bool,
+    pub cmux: bool,
     /// ログの場所。空なら自動で見つける
     pub claude_home: Option<PathBuf>,
     pub codex_home: Option<PathBuf>,
@@ -51,6 +52,7 @@ impl Default for Settings {
             claude_code: true,
             codex: true,
             t3_code: true,
+            cmux: true,
             claude_home: None,
             codex_home: None,
             stalled_minutes: 10,
@@ -103,6 +105,7 @@ impl Settings {
             claude: self.claude_home.clone().unwrap_or(detected.claude.clone()),
             codex: self.codex_home.clone().unwrap_or(detected.codex.clone()),
             t3: detected.t3.clone(),
+            cmux: detected.cmux.clone(),
         }
     }
 }

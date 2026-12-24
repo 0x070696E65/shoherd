@@ -385,6 +385,7 @@ pub(crate) mod tests {
             claude: dir.join("claude"),
             codex: dir.join("codex"),
             t3: dir.join("t3"),
+            cmux: dir.join("cmux"),
         }
     }
 

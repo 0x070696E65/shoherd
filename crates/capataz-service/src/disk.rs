@@ -143,6 +143,9 @@ impl Service {
         if settings.t3_code {
             sources.push(DiskSource::T3Code);
         }
+        if settings.cmux {
+            sources.push(DiskSource::Cmux);
+        }
         let home = self.ports.home.clone().unwrap_or_default();
         let mut found: Vec<_> = tool_data(homes, &home, &sources)
             .into_iter()

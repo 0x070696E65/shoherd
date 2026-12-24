@@ -60,4 +60,4 @@ To change the icon, edit `apps/desktop/app-icon.svg` and regenerate the images i
 
 ## License
 
-[MIT](LICENSE). Capataz is an unofficial project and is not affiliated with or endorsed by Anthropic, OpenAI, T3 Tools, or Orca. Product names belong to their owners. Their logos are not included in this repository: on macOS the app shows the icons of the tools installed on your computer.
+[MIT](LICENSE). Capataz is an unofficial project and is not affiliated with or endorsed by Anthropic, OpenAI, T3 Tools, cmux, or Orca. Product names belong to their owners. Their logos are not included in this repository: on macOS the app shows the icons of the tools installed on your computer.

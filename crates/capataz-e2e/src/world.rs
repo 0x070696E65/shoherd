@@ -50,6 +50,7 @@ impl World {
             claude: self.root.join("claude"),
             codex: self.root.join("codex"),
             t3: self.root.join("t3"),
+            cmux: self.root.join("cmux"),
         }
     }
 

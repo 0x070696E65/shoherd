@@ -45,7 +45,7 @@ interface WorkspaceMenuProps {
 export function WorkspaceMenu(props: WorkspaceMenuProps) {
   const t = useT();
   const { session } = props;
-  const isApp = ["t3-code", "orca"].includes(session.origin);
+  const isApp = ["t3-code", "orca", "cmux"].includes(session.origin);
   const pids =
     session.summary.kind === "orphan" ? session.summary.leftovers.map((left) => left.pid) : [];
   return (

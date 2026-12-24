@@ -16,7 +16,7 @@ export const STATE_TABS = [
 ] as const;
 export type StateTab = (typeof STATE_TABS)[number];
 
-export const TOOLS = ["all", "claude", "codex", "chatgpt", "t3", "orca"] as const;
+export const TOOLS = ["all", "claude", "codex", "chatgpt", "t3", "orca", "cmux"] as const;
 export type Tool = (typeof TOOLS)[number];
 
 export const SORTS = ["recent", "project", "status", "cpu", "memory", "manual"] as const;
@@ -32,6 +32,7 @@ const TOOL_ORIGINS: Partial<Record<Tool, Origin>> = {
   chatgpt: "chat-gpt",
   t3: "t3-code",
   orca: "orca",
+  cmux: "cmux",
 };
 
 export function matchesTool(session: Session, tool: Tool): boolean {
