@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 
 use capataz_adapters::git::{name_of, worktree_of};
 use capataz_adapters::{
-    ClaudeProcess, CmuxReader, CmuxSurface, HarnessHomes, LogFile, LogTail, ProcessInfo,
-    ProcessSource, ProcessTable, T3Data, T3Reader, claude_processes, codex_thread_names,
+    AgyReader, ClaudeProcess, CmuxReader, CmuxSurface, HarnessHomes, LogFile, LogTail, ProcessInfo,
+    ProcessSource, ProcessTable, T3Data, T3Pending, T3Reader, claude_processes, codex_thread_names,
     recent_logs,
 };
 use capataz_core::{
@@ -19,7 +19,7 @@ use crate::codex_cli::CodexCli;
 use crate::herdr::is_herdr;
 use crate::open::app_of;
 use crate::processes::{ProcessId, ProcessTracker, REUSED, Scan, origin_of};
-use crate::settings::Store;
+use crate::settings::{Settings, Store};
 
 /// 一覧に出すのは、この期間に更新があったか、プロセスが動いているセッション。
 const LISTED_FOR: Millis = 24 * 60 * 60_000;
@@ -58,6 +58,7 @@ pub struct Monitor {
     alerts: AlertTracker,
     t3: T3Reader,
     cmux: CmuxReader,
+    agy: AgyReader,
     /// 最後に動いているのを見たときの端末。cmux でも Herdr でもなければ `None`
     terminals: HashMap<String, Option<Origin>>,
     terminating: HashSet<String>,
@@ -96,6 +97,7 @@ impl Monitor {
             alerts: AlertTracker::default(),
             t3: T3Reader::default(),
             cmux: CmuxReader::default(),
+            agy: AgyReader::default(),
             terminals: HashMap::new(),
             terminating: HashSet::new(),
             last_tick: None,
@@ -113,7 +115,11 @@ impl Monitor {
 
         let homes = settings.homes(&self.detected);
         let scan = self.scan(store, now);
-        self.read_logs(&homes, settings.claude_code, settings.codex, &scan, now);
+        self.read_logs(&homes, settings, &scan, now);
+        // 会話ログの後に読む。先に読むと、その間に始まった処理の途中の発言を、完了と間違える。
+        if settings.agy {
+            self.agy.refresh(&homes);
+        }
         self.names.refresh(&homes.codex);
         let scan = self.match_codex_cli(scan);
         let empty = T3Data::default();
@@ -132,10 +138,14 @@ impl Monitor {
         let mut sessions = Vec::new();
         let mut edited = HashMap::new();
         let mut side_chats = HashSet::new();
-        for watched in self.logs.values() {
+        for (path, watched) in &self.logs {
             let harness = watched.tail.harness();
             let mut log = watched.tail.facts().clone();
             if log.is_subagent || log.session_id.is_empty() {
+                continue;
+            }
+            let agy = self.agy.conversation(path);
+            if agy.is_some_and(|conversation| conversation.is_subagent) {
                 continue;
             }
             let thread = t3.thread_of(&log.session_id);
@@ -156,12 +166,20 @@ impl Monitor {
                 _ if thread.is_some() => Origin::T3Code,
                 origin => origin,
             };
-            let attached = self.tracker.attach(&id, harness, origin, &log, &scan);
+            let mut attached = self.tracker.attach(&id, harness, origin, &log, &scan);
+            let is_alive = attached.facts.liveness == Liveness::Alive;
+            let has_exited = matches!(attached.facts.liveness, Liveness::Ended { .. });
+            if let Some(conversation) = agy {
+                attached.facts.busy = conversation.complete(&mut log, has_exited, now);
+            }
             let surface = surfaces.get(&log.session_id);
             if let Some(found) = terminal_of(attached.view.pid, surface, scan.table.as_ref()) {
                 self.terminals.insert(id.clone(), found);
             }
-            let is_cli = matches!(origin, Origin::ClaudeCli | Origin::CodexCli);
+            let is_cli = matches!(
+                origin,
+                Origin::ClaudeCli | Origin::CodexCli | Origin::AgyCli
+            );
             let recorded = surface.map(|_| Origin::Cmux);
             let origin = match self.terminals.get(&id).copied().unwrap_or(recorded) {
                 Some(terminal) if is_cli && (terminal != Origin::Cmux || settings.cmux) => terminal,
@@ -183,10 +201,13 @@ impl Monitor {
             let (mut status, mut summary) = (judged.status, judged.summary);
             // 応答は終わっていても、裏の処理の結果を待って自分で再開する。
             let has_ended = matches!(status, Status::Completed | Status::Waiting);
-            if has_ended
-                && attached.facts.liveness == Liveness::Alive
-                && let Some(pending) = t3.pending.get(&log.session_id)
-            {
+            let is_held = agy.is_some_and(|conversation| conversation.background) && !has_exited;
+            let held = is_held.then_some(T3Pending {
+                count: 1,
+                needs_user: false,
+            });
+            let pending = t3.pending.get(&log.session_id).filter(|_| is_alive);
+            if has_ended && let Some(pending) = pending.copied().or(held) {
                 if pending.needs_user {
                     status = Status::Waiting;
                 } else {
@@ -397,28 +418,27 @@ impl Monitor {
         &self.detected
     }
 
-    fn read_logs(
-        &mut self,
-        homes: &HarnessHomes,
-        claude: bool,
-        codex: bool,
-        scan: &Scan,
-        now: Millis,
-    ) {
+    fn read_logs(&mut self, homes: &HarnessHomes, settings: &Settings, scan: &Scan, now: Millis) {
+        let held = scan.table.iter().flat_map(ProcessTable::iter);
+        let held = held.flat_map(|process| process.conversations.iter().map(String::as_str));
         let running: HashSet<_> = scan
             .claude
             .iter()
             .flatten()
             .map(|process| process.session_id.as_str())
+            .chain(held)
             .collect();
         let keep =
             |log: &LogFile| now - log.modified_at < LISTED_FOR || running.contains(log.stem());
         let mut found = Vec::new();
-        if claude {
-            found.extend(recent_logs(homes, Harness::ClaudeCode, keep));
-        }
-        if codex {
-            found.extend(recent_logs(homes, Harness::Codex, keep));
+        for (harness, is_on) in [
+            (Harness::ClaudeCode, settings.claude_code),
+            (Harness::Codex, settings.codex),
+            (Harness::Agy, settings.agy),
+        ] {
+            if is_on {
+                found.extend(recent_logs(homes, harness, keep));
+            }
         }
 
         let paths: HashSet<_> = found.iter().map(|log| log.path.clone()).collect();
@@ -475,7 +495,7 @@ fn session_key(harness: Harness, log: &LogFacts) -> String {
 
 fn title(harness: Harness, log: &LogFacts, names: &HashMap<String, String>) -> Option<String> {
     let named = match harness {
-        Harness::ClaudeCode => log.title.clone(),
+        Harness::ClaudeCode | Harness::Agy => log.title.clone(),
         Harness::Codex => names.get(&log.session_id).cloned(),
     };
     named

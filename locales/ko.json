@@ -266,6 +266,7 @@
   "settings.harness": "하네스",
   "settings.claude": "Claude Code(CLI / 앱)",
   "settings.codex": "Codex(CLI / 앱)",
+  "settings.agy": "Antigravity(CLI / 앱)",
   "settings.logFolder": "{tool} 로그 폴더",
   "settings.logFolderNote": "비워 두면 자동으로 찾습니다",
   "settings.badPath": "‘/’ 또는 ‘~/’로 시작하는 위치를 입력하세요",

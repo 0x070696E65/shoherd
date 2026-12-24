@@ -54,7 +54,7 @@ test("監視を止めると、変化を取り込まない", async ({ page, app }
   // 止めたまま起動し直しても、一覧は出る。
   await app.control("restart");
   await page.reload();
-  await expect(page.locator(".session-item")).toHaveCount(12);
+  await expect(page.locator(".session-item")).toHaveCount(13);
 });
 
 test("ログの場所は、使えない書き方なら前の値に戻す", async ({ page }) => {

@@ -199,10 +199,13 @@ pub enum Origin {
     ChatGpt,
     T3Code,
     Orca,
-    /// cmux のターミナルで動く Claude Code か Codex
+    /// cmux のターミナルで動く CLI
     Cmux,
-    /// Herdr の端末で動く Claude Code か Codex
+    /// Herdr の端末で動く CLI
     Herdr,
+    AgyCli,
+    /// Antigravity のデスクトップアプリ
+    Antigravity,
     VsCode,
     Unknown,
 }

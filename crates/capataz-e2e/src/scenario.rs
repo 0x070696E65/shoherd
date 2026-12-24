@@ -9,9 +9,10 @@ use crate::world::{MINUTE, World, ago, claude, codex, now};
 
 pub const CODEX: &str = "00000000-0000-0000-0000-000000000001";
 
-/// T3 Code の DB は、開いている間だけ読まれる。
+/// 開いている間だけ読まれる DB がある。
 pub struct Scenario {
     _t3: Connection,
+    _agy: [Connection; 2],
 }
 
 pub fn build(world: &World) -> Scenario {
@@ -20,7 +21,10 @@ pub fn build(world: &World) -> Scenario {
     warnings(world);
     chatgpt(world);
     storage(world);
-    Scenario { _t3: t3(world) }
+    Scenario {
+        _t3: t3(world),
+        _agy: agy(world),
+    }
 }
 
 fn log(world: &World, repo: &Path, id: &str) -> PathBuf {
@@ -176,6 +180,49 @@ fn storage(world: &World) {
     for (name, size) in [("state_5.sqlite", 60_000), ("state_5.sqlite-wal", 4000)] {
         world.write(&root.join("codex").join(name), &"x".repeat(size), MINUTE);
     }
+}
+
+/// コマンドの承認を待っている agy。
+fn agy(world: &World) -> [Connection; 2] {
+    let repo = world.repo("search-api");
+    let app = world.root.join("gemini/antigravity-cli");
+    let log = app.join("brain/agy/.system_generated/logs/transcript.jsonl");
+    let calls = json!([{"name": "run_command", "args": {"CommandLine": "\"cargo bench\""}}]);
+    let lines = [
+        json!({"type": "USER_INPUT", "status": "DONE", "created_at": ago(3 * MINUTE),
+               "content": "<USER_REQUEST>\n検索の速さを測って\n</USER_REQUEST>"}),
+        json!({"type": "PLANNER_RESPONSE", "status": "DONE", "created_at": ago(2 * MINUTE), "tool_calls": calls}),
+    ];
+    world.append(&log, &lines, 2 * MINUTE);
+    world.fake.start(70, 1, now() - 10 * MINUTE, &["agy"]);
+    if let Some(process) = world.fake.state().processes.get_mut(&70) {
+        process.conversations = vec!["agy".into()];
+    }
+
+    std::fs::create_dir_all(app.join("conversations")).unwrap();
+    let open = |name: &str| Connection::open(app.join(name)).unwrap();
+    let list = open("conversation_summaries.db");
+    list.execute_batch(
+        "PRAGMA journal_mode = WAL;
+         CREATE TABLE conversation_summaries (conversation_id, title, workspace_uris, status,
+           not_fully_idle, parent_conversation_id, nesting_depth, app_data_dir);",
+    )
+    .unwrap();
+    list.execute(
+        "INSERT INTO conversation_summaries VALUES
+           ('agy', '検索の速さを計測', ?, 'CASCADE_RUN_STATUS_RUNNING', 1, '', 0, 'antigravity-cli')",
+        [json!([format!("file://{}", repo.display())]).to_string()],
+    )
+    .unwrap();
+    let steps = open("conversations/agy.db");
+    steps
+        .execute_batch(
+            "PRAGMA journal_mode = WAL;
+             CREATE TABLE steps (idx, status);
+             INSERT INTO steps VALUES (0, 3), (1, 9);",
+        )
+        .unwrap();
+    [list, steps]
 }
 
 fn t3(world: &World) -> Connection {

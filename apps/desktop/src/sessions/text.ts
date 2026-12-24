@@ -1,6 +1,6 @@
 // セッションの内容を、画面に出す文にする。
 
-import type { Origin, Session, Summary, ToolCall, UsageWindow } from "../api";
+import type { Harness, Origin, Session, Summary, ToolCall, UsageWindow } from "../api";
 import { formatTime } from "../common/format";
 import type { Key, Translator } from "../common/i18n";
 
@@ -79,11 +79,18 @@ const ORIGIN_NAMES: Record<Exclude<Origin, "unknown">, string> = {
   orca: "Orca",
   cmux: "cmux",
   herdr: "Herdr",
+  "agy-cli": "agy",
+  antigravity: "Antigravity",
   "vs-code": "VS Code",
 };
 
-const harnessName = (session: Session) =>
-  session.harness === "claude-code" ? "Claude Code" : "Codex";
+export const HARNESS_NAMES: Record<Harness, string> = {
+  "claude-code": "Claude Code",
+  codex: "Codex",
+  agy: "agy",
+};
+
+const harnessName = (session: Session) => HARNESS_NAMES[session.harness];
 
 export const sourceName = (session: Session) =>
   session.origin === "unknown" ? harnessName(session) : ORIGIN_NAMES[session.origin];

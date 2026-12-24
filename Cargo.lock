@@ -500,6 +500,7 @@ dependencies = [
  "capataz-core",
  "jiff",
  "objc2-foundation",
+ "rusqlite",
  "rustix",
  "serde",
  "serde_json",

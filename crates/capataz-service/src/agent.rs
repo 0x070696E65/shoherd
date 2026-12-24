@@ -85,6 +85,7 @@ impl Agent for SystemAgent {
                 let answer = fs::read(answer).map_err(|_| AskError::Failed)?;
                 serde_json::from_slice(&answer).map_err(|_| AskError::Failed)
             }
+            Harness::Agy => Err(AskError::Failed),
         }
     }
 }
@@ -117,6 +118,7 @@ fn program(harness: Harness) -> Option<PathBuf> {
     let name = match harness {
         Harness::ClaudeCode => "claude",
         Harness::Codex => "codex",
+        Harness::Agy => return None,
     };
     env::split_paths(search_path())
         .filter(|dir| dir.is_absolute())

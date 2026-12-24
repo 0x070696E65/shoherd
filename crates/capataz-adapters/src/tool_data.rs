@@ -56,6 +56,9 @@ pub fn tool_data(homes: &HarnessHomes, home: &Path, sources: &[DiskSource]) -> V
         (DiskSource::Cmux, homes.cmux.clone()),
         (DiskSource::Cmux, data("cmux")),
         (DiskSource::Cmux, data("com.cmuxterm.app")),
+        (DiskSource::Agy, homes.gemini.join("antigravity-cli")),
+        (DiskSource::Agy, homes.gemini.join("antigravity")),
+        (DiskSource::Agy, data("Antigravity")),
     ];
     // 全体を1つの種類として数える場所。
     let whole = [
@@ -88,6 +91,16 @@ pub fn tool_data(homes: &HarnessHomes, home: &Path, sources: &[DiskSource]) -> V
         ),
         (DiskSource::Cmux, DiskKind::Cache, cache("cmux")),
         (DiskSource::Cmux, DiskKind::Cache, cache("com.cmuxterm.app")),
+        (
+            DiskSource::Agy,
+            DiskKind::Cache,
+            cache("com.google.antigravity"),
+        ),
+        (
+            DiskSource::Agy,
+            DiskKind::Log,
+            home.join("Library/Logs/Antigravity"),
+        ),
     ];
 
     let mut places = Vec::new();
@@ -150,7 +163,8 @@ fn is_counted_elsewhere(source: DiskSource, name: &str) -> bool {
             ["sessions", "archived_sessions"].contains(&name) || name.starts_with("memories")
         }
         DiskSource::T3Code => ["worktrees", "userdata"].contains(&name),
-        DiskSource::ClaudeDesktop | DiskSource::Cmux => false,
+        // agy の会話は会話履歴の画面で扱わないので、ここで数える。
+        DiskSource::ClaudeDesktop | DiskSource::Cmux | DiskSource::Agy => false,
     }
 }
 
@@ -192,6 +206,7 @@ mod tests {
             codex: home.join(".codex"),
             t3: home.join(".t3"),
             cmux: home.join(".cmuxterm"),
+            gemini: home.join(".gemini"),
         };
         let write = |path: PathBuf, size: usize| {
             fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -209,6 +224,9 @@ mod tests {
         write(claude_desktop_home(home).join("Code Cache/c"), 9000);
         write(claude_desktop_home(home).join("GPUCache/c"), 90_000);
         write(homes.cmux.join("events.jsonl"), 9000);
+        write(homes.gemini.join("antigravity-cli/brain/c/t.jsonl"), 9000);
+        write(homes.gemini.join("antigravity/log/a.log"), 9000);
+        write(homes.gemini.join("tmp/other"), 9000);
 
         let all = [
             DiskSource::ClaudeCode,
@@ -216,6 +234,7 @@ mod tests {
             DiskSource::T3Code,
             DiskSource::ClaudeDesktop,
             DiskSource::Cmux,
+            DiskSource::Agy,
         ];
         let found = tool_data(&homes, home, &all);
         let names: Vec<_> = found
@@ -231,6 +250,8 @@ mod tests {
                 (DiskSource::ClaudeDesktop, DiskKind::VirtualMachine, 1),
                 (DiskSource::ClaudeDesktop, DiskKind::Cache, 2),
                 (DiskSource::Cmux, DiskKind::Other, 1),
+                (DiskSource::Agy, DiskKind::Log, 1),
+                (DiskSource::Agy, DiskKind::Other, 1),
             ]
         );
         assert_eq!(found[0].location, homes.claude.join("plugins"));

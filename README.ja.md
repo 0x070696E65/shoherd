@@ -4,7 +4,7 @@
 
 ![Capataz のセッション一覧。状態、経過時間、衝突の警告が並ぶ](docs/images/hero.png)
 
-Claude Code や Codex などの AI エージェントのセッション、容量、会話メモリ、会話履歴を手元で管理するアプリです。名前はスペイン語で「現場監督」を意味し、「カパタス」と読みます。
+Claude Code、Codex、Antigravity などの AI エージェントのセッション、容量、会話メモリ、会話履歴を手元で管理するアプリです。名前はスペイン語で「現場監督」を意味し、「カパタス」と読みます。
 
 対象は macOS と Linux です。監視では各ツールのデータを読むだけで、書き換えず、外部にも送信しません。効果音の作成を頼んだときだけ、入力した説明文を、選んだ Claude Code か Codex の CLI に渡します。
 
@@ -62,4 +62,4 @@ pnpm build --bundles app                 # macOS の .app を作る
 
 ## ライセンス
 
-[MIT](LICENSE) です。Capataz は非公式のプロジェクトで、Anthropic、OpenAI、T3 Tools、cmux、Herdr、Orca とは提携しておらず、承認も受けていません。製品名は各社のものです。各社のロゴはこのリポジトリに含めず、macOS では PC に入っているアプリのアイコンを表示します。
+[MIT](LICENSE) です。Capataz は非公式のプロジェクトで、Anthropic、OpenAI、Google、T3 Tools、cmux、Herdr、Orca とは提携しておらず、承認も受けていません。製品名は各社のものです。各社のロゴはこのリポジトリに含めず、macOS では PC に入っているアプリのアイコンを表示します。

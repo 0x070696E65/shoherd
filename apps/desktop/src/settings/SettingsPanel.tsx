@@ -66,6 +66,12 @@ export function SettingsPanel({ settings, info, change }: Props) {
           value={settings.codexHome}
           onChange={(codexHome) => change({ codexHome })}
         />
+        <Toggle
+          label={t("settings.agy")}
+          note={<span className="mono">{pathOf("agy")}</span>}
+          checked={settings.agy}
+          onChange={(agy) => change({ agy })}
+        />
         <h3 className="setting-group">{t("tool.app")}</h3>
         <Toggle
           label="T3 Code"

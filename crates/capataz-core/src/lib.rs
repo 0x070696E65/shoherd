@@ -29,6 +29,8 @@ use serde::{Deserialize, Serialize};
 pub enum Harness {
     ClaudeCode,
     Codex,
+    /// Antigravity の CLI と、同じ形で会話を保存するデスクトップアプリ
+    Agy,
 }
 
 impl Harness {
@@ -37,6 +39,7 @@ impl Harness {
         match self {
             Self::ClaudeCode => "claude-code",
             Self::Codex => "codex",
+            Self::Agy => "agy",
         }
     }
 
@@ -44,6 +47,7 @@ impl Harness {
         match self {
             Self::ClaudeCode => "Claude Code",
             Self::Codex => "Codex",
+            Self::Agy => "agy",
         }
     }
 }

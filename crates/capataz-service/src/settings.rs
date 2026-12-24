@@ -22,6 +22,8 @@ pub struct Settings {
     pub monitoring: bool,
     pub claude_code: bool,
     pub codex: bool,
+    /// agy と Antigravity
+    pub agy: bool,
     pub t3_code: bool,
     pub cmux: bool,
     /// ログの場所。空なら自動で見つける
@@ -51,6 +53,7 @@ impl Default for Settings {
             monitoring: true,
             claude_code: true,
             codex: true,
+            agy: true,
             t3_code: true,
             cmux: true,
             claude_home: None,
@@ -106,6 +109,7 @@ impl Settings {
             codex: self.codex_home.clone().unwrap_or(detected.codex.clone()),
             t3: detected.t3.clone(),
             cmux: detected.cmux.clone(),
+            gemini: detected.gemini.clone(),
         }
     }
 }

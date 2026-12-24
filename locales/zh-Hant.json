@@ -266,6 +266,7 @@
   "settings.harness": "Harness",
   "settings.claude": "Claude Code（CLI / 應用程式）",
   "settings.codex": "Codex（CLI / 應用程式）",
+  "settings.agy": "Antigravity（CLI / 應用程式）",
   "settings.logFolder": "{tool} 記錄檔資料夾",
   "settings.logFolderNote": "留空則自動尋找",
   "settings.badPath": "請輸入以「/」或「~/」開頭的位置",

@@ -3,13 +3,13 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
 
 use capataz_core::Millis;
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::Connection;
 use serde::Deserialize;
 
 use crate::log::parse_time;
+use crate::sqlite::{self, Stamp};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct T3Thread {
@@ -86,8 +86,6 @@ pub fn environment_id(home: &Path) -> Option<String> {
     (!id.is_empty()).then(|| id.to_owned())
 }
 
-type Stamp = [Option<SystemTime>; 2];
-
 /// DB が変わったときだけ読み直す。読めない間は、最後に読めた内容を使う。
 #[derive(Debug, Default)]
 pub struct T3Reader {
@@ -98,15 +96,12 @@ pub struct T3Reader {
 impl T3Reader {
     pub fn refresh(&mut self, home: &Path) -> &T3Data {
         let path = home.join("userdata/statev2.sqlite");
-        let wal = with_suffix(&path, "-wal");
-        // この2つがないと、読み取り専用で開いても SQLite が T3 Code のフォルダに作ってしまう。
-        if !wal.exists() || !with_suffix(&path, "-shm").exists() {
+        if !sqlite::is_open(&path) {
             return &self.data;
         }
-        let modified = |path| fs::metadata(path).and_then(|file| file.modified()).ok();
-        let stamp = (path.clone(), [modified(&path), modified(&wal)]);
+        let stamp = (path.clone(), sqlite::stamp(&path));
         if self.stamp.as_ref() != Some(&stamp)
-            && let Ok(data) = read(&path)
+            && let Ok(data) = sqlite::read_open(&path, read)
         {
             self.data = data;
             self.stamp = Some(stamp);
@@ -115,33 +110,7 @@ impl T3Reader {
     }
 }
 
-fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
-    let mut name = path.as_os_str().to_owned();
-    name.push(suffix);
-    name.into()
-}
-
-/// 読むだけでも、SQLite は `-shm` に読み取り中の印を書く。それも書かせない開き方。
-fn read_only_uri(path: &Path) -> String {
-    let mut uri = String::from("file:");
-    for byte in path.as_os_str().as_encoded_bytes() {
-        if byte.is_ascii_alphanumeric() || b"/-_.~".contains(byte) {
-            uri.push(char::from(*byte));
-        } else {
-            uri.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    uri + "?mode=ro&readonly_shm=1"
-}
-
-fn read(path: &Path) -> rusqlite::Result<T3Data> {
-    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY
-        | OpenFlags::SQLITE_OPEN_NO_MUTEX
-        | OpenFlags::SQLITE_OPEN_URI;
-    let db = Connection::open_with_flags(read_only_uri(path), flags)?;
-    db.busy_timeout(Duration::from_millis(100))?;
-    // 3つの問い合わせの間に書き込まれても、同じ時点の内容を読む。
-    let db = db.unchecked_transaction()?;
+fn read(db: &Connection) -> rusqlite::Result<T3Data> {
     let mut data = T3Data::default();
 
     // 同じセッションに複数の記録があれば、新しいほうを使う。

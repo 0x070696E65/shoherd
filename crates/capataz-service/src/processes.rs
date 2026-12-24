@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use capataz_adapters::{ClaudeProcess, ProcessInfo, ProcessTable};
+use capataz_adapters::{ClaudeProcess, ProcessInfo, ProcessTable, is_agy};
 use capataz_core::{
     Harness, Leftover, Liveness, LogFacts, Millis, Origin, ProcessFacts, ProcessState, ProcessView,
     TerminateBlock, TurnEnd,
@@ -149,6 +149,23 @@ impl ProcessTracker {
                     self.sessions.remove(id);
                 }
                 shared_codex(origin, log, table)
+            }
+            Harness::Agy => {
+                let has = |process: &&ProcessInfo| process.conversations.contains(&log.session_id);
+                let holders: Vec<_> = table.iter().filter(has).collect();
+                if let Some(server) = holders.iter().find(|process| serves_others(process)) {
+                    // 会話を開いているので、サーバーと違って動いていると言える。
+                    return shared(server, Liveness::Alive, table);
+                }
+                // 会話を開いたままにしないサーバーもあるかもしれない。
+                let is_server = |process: &ProcessInfo| {
+                    is_agy(process) && process.args.iter().any(|arg| arg == "acp")
+                };
+                if origin == Origin::T3Code && holders.is_empty() && table.iter().any(is_server) {
+                    return unknown();
+                }
+                let roots = holders.into_iter().map(ProcessId::of).collect();
+                self.own_process(id, roots, None, log, table, scan)
             }
         }
     }
@@ -339,14 +356,24 @@ pub fn is_server(process: &ProcessInfo) -> bool {
     process.args.iter().any(|arg| arg == "app-server")
 }
 
+/// agy の会話を、ほかの会話やほかのアプリと一緒に動かしているプロセスか。
+///
+/// ターミナルで1つの会話だけを開いている `agy` のほかは、すべてこれに当たる。
+fn serves_others(process: &ProcessInfo) -> bool {
+    let shares = |arg: &String| matches!(arg.as_str(), "acp" | "--hub" | "--server");
+    process.name != "agy" || process.conversations.len() > 1 || process.args.iter().any(shares)
+}
+
 pub fn origin_of(log: &LogFacts) -> Origin {
     match log.launcher.as_deref().unwrap_or_default() {
         "cli" | "sdk-cli" => Origin::ClaudeCli,
         "claude-desktop" => Origin::ClaudeDesktop,
         "claude-vscode" | "codex_vscode" => Origin::VsCode,
+        "antigravity-cli" => Origin::AgyCli,
+        "antigravity" => Origin::Antigravity,
         "codex-tui" | "codex_exec" | "codex_cli_rs" => Origin::CodexCli,
         "Codex Desktop" => Origin::ChatGpt,
-        "t3-code" | "T3 Code" => Origin::T3Code,
+        "t3-code" | "T3 Code" | "antigravity-acp" => Origin::T3Code,
         "orca" | "orca_desktop" => Origin::Orca,
         _ => Origin::Unknown,
     }
@@ -371,11 +398,19 @@ fn shared_codex(origin: Origin, log: &LogFacts, table: &ProcessTable) -> Attache
     let (Some(server), None) = (servers.next(), servers.next()) else {
         return unknown();
     };
+    // サーバーが動いていても、そのスレッドが動いているとは限らない。
+    shared(server, Liveness::Unknown, table)
+}
+
+/// 終わらせると、ほかの会話も止まるプロセス。使用量は全体の値になる。
+fn shared(server: &ProcessInfo, liveness: Liveness, table: &ProcessTable) -> Attached {
     let mut counted = vec![server];
     counted.extend(table.descendants(server.pid, |_| false));
     Attached {
-        // サーバーが動いていても、そのスレッドが動いているとは限らない。
-        facts: ProcessFacts::default(),
+        facts: ProcessFacts {
+            liveness,
+            ..ProcessFacts::default()
+        },
         view: ProcessView {
             state: ProcessState::Shared,
             pid: Some(server.pid),
@@ -450,6 +485,7 @@ mod tests {
             cwd: Some("/w".into()),
             cpu: 10.0,
             memory: 100,
+            conversations: Vec::new(),
         }
     }
 
@@ -548,6 +584,40 @@ mod tests {
             assert_eq!(attached.facts.liveness, Liveness::Ended { since: 60_000 });
             assert_eq!(attached.view.blocked, Some(TerminateBlock::Ended));
         }
+    }
+
+    #[test]
+    fn an_agy_that_serves_other_conversations_is_never_a_target() {
+        let holder = |command: &str, conversations: &[&str]| ProcessInfo {
+            conversations: conversations.iter().map(|id| (*id).to_owned()).collect(),
+            ..process(10, 1, 10, 1_000, command)
+        };
+        let attached = |process: ProcessInfo| {
+            let scan = Scan {
+                table: Some(ProcessTable::new([process])),
+                claude: None,
+                codex_cli: HashMap::new(),
+                own_pid: 0,
+                now: NOW,
+            };
+            let mut tracker = ProcessTracker::default();
+            tracker.attach("agy:s", Harness::Agy, Origin::AgyCli, &log(None), &scan)
+        };
+        let own = attached(holder("agy -c", &["s"]));
+        assert_eq!((own.view.pid, own.view.blocked), (Some(10), None));
+        for shared in [
+            holder("agy", &["s", "other"]),
+            holder("agy acp", &["s"]),
+            holder("language_server", &["s"]),
+        ] {
+            let attached = attached(shared);
+            assert_eq!(attached.view.state, ProcessState::Shared);
+            assert_eq!(attached.view.blocked, Some(TerminateBlock::Shared));
+            assert_eq!(attached.facts.liveness, Liveness::Alive);
+        }
+        // 会話を開いていないもの（更新を調べるだけのプロセスなど）は数えない。
+        let updater = attached(holder("agy --bg-updater", &[]));
+        assert_eq!(updater.view.state, ProcessState::Ended);
     }
 
     #[test]

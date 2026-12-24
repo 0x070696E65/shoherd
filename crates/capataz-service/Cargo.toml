@@ -24,4 +24,5 @@ jiff.workspace = true
 objc2-foundation.workspace = true
 
 [dev-dependencies]
+rusqlite.workspace = true
 tempfile.workspace = true

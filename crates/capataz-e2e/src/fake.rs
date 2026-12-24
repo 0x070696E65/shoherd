@@ -80,6 +80,7 @@ impl Fake {
             cwd: None,
             cpu: 4.0,
             memory: 200 << 20,
+            conversations: Vec::new(),
         };
         self.state().processes.insert(pid, process);
     }

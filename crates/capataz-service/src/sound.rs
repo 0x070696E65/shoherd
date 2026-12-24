@@ -44,7 +44,7 @@ pub struct Created {
 }
 
 impl Service {
-    /// 効果音を頼めるツール。
+    /// 効果音を頼めるツール。agy には、道具を使わせず履歴も残さない呼び方がない。
     pub fn sound_makers(&self) -> Vec<Harness> {
         let all = [Harness::ClaudeCode, Harness::Codex];
         all.into_iter()

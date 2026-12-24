@@ -102,12 +102,13 @@ pub struct Info {
 }
 
 /// 一覧にアイコンで示すツール。ほかは名前を出す。
-const WITH_ICON: [Origin; 5] = [
+const WITH_ICON: [Origin; 6] = [
     Origin::T3Code,
     Origin::ClaudeDesktop,
     Origin::ChatGpt,
     Origin::Orca,
     Origin::Cmux,
+    Origin::Antigravity,
 ];
 
 impl Service {

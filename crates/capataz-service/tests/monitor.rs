@@ -48,6 +48,7 @@ impl World {
             codex: dir.path().join("codex"),
             t3: dir.path().join("t3"),
             cmux: dir.path().join("cmux"),
+            gemini: dir.path().join("gemini"),
         };
         fs::create_dir_all(homes.claude.join("sessions")).unwrap();
         let processes = FakeProcesses::default();
@@ -489,4 +490,139 @@ fn sessions_in_herdr_are_told_from_the_terminal_around_it() {
         origins,
         expected.map(|(id, origin)| (id.to_owned(), origin))
     );
+}
+
+/// 1つの agy の会話。一覧の DB は、会話ログより遅れて変わる。
+#[test]
+fn an_agy_session_is_completed_only_when_both_records_say_so() {
+    let mut world = World::new();
+    let repo = world.repo("app");
+    let app = world.dir.path().join("gemini/antigravity-cli");
+    let log = app.join("brain/c1/.system_generated/logs/transcript.jsonl");
+    let step = |minute: u32, kind: &str, rest: Value| {
+        let mut line = json!({"type": kind, "status": "DONE", "created_at": time(minute)});
+        line.as_object_mut()
+            .unwrap()
+            .extend(rest.as_object().unwrap().clone());
+        line
+    };
+    let run =
+        json!({"tool_calls": [{"name": "run_command", "args": {"CommandLine": "\"pnpm test\""}}]});
+    fs::create_dir_all(app.join("conversations")).unwrap();
+    let open = |name: &str| rusqlite::Connection::open(app.join(name)).unwrap();
+    let list = open("conversation_summaries.db");
+    list.execute_batch(
+        "PRAGMA journal_mode = WAL;
+         CREATE TABLE conversation_summaries (conversation_id, title, workspace_uris, status,
+           not_fully_idle, parent_conversation_id, nesting_depth, app_data_dir);",
+    )
+    .unwrap();
+    list.execute(
+        "INSERT INTO conversation_summaries VALUES
+           ('c1', '一覧の修正', ?, 'CASCADE_RUN_STATUS_IDLE', 0, '', 0, 'antigravity-cli')",
+        [json!([format!("file://{}", repo.display())]).to_string()],
+    )
+    .unwrap();
+    let steps = open("conversations/c1.db");
+    steps
+        .execute_batch("PRAGMA journal_mode = WAL; CREATE TABLE steps (idx, status); INSERT INTO steps VALUES (0, 3);")
+        .unwrap();
+    // 更新時刻だけで変化を見分けるので、同じ時刻にならないようにする。
+    let set = |status: &str, not_fully_idle: bool| {
+        std::thread::sleep(Duration::from_millis(5));
+        let query = "UPDATE conversation_summaries SET status = ?, not_fully_idle = ?";
+        list.execute(
+            query,
+            (format!("CASCADE_RUN_STATUS_{status}"), not_fully_idle),
+        )
+        .unwrap();
+    };
+    world.processes.0.lock().unwrap().push(ProcessInfo {
+        pid: 10,
+        parent: Some(1),
+        started_at: START,
+        name: "agy".into(),
+        args: vec!["agy".into()],
+        conversations: vec!["c1".into()],
+        ..ProcessInfo::default()
+    });
+    let check = |world: &mut World, minute, expected| {
+        let (snapshot, alerts) = world.tick(minute);
+        assert_eq!(snapshot.sessions.len(), 1);
+        let session = snapshot.sessions[0].clone();
+        assert_eq!(session.status, expected, "{minute}分");
+        let completed = alerts
+            .iter()
+            .any(|alert| alert.kind == AlertKind::Completed);
+        (session, completed)
+    };
+
+    // 指示した直後。DB はまだ変わっていない。
+    let request = json!({"content": "<USER_REQUEST>\n直して\n</USER_REQUEST>"});
+    world.append(&log, START, &[step(0, "USER_INPUT", request)]);
+    let (session, _) = check(&mut world, 0, Status::Running);
+    assert_eq!(session.id, "agy:c1");
+    assert_eq!(
+        (session.origin, session.process.pid),
+        (Origin::AgyCli, Some(10))
+    );
+    assert_eq!(session.title.as_deref(), Some("一覧の修正"));
+    assert_eq!(session.project, "app");
+
+    // 承認待ちは、手順の DB だけに記録される。
+    set("RUNNING", true);
+    world.append(&log, START + MINUTE, &[step(1, "PLANNER_RESPONSE", run)]);
+    check(&mut world, 1, Status::Running);
+    steps
+        .execute_batch("INSERT INTO steps VALUES (1, 9)")
+        .unwrap();
+    let (session, _) = check(&mut world, 1, Status::Waiting);
+    assert!(matches!(session.summary, Summary::Tool { .. }));
+    steps.execute_batch("UPDATE steps SET status = 3").unwrap();
+
+    // 途中の発言は、最後の返事と同じ形で残る。
+    let text = |text: &str| json!({"content": text});
+    let lines = [
+        step(2, "GENERIC", json!({})),
+        step(2, "PLANNER_RESPONSE", text("結果を待ちます。")),
+    ];
+    world.append(&log, START + 2 * MINUTE, &lines);
+    assert!(!check(&mut world, 2, Status::Running).1);
+
+    // 裏の処理の結果を待つ間も、終わっていない。
+    set("IDLE", true);
+    let (session, completed) = check(&mut world, 3, Status::Running);
+    assert_eq!(session.summary, Summary::BackgroundTasks { count: 1 });
+    assert!(!completed);
+
+    set("IDLE", false);
+    world.append(
+        &log,
+        START + 4 * MINUTE,
+        &[step(4, "PLANNER_RESPONSE", text("直しました。"))],
+    );
+    let (session, completed) = check(&mut world, 4, Status::Completed);
+    assert!(completed);
+    assert_eq!(session.last_duration, Some(4 * MINUTE));
+    assert!(!check(&mut world, 5, Status::Completed).1);
+
+    // 返事が始まる前に止めると、DB だけが元に戻る。
+    let again = |minute| step(minute, "USER_INPUT", json!({"content": "もう一度"}));
+    world.append(&log, START + 6 * MINUTE, &[again(6)]);
+    check(&mut world, 6, Status::Running);
+    let (session, _) = check(&mut world, 7, Status::Stopped);
+    assert_eq!(session.summary, Summary::StoppedByUser);
+
+    // 処理の途中で終わると、DB には処理中のまま残る。
+    world.append(&log, START + 8 * MINUTE, &[again(8)]);
+    set("RUNNING", true);
+    check(&mut world, 8, Status::Running);
+    world.processes.0.lock().unwrap().clear();
+    check(&mut world, 9, Status::Running);
+    check(&mut world, 10, Status::Interrupted);
+
+    let mut settings = world.store.settings().clone();
+    settings.agy = false;
+    world.store.update_settings(settings).unwrap();
+    assert!(world.sessions(11).is_empty());
 }

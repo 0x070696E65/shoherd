@@ -2,6 +2,7 @@
 //!
 //! 書き込みは一切しない。状態の判定は `capataz-core` に任せる。
 
+mod agy;
 mod claude;
 mod claude_desktop;
 mod cmux;
@@ -13,6 +14,7 @@ pub mod git;
 mod lines;
 mod log;
 mod process;
+mod sqlite;
 mod t3;
 mod tool_data;
 
@@ -24,6 +26,7 @@ use std::path::{Path, PathBuf};
 
 use capataz_core::{Harness, LogSource, SourceState};
 
+pub use agy::{AgyConversation, AgyReader, is_agy};
 pub use claude::{ClaudeProcess, claude_processes};
 pub use claude_desktop::desktop_session;
 pub use cmux::{CmuxReader, CmuxSurface};
@@ -45,6 +48,7 @@ pub struct HarnessHomes {
     pub codex: PathBuf,
     pub t3: PathBuf,
     pub cmux: PathBuf,
+    pub gemini: PathBuf,
 }
 
 impl HarnessHomes {
@@ -73,24 +77,38 @@ impl HarnessHomes {
             codex: pick(codex, ".codex"),
             t3: home.join(".t3"),
             cmux: home.join(".cmuxterm"),
+            gemini: home.join(".gemini"),
         }
     }
 }
 
 /// 会話ログの保存先を調べ、ログファイル（`.jsonl`）の数を数える。
 pub fn detect_log_sources(homes: &HarnessHomes) -> Vec<LogSource> {
+    let (claude, codex) = (homes.claude.join("projects"), homes.codex.join("sessions"));
     [
-        (Harness::ClaudeCode, homes.claude.join("projects")),
-        (Harness::Codex, homes.codex.join("sessions")),
+        (Harness::ClaudeCode, inspect(&claude), claude),
+        (Harness::Codex, inspect(&codex), codex),
+        (Harness::Agy, inspect_agy(homes), homes.gemini.clone()),
     ]
     .into_iter()
-    .map(|(harness, path)| LogSource {
+    .map(|(harness, state, path)| LogSource {
         harness,
         label: harness.label(),
-        state: inspect(&path),
+        state,
         path,
     })
     .collect()
+}
+
+/// 会話のフォルダには、写しや途中のファイルも `.jsonl` で入っている。
+fn inspect_agy(homes: &HarnessHomes) -> SourceState {
+    match recent_logs(homes, Harness::Agy, |_| true).len() {
+        0 => SourceState::Missing,
+        found => SourceState::Found {
+            log_files: found as u64,
+            unreadable: 0,
+        },
+    }
 }
 
 fn inspect(root: &Path) -> SourceState {
@@ -155,6 +173,11 @@ mod tests {
         write(homes.claude.join("history.jsonl"));
         write(homes.codex.join("sessions/2026/12/24/rollout-a.jsonl"));
         write(homes.codex.join("sessions/2026/12/23/rollout-b.jsonl"));
+        let logs = homes
+            .gemini
+            .join("antigravity-cli/brain/c1/.system_generated/logs");
+        write(logs.join("transcript.jsonl"));
+        write(logs.join("transcript_full.jsonl"));
 
         let states: Vec<_> = detect_log_sources(&homes)
             .into_iter()
@@ -167,7 +190,11 @@ mod tests {
         };
         assert_eq!(
             states,
-            [(Harness::ClaudeCode, found(1)), (Harness::Codex, found(2))]
+            [
+                (Harness::ClaudeCode, found(1)),
+                (Harness::Codex, found(2)),
+                (Harness::Agy, found(1)),
+            ]
         );
     }
 

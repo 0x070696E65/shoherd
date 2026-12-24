@@ -7,7 +7,7 @@
 
 | 区分 | 作る | v0.1 では作らない（理由） |
 |---|---|---|
-| ハーネス | Claude Code、Codex（CLI、デスクトップアプリ、T3 Code などからの起動） | Antigravity、Grok Build（要件書で v0.2） |
+| ハーネス | Claude Code、Codex、agy（CLI、デスクトップアプリ、T3 Code などからの起動） | Grok Build（要件書で v0.2）。Antigravity IDE。agy の会話メモリと会話履歴（6章） |
 | オーケストレーター | T3 Code（スレッド名、親子関係、worktree）、cmux と Herdr（起動元の表示と、画面を開く操作） | Orca のデータの読み取り（手元に確認できる実データがない）。Orca から起動した Claude Code は起動元の名前だけ表示する |
 | 画面 | セッション、ストレージ、会話メモリ、会話履歴、設定、トレイ | Evidence Gate、Retrospective |
 | 配布 | ローカルビルド、CI | 署名、公証、`install.sh`、リリース（ドメインが未定） |
@@ -67,6 +67,33 @@
 - 利用上限: `token_count.rate_limits` の `primary`、`secondary`
 - コンテキスト量: `token_count.info.last_token_usage.total_tokens`
 - `thread_source` が `subagent` のものは一覧に出さない
+
+### agy（Antigravity）
+
+2026-12-25 に、agy 1.6.4 を実際に動かして調べた。CLI は `~/.gemini/antigravity-cli/`、アプリは `~/.gemini/antigravity/` に、同じ形で保存する。T3 Code から動かしたものは `~/.t3/userdata/providers/antigravity/<ハッシュ>/antigravity-acp/` にあり、こちらも同じ形になる。公式の説明がない形なので、変わりうる。
+
+| データ | 使い道 |
+|---|---|
+| `brain/<会話 ID>/.system_generated/logs/transcript.jsonl` | 会話ログ。手順が終わるたびに1行増える |
+| `conversation_summaries.db` | 作業名、フォルダ、処理中か、裏の処理を待っているか、サブエージェントか。アプリの DB には CLI から取り込んだ会話も並ぶので、`app_data_dir` で除く |
+| `conversations/<会話 ID>.db` の `steps` | 最後の手順の `status` が 9 なら、承認か答えを待っている。会話ログにも一覧の DB にも出ない |
+| `presence/<会話 ID>.lock` | 会話を開いているプロセスが、開いたままにする。どのプロセスがどの会話かを、これと、開いている `conversations/<会話 ID>.db` で決める。T3 Code の下にはロックがない。macOS では `proc_pidfdinfo`、Linux では `/proc/<pid>/fd` で調べる |
+
+処理の境界は次のように決める。規則は `specs/AgyTurn.tla` で検査する。
+
+| 区分 | 記録 |
+|---|---|
+| 開始 | `USER_INPUT` |
+| 正常終了 | ツールを呼ばない `PLANNER_RESPONSE` があり、一覧の DB も処理中でない。途中の発言も同じ形で残るため、会話ログだけでは決めない。DB は1秒ほど遅れるため、DB だけでも決めない |
+| 継続 | 一覧の DB が待機中で `not_fully_idle` なら、裏の処理の結果を待っている |
+| 停止操作 | `CANCELED` の手順。返事が始まる前に止めると何も残らないので、DB が待機中のまま5秒たてば停止とする |
+| 失敗 | `ERROR` の手順で終わり、DB も処理中でない |
+
+終わった時刻は、会話ログの更新時刻にする。行にある時刻は手順の始まりなので、最後の返事を書く時間が含まれない。
+
+1つの会話だけを開いている `agy` のほかは、共有のプロセスとみなし、終了の対象にしない（アプリの `language_server`、`agy acp`、`--hub`、`--server`）。更新を調べるだけの `agy --bg-updater` は、会話を開かないので数えない。
+
+DB は、agy が開いている間は `readonly_shm` で、閉じた後は `immutable` で読む。どちらも agy のファイルを変えない。
 
 ### T3 Code
 
@@ -248,6 +275,8 @@ T3 Code の委譲は、親の行に「委譲 2件中1件完了」、子の行に
 - 作成記録を探すには全ログを読む必要がある。別スレッドで動かして進み具合を出し、結果はアプリを終了するまで覚え、次からは変わったファイルだけを読む。
 - Claude Code の保存先の名前からは元のディレクトリを正しく戻せない（`-` と `/` を区別できない）。ログの `cwd` を使い、なければ保存先の名前をそのまま出す。
 
+- agy と Antigravity は、使用量だけをストレージに出す。会話はファイルのほかに一覧の DB にも記録があり、ファイルだけを移すと一覧に開けない行が残る。そのため会話履歴の画面には出さず、行のメニューにも「会話をゴミ箱に移す」を出さない。会話メモリと、作成したファイルも集めない。
+
 ## 7. 元のツールを開く
 
 | 起動元 | 動作 |
@@ -257,13 +286,13 @@ T3 Code の委譲は、親の行に「委譲 2件中1件完了」、子の行に
 | Claude のアプリ | `claude://claude.ai/claude-code-desktop/<アプリの中の ID>` を開く。ID はアプリの対応表から引く。`claude://resume` は、アプリで開いているセッションを複製するため使わない |
 | cmux | `cmux://workspace/<ワークスペース ID>/surface/<画面の ID>` を開く。ID は、cmux が書く `~/.cmuxterm/<claude か codex>-hook-sessions.json` から引く。記録がなければ cmux を前面に出す |
 | Herdr | ソケット（`~/.config/herdr/herdr.sock` と `sessions/*/herdr.sock`）の `pane.list` と `pane.process_info` で、セッションのプロセスがいる端末を探し、`agent.focus` で切り替える。続けて、Herdr を表示しているターミナルを前面に出す。画面の内容は読まない |
-| Orca、VS Code の拡張 | アプリを前面に出す（セッションを指すリンクがない） |
+| Antigravity、Orca、VS Code の拡張 | アプリを前面に出す（セッションを指すリンクがない） |
 | CLI、ACP | 親プロセスをたどり、見つかったターミナルやエディタを前面に出す |
 | 不明 | 作業パスとセッション ID を表示する |
 
 cmux のセッションは、Claude Code と Codex のログでは普通の CLI と区別できない。動いているプロセスの親をたどって cmux に着くか、cmux の記録にある PID と一致すれば、起動元を cmux とする。終わった後は、最後に動いていたときの判定を使い、見ていなければ記録の有無で決める。
 
-Herdr のセッションは、プロセスの親をたどって `herdr` に着けば Herdr とする。cmux の中で Herdr を開いているときは、内側の Herdr にする。Herdr のサーバーは常駐するので、つなぎ直した後は親をたどってもターミナルに着かない。そのときは、最後に起動した `herdr` の画面側のプロセスからたどる。
+Herdr のセッションは、プロセスの親をたどって `herdr` に着けば Herdr とする。cmux の中で Herdr を開いているときは、内側の Herdr にする。Herdr のサーバーは常駐するので、つなぎ直した後は親をたどってもターミナルに着かない。そのときは、最後に起動した `herdr` の画面側のプロセスからたどる。名前で探すため偽物もありうるので、開くのはアプリを入れる場所（`/Applications` など）にあるものに限る。
 
 macOS のターミナルは、root で動く `login` を挟んでシェルを動かす。`sysinfo` はほかの利用者のプロセスの親を返さないため、`proc_pidinfo` で補う。
 

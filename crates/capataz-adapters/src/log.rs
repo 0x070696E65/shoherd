@@ -7,8 +7,10 @@ use std::path::{Path, PathBuf};
 
 use capataz_core::{Harness, LogFacts, Millis, Turn};
 
+use crate::agy::AgyParser;
 use crate::claude::ClaudeParser;
 use crate::codex::{CodexParser, thread_name};
+use crate::discover::to_millis;
 use crate::lines::{next_line_start, read_lines};
 
 /// 先頭から読む量。作業ディレクトリと最初の指示が入る。
@@ -20,12 +22,15 @@ pub(crate) trait Parser: Send {
     fn push(&mut self, line: &[u8]);
     fn facts(&self) -> &LogFacts;
     fn facts_mut(&mut self) -> &mut LogFacts;
+    /// 新しい行を読んだ後に、行からは分からないことを補う。
+    fn finish(&mut self, _: &Path, _: Millis) {}
 }
 
 fn parser(harness: Harness) -> Box<dyn Parser> {
     match harness {
         Harness::ClaudeCode => Box::<ClaudeParser>::default(),
         Harness::Codex => Box::<CodexParser>::default(),
+        Harness::Agy => Box::<AgyParser>::default(),
     }
 }
 
@@ -72,7 +77,11 @@ impl LogTail {
         } else if len > self.offset {
             let parser = &mut self.parser;
             self.offset = read_lines(&file, self.offset, len, |line| parser.push(line))?;
+        } else {
+            return Ok(());
         }
+        self.parser
+            .finish(&self.path, to_millis(metadata.modified())?);
         Ok(())
     }
 

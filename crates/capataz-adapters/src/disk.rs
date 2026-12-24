@@ -278,6 +278,8 @@ pub fn conversation_at(homes: &HarnessHomes, harness: Harness, log: &Path) -> Op
     match harness {
         Harness::ClaudeCode => claude_conversation(log.to_owned()),
         Harness::Codex => codex_conversation(&homes.codex, log, &fs::symlink_metadata(log).ok()?),
+        // 一覧の DB にも行があり、ファイルだけを移すと壊れる。
+        Harness::Agy => None,
     }
 }
 
@@ -394,6 +396,7 @@ pub(crate) mod tests {
             codex: dir.join("codex"),
             t3: dir.join("t3"),
             cmux: dir.join("cmux"),
+            gemini: dir.join("gemini"),
         }
     }
 

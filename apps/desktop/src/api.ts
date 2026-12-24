@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 // crates/capataz-service の api.rs と、crates/capataz-core の型に合わせる。
 
-export type Harness = "claude-code" | "codex";
+export type Harness = "claude-code" | "codex" | "agy";
 export type Origin =
   | "claude-cli"
   | "claude-desktop"
@@ -12,6 +12,8 @@ export type Origin =
   | "orca"
   | "cmux"
   | "herdr"
+  | "agy-cli"
+  | "antigravity"
   | "vs-code"
   | "unknown";
 export type Status =
@@ -98,6 +100,7 @@ export interface Settings {
   monitoring: boolean;
   claudeCode: boolean;
   codex: boolean;
+  agy: boolean;
   t3Code: boolean;
   cmux: boolean;
   claudeHome: string | null;
@@ -140,7 +143,7 @@ export interface Info {
 }
 
 export type DiskView = "storage" | "memory" | "history";
-export type DiskSource = "claude-code" | "codex" | "t3-code" | "claude-desktop" | "cmux";
+export type DiskSource = "claude-code" | "codex" | "t3-code" | "claude-desktop" | "cmux" | "agy";
 /** ツールが自分で管理しているデータの種類 */
 export type ToolDataKind =
   | "virtual-machine"

@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use capataz_adapters::ProcessInfo;
 use capataz_core::{DiskView, InUse, Origin, ProcessState, Status, TerminateBlock};
-use capataz_e2e::world::{MINUTE, World, claude, codex, now};
+use capataz_e2e::world::{MINUTE, World, ago, claude, codex, now};
 use capataz_service::{Destination, Error, Service, Settings, TerminateResult};
 use serde_json::json;
 
@@ -639,4 +639,26 @@ fn a_session_in_herdr_opens_its_pane_and_the_terminal() {
         Destination::AppAt("/Applications/Ghostty.app".into()),
     ];
     assert_eq!(scene.world.fake.state().opened, opened);
+}
+
+/// agy の会話は一覧の DB にも記録があるので、ファイルだけを移さない。
+#[test]
+fn a_conversation_of_agy_is_never_moved() {
+    let scene = scene();
+    let folder = scene.world.root.join("gemini/antigravity/brain/c1");
+    let log = folder.join(".system_generated/logs/transcript.jsonl");
+    let prompt = json!({"type": "USER_INPUT", "status": "DONE", "created_at": ago(90 * MINUTE), "content": "直して"});
+    scene.world.append(&log, &[prompt], 60 * MINUTE);
+    scene.service.step();
+    let session = scene.service.snapshot().sessions[0].clone();
+    assert_eq!(
+        (session.id.as_str(), session.origin),
+        ("agy:c1", Origin::Antigravity)
+    );
+    let plan = scene.service.plan_conversation(&session.id);
+    assert_eq!(plan.unwrap_err(), Error::NotFound);
+
+    scene.service.open_session(&session.id).unwrap();
+    let app = Destination::App("com.google.antigravity");
+    assert_eq!(scene.world.fake.state().opened, [app]);
 }

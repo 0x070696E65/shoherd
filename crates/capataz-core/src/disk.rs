@@ -39,6 +39,7 @@ pub enum DiskSource {
     T3Code,
     ClaudeDesktop,
     Cmux,
+    Agy,
 }
 
 impl From<Harness> for DiskSource {
@@ -46,6 +47,7 @@ impl From<Harness> for DiskSource {
         match harness {
             Harness::ClaudeCode => Self::ClaudeCode,
             Harness::Codex => Self::Codex,
+            Harness::Agy => Self::Agy,
         }
     }
 }

@@ -8,6 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use capataz_core::{Harness, Millis};
 
 use crate::HarnessHomes;
+use crate::agy::{conversation_of, transcripts};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LogFile {
@@ -19,8 +20,11 @@ pub struct LogFile {
 }
 
 impl LogFile {
-    /// Claude Code ではファイル名がセッション ID になる。
+    /// Claude Code と agy では、セッション ID になる。
     pub fn stem(&self) -> &str {
+        if self.harness == Harness::Agy {
+            return conversation_of(&self.path).map_or("", |(_, id)| id);
+        }
         self.path
             .file_stem()
             .and_then(|stem| stem.to_str())
@@ -77,12 +81,20 @@ pub fn recent_logs(
                 }
             }
         }
+        Harness::Agy => {
+            for (path, modified_at) in transcripts(homes) {
+                push(path, modified_at);
+            }
+        }
     }
     logs
 }
 
 /// 直下のフォルダかファイルと、その更新時刻。シンボリックリンクは含めない。
-pub(crate) fn entries(dir: &Path, folders: bool) -> impl Iterator<Item = (PathBuf, Millis)> {
+pub(crate) fn entries(
+    dir: &Path,
+    folders: bool,
+) -> impl Iterator<Item = (PathBuf, Millis)> + use<> {
     fs::read_dir(dir)
         .into_iter()
         .flatten()
@@ -98,6 +110,13 @@ pub(crate) fn entries(dir: &Path, folders: bool) -> impl Iterator<Item = (PathBu
             let modified = entry.metadata().and_then(|metadata| metadata.modified());
             Some((entry.path(), to_millis(modified).ok()?))
         })
+}
+
+/// ファイルの更新時刻。ないか、ファイルでなければ `None`
+pub(crate) fn modified_at(path: &Path) -> Option<Millis> {
+    let metadata = fs::symlink_metadata(path).ok()?;
+    let modified = metadata.is_file().then(|| metadata.modified())?;
+    to_millis(modified).ok()
 }
 
 fn is_jsonl(path: &Path) -> bool {
@@ -127,6 +146,7 @@ mod tests {
             codex: dir.path().join("codex"),
             t3: dir.path().join("t3"),
             cmux: dir.path().join("cmux"),
+            gemini: dir.path().join("gemini"),
         };
         let project = homes.claude.join("projects/-w-app");
         write(project.join("s1.jsonl"));

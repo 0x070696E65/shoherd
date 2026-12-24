@@ -20,8 +20,10 @@ export const TOOLS = [
   "all",
   "claude",
   "codex",
+  "agy",
   "claude-app",
   "chatgpt",
+  "antigravity",
   "t3",
   "orca",
   "cmux",
@@ -42,6 +44,7 @@ export const isWarning = (s: Session) =>
 const TOOL_ORIGINS: Partial<Record<Tool, Origin>> = {
   "claude-app": "claude-desktop",
   chatgpt: "chat-gpt",
+  antigravity: "antigravity",
   t3: "t3-code",
   orca: "orca",
   cmux: "cmux",
@@ -52,7 +55,7 @@ export function matchesTool(session: Session, tool: Tool): boolean {
   if (tool === "all") return true;
   const origin = TOOL_ORIGINS[tool];
   if (origin) return session.origin === origin;
-  return session.harness === (tool === "claude" ? "claude-code" : "codex");
+  return session.harness === (tool === "claude" ? "claude-code" : tool);
 }
 
 export function matchesState(session: Session, tab: StateTab): boolean {

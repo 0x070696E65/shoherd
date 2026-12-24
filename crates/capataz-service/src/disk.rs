@@ -140,6 +140,9 @@ impl Service {
         if settings.codex {
             sources.push(DiskSource::Codex);
         }
+        if settings.agy {
+            sources.push(DiskSource::Agy);
+        }
         if settings.t3_code {
             sources.push(DiskSource::T3Code);
         }
@@ -176,7 +179,7 @@ impl Service {
             }
         });
         // 会話メモリと会話履歴は別の画面で扱う。各ツールの設定も移動の対象にしない。
-        let skip = [homes.claude.clone(), homes.codex.clone(), homes.t3.clone()];
+        let skip = [&homes.claude, &homes.codex, &homes.t3, &homes.gemini].map(Clone::clone);
         // Git で管理しているものと、別のファイルに置き換わったものは、片付ける対象ではない。
         let created = records
             .created(&skip)
@@ -492,6 +495,8 @@ impl Usage {
                     return Some(InUse::Unknown);
                 }
             }
+            // 移す方法がない。
+            Harness::Agy => return Some(InUse::Unknown),
         }
         (self.now - modified_at < RECENT).then_some(InUse::Recent)
     }
@@ -508,6 +513,7 @@ fn home_of(homes: &HarnessHomes, harness: Harness) -> PathBuf {
     match harness {
         Harness::ClaudeCode => homes.claude.join("projects"),
         Harness::Codex => homes.codex.clone(),
+        Harness::Agy => homes.gemini.clone(),
     }
 }
 

@@ -4,9 +4,8 @@ import { api, type Harness, type Settings } from "../api";
 import { describeError } from "../common/errors";
 import { useT } from "../common/i18n";
 import { useToast } from "../common/toast";
+import { HARNESS_NAMES } from "../sessions/text";
 import { Card, Row, Toggle } from "./fields";
-
-const NAMES: Record<Harness, string> = { "claude-code": "Claude Code", codex: "Codex" };
 
 interface Props {
   settings: Settings;
@@ -127,7 +126,7 @@ function Creator({ fail, onAdopt }: CreatorProps) {
         >
           {makers?.map((harness) => (
             <option key={harness} value={harness}>
-              {NAMES[harness]}
+              {HARNESS_NAMES[harness]}
             </option>
           ))}
         </select>

@@ -266,6 +266,7 @@
   "settings.harness": "Harnesses",
   "settings.claude": "Claude Code (CLI / app)",
   "settings.codex": "Codex (CLI / app)",
+  "settings.agy": "Antigravity (CLI / app)",
   "settings.logFolder": "{tool} log folder",
   "settings.logFolderNote": "Leave empty to find it automatically",
   "settings.badPath": "Enter a location that starts with “/” or “~/”",

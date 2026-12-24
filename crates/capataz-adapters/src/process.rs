@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::agy::{conversations_of, is_agy};
 use capataz_core::{Machine, Millis};
 use sysinfo::{ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System, UpdateKind};
 
@@ -19,6 +20,8 @@ pub struct ProcessInfo {
     pub cwd: Option<PathBuf>,
     pub cpu: f32,
     pub memory: u64,
+    /// 開いている agy の会話の ID。agy と Antigravity のプロセスでだけ調べる
+    pub conversations: Vec<String>,
 }
 
 impl ProcessInfo {
@@ -177,7 +180,7 @@ impl ProcessSource for SystemProcesses {
         });
         let processes = alive.map(|process| {
             let pid = process.pid().as_u32();
-            ProcessInfo {
+            let mut info = ProcessInfo {
                 pid,
                 parent: process
                     .parent()
@@ -194,7 +197,12 @@ impl ProcessSource for SystemProcesses {
                 cwd: process.cwd().map(Path::to_owned),
                 cpu: process.cpu_usage(),
                 memory: process.memory(),
+                conversations: Vec::new(),
+            };
+            if is_agy(&info) {
+                info.conversations = conversations_of(pid);
             }
+            info
         });
         Some(ProcessTable::new(processes))
     }
@@ -256,6 +264,74 @@ fn parent_of(_: u32) -> Option<u32> {
     None
 }
 
+/// プロセスが開いているファイル。ほかの利用者のプロセスでは空になる。
+#[cfg(target_os = "macos")]
+pub(crate) fn open_files(pid: u32) -> Vec<PathBuf> {
+    use std::ffi::{CStr, OsStr, c_int, c_void};
+    use std::mem::{MaybeUninit, size_of, zeroed};
+    use std::os::unix::ffi::OsStrExt;
+
+    /// `<sys/proc_info.h>` の `vnode_fdinfowithpath`。libc にはない
+    #[repr(C)]
+    struct FileWithPath {
+        file: [u64; 3],
+        node: libc::vnode_info_path,
+    }
+    const PATH_INFO: c_int = 2;
+
+    let Ok(pid) = c_int::try_from(pid) else {
+        return Vec::new();
+    };
+    let list = |buffer: *mut c_void, size: c_int| {
+        // SAFETY: `size` は `buffer` の大きさ。空のときは必要な大きさだけが返る。
+        let size = unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDLISTFDS, 0, buffer, size) };
+        usize::try_from(size).unwrap_or_default() / size_of::<libc::proc_fdinfo>()
+    };
+    // SAFETY: 整数だけの構造体なので、0 で埋めた値も正しい。
+    let empty: libc::proc_fdinfo = unsafe { zeroed() };
+    let mut files = vec![empty; list(std::ptr::null_mut(), 0)];
+    let size = c_int::try_from(size_of_val(files.as_slice())).unwrap_or_default();
+    if size == 0 {
+        return Vec::new();
+    }
+    let count = list(files.as_mut_ptr().cast(), size);
+    files.truncate(count);
+
+    let path_of = |file: &libc::proc_fdinfo| {
+        let mut info = MaybeUninit::<FileWithPath>::zeroed();
+        let size = c_int::try_from(size_of::<FileWithPath>()).ok()?;
+        // SAFETY: 渡した大きさまでしか書かれない。整数だけの構造体なので、0 で埋めた値も正しい。
+        let info = unsafe {
+            let buffer = info.as_mut_ptr().cast();
+            let written = libc::proc_pidfdinfo(pid, file.proc_fd, PATH_INFO, buffer, size);
+            (written == size).then(|| info.assume_init())?
+        };
+        let path = info.node.vip_path.as_flattened();
+        // SAFETY: `c_char` と `u8` は同じ大きさで、長さも変えていない。
+        let path = unsafe { std::slice::from_raw_parts(path.as_ptr().cast::<u8>(), path.len()) };
+        let path = CStr::from_bytes_until_nul(path).ok()?;
+        Some(PathBuf::from(OsStr::from_bytes(path.to_bytes())))
+    };
+    let is_file = |file: &&libc::proc_fdinfo| {
+        i32::try_from(file.proc_fdtype).is_ok_and(|kind| kind == libc::PROX_FDTYPE_VNODE)
+    };
+    files.iter().filter(is_file).filter_map(path_of).collect()
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn open_files(pid: u32) -> Vec<PathBuf> {
+    let files = std::fs::read_dir(format!("/proc/{pid}/fd"));
+    let files = files.into_iter().flatten().flatten();
+    files
+        .filter_map(|file| std::fs::read_link(file.path()).ok())
+        .collect()
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+pub(crate) fn open_files(_: u32) -> Vec<PathBuf> {
+    Vec::new()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -306,6 +382,24 @@ mod tests {
         let ancestors: Vec<_> = table.ancestors(12).iter().map(|p| p.pid).collect();
         assert_eq!(ancestors, [11, 10, 1]);
         assert_eq!(table.ancestors(20).len(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_conversation_is_known_by_the_lock_its_process_keeps_open() {
+        let dir = tempfile::tempdir().unwrap();
+        // macOS の一時フォルダは、リンクの先にある。
+        let presence = dir.path().canonicalize().unwrap().join("presence");
+        std::fs::create_dir_all(&presence).unwrap();
+        let lock = presence.join("c1.lock");
+        std::fs::write(presence.join("c2.lock"), "").unwrap();
+        let file = std::fs::File::create(&lock).unwrap();
+        let own = std::process::id();
+        assert!(open_files(own).contains(&lock));
+        assert_eq!(conversations_of(own), ["c1"]);
+        drop(file);
+        assert!(!open_files(own).contains(&lock));
+        assert!(open_files(u32::MAX).is_empty());
     }
 
     #[test]
