@@ -14,7 +14,13 @@ interface Props {
 export function ColorPicker({ value, onSelect, focused = false }: Props) {
   const t = useT();
   return (
-    <div className="colors" role="group" aria-label={t("color.label")}>
+    <div
+      className="colors"
+      role="group"
+      aria-label={t("color.label")}
+      // 続けて別の色も試せるよう、選んでもメニューを閉じない。
+      onClick={(event) => event.stopPropagation()}
+    >
       {(["none", ...COLORS] as const).map((color) => {
         const name = t(`color.${color}`);
         return (

@@ -388,9 +388,14 @@ test("左端の丸から色を付けられ、起動し直しても残り、外�
   const colors = page.getByRole("dialog", { name: "色" });
   await expect(colors.getByRole("button")).toHaveCount(8);
   await expect(button(page, "なし")).toHaveAttribute("aria-pressed", "true");
+  // 続けて別の色を試せる。
+  await button(page, "緑").click();
+  await expect.poll(() => band(page, "run")).toBe("rgb(79, 174, 98)");
   await button(page, "赤").click();
-  await expect(colors).toHaveCount(0);
   await expect.poll(() => band(page, "run")).toBe("rgb(229, 83, 75)");
+  await expect(button(page, "赤")).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.click(600, 400);
+  await expect(colors).toHaveCount(0);
   expect(await band(page, "done")).toBe("");
   expect((await app.control("state")).opened).toEqual([]);
 
@@ -405,6 +410,7 @@ test("左端の丸から色を付けられ、起動し直しても残り、外�
   await expect(button(page, "赤")).toHaveAttribute("aria-pressed", "true");
   await button(page, "なし").click();
   await expect.poll(() => band(page, "run")).toBe("");
+  await expect(page.getByRole("dialog", { name: "セッションの操作" })).toBeVisible();
 });
 
 test("キーボードだけで色を付けられる", async ({ page }) => {
@@ -413,6 +419,7 @@ test("キーボードだけで色を付けられる", async ({ page }) => {
   await page.keyboard.press("Enter");
   await button(page, "青").press("Enter");
   await expect.poll(() => band(page, "run")).toBe("rgb(76, 141, 240)");
+  await page.keyboard.press("Escape");
   await expect(mark).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(button(page, "青")).toBeFocused();

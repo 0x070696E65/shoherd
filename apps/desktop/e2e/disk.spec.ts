@@ -128,6 +128,7 @@ test("画面を見ても操作しても、ツールのファイルは変わら�
   await openMenu(page, "stop");
   await button(page, "緑").click();
   await expect(row(page, "stop")).toHaveClass(/marked/);
+  await page.keyboard.press("Escape");
   await openMenu(page, "broken");
   await button(page, "会話をゴミ箱に移す").click();
   await button(page, "キャンセル").click();
