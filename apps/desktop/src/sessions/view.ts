@@ -138,13 +138,3 @@ export function totalUsage(sessions: Session[]) {
   }
   return { cpu, memory, count };
 }
-
-/** 未確認の完了か。`since` より前に終わっていたものは、初回から確認済みとする。 */
-export function isUnread(session: Session, seen: Record<string, number>, since: number): boolean {
-  return (
-    session.status === "completed" &&
-    session.finishedAt !== null &&
-    session.finishedAt > since &&
-    seen[session.id] !== session.finishedAt
-  );
-}

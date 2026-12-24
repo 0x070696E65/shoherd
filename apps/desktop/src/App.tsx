@@ -94,7 +94,7 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
   const toast = useToast();
   const [screen, setScreen] = useStored<Screen>("screen", "sessions", oneOf(SCREENS));
   const { snapshot, failure, refresh } = useSnapshot(screen === "sessions");
-  const { seen, open: openSource, guide } = useOpenSession(snapshot, refresh, info.home);
+  const { open: openSource, guide } = useOpenSession(refresh, info.home);
   const show = (next: Screen) => {
     if (next === screen) return;
     setScreen(next);
@@ -176,7 +176,7 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
           </p>
         )}
         {screen === "sessions" && snapshot && (
-          <SessionsPanel {...{ snapshot, settings, info, refresh, seen, openSource }} />
+          <SessionsPanel {...{ snapshot, settings, info, refresh, openSource }} />
         )}
         {(screen === "storage" || screen === "memory" || screen === "history") && (
           <DiskPanel key={screen} view={screen} info={info} />

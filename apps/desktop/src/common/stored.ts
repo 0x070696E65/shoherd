@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from "react";
 
 const PREFIX = "capataz.";
 
-export function read(key: string): unknown {
+function read(key: string): unknown {
   try {
     return JSON.parse(localStorage.getItem(PREFIX + key) ?? "null");
   } catch {
@@ -10,7 +10,7 @@ export function read(key: string): unknown {
   }
 }
 
-export function write(key: string, value: unknown) {
+function write(key: string, value: unknown) {
   try {
     localStorage.setItem(PREFIX + key, JSON.stringify(value));
   } catch {

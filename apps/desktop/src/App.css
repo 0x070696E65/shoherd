@@ -1340,7 +1340,7 @@ button.disk-icon:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   flex: 1;
-  gap: 12px;
+  gap: 32px;
   min-width: 0;
 }
 /* メニューを除いた幅の中央に置く。 */
@@ -1353,9 +1353,6 @@ button.disk-icon:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
 }
 .card h2 {
   margin: 0;
@@ -1422,8 +1419,8 @@ button.disk-icon:hover:not(:disabled) {
 }
 .creator-result {
   padding: 10px 12px;
-  border: 1px solid var(--border);
   border-radius: 8px;
+  background: var(--hover);
   font-size: 12px;
 }
 .creator-result > span:first-child {

@@ -22,6 +22,7 @@ use crate::open::{Destination, OpenWith, Opener, link, origin_app};
 use crate::settings::{Settings, Store};
 use crate::terminate::{Sent, Signals};
 use crate::trash::Trash;
+use crate::unread::Fronts;
 
 /// フォルダを選ぶ画面に出す内容。
 #[derive(Debug, Clone)]
@@ -87,7 +88,7 @@ pub struct Service {
     pub(crate) disk: Disk,
     monitor: Mutex<Monitor>,
     store: Mutex<Store>,
-    snapshot: Mutex<Arc<Snapshot>>,
+    pub(crate) snapshot: Mutex<Arc<Snapshot>>,
     sent: Mutex<Sent>,
     /// 設定と、作った効果音とアイコンを置くフォルダ
     pub(crate) config: PathBuf,
@@ -96,6 +97,7 @@ pub struct Service {
     /// 作って使うことに決めたアイコン
     pub(crate) icon: Mutex<Option<Arc<IconDesign>>>,
     pub(crate) attention: Mutex<Attention>,
+    pub(crate) fronts: Mutex<Fronts>,
     pub(crate) drawing_tray: Mutex<()>,
     read_only: bool,
 }
@@ -123,6 +125,7 @@ impl Service {
             creating_icon: Mutex::default(),
             icon: Mutex::new(icon::load(config)),
             attention: Mutex::default(),
+            fronts: Mutex::default(),
             drawing_tray: Mutex::default(),
             disk: Disk::default(),
             ports,
@@ -141,6 +144,8 @@ impl Service {
     pub(crate) fn tick(&self, asked: bool) -> Vec<Alert> {
         // 同時に呼ばれても、古い設定や結果で上書きしないよう、最後まで監視を占有する。
         let mut monitor = self.lock_monitor();
+        // 保存できなくても監視は続ける。次の監視でもう一度保存する。
+        let _ = self.lock_store().start_unread((self.ports.now)());
         let store = self.store();
         let is_paused = !store.settings().monitoring;
         if is_paused && !asked && self.snapshot().ready {
@@ -213,10 +218,17 @@ impl Service {
         }))
     }
 
-    /// 元のツールを開く。どのツールか分からなければ `NotFound`
+    /// 元のツールを開き、完了を確認済みにする。どのツールか分からなければ `NotFound`
     pub fn open_session(&self, id: &str) -> Result<(), Error> {
         let session = self.session(id)?;
-        if let Some(url) = self.session_link(&session)
+        let result = self.open_source(&session);
+        // 開けないときも、代わりに出す案内で確認できる。ほかに点を消す方法がない。
+        self.mark_seen(&[&session]);
+        result
+    }
+
+    fn open_source(&self, session: &Session) -> Result<(), Error> {
+        if let Some(url) = self.session_link(session)
             && self.ports.opener.open(&Destination::Url(url)).is_ok()
         {
             return Ok(());
@@ -230,7 +242,7 @@ impl Service {
             let shells = table.ancestors(pid).iter().map(|one| one.pid).collect();
             let _ = self.ports.opener.open(&Destination::HerdrPane(shells));
         }
-        let destination = origin_app(&session, table.as_ref()).ok_or(Error::NotFound)?;
+        let destination = origin_app(session, table.as_ref()).ok_or(Error::NotFound)?;
         Ok(self.ports.opener.open(&destination)?)
     }
 

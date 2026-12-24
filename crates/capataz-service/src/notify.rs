@@ -4,8 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, OnceLock};
 
 use capataz_core::{
-    Alert, AlertKind, IconDesign, Look, MemoryLoad, Millis, Origin, ProcessState, Session,
-    Snapshot, Status,
+    Alert, AlertKind, IconDesign, Look, MemoryLoad, ProcessState, Session, Snapshot, Status,
 };
 use serde_json::Value;
 
@@ -46,8 +45,6 @@ pub struct TraySession {
 /// トレイのメニューに並べるセッションの数と、作業名の長さの上限（文字数）
 const TRAY_SESSIONS: usize = 5;
 const TRAY_TITLE: usize = 30;
-/// ツールの記録とログの時刻のずれとして許す長さ
-const CLOCK_GAP: Millis = 3_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayState {
@@ -95,9 +92,9 @@ impl Service {
     /// メインスレッドからは呼ばない。
     pub fn refresh_tray(&self) {
         let _drawing = lock(&self.drawing_tray);
-        if self.has_unnoticed() {
+        let front = self.notice_front();
+        if !lock(&self.attention).is_empty() {
             let snapshot = self.snapshot();
-            let front = self.ports.desktop.frontmost_app();
             let look = |session: &Session| self.look(session, front.as_deref());
             let looks: HashMap<_, _> = snapshot
                 .sessions
@@ -109,11 +106,6 @@ impl Service {
             lock(&self.attention).update(&snapshot.sessions, look, (self.ports.now)());
         }
         let _ = self.ports.desktop.show_tray(&self.tray());
-    }
-
-    /// 気づいていない完了があるか。
-    pub fn has_unnoticed(&self) -> bool {
-        !lock(&self.attention).is_empty()
     }
 
     /// 新しく終わったものを見せる画面かメニューを開いた。
@@ -131,19 +123,14 @@ impl Service {
         if front == Some(APP_ID) {
             return Look::Seen;
         }
-        let app = bundle_id(session.origin);
-        if app.is_none() || app != front {
-            return Look::No;
-        }
-        if session.origin != Origin::T3Code {
+        if self.was_seen_in_its_app(session) {
             return Look::Seen;
         }
-        // T3 Code だけは、どのスレッドをいつ見たかが分かる。
-        let homes = self.homes();
-        let visited = self.lock_monitor().t3_visited(&homes, &session.session_id);
-        match (visited, session.finished_at) {
-            (Some(visited), Some(finished)) if visited + CLOCK_GAP >= finished => Look::Seen,
-            _ => Look::Maybe,
+        let app = bundle_id(session.origin);
+        if app.is_some() && app == front {
+            Look::Maybe
+        } else {
+            Look::No
         }
     }
 

@@ -17,6 +17,7 @@ pub mod settings;
 pub mod sound;
 pub mod terminate;
 pub mod trash;
+mod unread;
 
 pub use agent::{Agent, AskError, SystemAgent};
 pub use api::{Info, Request};

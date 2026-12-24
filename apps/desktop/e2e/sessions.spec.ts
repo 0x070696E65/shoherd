@@ -283,7 +283,6 @@ test("トレイから開いた結果を、どの画面でも受け取る", async
     });
   await opened(null);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await button(page, "セッション").click();
   await expect(page.locator(".unread")).toHaveCount(0);
 
   await button(page, "設定").click();
@@ -292,6 +291,17 @@ test("トレイから開いた結果を、どの画面でも受け取る", async
   await expect(guide).toContainText("web-ui");
   await button(page, "閉じる").click();
   await expect(guide).toHaveCount(0);
+});
+
+test("元のアプリを手前に出すと、その行の緑の点だけが消える", async ({ page, app }) => {
+  await row(page, "run").waitFor();
+  await app.control("add", { session: "code", repo: "new-app", entrypoint: "claude-vscode" });
+  await app.control("complete", { session: "run" });
+  await app.control("complete", { session: "code", repo: "new-app" });
+  await expect(page.locator(".unread")).toHaveCount(2);
+  await app.control("front", { app: "com.microsoft.VSCode" });
+  await expect(row(page, "code").locator(".unread")).toHaveCount(0);
+  await expect(row(page, "run").locator(".unread")).toBeVisible();
 });
 
 test("続けて確認しても、未確認の印が戻らない", async ({ page, app }) => {

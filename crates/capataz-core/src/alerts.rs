@@ -173,6 +173,7 @@ mod tests {
             delegation: None,
             excluded: false,
             color: None,
+            unread: false,
         }
     }
 

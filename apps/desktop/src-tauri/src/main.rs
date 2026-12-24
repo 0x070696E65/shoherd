@@ -201,9 +201,7 @@ fn front_changed(app: &AppHandle) {
     let Some(service) = app.try_state::<App>().map(|state| state.service.clone()) else {
         return;
     };
-    if service.has_unnoticed() {
-        thread::spawn(move || service.refresh_tray());
-    }
+    thread::spawn(move || service.refresh_tray());
 }
 
 /// 画面を手前に出し、すぐに調べ直す。

@@ -247,7 +247,10 @@ impl Monitor {
                 edited.insert(id.clone(), trees);
             }
 
+            let finished_at = finished_at(&log, status);
+            let is_unread = |at| status == Status::Completed && store.is_unread(&id, at);
             sessions.push(Session {
+                unread: finished_at.is_some_and(is_unread),
                 harness,
                 origin,
                 title: thread
@@ -258,7 +261,7 @@ impl Monitor {
                 summary: clean(summary),
                 last_io: log.last_io,
                 turn_started_at: started_at.filter(|_| status.is_processing()),
-                finished_at: finished_at(&log, status),
+                finished_at,
                 last_duration: duration(&log, status, &attached.facts.liveness),
                 context_tokens: log.context_tokens,
                 usage: log.usage.clone(),

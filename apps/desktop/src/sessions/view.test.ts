@@ -2,7 +2,6 @@ import { expect, test } from "vitest";
 import type { Session } from "../api";
 import {
   comparator,
-  isUnread,
   matchesState,
   matchesTool,
   mergeManualOrder,
@@ -36,6 +35,7 @@ function session(id: string, changes: Changes = {}): Session {
     delegation: null,
     excluded: false,
     color: null,
+    unread: false,
     ...changes,
     process: {
       state: "alive",
@@ -137,13 +137,4 @@ test("共有するプロセスの使用量は1回だけ数える", () => {
     session("d"),
   ];
   expect(totalUsage(sessions)).toEqual({ cpu: 15, memory: 150, count: 3 });
-});
-
-test("初回より後の完了だけが未確認になり、次の完了でまた未確認になる", () => {
-  const done = (finishedAt: number) => session("a", { status: "completed", finishedAt });
-  expect(isUnread(done(5), {}, 10)).toBe(false);
-  expect(isUnread(done(20), {}, 10)).toBe(true);
-  expect(isUnread(done(20), { a: 20 }, 10)).toBe(false);
-  expect(isUnread(done(30), { a: 20 }, 10)).toBe(true);
-  expect(isUnread(session("a", { status: "stopped", finishedAt: 20 }), {}, 10)).toBe(false);
 });

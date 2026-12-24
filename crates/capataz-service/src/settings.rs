@@ -137,6 +137,10 @@ struct Stored {
     excluded: BTreeSet<String>,
     colors: BTreeMap<String, MarkColor>,
     terminated: Vec<Terminated>,
+    /// 初めて監視した時刻。それより前の完了まで「未確認」にしない
+    unread_since: Option<Millis>,
+    /// 確認済みの完了の時刻
+    seen: BTreeMap<String, Millis>,
 }
 
 /// 設定の読み書き。CLI は読むだけにするため、`open_read_only` を使う。
@@ -189,6 +193,32 @@ impl Store {
 
     pub fn terminated(&self) -> &[Terminated] {
         &self.stored.terminated
+    }
+
+    pub fn is_unread(&self, id: &str, finished_at: Millis) -> bool {
+        self.stored.unread_since.is_some_and(|at| finished_at > at)
+            && self.stored.seen.get(id) != Some(&finished_at)
+    }
+
+    /// 初めてなら、ここから後の完了を「未確認」にする。
+    pub fn start_unread(&mut self, now: Millis) -> io::Result<()> {
+        if self.stored.unread_since.is_some() {
+            return Ok(());
+        }
+        self.change(|stored| stored.unread_since = Some(now))
+    }
+
+    /// 完了を確認済みにする。一覧から消えたセッションの記録は、ため込まない。
+    pub fn mark_seen(
+        &mut self,
+        seen: &[(&str, Millis)],
+        listed: impl Fn(&str) -> bool,
+    ) -> io::Result<()> {
+        self.change(|stored| {
+            stored.seen.retain(|id, _| listed(id));
+            let seen = seen.iter().map(|(id, at)| ((*id).to_owned(), *at));
+            stored.seen.extend(seen);
+        })
     }
 
     pub fn update_settings(&mut self, settings: Settings) -> io::Result<()> {
@@ -304,6 +334,24 @@ mod tests {
         assert_eq!(store.terminated().len(), 1);
         assert_eq!(store.color("codex:a"), Some(MarkColor::Blue));
         assert_eq!(store.color("codex:b"), None);
+    }
+
+    #[test]
+    fn a_completion_is_unread_until_it_is_seen() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open(dir.path());
+        assert!(!store.is_unread("a", 20));
+        store.start_unread(10).unwrap();
+        store.start_unread(30).unwrap();
+        assert!(!store.is_unread("a", 5));
+        assert!(store.is_unread("a", 20));
+        store.mark_seen(&[("a", 20)], |_| true).unwrap();
+
+        let mut store = Store::open(dir.path());
+        assert!(!store.is_unread("a", 20));
+        assert!(store.is_unread("a", 40));
+        store.mark_seen(&[("b", 20)], |id| id == "b").unwrap();
+        assert_eq!(store.stored.seen.len(), 1);
     }
 
     #[test]

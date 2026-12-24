@@ -83,6 +83,8 @@ export interface Session {
   delegation: { parentTitle: string | null; childrenDone: number; childrenTotal: number } | null;
   excluded: boolean;
   color: MarkColor | null;
+  /** 完了したことを、まだ見ていないか */
+  unread: boolean;
 }
 
 /** 利用者が行に付ける印の色 */

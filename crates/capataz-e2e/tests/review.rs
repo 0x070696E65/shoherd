@@ -548,6 +548,47 @@ fn a_completion_is_marked_until_the_user_notices_it() {
     assert_eq!(unnoticed(&scene.service), (0, vec![]));
 }
 
+/// 一覧で緑の点が付くセッション。
+fn unread(service: &Service) -> Vec<String> {
+    let snapshot = service.snapshot();
+    let unread = snapshot.sessions.iter().filter(|session| session.unread);
+    let mut ids: Vec<_> = unread.map(|session| session.session_id.clone()).collect();
+    ids.sort();
+    ids
+}
+
+/// specs/Unread.tla の UnseenStaysMarked と SeenIsCleared。
+#[test]
+fn the_dot_of_a_completion_goes_away_when_its_app_is_opened() {
+    let scene = scene();
+    scene.bring_to_front("com.microsoft.VSCode");
+    for (id, entrypoint) in [("s1", "cli"), ("s2", "claude-vscode")] {
+        scene.begin(id, entrypoint);
+    }
+    // 終わる前に元のアプリを見ていても、結果を見たことにはならない。
+    scene.bring_to_front("com.google.Chrome");
+    std::thread::sleep(Duration::from_millis(20));
+    scene.end("s1");
+    scene.end("s2");
+    assert_eq!(unread(&scene.service), ["s1", "s2"]);
+    // Capataz の一覧に並んでいるのを見ただけでは消えない。
+    scene.bring_to_front("com.hukusuke1007.capataz");
+    assert_eq!(unread(&scene.service), ["s1", "s2"]);
+
+    scene.bring_to_front("com.microsoft.VSCode");
+    scene.bring_to_front("com.google.Chrome");
+    assert_eq!(unread(&scene.service), ["s1"]);
+
+    // 起動し直しても戻らない。元のアプリが分からないものは、行を押すと消える。
+    let service = (scene.world).service("ja", Duration::from_millis(300), false);
+    service.step();
+    assert_eq!(unread(&service), ["s1"]);
+    assert!(service.open_session("claude-code:s1").is_err());
+    assert!(unread(&service).is_empty());
+    service.step();
+    assert!(unread(&service).is_empty());
+}
+
 /// 一覧には出さないが、使っている間は会話履歴からも移せない。
 #[test]
 fn a_session_of_the_claude_app_is_not_watched_but_stays_protected() {
@@ -608,9 +649,11 @@ fn a_thread_of_t3_code_is_noticed_when_it_is_visited() {
     // 開いたままのスレッドには、見ていなくても時刻が付く。手前にないうちは消さない。
     scene.bring_to_front("com.google.Chrome");
     assert_eq!(unnoticed(&scene.service).0, 2);
+    assert_eq!(unread(&scene.service), ["s1", "s2"]);
     // 手前に来た直後は、もう一方も見ているかもしれないので、印を見せずに待つ。
     scene.bring_to_front("com.t3tools.t3code");
     assert_eq!(unnoticed(&scene.service), (0, vec![]));
+    assert_eq!(unread(&scene.service), ["s2"]);
     scene.bring_to_front("com.google.Chrome");
     let left = (1, vec!["claude-code:s2".to_owned()]);
     assert_eq!(unnoticed(&scene.service), left);

@@ -217,8 +217,12 @@ impl App {
             }
             "add" => {
                 let cwd = world.repo(repo);
+                let mut start = claude::prompt(MINUTE, &cwd, session, "新しい作業");
+                if let Some(entrypoint) = body.get("entrypoint") {
+                    start["entrypoint"] = entrypoint.clone();
+                }
                 let lines = [
-                    claude::prompt(MINUTE, &cwd, session, "新しい作業"),
+                    start,
                     claude::call(0, "Read", &json!({"file_path": "a.ts"})),
                 ];
                 world.append(&log(repo), &lines, 0);
@@ -234,6 +238,10 @@ impl App {
             "pick" => {
                 let folder = body["folder"].as_str().unwrap_or_default();
                 world.fake.state().picked = Some(world.root.join(folder));
+            }
+            "front" => {
+                let front = body["app"].as_str().map(str::to_owned);
+                world.fake.state().frontmost = front;
             }
             "cannot-open" => world.fake.state().cannot_open = true,
             // 設定と監視対象外が、起動し直しても残ることを確かめる。

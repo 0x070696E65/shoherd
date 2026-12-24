@@ -25,7 +25,6 @@ interface Props {
   peers: string[];
   selecting: boolean;
   selected: boolean;
-  unread: boolean;
   lifted: boolean;
   /** 監視を止めている間は、経過時間も一覧を作った時点で止める */
   paused: boolean;
@@ -39,7 +38,7 @@ function stateClass(session: Session): string {
 }
 
 export function SessionRow(props: Props) {
-  const { session, takenAt, icon, peers, selecting, selected, unread, lifted, actions } = props;
+  const { session, takenAt, icon, peers, selecting, selected, lifted, actions } = props;
   const t = useT();
   const title = session.title ?? t("session.untitled");
   const source = sourceName(session);
@@ -151,7 +150,7 @@ export function SessionRow(props: Props) {
         <span className="state">
           {t(`status.${session.status}`)}
           <StatusIcon status={session.status} />
-          {unread && <span className="unread" role="img" aria-label={t("row.unread")} />}
+          {session.unread && <span className="unread" role="img" aria-label={t("row.unread")} />}
         </span>
         <div className="metrics">
           <Duration session={session} takenAt={takenAt} paused={props.paused} />

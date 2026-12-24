@@ -5,7 +5,7 @@ import { describeError } from "../common/errors";
 import { formatCpu, formatMemory } from "../common/format";
 import { useT } from "../common/i18n";
 import type { Anchor } from "../common/Menu";
-import { isRecord, isStrings, oneOf, read, useStored, write } from "../common/stored";
+import { isRecord, isStrings, oneOf, useStored } from "../common/stored";
 import { useToast } from "../common/toast";
 import { CleanupDialog } from "../disk/CleanupDialog";
 import { useEventListener } from "../effects/useEventListener";
@@ -17,7 +17,6 @@ import { conversationNote, sourceName } from "./text";
 import { useDragSort } from "./useDragSort";
 import {
   comparator,
-  isUnread,
   matchesState,
   matchesTool,
   mergeManualOrder,
@@ -40,24 +39,11 @@ const isColumns = (value: unknown): value is Record<Screen, number> =>
 
 const MB = 1024 * 1024;
 
-/** 初めて起動した時刻。それより前の完了まで「未確認」にしない。 */
-const UNREAD_SINCE = firstRunAt();
-
-function firstRunAt(): number {
-  const saved = read("unreadSince");
-  if (typeof saved === "number" && saved > 0) return saved;
-  const now = Date.now();
-  write("unreadSince", now);
-  return now;
-}
-
 interface Props {
   snapshot: Snapshot;
   settings: Settings;
   info: Info;
   refresh: () => Promise<unknown>;
-  /** 確認済みの完了の時刻 */
-  seen: Record<string, number>;
   /** 元のツールを開く */
   openSource: (session: Session) => void;
 }
@@ -67,7 +53,7 @@ type Open =
   | { kind: "terminate" | "trash"; session: Session };
 
 export function SessionsPanel(props: Props) {
-  const { snapshot, settings, info, refresh, seen, openSource } = props;
+  const { snapshot, settings, info, refresh, openSource } = props;
   const t = useT();
   const toast = useToast();
   const [tab, setTab] = useStored<StateTab>("tab", "all", oneOf(STATE_TABS));
@@ -189,7 +175,6 @@ export function SessionsPanel(props: Props) {
           peers={session.conflicts.map((id) => titleOf(byId.get(id)))}
           selecting={selecting}
           selected={chosen.includes(session.id)}
-          unread={isUnread(session, seen, UNREAD_SINCE)}
           lifted={lifted === session.id}
           paused={!settings.monitoring}
           cpuWarning={settings.cpuWarning}

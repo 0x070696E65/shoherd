@@ -295,6 +295,8 @@ pub struct Session {
     pub delegation: Option<Delegation>,
     pub excluded: bool,
     pub color: Option<MarkColor>,
+    /// 完了したことを、まだ見ていないか
+    pub unread: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize)]

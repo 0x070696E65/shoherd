@@ -249,6 +249,7 @@ mod tests {
             delegation: None,
             excluded: false,
             color: None,
+            unread: false,
         };
         let text = render_session(&session, 0);
         assert_eq!(text.lines().count(), 4);
