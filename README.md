@@ -40,6 +40,10 @@ pnpm app                                 # Quickly build a local .app and relaun
 pnpm build --bundles app                 # Build the release macOS .app
 ```
 
+Keep `pnpm dev` running while you develop. UI changes appear as soon as you save, and Rust changes rebuild and restart the app in a few seconds. It uses your real sessions and settings, and quitting the app also stops `pnpm dev`. Only one copy of Capataz can run at a time, so quit the `.app` version first.
+
+Use `pnpm app` to check things that need a real `.app`, such as notifications and starting at login. Run `pnpm check` before you push.
+
 The E2E tests in `pnpm check` use Google Chrome and WebKit. Run `pnpm --filter desktop exec playwright install webkit` once before the first run.
 
 ## Layout

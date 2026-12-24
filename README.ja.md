@@ -40,6 +40,10 @@ pnpm app                                 # 手元で確かめる .app を数秒�
 pnpm build --bundles app                 # 配布用と同じ macOS の .app を作る
 ```
 
+開発中は `pnpm dev` を起動したままにします。画面の変更は保存するとすぐに反映され、Rust の変更は数秒でビルドし直して再起動します。セッションと設定は本物のデータを使い、アプリを終了すると `pnpm dev` も止まります。Capataz は同時に1つしか動かないので、`.app` 版は先に終了してください。
+
+通知やログイン時の自動起動など、`.app` でしか確かめられないものは `pnpm app` で確かめます。プッシュの前に `pnpm check` を通します。
+
 `pnpm check` の E2E には Google Chrome と WebKit を使います。初回だけ `pnpm --filter desktop exec playwright install webkit` を実行してください。
 
 ## 構成
