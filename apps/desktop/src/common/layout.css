@@ -1,0 +1,121 @@
+/* 全体の枠 */
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.starting {
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--sub);
+}
+.app-nav {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 8px 24px;
+  height: var(--nav-height);
+  padding: 10px var(--inset);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+/* macOS では、閉じるなどのボタンがヘッダーの左端に重なる。 */
+.app-nav.overlay {
+  padding-left: 100px;
+}
+.fullscreen .app-nav.overlay {
+  padding-left: var(--inset);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.35px;
+}
+.tabs {
+  display: flex;
+  gap: 3px;
+}
+.tab {
+  padding: 7px 12px;
+  border-radius: 6px;
+  color: var(--sub);
+  white-space: nowrap;
+}
+.tab[aria-current] {
+  color: var(--fg);
+  background: var(--active);
+  font-weight: 600;
+}
+.tab.settings {
+  display: grid;
+  margin-left: auto;
+  padding: 8px;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.failure {
+  margin: 0;
+  padding: 10px var(--inset);
+  color: var(--alert);
+  font-size: 12px;
+}
+.welcome {
+  margin: 12px var(--inset) 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--code);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.welcome ul {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+.welcome p {
+  margin: 4px 0;
+  color: var(--sub);
+}
+
+@media (max-width: 640px) {
+  .app-nav {
+    flex-wrap: wrap;
+  }
+  .app-nav.overlay .brand {
+    margin-left: 88px;
+  }
+  .app-nav.overlay,
+  .fullscreen .app-nav.overlay {
+    padding-left: var(--inset);
+  }
+  .fullscreen .app-nav.overlay .brand {
+    margin-left: 0;
+  }
+  /* 画面が4つあるため、狭い幅では切り替えを2段目に置く。 */
+  .tabs {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .tabs .tab {
+    flex: 1 1 0;
+    padding-inline: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

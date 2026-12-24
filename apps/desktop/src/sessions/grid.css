@@ -1,0 +1,69 @@
+/* グリッド表示 */
+.session-list {
+  --cols: var(--cols-pc);
+}
+@media (max-width: 1023px) {
+  .session-list {
+    --cols: var(--cols-tablet);
+  }
+}
+@media (max-width: 640px) {
+  .session-list {
+    --cols: var(--cols-mobile);
+  }
+}
+.grid .session-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 10px;
+  padding: 10px var(--inset) 14px;
+}
+.grid .session-item {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.grid .session-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  gap: 8px;
+  padding: 12px;
+}
+.grid .session-row > .ws-wrap {
+  grid-area: 1 / 1;
+  justify-self: stretch;
+  margin-left: 0;
+}
+.grid .ws-tag {
+  padding-inline: 0;
+}
+.grid .session-row > .state {
+  grid-area: 1 / 2;
+  justify-self: end;
+}
+.grid .state svg {
+  order: 1;
+}
+.grid .session-row > .work {
+  grid-area: 2 / 1 / 3 / -1;
+}
+.grid .session-row > .source {
+  grid-area: 3 / 1 / 4 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+.grid .session-row > .metrics {
+  grid-area: 4 / 1 / 5 / -1;
+  justify-items: start;
+  text-align: left;
+}
+.grid .metrics small {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+@media (hover: hover) and (pointer: fine) {
+  .grid .session-row {
+    padding-right: 38px;
+  }
+}

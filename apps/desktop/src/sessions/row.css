@@ -1,0 +1,282 @@
+/* セッションの行 */
+.session-item {
+  cursor: pointer;
+  border-top: 1px solid var(--border);
+}
+.session-item:hover {
+  background-color: var(--hover);
+}
+.session-item.running,
+.session-item.compacting {
+  --state: var(--running);
+}
+.session-item.completed {
+  --state: var(--done);
+}
+.session-item.waiting {
+  --state: #a397ec;
+}
+.session-item.stopped {
+  --state: var(--sub);
+}
+.session-item.warn {
+  --state: var(--warn);
+}
+.session-item.limited {
+  --state: #f28abc;
+}
+.session-row {
+  position: relative;
+  display: grid;
+  align-items: center;
+  gap: 14px;
+  grid-template-columns: 108px minmax(0, 1fr) 108px 148px 150px;
+  padding: 14px var(--inset);
+  font-size: 12px;
+}
+.ws-wrap {
+  min-width: 0;
+  justify-self: start;
+  max-width: calc(100% + 5px);
+  margin-left: -5px;
+}
+.ws-tag {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 5px;
+  border-radius: 4px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.ws-tag:hover:not(:disabled) {
+  background: var(--border);
+}
+.ws-tag svg {
+  flex: none;
+}
+.ws-tag span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.work {
+  min-width: 0;
+}
+.session-title {
+  display: inline-block;
+  max-width: 100%;
+  border-radius: 2px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.summary {
+  display: block;
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--sub);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conflict-note {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  color: var(--alert);
+  font-size: 11.5px;
+}
+.conflict-note svg {
+  flex: none;
+}
+.source,
+.metrics {
+  display: grid;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.source {
+  color: var(--sub);
+}
+.source-icon {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+.source time,
+.duration-label,
+.metrics small {
+  color: var(--sub);
+  font-size: 11px;
+}
+.metrics {
+  text-align: right;
+  white-space: nowrap;
+}
+.metrics small {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.duration-label {
+  margin-right: 6px;
+}
+.running .duration,
+.compacting .duration {
+  color: var(--state);
+}
+.metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.metric + .metric {
+  margin-left: 9px;
+}
+.metric svg {
+  flex: none;
+  opacity: 0.8;
+}
+.usage {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 7px;
+}
+.metrics .resource.high,
+.usage.high {
+  color: var(--warn);
+}
+.usage.full {
+  color: var(--alert);
+}
+.state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.state svg {
+  flex: none;
+  color: var(--state);
+}
+@media (min-width: 641px) {
+  .state svg {
+    order: -1;
+  }
+}
+.unread {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--state);
+}
+.waiting .state svg {
+  width: 17px;
+  height: 17px;
+}
+/* 利用者が付ける色。背景として描き、カードの角の丸みに沿わせる。 */
+.red {
+  --mark: #e5534b;
+}
+.orange {
+  --mark: #e8833a;
+}
+.yellow {
+  --mark: #e6c84f;
+}
+.green {
+  --mark: #4fae62;
+}
+.blue {
+  --mark: #4c8df0;
+}
+.purple {
+  --mark: #a371f7;
+}
+.gray {
+  --mark: #8b8b95;
+}
+.session-item.marked {
+  background-image: linear-gradient(to right, var(--mark) 4px, transparent 4px);
+  background-repeat: no-repeat;
+}
+.session-more {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .session-row {
+    padding-right: 38px;
+  }
+  .session-more {
+    display: block;
+    position: absolute;
+    right: 4px;
+    width: 30px;
+    height: 30px;
+    border-radius: 5px;
+    opacity: 0;
+    color: var(--sub);
+    font-size: 18px;
+  }
+  .session-row:hover .session-more,
+  .session-more:focus-visible {
+    opacity: 1;
+  }
+}
+.excluded-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px var(--inset);
+  border-top: 1px solid var(--border);
+}
+.excluded-row > div {
+  min-width: 0;
+}
+
+@media (max-width: 860px) {
+  .session-row {
+    grid-template-columns: 100px minmax(0, 1fr) 148px 150px;
+    gap: 8px;
+  }
+  .source {
+    grid-column: 1;
+    grid-row: 2;
+    font-size: 11px;
+  }
+  .work {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .ws-tag {
+    padding-block: 0;
+  }
+  .session-row > :is(.metrics, .state) {
+    grid-row: 1 / 3;
+  }
+}
+@media (max-width: 640px) {
+  .session-row {
+    grid-template-columns: minmax(0, auto) 1fr auto;
+    padding-block: 12px;
+  }
+  .session-row > .state {
+    grid-area: 1 / 3;
+    justify-self: end;
+  }
+  .work {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  .source {
+    grid-area: 3 / 1 / 4 / 3;
+  }
+  .session-row > .metrics {
+    grid-area: 3 / 3 / 4 / -1;
+  }
+}

@@ -1,0 +1,235 @@
+/* 設定 */
+.settings-panel {
+  flex-direction: row;
+  align-items: flex-start;
+}
+/* 左端に付け、ヘッダーの下から画面の下まで伸ばす。内容だけがスクロールする。 */
+.settings-menu {
+  position: sticky;
+  top: var(--nav-height);
+  display: flex;
+  flex: 0 0 200px;
+  flex-direction: column;
+  gap: 2px;
+  height: calc(100vh - var(--nav-height));
+  padding: 16px 12px;
+  border-right: 1px solid var(--border);
+  background: #1b1b1f;
+  overflow-y: auto;
+}
+.settings-menu .tab {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+}
+.settings-menu svg {
+  flex: none;
+}
+.settings-body,
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 32px;
+  min-width: 0;
+}
+/* メニューを除いた幅の中央に置く。 */
+.settings-body {
+  max-width: 810px;
+  margin: 0 auto;
+  padding: 24px var(--inset);
+}
+.card h2 {
+  margin: 0 0 12px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.card-rows {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.card-rows:empty {
+  display: none;
+}
+.card-rows > * {
+  margin: 0;
+  padding: 13px 14px;
+}
+.card-rows > * + * {
+  border-top: 1px solid var(--border);
+}
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  overflow-wrap: anywhere;
+}
+.setting-label {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.setting-note {
+  margin-top: 2px;
+  color: var(--sub);
+  font-size: 11px;
+}
+.setting-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.field {
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--hover);
+  color: var(--fg);
+  font-size: 12px;
+}
+/* 標準の矢印は OS ごとに形が違うので、自前で付ける。 */
+select.field {
+  min-width: 140px;
+  padding-right: 28px;
+  appearance: none;
+  background: var(--hover)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23a6a6af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 8px center;
+}
+.creator {
+  display: grid;
+  gap: 8px;
+}
+.creator textarea {
+  width: 100%;
+  font-family: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+.creator-actions,
+.creator-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.creator-result {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--hover);
+  font-size: 12px;
+}
+.creator-result > span:first-child {
+  flex: 1;
+  min-width: 160px;
+}
+.icon-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.icon-preview > span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  border-radius: 6px;
+}
+.icon-preview img {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+.icon-preview .light,
+.icon-preview .large {
+  background: #e9e9ee;
+}
+.icon-preview .dark {
+  background: #26262c;
+}
+.icon-preview .dark img {
+  filter: invert(1);
+}
+.icon-preview .large {
+  width: 72px;
+  height: 72px;
+  margin-right: 4px;
+}
+.icon-preview .large img {
+  width: 56px;
+  height: 56px;
+}
+.field.number {
+  width: 84px;
+  font-family: var(--mono);
+  text-align: right;
+}
+.field.path {
+  width: 260px;
+}
+.switch {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  margin: 0;
+  appearance: none;
+  border-radius: 999px;
+  background: var(--active);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--sub);
+  transition: transform 0.15s;
+}
+.switch:checked {
+  background: var(--switch-on);
+}
+.switch:checked::before {
+  transform: translateX(14px);
+  background: var(--primary-fg);
+}
+@media (max-width: 860px) {
+  .setting-row:has(.path) {
+    flex-wrap: wrap;
+  }
+  .setting-row:has(.path) .setting-control {
+    width: 100%;
+  }
+  .field.path {
+    flex: 1;
+    min-width: 0;
+  }
+}
+@media (max-width: 640px) {
+  .settings-panel {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .settings-menu {
+    position: static;
+    flex: none;
+    flex-flow: row wrap;
+    height: auto;
+    padding: 8px var(--inset);
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .settings-body {
+    width: 100%;
+    padding: 12px var(--inset);
+  }
+}

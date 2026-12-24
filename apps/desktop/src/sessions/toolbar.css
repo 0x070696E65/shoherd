@@ -1,0 +1,225 @@
+/* セッションの一覧の操作。一覧をスクロールしても、ヘッダーの下に残す。 */
+.session-head {
+  position: sticky;
+  top: var(--nav-height);
+  z-index: 11;
+  background: var(--bg);
+}
+/* キーボードで移った行が、固定した部分に隠れないようにする。 */
+html:has(.session-head) {
+  scroll-padding-top: calc(var(--nav-height) + 120px);
+}
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  padding: 10px var(--inset) 2px;
+}
+.topbar h2 {
+  margin: 0;
+  font-size: 15px;
+}
+.session-count {
+  margin-left: 4px;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 400;
+}
+.tool {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  color: var(--sub);
+  font-size: 12px;
+}
+.tool:not(.sort) {
+  margin-left: auto;
+}
+.tool svg {
+  flex: none;
+}
+.tool select {
+  max-width: 125px;
+  background: var(--bg);
+  text-overflow: ellipsis;
+}
+.cols-control select {
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: var(--code);
+  font-size: 12px;
+}
+.cols-control + .view-toggle {
+  margin-left: -8px;
+}
+.view-toggle {
+  display: flex;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--code);
+}
+.view-toggle button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  border-radius: 4px;
+  color: var(--sub);
+}
+.view-toggle button[aria-pressed="true"] {
+  color: var(--fg);
+  background: var(--hover);
+}
+.select-toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px;
+  border-radius: 5px;
+  color: var(--sub);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.select-toggle[aria-pressed="true"] {
+  color: var(--fg);
+  background: var(--hover);
+}
+.filter-bar {
+  padding: 0 var(--inset);
+  border-bottom: 1px solid var(--border);
+}
+.state-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 11px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.state-tab {
+  padding: 9px 0;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+.state-tab:hover {
+  background: none;
+}
+.state-tab[aria-pressed="true"] {
+  color: var(--fg);
+  border-color: currentColor;
+  font-weight: 550;
+}
+.state-tab span {
+  margin-left: 4px;
+  color: var(--sub);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.group {
+  margin: 0;
+  background: var(--code);
+  font-size: 12px;
+  font-weight: 550;
+}
+p.group {
+  padding: 11px var(--inset);
+}
+.group-toggle {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 11px var(--inset);
+}
+.group-toggle > svg {
+  margin-right: 8px;
+  color: var(--sub);
+}
+.group-toggle[aria-expanded="false"] > svg {
+  transform: rotate(-90deg);
+}
+.group-toggle > span {
+  margin-left: 4px;
+  color: var(--sub);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.group-toggle > .group-usage {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  font-size: 11px;
+}
+.group-usage .metric {
+  margin-left: 9px;
+}
+/* 見出しの合計を、下の行の列に揃える。行の右には「⋯」の場所がある。 */
+.session-list:not(.grid) .metric > span {
+  text-align: right;
+}
+.session-list:not(.grid) .metric.cpu > span {
+  min-width: 34px;
+}
+.session-list:not(.grid) .metric.memory > span {
+  min-width: 48px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .session-list:not(.grid) .group-usage {
+    padding-right: calc(38px - var(--inset));
+  }
+}
+.live-state {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding: 12px var(--inset);
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--sub);
+  font-size: 11px;
+}
+.live-state .sources {
+  margin-left: auto;
+}
+.pulse {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--done);
+}
+.pulse.paused {
+  background: var(--sub);
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    column-gap: 8px;
+  }
+  .topbar h2 {
+    display: none;
+  }
+  .tool:not(.sort) {
+    margin-left: 0;
+  }
+  .tool > svg,
+  .select-toggle span {
+    display: none;
+  }
+  .tool select {
+    max-width: 84px;
+  }
+  .view-toggle,
+  .cols-control {
+    margin-left: auto;
+  }
+  .cols-control + .view-toggle {
+    margin-left: 0;
+  }
+  .state-tabs {
+    font-size: 11px;
+  }
+}

@@ -1,0 +1,63 @@
+/* 選択 */
+.select-box {
+  position: absolute;
+  left: var(--inset);
+  top: 50%;
+  translate: 0 -50%;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  pointer-events: none;
+  accent-color: var(--primary);
+}
+.selecting .session-row {
+  padding-left: calc(var(--inset) + 26px);
+}
+.selecting .session-more {
+  display: none;
+}
+.selecting .ws-wrap {
+  pointer-events: none;
+}
+.session-item.selected {
+  background-color: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+/* グリッドではチェックボックスを1行目の列に置き、ワークスペース名と上下中央を揃える。 */
+.grid.selecting .session-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding-left: 12px;
+}
+.grid.selecting .select-box {
+  position: static;
+  translate: none;
+  grid-area: 1 / 1;
+}
+.grid.selecting .session-row > .ws-wrap {
+  grid-area: 1 / 2;
+}
+.grid.selecting .session-row > .state {
+  grid-area: 1 / 3;
+}
+.select-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding: 10px var(--inset);
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  box-shadow: 0 -6px 18px #0004;
+  font-size: 12px;
+}
+.select-bar + .live-state {
+  margin-top: 0;
+  position: static;
+}
+.select-count {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}

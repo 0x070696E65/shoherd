@@ -1,0 +1,165 @@
+/* ストレージ、会話メモリ、会話履歴 */
+.disk-panel {
+  gap: 12px;
+  padding: var(--inset);
+}
+.disk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.disk-head h2 {
+  margin: 0;
+  font-size: 15px;
+}
+.disk-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.disk-tools select {
+  padding: 6px;
+  border-radius: 6px;
+  background: var(--hover);
+}
+.disk-total {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.6px;
+}
+.disk-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.disk-categories button {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.disk-categories button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-fg);
+}
+.disk-rows > h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 14px 0 10px;
+  font-size: 13px;
+}
+.disk-all {
+  margin: 10px 0;
+}
+.disk-progress {
+  margin: 0;
+  color: var(--sub);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.disk-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-inline: calc(-1 * var(--inset));
+  padding: 12px var(--inset);
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+}
+.disk-row:hover:not(:has(.disk-lock:hover)) {
+  background: var(--hover);
+}
+.disk-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  color: #b8bec8;
+}
+.disk-lock {
+  cursor: default;
+}
+.disk-row button.disk-lock:hover {
+  background: none;
+}
+button.disk-icon:hover:not(:disabled) {
+  background: var(--border);
+}
+.disk-row button.disk-icon[aria-disabled="true"] {
+  opacity: 0.4;
+  background: none;
+}
+.cleanup:hover:not(:disabled) {
+  color: var(--alert);
+}
+.disk-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px 10px;
+  min-width: 0;
+}
+.disk-body :is(code, small) {
+  overflow-wrap: anywhere;
+}
+.disk-body > :is(b, span) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.disk-body > span {
+  color: var(--sub);
+  font-size: 12px;
+}
+.disk-path {
+  text-align: left;
+  font-size: 13px;
+}
+.disk-path:hover {
+  background: none;
+}
+.disk-track {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 5px;
+  background: var(--border);
+}
+.disk-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+}
+.disk-body details {
+  grid-column: 1 / -1;
+  color: var(--sub);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  cursor: auto;
+}
+.disk-body summary {
+  width: fit-content;
+  color: var(--fg);
+  cursor: pointer;
+}
+.disk-body details ul {
+  max-height: 220px;
+  margin: 6px 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.disk-body details li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.disk-body details p {
+  margin: 4px 0 0;
+}
