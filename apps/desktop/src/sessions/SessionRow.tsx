@@ -3,6 +3,7 @@ import { useEffect, useState, type MouseEvent } from "react";
 import type { Session } from "../api";
 import { formatCpu, formatDuration, formatMemory, formatTime } from "../common/format";
 import { useT } from "../common/i18n";
+import { Tip } from "../common/Tip";
 import { StatusIcon } from "./StatusIcon";
 import { limitTitle, rowSummary, sourceName } from "./text";
 import { isProcessing, isWarning } from "./view";
@@ -228,24 +229,46 @@ function Resource({ session, cpuWarning, memoryWarning }: Props) {
     );
   }
   const high = cpu >= cpuWarning || memory >= memoryWarning;
+  const shared = state === "shared" ? t("usage.sharedNote") : undefined;
   return (
-    <small
-      className={high ? "resource high" : "resource"}
-      title={t(state === "shared" ? "usage.sharedNote" : "usage.note")}
-    >
-      <Metric kind="cpu" value={formatCpu(cpu)} />
-      <Metric kind="memory" value={formatMemory(memory)} />
+    <small className={high ? "resource high" : "resource"}>
+      <Metric
+        kind="cpu"
+        value={formatCpu(cpu)}
+        tip={t("usage.rowCpu")}
+        note={shared ?? t("usage.rowCpuNote")}
+      />
+      <Metric
+        kind="memory"
+        value={formatMemory(memory)}
+        tip={t("usage.rowMemory")}
+        note={shared ?? t("usage.rowMemoryNote")}
+      />
     </small>
   );
 }
 
-export function Metric({ kind, value }: { kind: "cpu" | "memory"; value: string }) {
+interface MetricProps {
+  kind: "cpu" | "memory";
+  value: string;
+  /** 吹き出しに出す、何の値かと補足 */
+  tip: string;
+  note: string;
+}
+
+export function Metric({ kind, value, tip, note }: MetricProps) {
   const t = useT();
   const Icon = kind === "cpu" ? Cpu : MemoryStick;
   return (
-    <span className={`metric ${kind}`} role="img" aria-label={`${t(`usage.${kind}`)} ${value}`}>
+    <Tip
+      className={`metric ${kind}`}
+      role="img"
+      aria-label={`${t(`usage.${kind}`)} ${value}`}
+      title={tip}
+      note={note}
+    >
       <Icon size={12} aria-hidden />
       <span>{value}</span>
-    </span>
+    </Tip>
   );
 }

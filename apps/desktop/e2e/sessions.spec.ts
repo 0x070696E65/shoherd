@@ -19,6 +19,24 @@ test("ツールは、入っているアプリのアイコンで示し、なけ�
   await expect(row(page, "t3").locator(".source img")).toHaveCount(0);
 });
 
+test("CPU とメモリに合わせると、何の値かを吹き出しで示す", async ({ page }) => {
+  const tip = page.getByRole("tooltip");
+  await row(page, "run").locator(".metric.memory").hover();
+  await expect(tip).toContainText("メモリ使用量");
+  await expect(tip).toContainText("このセッションと子プロセスの合計");
+  await page.locator(".group-usage .metric.cpu").hover();
+  await expect(tip).toHaveCount(1);
+  await expect(tip).toContainText("PC 全体（10 コア）では");
+  // 合計は、行と同じ単位で出す。
+  await expect(page.locator(".group-usage .metric.memory")).toHaveText(/^[\d.]+ (MB|GB)$/);
+  await page.locator(".group-usage .metric.memory").hover();
+  await expect(tip).toContainText("PC 全体のメモリ 32.0 GB のうち");
+  const box = (await tip.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(1100);
+  await page.mouse.move(5, 5);
+  await expect(tip).toHaveCount(0);
+});
+
 test("状態とツールで絞り込める", async ({ page }) => {
   await page.locator(".state-tab", { hasText: "衝突警告" }).click();
   expect((await titles(page)).sort()).toEqual(["テストを追加", "型定義を整理"]);

@@ -468,19 +468,28 @@ function WholeUsage({ sessions, machine }: { sessions: Session[]; machine: Snaps
   const t = useT();
   const { cpu, memory, count } = totalUsage(sessions);
   if (!machine.cores || !machine.memory) return null;
-  const rate = cpu / machine.cores;
-  const title = t("usage.wholeNote", {
-    count,
-    cores: machine.cores,
-    used: (cpu / 100).toFixed(1),
-    memory: formatMemory(memory),
-    total: formatMemory(machine.memory),
-  });
+  const percent = (rate: number) => (rate < 10 ? `${rate.toFixed(1)}%` : formatCpu(rate));
   return (
-    <span className="group-usage" title={title}>
+    <span className="group-usage">
       {t("usage.whole")}
-      <Metric kind="cpu" value={rate < 10 ? `${rate.toFixed(1)}%` : formatCpu(rate)} />
-      <Metric kind="memory" value={`${Math.round((memory / machine.memory) * 100)}%`} />
+      <Metric
+        kind="cpu"
+        value={formatCpu(cpu)}
+        tip={t("usage.wholeCpu", { count })}
+        note={t("usage.wholeCpuNote", {
+          cores: machine.cores,
+          rate: percent(cpu / machine.cores),
+        })}
+      />
+      <Metric
+        kind="memory"
+        value={formatMemory(memory)}
+        tip={t("usage.wholeMemory", { count })}
+        note={t("usage.wholeMemoryNote", {
+          total: formatMemory(machine.memory),
+          rate: percent((memory / machine.memory) * 100),
+        })}
+      />
     </span>
   );
 }
