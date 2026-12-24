@@ -14,22 +14,30 @@ pub enum DiskView {
     History,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum DiskKind {
     CreatedFile,
     CreatedFolder,
     Sqlite,
+    VirtualMachine,
+    Program,
+    Cache,
+    Log,
+    Attachment,
+    Other,
     Memory,
     History,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum DiskSource {
     ClaudeCode,
     Codex,
+    #[serde(rename = "t3-code")]
     T3Code,
+    ClaudeDesktop,
 }
 
 impl From<Harness> for DiskSource {
@@ -47,6 +55,8 @@ impl From<Harness> for DiskSource {
 pub enum DiskLock {
     /// 個別に消すと壊れるデータベース
     Database,
+    /// ツールが自分で管理しているデータ
+    Managed,
     /// 消すと Git の登録と未コミットの変更が失われる作業ツリー
     Worktree,
     /// Git で管理されている

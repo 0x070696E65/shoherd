@@ -1,5 +1,5 @@
 import { File, Folder, Lock, Trash2 } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import {
   api,
   type DiskEntry,
@@ -15,11 +15,13 @@ import { useT, type Key } from "../common/i18n";
 import { Menu, MenuItem, type Anchor } from "../common/Menu";
 import { useToast } from "../common/toast";
 import { CleanupDialog } from "./CleanupDialog";
-import { entryName, entryNote, isFile, SOURCE_NAMES } from "./text";
+import { entryName, entryNote, isFile, isToolData, SOURCE_NAMES } from "./text";
 import { REFRESH_MINUTES, useDiskReport } from "./useDiskReport";
 
 /** 一度に並べる行数。作成したファイルは数百件になることがある。 */
 const MAX_ROWS = 200;
+/** 片付けられるものは、初めはこれだけ見せる。その下にある、大きなデータに気付けるようにする。 */
+const FIRST_ROWS = 5;
 
 const TITLES = {
   storage: "disk.storageTitle",
@@ -33,7 +35,7 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
   const t = useT();
   const toast = useToast();
   const [source, setSource] = useState<DiskSource | "">("");
-  const [kind, setKind] = useState<DiskKind | "">("");
+  const [showAll, setShowAll] = useState(false);
   const [open, setOpen] = useState<Open>();
   const showError = (error: unknown) =>
     toast(t("open.failed", { reason: describeError(error, t) }));
@@ -45,37 +47,60 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
 
   const all = report?.entries ?? [];
   const sources = [...new Set(all.map((entry) => entry.source))];
-  const kinds = [...new Set(all.map((entry) => entry.kind))].sort();
-  // 再計測で選んだ種類がなくなったら、すべてを見せる。
+  // 再計測で選んだツールのデータがなくなったら、すべてを見せる。
   const chosenSource = source && sources.includes(source) ? source : "";
-  const chosenKind = kind && kinds.includes(kind) ? kind : "";
-  const inSource = all.filter((entry) => !chosenSource || entry.source === chosenSource);
-  const entries = inSource.filter((entry) => !chosenKind || entry.kind === chosenKind);
+  const entries = all.filter((entry) => !chosenSource || entry.source === chosenSource);
   const total = sum(entries);
   const now = report?.measuredAt ?? Date.now();
 
   const openWith = (entry: DiskEntry, target: OpenWith) =>
     api.openDisk(view, entry.id, target).catch(showError);
 
-  const unit = view === "storage" ? "disk.items" : "disk.directories";
+
+  const movable = entries.filter((entry) => !entry.lock);
+  const managed = entries.filter((entry) => entry.lock);
+  const more = (list: DiskEntry[]) =>
+    list.length > MAX_ROWS && <p>{t("disk.more", { count: list.length - MAX_ROWS })}</p>;
+  const rows = (list: DiskEntry[]) =>
+    list.map((entry) => (
+      <DiskRow
+        key={entry.id}
+        entry={entry}
+        name={entryName(entry, shorten, t)}
+        note={entryNote(entry, now, shorten, t)}
+        share={total ? (entry.bytes / total) * 100 : 0}
+        shorten={shorten}
+        readOnly={info.readOnly}
+        onOpen={() => openWith(entry, "files")}
+        onMenu={(button) => {
+          const rect = button.getBoundingClientRect();
+          const anchor = { x: rect.left, y: rect.bottom + 4, top: rect.top - 4 };
+          setOpen({ entry, anchor });
+        }}
+        onCleanup={() => (info.readOnly ? toast(t("app.readOnlyNote")) : setOpen({ entry }))}
+        onLock={(reason) => toast(reason)}
+      />
+    ));
 
   return (
     <section className="panel disk-panel" aria-label={t(`nav.${view}`)}>
       <div className="disk-head">
         <h2>{t(TITLES[view])}</h2>
         <div className="disk-tools">
-          <select
-            aria-label={t("disk.agent")}
-            value={chosenSource}
-            onChange={(event) => setSource(event.target.value as DiskSource | "")}
-          >
-            <option value="">{t("disk.allAgents")}</option>
-            {sources.map((value) => (
-              <option key={value} value={value}>
-                {SOURCE_NAMES[value]}
-              </option>
-            ))}
-          </select>
+          {view !== "storage" && (
+            <select
+              aria-label={t("disk.agent")}
+              value={chosenSource}
+              onChange={(event) => setSource(event.target.value as DiskSource | "")}
+            >
+              <option value="">{t("disk.allAgents")}</option>
+              {sources.map((value) => (
+                <option key={value} value={value}>
+                  {SOURCE_NAMES[value]}
+                </option>
+              ))}
+            </select>
+          )}
           <button type="button" className="btn" disabled={measuring} onClick={measure}>
             {t(measuring ? "disk.measuring" : "disk.measure")}
           </button>
@@ -86,7 +111,8 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
         <div>
           <strong className="disk-total">{formatSize(total)}</strong>{" "}
           <small>
-            {t(unit, { count: entries.length })} · {t("disk.order")}
+            {view !== "storage" && `${t("disk.directories", { count: entries.length })} · `}
+            {t("disk.order")}
             {report.free !== null && report.total !== null && (
               <>
                 {" · "}
@@ -99,21 +125,19 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
           </small>
         </div>
       )}
-      {view === "storage" && kinds.length > 0 && (
-        <div className="disk-categories" role="group" aria-label={t("disk.kinds")}>
-          {(["", ...kinds] as const).map((value) => {
-            const size = sum(inSource.filter((entry) => !value || entry.kind === value));
-            return (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={chosenKind === value}
-                onClick={() => setKind(value)}
-              >
-                {value ? t(`disk.kind.${value}`) : t("disk.all")} {formatSize(size)}
-              </button>
-            );
-          })}
+      {view === "storage" && sources.length > 0 && (
+        <div className="disk-categories" role="group" aria-label={t("disk.agent")}>
+          {(["", ...bySize(sources, all)] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={chosenSource === value}
+              onClick={() => setSource(value)}
+            >
+              {value ? SOURCE_NAMES[value] : t("disk.all")}{" "}
+              {formatSize(sum(all.filter((entry) => !value || entry.source === value)))}
+            </button>
+          ))}
         </div>
       )}
       <p className="disk-progress" role="status">
@@ -129,52 +153,34 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
               minutes: REFRESH_MINUTES,
             })}
       </p>
-      <div className="disk-about">
-        <p>{t(`disk.${view}Note`)}</p>
-        {view === "storage" && (
-          <>
-            <dl>
-              {kinds
-                .filter((value) => !chosenKind || value === chosenKind)
-                .map((value) => (
-                  <div key={value}>
-                    <dt>{t(`disk.kind.${value}`)}</dt>
-                    <dd>{t(`disk.about.${value as "sqlite"}`)}</dd>
-                  </div>
-                ))}
-            </dl>
-            <p>
-              <Lock size={12} strokeWidth={1.8} aria-hidden /> {t("disk.lockNote")}
-            </p>
-          </>
-        )}
-      </div>
+      <small>{t(`disk.${view}Note`)}</small>
 
-      <div className="disk-rows">
-        {report?.measuredAt != null && entries.length === 0 && <p>{t("disk.empty")}</p>}
-        {entries.slice(0, MAX_ROWS).map((entry) => (
-          <DiskRow
-            key={entry.id}
-            entry={entry}
-            name={entryName(entry, shorten, t)}
-            note={entryNote(entry, now, t)}
-            share={total ? (entry.bytes / total) * 100 : 0}
-            location={shorten(entry.location)}
-            readOnly={info.readOnly}
-            onOpen={() => openWith(entry, "files")}
-            onMenu={(button) => {
-              const rect = button.getBoundingClientRect();
-              const anchor = { x: rect.left, y: rect.bottom + 4, top: rect.top - 4 };
-              setOpen({ entry, anchor });
-            }}
-            onCleanup={() => (info.readOnly ? toast(t("app.readOnlyNote")) : setOpen({ entry }))}
-            onLock={(reason) => toast(reason)}
-          />
-        ))}
-        {entries.length > MAX_ROWS && (
-          <p>{t("disk.more", { count: entries.length - MAX_ROWS })}</p>
-        )}
-      </div>
+      {view === "storage" ? (
+        report?.measuredAt != null && (
+          <>
+            <Section title={t("disk.movable")} entries={movable}>
+              {movable.length === 0 && <p>{t("disk.nothingMovable")}</p>}
+              {rows(movable.slice(0, showAll ? MAX_ROWS : FIRST_ROWS))}
+              {!showAll && movable.length > FIRST_ROWS && (
+                <button type="button" className="btn disk-all" onClick={() => setShowAll(true)}>
+                  {t("disk.showAll", { count: movable.length - FIRST_ROWS })}
+                </button>
+              )}
+              {showAll && more(movable)}
+            </Section>
+            <Section title={t("disk.managed")} entries={managed}>
+              {managed.length === 0 && <p>{t("disk.empty")}</p>}
+              {rows(managed)}
+            </Section>
+          </>
+        )
+      ) : (
+        <div className="disk-rows">
+          {report?.measuredAt != null && entries.length === 0 && <p>{t("disk.empty")}</p>}
+          {rows(entries.slice(0, MAX_ROWS))}
+          {more(entries)}
+        </div>
+      )}
 
       {open?.anchor && (
         <Menu
@@ -207,12 +213,38 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
 
 const sum = (entries: DiskEntry[]) => entries.reduce((total, entry) => total + entry.bytes, 0);
 
+function bySize(sources: DiskSource[], entries: DiskEntry[]): DiskSource[] {
+  const size = (source: DiskSource) => sum(entries.filter((entry) => entry.source === source));
+  return [...sources].sort((a, b) => size(b) - size(a));
+}
+
+interface SectionProps {
+  title: string;
+  entries: DiskEntry[];
+  children: ReactNode;
+}
+
+function Section({ title, entries, children }: SectionProps) {
+  const t = useT();
+  return (
+    <section className="disk-rows" aria-label={title}>
+      <h3>
+        {title}
+        <small>
+          {t("disk.items", { count: entries.length })} · {formatSize(sum(entries))}
+        </small>
+      </h3>
+      {children}
+    </section>
+  );
+}
+
 interface RowProps {
   entry: DiskEntry;
   name: string;
   note: string;
   share: number;
-  location: string;
+  shorten: (path: string) => string;
   readOnly: boolean;
   onOpen: () => void;
   onMenu: (button: HTMLElement) => void;
@@ -244,7 +276,7 @@ function DiskRow(props: RowProps) {
       </button>
       <div className="disk-body">
         <button type="button" className="disk-path">
-          <code>{name}</code>
+          {isToolData(entry) ? <strong>{name}</strong> : <code>{name}</code>}
         </button>
         <b>{formatSize(entry.bytes)}</b>
         <small>{note}</small>
@@ -252,7 +284,9 @@ function DiskRow(props: RowProps) {
         <div className="disk-track" aria-hidden>
           <i style={{ width: `${share}%` }} />
         </div>
-        {entry.parts.length > 0 && <Details entry={entry} location={props.location} />}
+        {(entry.parts.length > 0 || entry.kind === "created-folder") && (
+          <Details entry={entry} shorten={props.shorten} />
+        )}
       </div>
       {entry.lock ? (
         <button
@@ -280,22 +314,24 @@ function DiskRow(props: RowProps) {
   );
 }
 
-function Details({ entry, location }: { entry: DiskEntry; location: string }) {
+function Details({ entry, shorten }: { entry: DiskEntry; shorten: RowProps["shorten"] }) {
   const t = useT();
   const rest = entry.count - entry.parts.length;
   return (
     <details>
-      <summary>{t(DETAILS[entry.kind] ?? "disk.sqliteDetails")}</summary>
+      <summary>{t(DETAILS[entry.kind] ?? "disk.whatIsThis")}</summary>
+      {helpKeys(entry).map((key) => (
+        <p key={key}>{t(key)}</p>
+      ))}
       <ul>
         {entry.parts.map((part) => (
           <li key={part.name}>
-            {part.name} <span>{formatSize(part.bytes)}</span>
+            {shorten(part.name)} <span>{formatSize(part.bytes)}</span>
           </li>
         ))}
         {rest > 0 && <li>{t("disk.partsMore", { count: rest })}</li>}
       </ul>
-      <p>{t("disk.location", { path: location })}</p>
-      <p>{t(helpKey(entry))}</p>
+      {!isToolData(entry) && <p>{t("disk.location", { path: shorten(entry.location) })}</p>}
     </details>
   );
 }
@@ -305,9 +341,18 @@ const DETAILS: Partial<Record<DiskKind, Key>> = {
   history: "disk.historyDetails",
 };
 
-function helpKey(entry: DiskEntry): Key {
-  if (entry.kind === "memory") {
-    return entry.source === "codex" ? "disk.codexMemoryHelp" : "disk.memoryHelp";
+/** 何のデータかと、減らし方。 */
+function helpKeys(entry: DiskEntry): Key[] {
+  if (isToolData(entry)) {
+    const isClaudeApp = entry.source === "claude-desktop";
+    return [
+      `disk.about.${entry.kind}`,
+      isClaudeApp ? "disk.reduce.claude-desktop" : "disk.reduce.other",
+    ];
   }
-  return entry.kind === "history" ? "disk.historyHelp" : "disk.sqliteHelp";
+  if (entry.kind === "created-folder") return ["disk.about.created-folder"];
+  if (entry.kind === "memory") {
+    return [entry.source === "codex" ? "disk.codexMemoryHelp" : "disk.memoryHelp"];
+  }
+  return ["disk.historyHelp"];
 }

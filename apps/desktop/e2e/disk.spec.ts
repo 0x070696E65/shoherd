@@ -5,15 +5,30 @@ import { button, expect, openMenu, row, test } from "./app";
 
 const entry = (name: string) => `.disk-row:has(code:text("${name}"))`;
 
-test("ストレージは種類で絞り込め、200件まで並べる", async ({ page }) => {
+test("ストレージは、片付けられるものを先に、ツールのデータをその下に出す", async ({ page }) => {
   await button(page, "ストレージ").click();
-  await expect(page.locator(".disk-row")).toHaveCount(200);
-  await expect(page.getByText("ほか 32 件（容量の小さいもの）")).toBeVisible();
-  await page.getByRole("button", { name: /^SQLite/ }).click();
-  await expect(page.locator(".disk-row")).toHaveCount(1);
-  await expect(page.getByLabel("データベースのため、この画面からは移動できません")).toBeVisible();
-  await page.getByRole("button", { name: /^作成したフォルダ/ }).click();
-  await expect(page.getByLabel(/^Git の作業ツリーのため/)).toBeVisible();
+  const movable = page.getByRole("region", { name: "ゴミ箱に移せるもの" });
+  const managed = page.getByRole("region", { name: "ツールが使っているデータ" });
+  await expect(movable.getByRole("heading")).toContainText("230 件");
+  await expect(movable.locator(".disk-row")).toHaveCount(5);
+  await button(page, "ほか 225 件を表示").click();
+  await expect(movable.locator(".disk-row")).toHaveCount(200);
+  await expect(movable.getByText("ほか 30 件（容量の小さいもの）")).toBeVisible();
+
+  // いちばん大きいものが先頭に来て、何のデータかと減らし方が分かる。
+  const machine = managed.locator(".disk-row").first();
+  await expect(machine).toContainText("Claude Desktop · 仮想マシン");
+  await machine.getByText("これは何？").click();
+  await expect(machine).toContainText("/storage");
+  await expect(machine).toContainText("vm_bundles");
+  await machine.locator(".disk-lock").click();
+  await expect(page.locator(".toast")).toContainText("ツールが自分で管理しているデータ");
+
+  // ツールを選ぶと、そのツールのものだけになる。
+  await page.locator(".disk-categories").getByRole("button", { name: /^Codex/ }).click();
+  await expect(movable).toContainText("片付けられるものはありません。");
+  await expect(managed.locator(".disk-row")).toHaveCount(1);
+  await expect(managed).toContainText("Codex · データベース");
 });
 
 test("画面を開いている間は5分ごとに調べ直し、その間も一覧を消さない", async ({ page }) => {

@@ -5,7 +5,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
-use capataz_core::{DiskLock, DiskView, InUse, ProcessState, Status, TerminateBlock};
+use capataz_core::{DiskView, InUse, ProcessState, Status, TerminateBlock};
 use capataz_e2e::world::{MINUTE, World, claude, codex, now};
 use capataz_service::{Error, Service, Settings, TerminateResult};
 use serde_json::json;
@@ -330,9 +330,9 @@ fn an_agent_lost_with_its_process_does_not_hold_the_completion() {
     assert_eq!(scene.status(), Status::Completed);
 }
 
-/// 濁点の表し方や大文字と小文字が Git の記録と違っても、管理しているファイルだと分かる。
+/// 濁点の表し方や大文字と小文字が Git の記録と違っても、管理しているファイルは片付けの対象にしない。
 #[test]
-fn tracked_files_are_locked_whatever_their_names_look_like() {
+fn tracked_files_are_not_listed_whatever_their_names_look_like() {
     let scene = scene();
     fs::remove_dir_all(scene.repo.join(".git")).unwrap();
     scene.git(&["init"]);
@@ -357,9 +357,9 @@ fn tracked_files_are_locked_whatever_their_names_look_like() {
     };
     assert_eq!(locks(), [None, None]);
     scene.git(&["add", "."]);
-    assert_eq!(locks(), [Some(DiskLock::Tracked); 2]);
+    assert_eq!(locks(), []);
     scene.git(&["mv", "-f", "Readme.md", "README.md"]);
-    assert!(locks().iter().all(|lock| *lock == Some(DiskLock::Tracked)));
+    assert_eq!(locks(), []);
 }
 
 #[test]

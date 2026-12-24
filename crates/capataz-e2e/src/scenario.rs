@@ -165,6 +165,14 @@ fn storage(world: &World) {
     }
     let shared = root.join("codex/memories/MEMORY.md");
     world.write(&shared, &"x".repeat(9000), 30 * MINUTE);
+    let claude = capataz_adapters::claude_desktop_home(&root.join("work"));
+    for (name, size) in [
+        ("vm_bundles/disk.img", 900_000),
+        ("Code Cache/a", 30_000),
+        ("GPUCache/a", 20_000),
+    ] {
+        world.write(&claude.join(name), &"x".repeat(size), 30 * MINUTE);
+    }
     for (name, size) in [("state_5.sqlite", 60_000), ("state_5.sqlite-wal", 4000)] {
         world.write(&root.join("codex").join(name), &"x".repeat(size), MINUTE);
     }

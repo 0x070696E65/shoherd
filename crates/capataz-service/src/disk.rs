@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use capataz_adapters::{
     Conversation, ConversationGroup, Created, DiskScanner, HarnessHomes, Memory, RecordStore,
-    Stamps, free_space, size_of, stamps_of,
+    Stamps, ToolData, free_space, size_of, stamps_of, tool_data,
 };
 use capataz_core::{
     CleanupPlan, CleanupResult, DiskEntry, DiskKind, DiskLock, DiskPart, DiskReport, DiskSource,
@@ -133,9 +133,20 @@ impl Service {
 
     fn storage(&self, homes: &HarnessHomes) -> Vec<(DiskEntry, Option<Target>)> {
         let settings = self.settings();
-        let mut found: Vec<_> = databases(homes)
+        let mut sources = Vec::new();
+        if settings.claude_code {
+            sources.extend([DiskSource::ClaudeCode, DiskSource::ClaudeDesktop]);
+        }
+        if settings.codex {
+            sources.push(DiskSource::Codex);
+        }
+        if settings.t3_code {
+            sources.push(DiskSource::T3Code);
+        }
+        let home = self.ports.home.clone().unwrap_or_default();
+        let mut found: Vec<_> = tool_data(homes, &home, &sources)
             .into_iter()
-            .map(|entry| (entry, None))
+            .map(|data| (tool_entry(data), None))
             .collect();
         if settings.t3_code {
             let worktrees = self.lock_monitor().t3_worktrees(homes);
@@ -162,9 +173,13 @@ impl Service {
             }
         });
         // 会話メモリと会話履歴は別の画面で扱う。各ツールの設定も移動の対象にしない。
-        let skip = [homes.claude.clone(), homes.codex.clone()];
-        let created = records.created(&skip);
-        found.extend(created.into_iter().map(|file| {
+        let skip = [homes.claude.clone(), homes.codex.clone(), homes.t3.clone()];
+        // Git で管理しているものと、別のファイルに置き換わったものは、片付ける対象ではない。
+        let created = records
+            .created(&skip)
+            .into_iter()
+            .filter(|file| !matches!(file.lock, Some(DiskLock::Tracked | DiskLock::Replaced)));
+        found.extend(created.map(|file| {
             let target = file.lock.is_none().then(|| Target::File(file.clone()));
             (created_entry(file), target)
         }));
@@ -581,50 +596,33 @@ fn worktree_entry((path, title): (PathBuf, Option<String>)) -> Option<DiskEntry>
     })
 }
 
-/// Codex の SQLite。本体と `-wal`、`-shm` をまとめて1件にする。
-fn databases(homes: &HarnessHomes) -> Vec<DiskEntry> {
-    let files = std::fs::read_dir(&homes.codex)
-        .into_iter()
-        .flatten()
-        .flatten();
-    let mut names: Vec<_> = files
-        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .collect();
-    names.sort();
-    names
-        .iter()
-        .filter(|name| name.ends_with(".sqlite"))
-        .map(|name| {
-            let mut bytes = 0;
-            let mut modified_at = None;
-            let mut list = Vec::new();
-            for suffix in ["", "-wal", "-shm"] {
-                let name = format!("{name}{suffix}");
-                if names.contains(&name) {
-                    let size = size_of(&homes.codex.join(&name));
-                    bytes += size.bytes;
-                    modified_at = modified_at.max(Some(size.modified_at));
-                    list.push(DiskPart {
-                        name,
-                        bytes: size.bytes,
-                    });
-                }
-            }
-            let location = homes.codex.join(name);
-            DiskEntry {
-                id: format!("sqlite:{}", location.display()),
-                source: DiskSource::Codex,
-                kind: DiskKind::Sqlite,
-                path: Some(location.clone()),
-                location,
-                title: None,
+/// ツールが自分で管理しているデータ。この画面からは移さない。
+fn tool_entry(data: ToolData) -> DiskEntry {
+    let is_database = data.kind == DiskKind::Sqlite;
+    let (list, count) = parts(
+        data.parts
+            .into_iter()
+            .map(|(path, bytes)| DiskPart {
+                name: path.display().to_string(),
                 bytes,
-                modified_at,
-                count: list.len(),
-                parts: list,
-                lock: Some(DiskLock::Database),
-            }
-        })
-        .collect()
+            })
+            .collect(),
+    );
+    DiskEntry {
+        id: format!("tool:{:?}:{:?}", data.source, data.kind),
+        source: data.source,
+        kind: data.kind,
+        path: None,
+        location: data.location,
+        title: None,
+        bytes: data.bytes,
+        modified_at: Some(data.modified_at),
+        parts: list,
+        count,
+        lock: Some(if is_database {
+            DiskLock::Database
+        } else {
+            DiskLock::Managed
+        }),
+    }
 }

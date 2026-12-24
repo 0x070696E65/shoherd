@@ -13,6 +13,7 @@ mod lines;
 mod log;
 mod process;
 mod t3;
+mod tool_data;
 
 use std::env;
 use std::ffi::OsString;
@@ -33,6 +34,7 @@ pub use disk::{
 pub use log::{LogTail, codex_thread_names};
 pub use process::{ProcessInfo, ProcessSource, ProcessTable, SystemProcesses};
 pub use t3::{T3Child, T3Data, T3Reader, T3Thread, environment_id};
+pub use tool_data::{ToolData, claude_desktop_home, tool_data};
 
 /// 各ハーネスのデータを置くディレクトリ。
 #[derive(Debug, Clone, PartialEq, Eq)]

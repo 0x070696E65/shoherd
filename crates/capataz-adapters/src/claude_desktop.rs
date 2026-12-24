@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
+use crate::tool_data::claude_desktop_home;
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Entry {
@@ -16,13 +18,8 @@ struct Entry {
 ///
 /// `claude://resume` は、アプリで開いているセッションを複製してしまう。アプリの ID なら複製しない。
 pub fn desktop_session(home: &Path, cli_session_id: &str) -> Option<String> {
-    let base = if cfg!(target_os = "macos") {
-        "Library/Application Support/Claude"
-    } else {
-        ".config/Claude"
-    };
     // `<アカウント>/<組織>/local_<ID>.json` に置かれている。
-    let accounts = children(&home.join(base).join("claude-code-sessions"));
+    let accounts = children(&claude_desktop_home(home).join("claude-code-sessions"));
     let organizations = accounts.iter().flat_map(|account| children(account));
     organizations
         .flat_map(|organization| children(&organization))
@@ -44,12 +41,7 @@ mod tests {
     #[test]
     fn the_id_inside_the_app_is_found_by_the_harness_session() {
         let home = tempfile::tempdir().unwrap();
-        let base = if cfg!(target_os = "macos") {
-            "Library/Application Support/Claude"
-        } else {
-            ".config/Claude"
-        };
-        let dir = home.path().join(base).join("claude-code-sessions/a/b");
+        let dir = claude_desktop_home(home.path()).join("claude-code-sessions/a/b");
         fs::create_dir_all(&dir).unwrap();
         fs::write(
             dir.join("local_1.json"),

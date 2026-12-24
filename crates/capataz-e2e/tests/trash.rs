@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
 
-use capataz_core::{CleanupResult, DiskEntry, DiskLock, DiskView, InUse};
+use capataz_core::{CleanupResult, DiskEntry, DiskKind, DiskLock, DiskView, InUse};
 use capataz_e2e::world::{MINUTE, World, claude, codex, now, touch};
 use capataz_service::{Error, Service};
 
@@ -278,13 +278,18 @@ fn locked_entries_and_unknown_ids_are_refused() {
         .world
         .write(&scene.world.root.join("codex/logs_2.sqlite-wal"), "xx", 0);
 
-    for (name, lock) in [("a.txt", DiskLock::Tracked), ("logs_2", DiskLock::Database)] {
-        let entry = scene.entry(DiskView::Storage, name);
-        assert_eq!(entry.lock, Some(lock));
-        let plan = scene.service.plan_cleanup(DiskView::Storage, &entry.id);
-        assert_eq!(plan, Err(Error::NotFound));
-    }
-    assert_eq!(scene.entry(DiskView::Storage, "logs_2").bytes, 3);
+    let entries = scene.service.measure(DiskView::Storage).entries;
+    assert!(
+        entries
+            .iter()
+            .all(|entry| !entry.location.ends_with("a.txt"))
+    );
+    let database = entries.iter().find(|entry| entry.kind == DiskKind::Sqlite);
+    let database = database.unwrap();
+    assert_eq!(database.lock, Some(DiskLock::Database));
+    assert_eq!(database.count, 2);
+    let plan = scene.service.plan_cleanup(DiskView::Storage, &database.id);
+    assert_eq!(plan, Err(Error::NotFound));
     let made_up = scene.service.plan_cleanup(DiskView::History, "/etc/passwd");
     assert_eq!(made_up, Err(Error::NotFound));
 }

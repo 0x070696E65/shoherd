@@ -1,0 +1,245 @@
+//! 各ツールが自分のために置いているデータの場所と、ディスクの使用量。
+//!
+//! 名前と大きさだけを調べ、中身は読まない。会話履歴、会話メモリ、作業ツリーは別に数えるので除く。
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use capataz_core::{DiskKind, DiskSource, Millis};
+
+use crate::HarnessHomes;
+use crate::disk::size_of;
+
+/// 1つのツールの、1つの種類のデータ。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToolData {
+    pub source: DiskSource,
+    pub kind: DiskKind,
+    /// 代表の場所。1か所だけなら、その場所
+    pub location: PathBuf,
+    /// ディスク上で実際に使っている量
+    pub bytes: u64,
+    pub modified_at: Millis,
+    /// 場所ごとの内訳。大きい順
+    pub parts: Vec<(PathBuf, u64)>,
+}
+
+/// アプリのデータを置くフォルダ。
+#[cfg(target_os = "macos")]
+const DATA: &str = "Library/Application Support";
+#[cfg(not(target_os = "macos"))]
+const DATA: &str = ".config";
+#[cfg(target_os = "macos")]
+const CACHE: &str = "Library/Caches";
+#[cfg(not(target_os = "macos"))]
+const CACHE: &str = ".cache";
+
+/// Claude のデスクトップアプリのデータの場所。
+pub fn claude_desktop_home(home: &Path) -> PathBuf {
+    home.join(DATA).join("Claude")
+}
+
+/// `home` は利用者のホーム。結果は大きい順ではない。
+pub fn tool_data(homes: &HarnessHomes, home: &Path, sources: &[DiskSource]) -> Vec<ToolData> {
+    let data = |name: &str| home.join(DATA).join(name);
+    let cache = |name: &str| home.join(CACHE).join(name);
+    // 中身を1段ずつ分けて数える場所。最初のものを、そのツールの代表の場所とする。
+    let opened = [
+        (DiskSource::ClaudeCode, homes.claude.clone()),
+        (DiskSource::Codex, homes.codex.clone()),
+        (DiskSource::Codex, data("Codex")),
+        (DiskSource::T3Code, homes.t3.clone()),
+        (DiskSource::T3Code, homes.t3.join("userdata")),
+        (DiskSource::T3Code, data("t3code-v2")),
+        (DiskSource::ClaudeDesktop, claude_desktop_home(home)),
+    ];
+    // 全体を1つの種類として数える場所。
+    let whole = [
+        (
+            DiskSource::ClaudeCode,
+            DiskKind::Cache,
+            cache("claude-cli-nodejs"),
+        ),
+        (DiskSource::Codex, DiskKind::Cache, cache("Codex")),
+        (
+            DiskSource::Codex,
+            DiskKind::Cache,
+            cache("com.openai.codex"),
+        ),
+        (DiskSource::T3Code, DiskKind::Cache, cache("t3code-updater")),
+        (
+            DiskSource::T3Code,
+            DiskKind::Cache,
+            cache("com.t3tools.t3code"),
+        ),
+        (
+            DiskSource::ClaudeDesktop,
+            DiskKind::Cache,
+            cache("com.anthropic.claudefordesktop"),
+        ),
+        (
+            DiskSource::ClaudeDesktop,
+            DiskKind::Log,
+            home.join("Library/Logs/Claude"),
+        ),
+    ];
+
+    let mut places = Vec::new();
+    for (source, root) in &opened {
+        for path in children(root) {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            if !is_counted_elsewhere(*source, &name) {
+                places.push((*source, kind_of(&name), path));
+            }
+        }
+    }
+    places.extend(whole);
+
+    let mut found: BTreeMap<(DiskSource, DiskKind), ToolData> = BTreeMap::new();
+    for (source, kind, path) in places {
+        if !sources.contains(&source) {
+            continue;
+        }
+        let size = size_of(&path);
+        if size.files == 0 {
+            continue;
+        }
+        let data = found.entry((source, kind)).or_insert_with(|| ToolData {
+            source,
+            kind,
+            location: PathBuf::new(),
+            bytes: 0,
+            modified_at: 0,
+            parts: Vec::new(),
+        });
+        data.bytes += size.allocated;
+        data.modified_at = data.modified_at.max(size.modified_at);
+        data.parts.push((path, size.allocated));
+    }
+    for data in found.values_mut() {
+        data.parts
+            .sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        let main = opened.iter().find(|(source, _)| *source == data.source);
+        data.location = match (&data.parts[..], main) {
+            ([_, _, ..], Some((_, root))) => root.clone(),
+            (parts, _) => parts
+                .first()
+                .map(|(path, _)| path.clone())
+                .unwrap_or_default(),
+        };
+    }
+    found.into_values().collect()
+}
+
+fn children(dir: &Path) -> Vec<PathBuf> {
+    let entries = fs::read_dir(dir).into_iter().flatten().flatten();
+    entries.map(|entry| entry.path()).collect()
+}
+
+/// 会話履歴、会話メモリ、作業ツリーの保存先と、別に開いて数える場所。
+fn is_counted_elsewhere(source: DiskSource, name: &str) -> bool {
+    match source {
+        DiskSource::ClaudeCode => name == "projects",
+        DiskSource::Codex => {
+            ["sessions", "archived_sessions"].contains(&name) || name.starts_with("memories")
+        }
+        DiskSource::T3Code => ["worktrees", "userdata"].contains(&name),
+        DiskSource::ClaudeDesktop => false,
+    }
+}
+
+/// 名前から分かる範囲で分ける。分からないものは「そのほか」にする。
+fn kind_of(name: &str) -> DiskKind {
+    let name = name.to_lowercase();
+    if [".sqlite", ".sqlite-wal", ".sqlite-shm"]
+        .iter()
+        .any(|end| name.ends_with(end))
+    {
+        return DiskKind::Sqlite;
+    }
+    match name.as_str() {
+        "vm_bundles" | "claude-code-vm" => DiskKind::VirtualMachine,
+        ".tmp" | "tmp" | "shared dictionary" => DiskKind::Cache,
+        "plugins" | "skills" | "packages" | "vendor_imports" | "computer-use" | "tools"
+        | "runtime" | "bin" | "claude-code" | "claude extensions" | "downloads" | "security" => {
+            DiskKind::Program
+        }
+        "attachments" | "generated_images" | "browser-artifacts" | "uploads" => {
+            DiskKind::Attachment
+        }
+        "logs" | "log" | "debug" | "telemetry" | "crashpad" | "sentry" => DiskKind::Log,
+        _ if name.contains("cache") => DiskKind::Cache,
+        _ => DiskKind::Other,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn data_is_grouped_by_tool_and_kind_without_conversations() {
+        let home = tempfile::tempdir().unwrap();
+        let home = home.path();
+        let homes = HarnessHomes {
+            claude: home.join(".claude"),
+            codex: home.join(".codex"),
+            t3: home.join(".t3"),
+        };
+        let write = |path: PathBuf, size: usize| {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, vec![1; size]).unwrap();
+        };
+        write(homes.claude.join("projects/a/s.jsonl"), 9000);
+        write(homes.claude.join("plugins/a/b"), 9000);
+        write(homes.codex.join("sessions/s.jsonl"), 9000);
+        write(homes.codex.join("memories_v2/m.md"), 9000);
+        write(homes.codex.join("a.sqlite"), 9000);
+        write(homes.codex.join("a.sqlite-wal"), 100);
+        write(homes.t3.join("worktrees/w/f"), 9000);
+        write(homes.t3.join("userdata/logs/l"), 9000);
+        write(claude_desktop_home(home).join("vm_bundles/v"), 90_000);
+        write(claude_desktop_home(home).join("Code Cache/c"), 9000);
+        write(claude_desktop_home(home).join("GPUCache/c"), 90_000);
+
+        let all = [
+            DiskSource::ClaudeCode,
+            DiskSource::Codex,
+            DiskSource::T3Code,
+            DiskSource::ClaudeDesktop,
+        ];
+        let found = tool_data(&homes, home, &all);
+        let names: Vec<_> = found
+            .iter()
+            .map(|data| (data.source, data.kind, data.parts.len()))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                (DiskSource::ClaudeCode, DiskKind::Program, 1),
+                (DiskSource::Codex, DiskKind::Sqlite, 2),
+                (DiskSource::T3Code, DiskKind::Log, 1),
+                (DiskSource::ClaudeDesktop, DiskKind::VirtualMachine, 1),
+                (DiskSource::ClaudeDesktop, DiskKind::Cache, 2),
+            ]
+        );
+        assert_eq!(found[0].location, homes.claude.join("plugins"));
+        assert_eq!(found[4].location, claude_desktop_home(home));
+        assert!(found[4].parts[0].0.ends_with("GPUCache"));
+        assert!(found[4].bytes >= 99_000);
+        assert_eq!(tool_data(&homes, home, &[DiskSource::Codex]).len(), 1);
+    }
+
+    /// 仮想マシンのファイルは、見かけの大きさの一部しかディスクを使っていないことがある。
+    #[cfg(unix)]
+    #[test]
+    fn holes_in_a_file_are_not_counted() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = fs::File::create(dir.path().join("disk.img")).unwrap();
+        file.set_len(1 << 30).unwrap();
+        let size = size_of(dir.path());
+        assert_eq!(size.bytes, 1 << 30);
+        assert!(size.allocated < 1 << 20, "{}", size.allocated);
+    }
+}

@@ -290,13 +290,8 @@ body:has(.select-bar) .toast { bottom: 74px; }
 .disk-categories { display: flex; flex-wrap: wrap; gap: 6px; }
 .disk-categories button { padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; color: var(--sub); font-size: 12px; }
 .disk-categories button[aria-pressed="true"] { background: var(--primary); color: var(--primary-fg); }
-.disk-about { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--sub); font-size: 12px; }
-.disk-about :is(p, dl, dd) { margin: 0; }
-.disk-about dl { display: grid; gap: 4px; }
-.disk-about dl > div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px; }
-.disk-about dt { color: var(--fg); }
-.disk-about svg { vertical-align: -1px; }
-@media (max-width: 640px) { .disk-about dl > div { grid-template-columns: 1fr; gap: 0; } }
+.disk-rows > h3 { display: flex; align-items: baseline; gap: 10px; margin: 14px 0 10px; font-size: 13px; }
+.disk-all { margin: 10px 0; }
 .disk-progress { margin: 0; color: var(--sub); font-size: 12px; font-variant-numeric: tabular-nums; }
 .disk-row { display: flex; align-items: center; gap: 10px; margin-inline: calc(-1 * var(--inset)); padding: 12px var(--inset); border-top: 1px solid var(--border); cursor: pointer; }
 .disk-row:hover:not(:has(.disk-lock:hover)) { background: var(--hover); }

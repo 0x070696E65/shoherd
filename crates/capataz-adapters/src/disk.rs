@@ -18,6 +18,8 @@ const HEAD: u64 = 4 * 1024 * 1024;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Size {
     pub bytes: u64,
+    /// ディスク上で実際に使っている量
+    pub allocated: u64,
     pub files: usize,
     pub modified_at: Millis,
 }
@@ -25,10 +27,22 @@ pub struct Size {
 impl Size {
     fn add(&mut self, metadata: &Metadata) {
         self.bytes += metadata.len();
+        self.allocated += allocated(metadata);
         self.files += 1;
         let modified_at = to_millis(metadata.modified()).unwrap_or_default();
         self.modified_at = self.modified_at.max(modified_at);
     }
+}
+
+#[cfg(unix)]
+fn allocated(metadata: &Metadata) -> u64 {
+    use std::os::unix::fs::MetadataExt;
+    metadata.blocks() * 512
+}
+
+#[cfg(not(unix))]
+fn allocated(metadata: &Metadata) -> u64 {
+    metadata.len()
 }
 
 /// ファイルか、フォルダの中の全ファイルの合計。シンボリックリンクはたどらない。

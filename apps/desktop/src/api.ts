@@ -133,9 +133,18 @@ export interface Info {
 }
 
 export type DiskView = "storage" | "memory" | "history";
-export type DiskSource = "claude-code" | "codex" | "t3-code";
-export type DiskKind = "created-file" | "created-folder" | "sqlite" | "memory" | "history";
-export type DiskLock = "database" | "worktree" | "tracked" | "replaced" | "unverified";
+export type DiskSource = "claude-code" | "codex" | "t3-code" | "claude-desktop";
+/** ツールが自分で管理しているデータの種類 */
+export type ToolDataKind =
+  | "virtual-machine"
+  | "program"
+  | "cache"
+  | "log"
+  | "attachment"
+  | "sqlite"
+  | "other";
+export type DiskKind = ToolDataKind | "created-file" | "created-folder" | "memory" | "history";
+export type DiskLock = "database" | "managed" | "worktree" | "tracked" | "replaced" | "unverified";
 
 export interface DiskEntry {
   id: string;
