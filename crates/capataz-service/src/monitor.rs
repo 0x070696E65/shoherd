@@ -18,7 +18,7 @@ use capataz_core::{
 use crate::codex_cli::CodexCli;
 use crate::herdr::is_herdr;
 use crate::open::app_of;
-use crate::processes::{ProcessId, ProcessTracker, REUSED, Scan, origin_of};
+use crate::processes::{ProcessId, ProcessTracker, REUSED, Scan, is_from_claude_app, origin_of};
 use crate::settings::{Settings, Store};
 
 /// 一覧に出すのは、この期間に更新があったか、プロセスが動いているセッション。
@@ -149,6 +149,9 @@ impl Monitor {
                 continue;
             }
             let thread = t3.thread_of(&log.session_id);
+            if thread.is_none() && is_from_claude_app(&log) {
+                continue;
+            }
             // 親が待っている間も、サブエージェントが書いていれば進んでいる。
             let is_open = log.turn.as_ref().is_some_and(|turn| turn.ended.is_none())
                 || !log.background_agents.is_empty();

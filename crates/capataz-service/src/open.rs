@@ -67,7 +67,6 @@ pub trait Opener: Send + Sync {
 pub fn bundle_id(origin: Origin) -> Option<&'static str> {
     match origin {
         Origin::T3Code => Some("com.t3tools.t3code"),
-        Origin::ClaudeDesktop => Some("com.anthropic.claudefordesktop"),
         Origin::Orca => Some("com.stablyai.orca"),
         Origin::Cmux => Some("com.cmuxterm.app"),
         Origin::VsCode => Some("com.microsoft.VSCode"),

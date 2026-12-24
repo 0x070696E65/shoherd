@@ -244,7 +244,6 @@ export function SessionsPanel(props: Props) {
               <option value="agy">agy</option>
             </optgroup>
             <optgroup label={t("tool.app")}>
-              <option value="claude-app">Claude</option>
               <option value="chatgpt">ChatGPT</option>
               <option value="antigravity">Antigravity</option>
               {settings.t3Code && <option value="t3">T3 Code</option>}

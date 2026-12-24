@@ -137,6 +137,7 @@ PC のメニューバーに Capataz のアイコンを常に置き、画面を�
 - 2026-12-25: 絞り込みを「ハーネス」と「アプリ」に分け直し、ChatGPT をアプリに移した。「Codex」には ChatGPT から動かしたものも含める。Herdr に対応した。
 - 2026-12-25: 画面のコードから `useEffect` と `useLayoutEffect` をなくし、lint で禁止した（[参考にした記事](https://zenn.dev/microcms/articles/b46c5028f73452)）。残すのは、使い道を絞ったフック3つだけ。oxlint、oxfmt、fallow を `pnpm check` に加えた。TypeScript を 7.1 に上げた。
 - 2026-12-25: agy（Antigravity の CLI）と Antigravity に対応した。agy は実際に動かし、進行中、承認待ち、完了、停止、終了が正しく出ることを確かめた。Antigravity のアプリは起動しておらず、保存の形が同じことだけを確かめた。
+- 2026-12-25: Claude のデスクトップアプリから始めたセッションを、対象から外した。利用者が実際に始めたセッションが一覧に出ず、調べると、この PC に記録がなかった。
 
 ## 残作業・未決メモ
 

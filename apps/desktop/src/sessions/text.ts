@@ -72,7 +72,6 @@ export function rowSummary(session: Session, now: number, t: Translator): string
 
 const ORIGIN_NAMES: Record<Exclude<Origin, "unknown">, string> = {
   "claude-cli": "Claude Code CLI",
-  "claude-desktop": "Claude",
   "codex-cli": "Codex CLI",
   "chat-gpt": "ChatGPT",
   "t3-code": "T3 Code",
@@ -96,7 +95,7 @@ export const sourceName = (session: Session) =>
   session.origin === "unknown" ? harnessName(session) : ORIGIN_NAMES[session.origin];
 
 /** 会話を一覧で管理しているアプリ。ログを移しても、アプリの一覧には残る。 */
-const KEEPS_THREADS: Origin[] = ["t3-code", "claude-desktop", "chat-gpt", "orca"];
+const KEEPS_THREADS: Origin[] = ["t3-code", "chat-gpt", "orca"];
 
 /** 会話をゴミ箱に移すと、どうなるか。 */
 export function conversationNote(session: Session, t: Translator): string {

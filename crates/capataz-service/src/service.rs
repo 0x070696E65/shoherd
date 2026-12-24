@@ -5,9 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use capataz_adapters::{
-    HarnessHomes, ProcessSource, desktop_session, detect_log_sources, environment_id,
-};
+use capataz_adapters::{HarnessHomes, ProcessSource, detect_log_sources, environment_id};
 use capataz_core::{
     Alert, Attention, DiskView, LogSource, MarkColor, Millis, Origin, Session, Snapshot,
     TerminateBlock,
@@ -206,10 +204,6 @@ impl Service {
                 let environment = environment_id(&homes.t3)?;
                 let thread = self.lock_monitor().t3_thread(&homes, id)?;
                 Some(link("t3code://threads", &[&environment, &thread]))
-            }
-            Origin::ClaudeDesktop => {
-                let inside = desktop_session(self.ports.home.as_deref()?, id)?;
-                Some(link("claude://claude.ai/claude-code-desktop", &[&inside]))
             }
             Origin::Cmux => {
                 let homes = self.homes();

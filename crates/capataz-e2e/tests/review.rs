@@ -423,7 +423,7 @@ impl Scene {
 fn a_completion_is_marked_until_the_user_notices_it() {
     let scene = scene();
     scene.begin("s1", "cli");
-    scene.begin("s2", "claude-desktop");
+    scene.begin("s2", "claude-vscode");
     assert_eq!(unnoticed(&scene.service), (0, vec![]));
     scene.end("s1");
     scene.end("s2");
@@ -432,7 +432,7 @@ fn a_completion_is_marked_until_the_user_notices_it() {
     // ほかのアプリを使っていても消えず、元のアプリを手前に出すと、その分だけ消える。
     scene.bring_to_front("com.google.Chrome");
     assert_eq!(unnoticed(&scene.service).0, 2);
-    scene.bring_to_front("com.anthropic.claudefordesktop");
+    scene.bring_to_front("com.microsoft.VSCode");
     let left = (1, vec!["claude-code:s1".to_owned()]);
     assert_eq!(unnoticed(&scene.service), left);
 
@@ -442,6 +442,28 @@ fn a_completion_is_marked_until_the_user_notices_it() {
     scene.world.append(&log, &[next], 0);
     scene.service.step();
     assert_eq!(unnoticed(&scene.service), (0, vec![]));
+}
+
+/// 一覧には出さないが、使っている間は会話履歴からも移せない。
+#[test]
+fn a_session_of_the_claude_app_is_not_watched_but_stays_protected() {
+    let scene = scene();
+    scene.begin("s1", "cli");
+    scene.begin("s2", "claude-desktop");
+    let listed = |scene: &Scene| -> Vec<_> {
+        let snapshot = scene.service.snapshot();
+        snapshot.sessions.iter().map(|one| one.id.clone()).collect()
+    };
+    assert_eq!(listed(&scene), ["claude-code:s1"]);
+    scene.end("s2");
+    assert_eq!(listed(&scene), ["claude-code:s1"]);
+    assert_eq!(unnoticed(&scene.service), (0, vec![]));
+
+    let history = scene.service.measure(DiskView::History);
+    let entry = &history.entries[0];
+    assert_eq!(entry.count, 2);
+    let plan = scene.service.plan_cleanup(DiskView::History, &entry.id);
+    assert_eq!(plan.unwrap().count, 0);
 }
 
 /// specs/Attention.tla の NoticeNotLost。

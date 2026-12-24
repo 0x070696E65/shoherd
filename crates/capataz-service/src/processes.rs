@@ -364,10 +364,16 @@ fn serves_others(process: &ProcessInfo) -> bool {
     process.name != "agy" || process.conversations.len() > 1 || process.args.iter().any(shares)
 }
 
+/// Claude のデスクトップアプリから始めたセッションか。
+///
+/// アプリの多くのセッションはクラウドで動き、この PC に記録を残さない。一部だけを見せないよう、対象にしない。
+pub fn is_from_claude_app(log: &LogFacts) -> bool {
+    log.launcher.as_deref() == Some("claude-desktop")
+}
+
 pub fn origin_of(log: &LogFacts) -> Origin {
     match log.launcher.as_deref().unwrap_or_default() {
         "cli" | "sdk-cli" => Origin::ClaudeCli,
-        "claude-desktop" => Origin::ClaudeDesktop,
         "claude-vscode" | "codex_vscode" => Origin::VsCode,
         "antigravity-cli" => Origin::AgyCli,
         "antigravity" => Origin::Antigravity,

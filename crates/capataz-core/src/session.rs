@@ -194,7 +194,6 @@ pub enum Summary {
 #[serde(rename_all = "kebab-case")]
 pub enum Origin {
     ClaudeCli,
-    ClaudeDesktop,
     CodexCli,
     ChatGpt,
     T3Code,

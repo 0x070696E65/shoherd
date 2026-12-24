@@ -21,7 +21,6 @@ export const TOOLS = [
   "claude",
   "codex",
   "agy",
-  "claude-app",
   "chatgpt",
   "antigravity",
   "t3",
@@ -42,7 +41,6 @@ export const isWarning = (s: Session) =>
 
 /** セッションを動かしているアプリ。ほかの値は、作業するハーネスを表す */
 const TOOL_ORIGINS: Partial<Record<Tool, Origin>> = {
-  "claude-app": "claude-desktop",
   chatgpt: "chat-gpt",
   antigravity: "antigravity",
   t3: "t3-code",

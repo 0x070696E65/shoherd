@@ -5,7 +5,6 @@ import { invoke } from "@tauri-apps/api/core";
 export type Harness = "claude-code" | "codex" | "agy";
 export type Origin =
   | "claude-cli"
-  | "claude-desktop"
   | "codex-cli"
   | "chat-gpt"
   | "t3-code"

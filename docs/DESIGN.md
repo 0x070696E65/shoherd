@@ -7,7 +7,7 @@
 
 | 区分 | 作る | v0.1 では作らない（理由） |
 |---|---|---|
-| ハーネス | Claude Code、Codex、agy（CLI、デスクトップアプリ、T3 Code などからの起動） | Grok Build（要件書で v0.2）。Antigravity IDE。agy の会話メモリと会話履歴（6章） |
+| ハーネス | Claude Code、Codex、agy（CLI、デスクトップアプリ、T3 Code などからの起動） | Claude のデスクトップアプリから始めたセッション（クラウドで動くものは記録がこの PC に残らないため）。Grok Build（要件書で v0.2）。Antigravity IDE。agy の会話メモリと会話履歴（6章） |
 | オーケストレーター | T3 Code（スレッド名、親子関係、worktree）、cmux と Herdr（起動元の表示と、画面を開く操作） | Orca のデータの読み取り（手元に確認できる実データがない）。Orca から起動した Claude Code は起動元の名前だけ表示する |
 | 画面 | セッション、ストレージ、会話メモリ、会話履歴、設定、トレイ | Evidence Gate、Retrospective |
 | 配布 | ローカルビルド、CI | 署名、公証、`install.sh`、リリース（ドメインが未定） |
@@ -283,7 +283,6 @@ T3 Code の委譲は、親の行に「委譲 2件中1件完了」、子の行に
 |---|---|
 | T3 Code | `t3code://threads/<環境 ID>/<スレッド ID>` を開く。環境 ID は `~/.t3/userdata/environment-id` にある |
 | ChatGPT（Codex のアプリ） | `codex://threads/<ID>` を開く |
-| Claude のアプリ | `claude://claude.ai/claude-code-desktop/<アプリの中の ID>` を開く。ID はアプリの対応表から引く。`claude://resume` は、アプリで開いているセッションを複製するため使わない |
 | cmux | `cmux://workspace/<ワークスペース ID>/surface/<画面の ID>` を開く。ID は、cmux が書く `~/.cmuxterm/<claude か codex>-hook-sessions.json` から引く。記録がなければ cmux を前面に出す |
 | Herdr | ソケット（`~/.config/herdr/herdr.sock` と `sessions/*/herdr.sock`）の `pane.list` と `pane.process_info` で、セッションのプロセスがいる端末を探し、`agent.focus` で切り替える。続けて、Herdr を表示しているターミナルを前面に出す。画面の内容は読まない |
 | Antigravity、Orca、VS Code の拡張 | アプリを前面に出す（セッションを指すリンクがない） |

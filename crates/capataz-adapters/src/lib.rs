@@ -4,7 +4,6 @@
 
 mod agy;
 mod claude;
-mod claude_desktop;
 mod cmux;
 mod codex;
 mod created;
@@ -28,7 +27,6 @@ use capataz_core::{Harness, LogSource, SourceState};
 
 pub use agy::{AgyConversation, AgyReader, is_agy};
 pub use claude::{ClaudeProcess, claude_processes};
-pub use claude_desktop::desktop_session;
 pub use cmux::{CmuxReader, CmuxSurface};
 pub use created::{Created, RecordStore};
 pub use discover::{LogFile, recent_logs};
