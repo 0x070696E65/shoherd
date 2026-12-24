@@ -4,7 +4,7 @@
 
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 use std::{env, fs};
 
@@ -23,6 +23,8 @@ pub fn is_herdr(process: &ProcessInfo) -> bool {
 /// Herdr の画面を出しているターミナル。
 ///
 /// エージェントの親は常駐するサーバーなので、つなぎ直した後は、親をたどっても着かない。
+/// 代わりに全プロセスから名前で探すので、エージェントが偽物を動かしていることもありうる。
+/// 知らないアプリを開いてしまわないよう、`is_installed` のものに限る。
 pub fn terminal(table: &ProcessTable) -> Option<PathBuf> {
     let mut clients: Vec<_> = table
         .iter()
@@ -32,7 +34,20 @@ pub fn terminal(table: &ProcessTable) -> Option<PathBuf> {
     clients.sort_by_key(|process| -process.started_at);
     clients
         .into_iter()
-        .find_map(|client| table.ancestors(client.pid).into_iter().find_map(app_of))
+        .filter_map(|client| table.ancestors(client.pid).into_iter().find_map(app_of))
+        .find(|app| is_installed(app, env::home_dir().as_deref()))
+}
+
+/// 利用者がアプリを入れる場所にあるか。
+fn is_installed(app: &Path, home: Option<&Path>) -> bool {
+    let places = ["/Applications", "/System/Applications"].map(PathBuf::from);
+    let own = home.map(|home| home.join("Applications"));
+    let is_plain = !app.components().any(|part| part == Component::ParentDir);
+    is_plain
+        && places
+            .iter()
+            .chain(&own)
+            .any(|place| app.starts_with(place))
 }
 
 /// `pids` のどれかが動いている画面に切り替える。
@@ -130,6 +145,40 @@ mod tests {
         let asked = server.join().unwrap();
         assert_eq!(asked[2]["params"]["pane_id"], "w1:p2");
         assert_eq!(asked[3]["method"], "agent.focus");
+    }
+
+    #[test]
+    fn only_a_terminal_in_a_usual_place_is_opened() {
+        let process = |pid, parent, name: &str, program: &str, started_at| ProcessInfo {
+            pid,
+            parent: Some(parent),
+            name: name.into(),
+            args: vec![program.into()],
+            started_at,
+            ..ProcessInfo::default()
+        };
+        let real = "/Applications/Ghostty.app/Contents/MacOS/ghostty";
+        let mut processes = vec![
+            process(10, 1, "ghostty", real, 0),
+            process(11, 10, "herdr", "herdr", 1),
+        ];
+        // 後から始まった、エージェントの作った偽物。
+        for (pid, fake) in [
+            (20, "/tmp/a.app/Contents/MacOS/a"),
+            (30, "/Applications/../tmp/a.app/Contents/MacOS/a"),
+        ] {
+            processes.push(process(pid, 1, "a", fake, 2));
+            processes.push(process(pid + 1, pid, "herdr", "herdr", 3));
+        }
+        let found = terminal(&ProcessTable::new(processes));
+        assert_eq!(found, Some("/Applications/Ghostty.app".into()));
+
+        let home = Some(Path::new("/Users/me"));
+        assert!(is_installed(
+            Path::new("/Users/me/Applications/A.app"),
+            home
+        ));
+        assert!(!is_installed(Path::new("/Users/me/work/A.app"), home));
     }
 
     #[test]
