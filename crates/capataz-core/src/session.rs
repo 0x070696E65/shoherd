@@ -102,6 +102,8 @@ pub struct LogFacts {
     pub is_subagent: bool,
     /// まだ1度も処理が始まっていなければ `None`
     pub turn: Option<Turn>,
+    /// 終わりの記録が、分岐したときに元の会話から写されたものか。この会話で終わったのではない
+    pub end_is_copied: bool,
     pub compacting: bool,
     pub pending: Vec<PendingTool>,
     pub last_tool: Option<ToolCall>,

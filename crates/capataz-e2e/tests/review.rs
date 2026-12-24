@@ -489,6 +489,50 @@ fn a_thread_of_t3_code_is_noticed_when_it_is_visited() {
     assert_eq!(unnoticed(&scene.service), left);
 }
 
+/// specs/Alerts.tla の SilentStaysSilent。会話を分岐しただけでは、終わったことにしない。
+#[test]
+fn copying_a_conversation_is_not_a_completion() {
+    let scene = scene();
+    scene.service.step();
+    let copy = |mut line: serde_json::Value| {
+        line["forkedFrom"] = json!({"sessionId": "s0"});
+        line
+    };
+    let lines = [
+        copy(claude::prompt(MINUTE, &scene.repo, "s1", "直して")),
+        copy(claude::reply(0, "途中です。")),
+    ];
+    let log = scene.world.claude_log(&scene.repo, "s1");
+    scene.world.append(&log, &lines, 0);
+    scene.service.step();
+    assert_eq!(scene.service.snapshot().sessions.len(), 1);
+    assert_eq!(scene.world.fake.state().sounds, 0);
+
+    // 分岐した先で本当に終われば、知らせる。
+    let next = claude::prompt(0, &scene.repo, "s1", "続けて");
+    scene.world.append(&log, &[next], 0);
+    scene.service.step();
+    scene.end("s1");
+    assert_eq!(scene.world.fake.state().sounds, 1);
+}
+
+/// T3 Code のサイドチャットは、返事が終わっても知らせない。
+#[test]
+fn a_side_chat_ends_without_a_sound() {
+    let scene = scene();
+    let db = t3_database(&scene);
+    let mark = "UPDATE orchestration_v2_projection_threads
+         SET payload_json = '{\"lineage\":{\"sideChat\":true}}' WHERE thread_id = 'a'";
+    db.execute(mark, []).unwrap();
+    scene.begin("s1", "cli");
+    scene.end("s1");
+    assert_eq!(scene.world.fake.state().sounds, 0);
+    assert_eq!(unnoticed(&scene.service), (0, vec![]));
+    scene.begin("s2", "cli");
+    scene.end("s2");
+    assert_eq!(scene.world.fake.state().sounds, 1);
+}
+
 /// 2つのスレッドがある T3 Code の DB。
 fn t3_database(scene: &Scene) -> rusqlite::Connection {
     let dir = scene.world.root.join("t3/userdata");

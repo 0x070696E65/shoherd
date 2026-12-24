@@ -5,6 +5,7 @@ use std::{fs, io};
 
 use capataz_core::{LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd};
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 use serde_json::Value;
 use serde_json::value::RawValue;
 
@@ -61,6 +62,8 @@ pub struct ClaudeParser {
     ended_message: Option<String>,
     /// 処理が終わった後に、フックなどが書いた時刻。応答が続けば、ここから再開したことになる
     resumed_at: Option<Millis>,
+    /// 読んでいる行が、分岐したときに元の会話から写されたものか
+    is_copied: bool,
 }
 
 #[derive(Deserialize)]
@@ -68,6 +71,7 @@ pub struct ClaudeParser {
 struct Line<'a> {
     #[serde(rename = "type")]
     kind: String,
+    forked_from: Option<IgnoredAny>,
     timestamp: Option<String>,
     session_id: Option<String>,
     cwd: Option<PathBuf>,
@@ -160,6 +164,7 @@ impl Parser for ClaudeParser {
         if line.is_sidechain {
             return;
         }
+        self.is_copied = line.forked_from.is_some();
 
         let facts = &mut self.facts;
         if facts.session_id.is_empty()
@@ -399,6 +404,7 @@ impl ClaudeParser {
             started_at,
             ended: Some((at, end)),
         });
+        self.facts.end_is_copied = self.is_copied;
     }
 }
 
@@ -578,6 +584,26 @@ mod tests {
         assert_eq!(end(&facts), Some(&TurnEnd::Normal));
         assert_eq!(facts.turn.unwrap().started_at, Some(ms(0)));
         assert_eq!(facts.last_text.as_deref(), Some("説明です。"));
+    }
+
+    /// T3 Code は、会話を分岐すると、写した最後に「今終わった」という行を付ける。
+    #[test]
+    fn an_end_copied_from_another_conversation_is_told_apart() {
+        let copy = |mut line: Value| {
+            line["forkedFrom"] = json!({"sessionId": "s0"});
+            line
+        };
+        let mut lines = vec![
+            copy(user(0, "直して")),
+            copy(assistant(3, "m1", Some("end_turn"), text("途中です。"))),
+        ];
+        let facts = parse(&lines);
+        assert_eq!(end(&facts), Some(&TurnEnd::Normal));
+        assert!(facts.end_is_copied);
+
+        lines.push(user(5, "こんにちは"));
+        lines.push(assistant(7, "m2", Some("end_turn"), text("こんにちは。")));
+        assert!(!parse(&lines).end_is_copied);
     }
 
     #[test]

@@ -9,8 +9,9 @@ use capataz_adapters::{
     ProcessTable, T3Data, T3Reader, claude_processes, codex_thread_names, recent_logs,
 };
 use capataz_core::{
-    Alert, AlertTracker, Delegation, Harness, Liveness, LogFacts, Millis, Origin, Session,
-    Snapshot, Status, Summary, TerminateBlock, ToolCall, TurnEnd, display_line, judge, mask,
+    Alert, AlertKind, AlertTracker, Delegation, Harness, Liveness, LogFacts, Millis, Origin,
+    Session, Snapshot, Status, Summary, TerminateBlock, ToolCall, TurnEnd, display_line, judge,
+    mask,
 };
 
 use crate::codex_cli::CodexCli;
@@ -128,6 +129,7 @@ impl Monitor {
 
         let mut sessions = Vec::new();
         let mut edited = HashMap::new();
+        let mut side_chats = HashSet::new();
         for watched in self.logs.values() {
             let harness = watched.tail.harness();
             let mut log = watched.tail.facts().clone();
@@ -144,6 +146,9 @@ impl Monitor {
 
             let id = session_key(harness, &log);
             let excluded = store.excluded().contains(&id);
+            if thread.is_some_and(|(_, thread)| thread.is_side_chat) {
+                side_chats.insert(id.clone());
+            }
             let origin = match origin_of(&log) {
                 Origin::T3Code if !settings.t3_code => Origin::Unknown,
                 _ if thread.is_some() => Origin::T3Code,
@@ -252,9 +257,13 @@ impl Monitor {
 
         // 終了の途中では、ハーネスが先に消えて一時的に「中断」になる。
         let muted = |id: &str| self.terminating.contains(id);
-        let alerts = self
+        let mut alerts = self
             .alerts
             .update(&sessions, muted, settings.repeat_after(), now);
+        // 利用者が見ている横で返事をするだけなので、終わったことを知らせない。
+        alerts.retain(|alert| {
+            alert.kind != AlertKind::Completed || !side_chats.contains(&alert.session_id)
+        });
         let snapshot = Snapshot {
             taken_at: now,
             ready: true,
@@ -495,8 +504,11 @@ fn duration(log: &LogFacts, status: Status, liveness: &Liveness) -> Option<Milli
     Some((ended_at - turn.started_at?).max(0))
 }
 
-/// 正常に終わった処理の終了時刻。バックグラウンドのエージェントを待つ間は、まだ終わっていない。
+/// この会話で正常に終わった処理の終了時刻。バックグラウンドのエージェントを待つ間は、まだ終わっていない。
 fn finished_at(log: &LogFacts, status: Status) -> Option<Millis> {
+    if log.end_is_copied {
+        return None;
+    }
     match log.turn.as_ref()?.ended.as_ref()? {
         (at, TurnEnd::Normal) if matches!(status, Status::Completed | Status::Waiting) => Some(*at),
         _ => None,

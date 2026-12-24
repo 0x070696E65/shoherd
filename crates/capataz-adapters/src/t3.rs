@@ -16,6 +16,8 @@ pub struct T3Thread {
     pub title: Option<String>,
     /// 委譲した側のスレッド
     pub parent: Option<String>,
+    /// ほかのスレッドの横に開いた、短いやり取り用のスレッド
+    pub is_side_chat: bool,
     pub worktree: Option<PathBuf>,
     /// 利用者がこのスレッドを最後に見た時刻
     pub visited_at: Option<Millis>,
@@ -168,7 +170,8 @@ fn read(path: &Path) -> rusqlite::Result<T3Data> {
         "SELECT thread_id, title, json_extract(payload_json, '$.worktreePath'),
                 CASE json_extract(payload_json, '$.lineage.relationshipToParent')
                   WHEN 'subagent' THEN json_extract(payload_json, '$.lineage.parentThreadId') END,
-                json_extract(payload_json, '$.lastVisitedAt')
+                json_extract(payload_json, '$.lastVisitedAt'),
+                json_extract(payload_json, '$.lineage.sideChat')
          FROM orchestration_v2_projection_threads",
     )?;
     let threads = query.query_map([], |row| {
@@ -177,6 +180,7 @@ fn read(path: &Path) -> rusqlite::Result<T3Data> {
         let thread = T3Thread {
             title: row.get(1)?,
             parent: row.get(3)?,
+            is_side_chat: row.get::<_, Option<bool>>(5)?.unwrap_or_default(),
             worktree: worktree.map(PathBuf::from),
             visited_at: visited_at.as_deref().and_then(parse_time),
         };
@@ -227,7 +231,7 @@ mod tests {
             INSERT INTO orchestration_v2_projection_threads VALUES
               ('new', '親の作業', '{"worktreePath":"/w/a","lineage":{"parentThreadId":null},"lastVisitedAt":"1970-01-01T00:00:01.000Z"}'),
               ('kid', '子の作業', '{"lineage":{"parentThreadId":"new","relationshipToParent":"subagent"}}'),
-              ('fork', '分岐', '{"lineage":{"parentThreadId":"new","relationshipToParent":"fork"}}');
+              ('fork', '分岐', '{"lineage":{"parentThreadId":"new","relationshipToParent":"fork","sideChat":true}}');
             INSERT INTO orchestration_v2_projection_subagents VALUES
               ('new', 'completed', '2026-12-24T00:00:00.000Z', '{}'),
               ('new', 'running', '2026-12-24T00:00:01.000Z', '{}');"#,
@@ -253,6 +257,8 @@ mod tests {
             Some("new")
         );
         assert_eq!(data.threads["fork"].parent, None);
+        assert!(data.threads["fork"].is_side_chat);
+        assert!(!data.threads["new"].is_side_chat);
         let done: Vec<_> = data.children["new"]
             .iter()
             .map(|child| child.done)

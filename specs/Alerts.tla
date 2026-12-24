@@ -9,12 +9,14 @@ CONSTANTS
   MaxTime,   \* 検査する監視の回数
   Quiet,     \* 同じ警告を繰り返さない間隔
   Rule,      \* 完了の見分け方。"end" は終わった処理ごと、"status" は前回の状態だけ
+  Copied,    \* ほかの会話から写した終わりの扱い。"ignore" は数えず、"count" は数える
   Muted,     \* 終了の処理中の扱い。"keep" は前回のまま、"forget" は一覧から外す
   Paused     \* 監視を止めたときの警告の時刻。"keep" は覚えておき、"forget" は忘れる
 
 VARIABLES
   status,    \* セッションの状態
   turn,      \* 何回目の処理か
+  copied,    \* 1回目の処理が、分岐したときにほかの会話から写したものか
   excluded,  \* 監視対象外か
   muted,     \* 「プロセスを終了する」の処理中か
   paused,    \* 監視を止めているか
@@ -31,17 +33,22 @@ VARIABLES
   tooSoon,   \* 間隔をあけずに警告したことがあるか
   ticked     \* 直前の操作が監視か
 
-vars == <<status, turn, excluded, muted, paused, now, started, seenEnd, wasBusy,
+vars == <<status, turn, copied, excluded, muted, paused, now, started, seenEnd, wasBusy,
           active, sentAt, warnedAt, done, excused, silent, tooSoon, ticked>>
 
 Turns == 1..MaxTurn
 Busy == {"running", "stalled"}
 
+\* 写した会話は、監視の途中に、終わった形で現れる。
+HasEnd == status = "completed" /\ ~(copied /\ turn = 1 /\ Copied = "ignore")
+
 Init ==
-  /\ status = "running" /\ turn = 1 /\ excluded = FALSE /\ now = 1
-  /\ started = FALSE /\ seenEnd = 0 /\ wasBusy = FALSE /\ active = FALSE
+  /\ copied \in BOOLEAN /\ started = copied
+  /\ status = IF copied THEN "completed" ELSE "running"
+  /\ turn = 1 /\ excluded = FALSE /\ now = 1
+  /\ seenEnd = 0 /\ wasBusy = FALSE /\ active = FALSE
   /\ sentAt = 0 /\ warnedAt = 0 /\ done = [t \in Turns |-> 0]
-  /\ excused = {} /\ silent = {}
+  /\ excused = (IF copied THEN {1} ELSE {}) /\ silent = excused
   /\ tooSoon = FALSE /\ ticked = FALSE
   /\ muted = FALSE /\ paused = FALSE
 
@@ -94,7 +101,7 @@ Resume == /\ paused /\ paused' = FALSE /\ ticked' = FALSE
 MutedTick ==
   /\ muted /\ ~paused /\ now < MaxTime /\ now' = now + 1
   /\ IF Muted = "keep"
-     THEN /\ seenEnd' = IF started \/ status # "completed" THEN seenEnd ELSE turn
+     THEN /\ seenEnd' = IF started \/ ~HasEnd THEN seenEnd ELSE turn
           /\ UNCHANGED <<wasBusy, active>>
      ELSE seenEnd' = 0 /\ wasBusy' = FALSE /\ active' = FALSE
   /\ silent' = IF ~started /\ status = "completed" /\ done[turn] = 0
@@ -104,7 +111,7 @@ MutedTick ==
                  tooSoon>>
 
 Tick ==
-  LET isNewEnd == status = "completed" /\
+  LET isNewEnd == HasEnd /\
                   IF Rule = "end" THEN seenEnd # turn ELSE wasBusy
       warns == status = "stalled" /\ ~excluded
       sends == started /\ warns /\ ~active /\
@@ -114,7 +121,7 @@ Tick ==
   /\ now' = now + 1
   /\ done' = IF started /\ ~excluded /\ isNewEnd
              THEN [done EXCEPT ![turn] = @ + 1] ELSE done
-  /\ seenEnd' = IF status = "completed" THEN turn ELSE seenEnd
+  /\ seenEnd' = IF HasEnd THEN turn ELSE seenEnd
   /\ wasBusy' = (status \in Busy /\ ~excluded)
   /\ active' = warns
   /\ sentAt' = IF sends THEN now ELSE sentAt
@@ -126,8 +133,9 @@ Tick ==
                THEN silent \cup {turn} ELSE silent
   /\ UNCHANGED <<status, turn, excluded, muted, paused, excused>>
 
-Next == \/ Begin \/ Stall \/ Move \/ Stop \/ Finish \/ Toggle \/ Terminating
-        \/ Pause \/ PausedLook \/ Resume \/ MutedTick \/ Tick
+Next == /\ UNCHANGED copied
+        /\ \/ Begin \/ Stall \/ Move \/ Stop \/ Finish \/ Toggle \/ Terminating
+           \/ Pause \/ PausedLook \/ Resume \/ MutedTick \/ Tick
 Spec == Init /\ [][Next]_vars
 
 -----------------------------------------------------------------------------
