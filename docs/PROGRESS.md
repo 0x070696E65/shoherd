@@ -135,7 +135,7 @@ PC のメニューバーに Capataz のアイコンを常に置き、画面を�
 - 2026-12-24: T3 Code のサイドチャットで効果音が鳴らないようにした。送った直後に鳴っていたのは、会話の写しに付く「終わった」という行を、完了と取り違えていたため。
 - 2026-12-24: 一覧の行に色を付けられるようにした。行のメニューから、そのセッションの会話をゴミ箱に移せるようにした（本物のゴミ箱への移動は未確認）。
 - 2026-12-25: 絞り込みを「ハーネス」と「アプリ」に分け直し、ChatGPT をアプリに移した。「Codex」には ChatGPT から動かしたものも含める。Herdr に対応した。
-- 2026-12-25: 画面のコードから `useEffect` と `useLayoutEffect` をなくし、lint で禁止した（[参考にした記事](https://zenn.dev/microcms/articles/b46c5028f73452)）。残すのは、使い道を絞ったフック3つだけ。oxlint、oxfmt、fallow を `pnpm check` に加えた。
+- 2026-12-25: 画面のコードから `useEffect` と `useLayoutEffect` をなくし、lint で禁止した（[参考にした記事](https://zenn.dev/microcms/articles/b46c5028f73452)）。残すのは、使い道を絞ったフック3つだけ。oxlint、oxfmt、fallow を `pnpm check` に加えた。TypeScript を 7.1 に上げた。
 
 ## 残作業・未決メモ
 
