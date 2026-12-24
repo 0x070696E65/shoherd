@@ -337,8 +337,7 @@ impl Monitor {
             .map(|process| process.session_id.as_str())
             .collect();
         let keep = |log: &LogFile| {
-            let newest = log.modified_at.max(log.subagent_at.unwrap_or(0));
-            now - newest < LISTED_FOR || running.contains(log.stem())
+            now - log.modified_at < LISTED_FOR || running.contains(log.stem())
         };
         let mut found = Vec::new();
         if claude {

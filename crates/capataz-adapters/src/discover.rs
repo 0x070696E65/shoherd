@@ -28,23 +28,29 @@ impl LogFile {
     }
 }
 
-/// `keep` に当てはまる会話ログ。読めないフォルダは飛ばす。
+/// `keep` に当てはまる会話ログ。読めないフォルダは飛ばす。`keep` の時点では `subagent_at` は空。
 pub fn recent_logs(
     homes: &HarnessHomes,
     harness: Harness,
     keep: impl Fn(&LogFile) -> bool,
 ) -> Vec<LogFile> {
     let mut logs = Vec::new();
-    let mut push = |path: PathBuf, modified_at, subagent_at| {
-        let log = LogFile {
+    let mut push = |path: PathBuf, modified_at| {
+        let mut log = LogFile {
             harness,
             path,
             modified_at,
-            subagent_at,
+            subagent_at: None,
         };
-        if keep(&log) {
-            logs.push(log);
+        if !keep(&log) {
+            return;
         }
+        // 残すものだけを調べる。すべてのログについてフォルダを開くと、監視の負荷の3割を占める。
+        if harness == Harness::ClaudeCode {
+            let folder = log.path.with_extension("").join("subagents");
+            log.subagent_at = entries(&folder, false).map(|(_, at)| at).max();
+        }
+        logs.push(log);
     };
 
     match harness {
@@ -52,11 +58,7 @@ pub fn recent_logs(
             for (project, _) in entries(&homes.claude.join("projects"), true) {
                 for (path, modified_at) in entries(&project, false) {
                     if is_jsonl(&path) {
-                        let subagent_at =
-                            entries(&path.with_extension("").join("subagents"), false)
-                                .map(|(_, at)| at)
-                                .max();
-                        push(path, modified_at, subagent_at);
+                        push(path, modified_at);
                     }
                 }
             }
@@ -68,7 +70,7 @@ pub fn recent_logs(
                     for (day, _) in entries(&month, true) {
                         for (path, modified_at) in entries(&day, false) {
                             if is_jsonl(&path) {
-                                push(path, modified_at, None);
+                                push(path, modified_at);
                             }
                         }
                     }
