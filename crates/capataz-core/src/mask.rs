@@ -99,7 +99,8 @@ fn mask_line(out: &mut String, line: &str) {
         }
         // `password = 値` のように、名前と値の間に空白がある書き方。
         let assigned = rest.starts_with(['=', ':']) && hides_value(trim_marks(previous), '=');
-        let is_login = takes_login(previous);
+        // `sh -ceu "…"` のように中身がコマンドなら、空白で切って1語ずつ見る。
+        let is_login = takes_login(previous) && rest[..word_end(rest, true)].contains(':');
         let has_attached = !attached_option(rest, takes_password).is_empty();
         let end = word_end(rest, hide_next || assigned || is_login || has_attached);
         let word = &rest[..end];
@@ -133,7 +134,7 @@ fn mask_line(out: &mut String, line: &str) {
         takes_password = PASSWORD_COMMANDS.contains(&bare.rsplit('/').next().unwrap_or(bare))
             || takes_password && !matches!(word, "|" | "||" | "&&" | ";");
         let option = attached_option(word, takes_password);
-        if is_login && word.contains(':') || !option.is_empty() {
+        if is_login || !option.is_empty() {
             out.push_str(option);
             out.push_str(MASK);
             // 語の全体を囲む引用符は閉じておく。
@@ -494,6 +495,11 @@ mod tests {
             ("mysql -pa=\"b c\" db", "mysql -p*** db"),
             ("Authorization :Bearer abc", "Authorization :Bearer ***"),
             ("Authorization =Basic abc -v", "Authorization =Basic *** -v"),
+            (
+                "sh -ceu \"tool --password hunter2\"",
+                "sh -ceu \"tool --password ***\"",
+            ),
+            ("sh -ceu 'mysql -psecret db'", "sh -ceu 'mysql -p*** db'"),
             ("tool --pass pw -v", "tool --pass *** -v"),
             ("tool --pass=pw -v", "tool --pass=*** -v"),
             ("mysql -uroot -ppw db", "mysql -uroot -p*** db"),

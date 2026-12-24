@@ -45,6 +45,17 @@ interface Drag extends Press {
 const itemsOf = (list: HTMLElement | null) =>
   [...(list?.querySelectorAll<HTMLElement>("[data-id]") ?? [])];
 
+/** 動いている途中でも、止まった後の位置を返す。途中の位置で判定すると、離した場所とずれる。 */
+function restingRect(item: HTMLElement): DOMRect {
+  const parent = (item.offsetParent ?? document.body).getBoundingClientRect();
+  return new DOMRect(
+    parent.left + item.offsetLeft,
+    parent.top + item.offsetTop,
+    item.offsetWidth,
+    item.offsetHeight,
+  );
+}
+
 /** 長押しで行を持ち上げ、好きな位置へ動かす。 */
 export function useDragSort(options: Options) {
   const [order, setOrder] = useState<string[]>();
@@ -124,17 +135,21 @@ export function useDragSort(options: Options) {
       else if (event.clientY > innerHeight - EDGE) scrollBy(0, 12);
 
       const { list, grid } = latest.current;
-      moving.item.style.pointerEvents = "none";
-      const over = document
-        .elementFromPoint(event.clientX, event.clientY)
-        ?.closest<HTMLElement>("[data-id]");
-      moving.item.style.pointerEvents = "";
-      if (over?.dataset.id && list.current?.contains(over)) {
-        const rect = over.getBoundingClientRect();
+      const over = itemsOf(list.current)
+        .map((item) => ({ id: item.dataset.id, rect: restingRect(item) }))
+        .find(
+          ({ rect }) =>
+            event.clientX >= rect.left &&
+            event.clientX < rect.right &&
+            event.clientY >= rect.top &&
+            event.clientY < rect.bottom,
+        );
+      if (over?.id) {
+        const { rect, id } = over;
         const after = grid
           ? event.clientX > rect.left + rect.width / 2
           : event.clientY > rect.top + rect.height / 2;
-        const next = moveNextTo(current.current, moving.id, over.dataset.id, after);
+        const next = moveNextTo(current.current, moving.id, id, after);
         if (next !== current.current) {
           before.current = new Map(
             itemsOf(list.current).map((item) => [item, item.getBoundingClientRect()]),

@@ -16,7 +16,7 @@ interface SessionMenuProps {
 export function SessionMenu(props: SessionMenuProps) {
   const t = useT();
   const { blocked } = props.session.process;
-  const reason = blocked ? t(`block.${blocked}`) : props.readOnly ? t("app.readOnly") : undefined;
+  const reason = blocked ? t(`block.${blocked}`) : props.readOnly ? t("app.readOnlyNote") : undefined;
   return (
     <Menu label={t("menu.label")} anchor={props.anchor} onClose={props.onClose}>
       <MenuItem onSelect={props.onOpen}>{t("menu.open")}</MenuItem>

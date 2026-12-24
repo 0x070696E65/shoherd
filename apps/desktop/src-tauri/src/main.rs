@@ -1,16 +1,154 @@
-use capataz_adapters::{HarnessHomes, detect_log_sources};
-use capataz_core::LogSource;
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-// ログが多いと数えるのに時間がかかるため、画面を止めないよう別スレッドで動かす。
-#[tauri::command(async)]
-fn log_sources() -> Result<Vec<LogSource>, String> {
-    let homes = HarnessHomes::from_env().map_err(|error| error.to_string())?;
-    Ok(detect_log_sources(&homes))
+mod desktop;
+
+use std::error::Error as StdError;
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::thread;
+use std::time::Duration;
+
+use capataz_adapters::{HarnessHomes, SystemProcesses};
+use capataz_service::{
+    Error, Ports, Request, Service, SystemOpener, SystemSignals, SystemTrash, config_dir,
+};
+use serde_json::Value;
+use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindowBuilder, WindowEvent};
+
+use crate::desktop::{SystemDesktop, tray_available};
+
+/// 画面が見えている間と、隠れている間の監視の間隔。
+const SHOWN: Duration = Duration::from_secs(2);
+const HIDDEN: Duration = Duration::from_secs(5);
+/// SIGTERM の後、終わるのを待つ時間。
+const GRACE: Duration = Duration::from_secs(5);
+/// ログイン時の起動では、画面を出さない。
+const HIDDEN_ARG: &str = "--hidden";
+
+struct App {
+    service: Arc<Service>,
+    /// 次の監視を待たずに始めさせる
+    wake: Sender<()>,
+    has_tray: bool,
+}
+
+/// 画面からの依頼はすべてここを通る。
+#[tauri::command]
+async fn call(app: AppHandle, state: State<'_, App>, request: Request) -> Result<Value, Error> {
+    let service = state.service.clone();
+    let changes_settings = matches!(request, Request::UpdateSettings { .. });
+    // 計測や終了の待ちで、ほかの依頼を止めない。
+    let work = tauri::async_runtime::spawn_blocking(move || service.handle(request));
+    let result = work
+        .await
+        .map_err(|error| Error::Failed(error.to_string()))?;
+    if changes_settings && result.is_ok() {
+        show_in_dock(&app, state.service.settings().show_in_dock);
+    }
+    result
 }
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![log_sources])
-        .run(tauri::generate_context!())
-        .expect("Capataz を起動できませんでした");
+        // 二重に起動したら、先に動いているほうの画面を出す。最初に登録する必要がある。
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
+        .plugin(tauri_plugin_notification::init())
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .args([HIDDEN_ARG])
+                .build(),
+        )
+        .invoke_handler(tauri::generate_handler![call])
+        .setup(setup)
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event
+                && window.state::<App>().has_tray
+            {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("Capataz を起動できませんでした")
+        .run(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            if let RunEvent::Reopen { .. } = _event {
+                show(_app);
+            }
+        });
+}
+
+fn setup(app: &mut tauri::App) -> Result<(), Box<dyn StdError>> {
+    let read_only = std::env::var_os("CAPATAZ_READ_ONLY").is_some_and(|value| !value.is_empty());
+    let has_tray = tray_available();
+    let desktop = SystemDesktop::new(app.handle(), has_tray)?;
+    let service = Arc::new(Service::new(
+        HarnessHomes::from_env()?,
+        &config_dir()?,
+        Box::<SystemProcesses>::default(),
+        Ports {
+            signals: Box::new(SystemSignals),
+            trash: Box::new(SystemTrash),
+            opener: Box::new(SystemOpener),
+            desktop: Box::new(desktop),
+            now: Box::new(|| jiff::Timestamp::now().as_millisecond()),
+            grace: GRACE,
+            home: std::env::home_dir(),
+            system_language: sys_locale::get_locale().unwrap_or_default(),
+        },
+        read_only,
+    ));
+
+    let (wake, woken) = channel();
+    let in_dock = service.settings().show_in_dock;
+    app.manage(App {
+        service: service.clone(),
+        wake,
+        has_tray,
+    });
+    show_in_dock(app.handle(), in_dock);
+
+    // 画面からの依頼を受けられるようになってから、画面を作る。
+    WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?.build()?;
+    // トレイがないと画面を出す手段がないので、隠さない。
+    if !has_tray || !std::env::args().any(|arg| arg == HIDDEN_ARG) {
+        show(app.handle());
+    }
+
+    let handle = app.handle().clone();
+    thread::Builder::new()
+        .name("monitor".into())
+        .spawn(move || watch(&handle, &service, &woken))?;
+    Ok(())
+}
+
+fn watch(app: &AppHandle, service: &Service, woken: &Receiver<()>) {
+    loop {
+        service.step();
+        let shown = app
+            .get_webview_window("main")
+            .is_some_and(|window| window.is_visible().unwrap_or(true));
+        let interval = if shown { SHOWN } else { HIDDEN };
+        if woken.recv_timeout(interval) == Err(RecvTimeoutError::Disconnected) {
+            return;
+        }
+    }
+}
+
+/// 画面を手前に出し、すぐに調べ直す。
+fn show(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+    if let Some(state) = app.try_state::<App>() {
+        let _ = state.wake.send(());
+    }
+}
+
+#[cfg_attr(not(target_os = "macos"), expect(unused_variables))]
+fn show_in_dock(app: &AppHandle, visible: bool) {
+    #[cfg(target_os = "macos")]
+    let _ = app.set_dock_visibility(visible);
 }

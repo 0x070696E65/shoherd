@@ -1,0 +1,160 @@
+//! 通知、効果音、トレイ、ログイン時の起動。
+
+use std::io;
+use std::process::{Command, Stdio};
+use std::sync::Mutex;
+use std::thread;
+
+use capataz_service::{Desktop, Tray, TrayState};
+use tauri::image::Image;
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{TrayIcon, TrayIconBuilder};
+use tauri::{AppHandle, Wry, include_image};
+use tauri_plugin_autostart::ManagerExt;
+use tauri_plugin_notification::NotificationExt;
+
+pub struct SystemDesktop {
+    app: AppHandle,
+    tray: Option<TrayMenu>,
+}
+
+struct TrayMenu {
+    icon: TrayIcon,
+    summary: MenuItem<Wry>,
+    open: MenuItem<Wry>,
+    quit: MenuItem<Wry>,
+    /// 今出している内容。変わったときだけ書き換える
+    shown: Mutex<Option<Tray>>,
+}
+
+impl SystemDesktop {
+    pub fn new(app: &AppHandle, has_tray: bool) -> tauri::Result<Self> {
+        Ok(Self {
+            app: app.clone(),
+            tray: has_tray.then(|| TrayMenu::new(app)).transpose()?,
+        })
+    }
+}
+
+impl TrayMenu {
+    fn new(app: &AppHandle) -> tauri::Result<Self> {
+        let summary = MenuItem::new(app, "Capataz", false, None::<&str>)?;
+        let open = MenuItem::with_id(app, "open", "Capataz", true, None::<&str>)?;
+        let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+        let line = PredefinedMenuItem::separator(app)?;
+        let icon = TrayIconBuilder::new()
+            .icon_templated(icon(TrayState::Normal))
+            .menu(&Menu::with_items(app, &[&summary, &line, &open, &quit])?)
+            .on_menu_event(|app, event| match event.id.as_ref() {
+                "open" => crate::show(app),
+                "quit" => app.exit(0),
+                _ => {}
+            })
+            .build(app)?;
+        Ok(Self {
+            icon,
+            summary,
+            open,
+            quit,
+            shown: Mutex::default(),
+        })
+    }
+
+    fn show(&self, tray: &Tray) -> tauri::Result<()> {
+        self.summary.set_text(&tray.summary)?;
+        self.open.set_text(&tray.open)?;
+        self.quit.set_text(&tray.quit)?;
+        // 平常時はメニューバーの明暗に合わせ、異常があるときだけ色を付ける。
+        let is_template = matches!(tray.state, TrayState::Normal | TrayState::Paused);
+        let image = Some(icon(tray.state));
+        if is_template {
+            self.icon.set_icon_templated(image)?;
+        } else {
+            self.icon.set_icon(image)?;
+        }
+        self.icon.set_tooltip(Some(&tray.summary))
+    }
+}
+
+fn icon(state: TrayState) -> Image<'static> {
+    match state {
+        TrayState::Normal => include_image!("icons/tray/normal.png"),
+        TrayState::Paused => include_image!("icons/tray/paused.png"),
+        TrayState::Warning => include_image!("icons/tray/warning.png"),
+        TrayState::Conflict => include_image!("icons/tray/conflict.png"),
+    }
+}
+
+/// Linux では、トレイを表示する仕組みがデスクトップにないことがある。
+pub fn tray_available() -> bool {
+    if cfg!(target_os = "macos") {
+        return true;
+    }
+    Command::new("gdbus")
+        .args(["call", "--session", "--dest", "org.freedesktop.DBus"])
+        .args(["--object-path", "/org/freedesktop/DBus"])
+        .args(["--method", "org.freedesktop.DBus.NameHasOwner"])
+        .arg("org.kde.StatusNotifierWatcher")
+        .output()
+        .is_ok_and(|output| output.stdout.starts_with(b"(true"))
+}
+
+impl Desktop for SystemDesktop {
+    fn autostart(&self) -> io::Result<bool> {
+        self.app.autolaunch().is_enabled().map_err(io::Error::other)
+    }
+
+    fn set_autostart(&self, enabled: bool) -> io::Result<()> {
+        let manager = self.app.autolaunch();
+        let result = if enabled {
+            manager.enable()
+        } else {
+            manager.disable()
+        };
+        result.map_err(io::Error::other)
+    }
+
+    fn play_sound(&self) -> io::Result<()> {
+        let mut command = if cfg!(target_os = "macos") {
+            let mut command = Command::new("/usr/bin/afplay");
+            command.arg("/System/Library/Sounds/Glass.aiff");
+            command
+        } else {
+            let mut command = Command::new("canberra-gtk-play");
+            command.args(["--id", "complete"]);
+            command
+        };
+        let mut child = command
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?;
+        // 待たないと、鳴り終わった後もプロセスの一覧に残る。
+        thread::spawn(move || child.wait());
+        Ok(())
+    }
+
+    fn notify(&self, title: &str, body: &str) -> io::Result<()> {
+        self.app
+            .notification()
+            .builder()
+            .title(title)
+            .body(body)
+            .show()
+            .map_err(io::Error::other)
+    }
+
+    fn show_tray(&self, tray: &Tray) -> io::Result<()> {
+        let Some(menu) = &self.tray else {
+            return Ok(());
+        };
+        {
+            let mut shown = menu.shown.lock().unwrap_or_else(|error| error.into_inner());
+            if shown.as_ref() == Some(tray) {
+                return Ok(());
+            }
+            *shown = Some(tray.clone());
+        }
+        menu.show(tray).map_err(io::Error::other)
+    }
+}

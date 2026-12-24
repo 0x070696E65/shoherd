@@ -11,5 +11,11 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 capataz-adapters.workspace = true
-capataz-core.workspace = true
-tauri = { version = "2", features = [] }
+capataz-service.workspace = true
+jiff.workspace = true
+serde_json.workspace = true
+sys-locale = "0.3"
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-autostart = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-single-instance = "2"

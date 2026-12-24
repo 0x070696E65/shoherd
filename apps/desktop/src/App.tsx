@@ -108,11 +108,6 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
         <div className="brand">
           <Activity size={20} strokeWidth={1.8} aria-hidden />
           Capataz
-          {info.readOnly && (
-            <span className="badge" title={t("app.readOnlyNote")}>
-              {t("app.readOnly")}
-            </span>
-          )}
         </div>
         <div className="tabs">
           {TABS.map((name) => (

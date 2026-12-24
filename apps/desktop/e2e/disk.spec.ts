@@ -84,7 +84,6 @@ test("すべての画面を見ても、ツールのファイルは変わらな�
 test.describe("読み取り専用", () => {
   test.use({ args: ["--read-only"] });
   test("ゴミ箱と終了を選べない", async ({ page }) => {
-    await expect(page.locator(".badge")).toHaveText("読み取り専用");
     await page.locator('[data-id="claude-code:run"]').hover();
     await page.locator('[data-id="claude-code:run"] .session-more').click();
     await expect(page.getByRole("button", { name: "プロセスを終了する" })).toBeDisabled();
