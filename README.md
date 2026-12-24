@@ -2,6 +2,8 @@
 
 English | [日本語](README.ja.md)
 
+![Capataz listing coding agent sessions with their status, elapsed time, and a conflict warning](docs/images/hero.png)
+
 Capataz is a local app for keeping an eye on AI coding agents such as Claude Code and Codex. It shows their sessions, disk usage, conversation memory, and conversation history in one place. The name is Spanish for "foreman" and is pronounced "kah-pah-TAHS".
 
 It targets macOS and Linux. Monitoring only reads each tool's data. It never modifies that data or sends it anywhere.
