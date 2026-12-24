@@ -23,8 +23,7 @@ export const MESSAGES: Record<string, Record<string, string>> = {
   "zh-Hant": zhHant,
 };
 
-/** 設定に並べる、それぞれの言語での名前。 */
-/** 選択欄に出す名前。国旗は、訳文の書き方に合わせる（ポルトガル語はブラジル）。 */
+/** 設定に並べる、それぞれの言語での名前。国旗は、訳文の書き方に合わせる（ポルトガル語はブラジル）。 */
 export const LANGUAGES: [string, string][] = [
   ["en", "🇺🇸 English"],
   ["fr", "🇫🇷 Français"],
