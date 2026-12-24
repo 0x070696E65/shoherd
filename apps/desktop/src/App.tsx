@@ -104,7 +104,11 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
 
   return (
     <>
-      <nav className="app-nav" aria-label={t("nav.main")}>
+      <nav
+        className={info.platform === "macos" ? "app-nav overlay" : "app-nav"}
+        aria-label={t("nav.main")}
+        data-tauri-drag-region="deep"
+      >
         <div className="brand">
           <Activity size={20} strokeWidth={1.8} aria-hidden />
           Capataz

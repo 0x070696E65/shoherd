@@ -34,18 +34,12 @@ struct App {
 
 /// 画面からの依頼はすべてここを通る。
 #[tauri::command]
-async fn call(app: AppHandle, state: State<'_, App>, request: Request) -> Result<Value, Error> {
+async fn call(state: State<'_, App>, request: Request) -> Result<Value, Error> {
     let service = state.service.clone();
-    let changes_settings = matches!(request, Request::UpdateSettings { .. });
     // 計測や終了の待ちで、ほかの依頼を止めない。
     let work = tauri::async_runtime::spawn_blocking(move || service.handle(request));
-    let result = work
-        .await
-        .map_err(|error| Error::Failed(error.to_string()))?;
-    if changes_settings && result.is_ok() {
-        show_in_dock(&app, state.service.settings().show_in_dock);
-    }
-    result
+    work.await
+        .map_err(|error| Error::Failed(error.to_string()))?
 }
 
 fn main() {
@@ -60,13 +54,18 @@ fn main() {
         )
         .invoke_handler(tauri::generate_handler![call])
         .setup(setup)
-        .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event
-                && window.state::<App>().has_tray
-            {
-                api.prevent_close();
-                let _ = window.hide();
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { api, .. } => {
+                let state = window.state::<App>();
+                if state.has_tray {
+                    api.prevent_close();
+                    let _ = window.hide();
+                    show_in_dock(window.app_handle(), state.service.settings().show_in_dock);
+                }
             }
+            #[cfg(target_os = "macos")]
+            WindowEvent::Resized(_) => mark_fullscreen(window),
+            _ => {}
         })
         .build(tauri::generate_context!())
         .expect("Capataz を起動できませんでした")
@@ -137,6 +136,8 @@ fn watch(app: &AppHandle, service: &Service, woken: &Receiver<()>) {
 
 /// 画面を手前に出し、すぐに調べ直す。
 fn show(app: &AppHandle) {
+    // Dock に出ないアプリには、画面上部のメニューバーも出ない。画面がある間は Dock にも出す。
+    show_in_dock(app, true);
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
         let _ = window.show();
@@ -151,4 +152,15 @@ fn show(app: &AppHandle) {
 fn show_in_dock(app: &AppHandle, visible: bool) {
     #[cfg(target_os = "macos")]
     let _ = app.set_dock_visibility(visible);
+}
+
+/// 全画面では信号機のボタンが消えるので、ヘッダーの左の余白をなくす。
+#[cfg(target_os = "macos")]
+fn mark_fullscreen(window: &tauri::Window) {
+    let fullscreen = window.is_fullscreen().unwrap_or(false);
+    if let Some(webview) = window.app_handle().get_webview_window("main") {
+        let _ = webview.eval(format!(
+            "document.documentElement.classList.toggle('fullscreen', {fullscreen})"
+        ));
+    }
 }

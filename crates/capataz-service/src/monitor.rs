@@ -336,9 +336,8 @@ impl Monitor {
             .flatten()
             .map(|process| process.session_id.as_str())
             .collect();
-        let keep = |log: &LogFile| {
-            now - log.modified_at < LISTED_FOR || running.contains(log.stem())
-        };
+        let keep =
+            |log: &LogFile| now - log.modified_at < LISTED_FOR || running.contains(log.stem());
         let mut found = Vec::new();
         if claude {
             found.extend(recent_logs(homes, Harness::ClaudeCode, keep));
