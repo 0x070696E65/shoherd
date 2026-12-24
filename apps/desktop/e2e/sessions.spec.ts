@@ -294,6 +294,7 @@ test("終わらないプロセスが残ると、強制終了を選べる", async
   await button(page, "プロセスを終了する").click();
   await button(page, "終了する").click();
   await expect(page.getByRole("alert")).toContainText("1 件のプロセスが終わっていません。");
+  await expect(button(page, "キャンセル")).toBeFocused();
   await button(page, "強制終了").click();
   await expect(page.locator(".toast")).toContainText("プロセスを終了しました");
   const { signals } = await app.control("state");
@@ -314,7 +315,6 @@ test("「終了する」を続けて押しても、強制終了にはならな�
     await page.mouse.click(x, y);
     await page.waitForTimeout(100);
   }
-  await expect(button(page, "キャンセル")).toBeFocused();
   await page.mouse.dblclick(x, y);
   await expect(button(page, "強制終了")).toBeVisible();
   expect((await app.control("state")).signals.some(([, force]) => force)).toBe(false);

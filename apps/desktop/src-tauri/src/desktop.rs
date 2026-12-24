@@ -42,6 +42,10 @@ struct TrayMenu {
 
 impl SystemDesktop {
     pub fn new(app: &AppHandle, has_tray: bool) -> tauri::Result<Self> {
+        #[cfg(target_os = "macos")]
+        if crate::notification::is_available() {
+            crate::notification::request_permission();
+        }
         Ok(Self {
             app: app.clone(),
             tray: has_tray.then(|| TrayMenu::new(app)).transpose()?,
@@ -244,6 +248,11 @@ impl Desktop for SystemDesktop {
     }
 
     fn notify(&self, title: &str, body: &str) -> io::Result<()> {
+        #[cfg(target_os = "macos")]
+        if crate::notification::is_available() {
+            crate::notification::show(title, body);
+            return Ok(());
+        }
         self.app
             .notification()
             .builder()
