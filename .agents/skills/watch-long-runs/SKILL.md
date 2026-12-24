@@ -33,7 +33,7 @@ description: 自動テスト、ビルド、CI など1分以上かかる処理を
 リポジトリの中で実行する。最大1分待ち、終わっていればすぐに戻る。
 
 ```sh
-.agents/skills/watch-long-runs/scripts/ci.sh            # 今のブランチの最新の実行
+.agents/skills/watch-long-runs/scripts/ci.sh            # 今のコミットの実行
 .agents/skills/watch-long-runs/scripts/ci.sh 1234567890 # 実行の番号を指定
 ```
 

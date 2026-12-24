@@ -3,11 +3,18 @@
 # 終了コード: 0 成功、1 失敗、2 実行中、3 確認できない
 set -euo pipefail
 
-run=${1:-$(gh run list --branch "$(git branch --show-current)" --limit 1 \
-  --json databaseId --jq '.[0].databaseId // empty')} || exit 3
-[ -n "$run" ] || { echo "CI の実行が見つかりません" >&2; exit 3; }
-
 deadline=$((SECONDS + 60))
+
+# プッシュの直後は、まだ登録されていないことがある。前のコミットの結果と取り違えない。
+run=${1:-}
+while [ -z "$run" ]; do
+  run=$(gh run list --commit "$(git rev-parse HEAD)" --limit 1 \
+    --json databaseId --jq '.[0].databaseId // empty') || exit 3
+  [ -n "$run" ] && break
+  [ "$SECONDS" -lt "$deadline" ] || { echo "今のコミットの CI が見つかりません" >&2; exit 3; }
+  sleep 5
+done
+
 while :; do
   state=$(gh run view "$run" --json status,conclusion --jq '.status + " " + .conclusion') || exit 3
   case $state in completed*) break ;; esac
