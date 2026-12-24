@@ -40,6 +40,8 @@ small { font-size: 12px; color: var(--sub); }
   padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px;
   background: var(--hover); font-size: 11px; font-weight: 600; white-space: nowrap;
 }
+/* 横に並べたときに高さが揃うようにする。 */
+.btn, .field:not(textarea), .disk-tools select { box-sizing: border-box; height: 30px; }
 .btn:hover:not(:disabled) { border-color: var(--primary); }
 .btn:disabled { opacity: .45; }
 .btn.danger { color: var(--alert); }

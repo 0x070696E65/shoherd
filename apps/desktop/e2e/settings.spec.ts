@@ -133,3 +133,16 @@ test("効果音を言葉で頼んで作り、使う音を選べる", async ({ pa
   state = await app.control("complete", { session: "run" });
   expect(state.sounds).toBe(sounds);
 });
+
+test("横に並ぶボタンと選択欄は、高さが揃う", async ({ page }) => {
+  const heights = (scope: string) =>
+    page
+      .locator(`${scope} :is(button.btn, select, input.field)`)
+      .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().height));
+  await button(page, "設定").click();
+  await expect(button(page, "作る")).toBeVisible();
+  expect(new Set(await heights(".card"))).toEqual(new Set([30]));
+  await button(page, "会話履歴").click();
+  await button(page, "再計測").waitFor();
+  expect(await heights(".disk-tools")).toEqual([30, 30]);
+});
