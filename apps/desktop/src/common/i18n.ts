@@ -24,16 +24,17 @@ export const MESSAGES: Record<string, Record<string, string>> = {
 };
 
 /** 設定に並べる、それぞれの言語での名前。 */
+/** 選択欄に出す名前。国旗は、訳文の書き方に合わせる（ポルトガル語はブラジル）。 */
 export const LANGUAGES: [string, string][] = [
-  ["en", "English"],
-  ["fr", "Français"],
-  ["pt", "Português"],
-  ["it", "Italiano"],
-  ["es", "Español"],
-  ["ja", "日本語"],
-  ["ko", "한국어"],
-  ["zh-Hans", "中文（简体）"],
-  ["zh-Hant", "中文（繁體）"],
+  ["en", "🇺🇸 English"],
+  ["fr", "🇫🇷 Français"],
+  ["pt", "🇧🇷 Português"],
+  ["it", "🇮🇹 Italiano"],
+  ["es", "🇪🇸 Español"],
+  ["ja", "🇯🇵 日本語"],
+  ["ko", "🇰🇷 한국어"],
+  ["zh-Hans", "🇨🇳 中文（简体）"],
+  ["zh-Hant", "🇹🇼 中文（繁體）"],
 ];
 
 export interface Translator {

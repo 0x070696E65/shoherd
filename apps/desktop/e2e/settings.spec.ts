@@ -87,7 +87,7 @@ test("ログの場所は、使えない書き方なら前の値に戻す", async
 
 test("言語を選ぶと、すぐに切り替わる", async ({ page }) => {
   await openSettings(page, "言語");
-  await page.getByLabel("表示言語").selectOption("English");
+  await page.getByLabel("表示言語").selectOption("🇺🇸 English");
   await expect(button(page, "Sessions")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
