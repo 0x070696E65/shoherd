@@ -32,9 +32,9 @@ export type Tool = (typeof TOOLS)[number];
 export const SORTS = ["recent", "project", "status", "cpu", "memory", "manual"] as const;
 export type Sort = (typeof SORTS)[number];
 
-export const isWorking = (s: Session) => s.status === "running" || s.status === "compacting";
+const isWorking = (s: Session) => s.status === "running" || s.status === "compacting";
 export const isProcessing = (s: Session) => isWorking(s) || s.status === "stalled";
-export const isFinished = (s: Session) => s.status === "completed" || s.status === "stopped";
+const isFinished = (s: Session) => s.status === "completed" || s.status === "stopped";
 export const isWarning = (s: Session) =>
   s.status === "orphan" || s.status === "stalled" || s.status === "interrupted";
 

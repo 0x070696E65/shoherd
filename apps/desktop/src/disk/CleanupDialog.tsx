@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { api, type CleanupPlan } from "../api";
 import { Dialog } from "../common/Dialog";
 import { describeError } from "../common/errors";
 import { formatSize } from "../common/format";
 import { useT } from "../common/i18n";
+import { useOnOpen } from "../common/request";
 import { useToast } from "../common/toast";
 
 interface Props {
@@ -21,29 +22,14 @@ interface Props {
 export function CleanupDialog({ prepare, target, mono, note, onClose, onDone }: Props) {
   const t = useT();
   const toast = useToast();
-  const [plan, setPlan] = useState<CleanupPlan>();
   const [working, setWorking] = useState(false);
   const fail = (error: unknown) => toast(t("cleanup.failed", { reason: describeError(error, t) }));
 
   // 件数と容量は計測した後に変わるので、開いた時点で調べ直す。
-  useEffect(() => {
-    let current = true;
-    prepare().then(
-      (next) => {
-        if (current) setPlan(next);
-      },
-      (error) => {
-        if (!current) return;
-        fail(error);
-        onClose();
-      },
-    );
-    return () => {
-      current = false;
-    };
-    // 開いたときに1回だけ調べる。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const plan = useOnOpen(prepare, (error) => {
+    fail(error);
+    onClose();
+  });
 
   const confirm = async (planId: number) => {
     setWorking(true);

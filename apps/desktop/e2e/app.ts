@@ -21,7 +21,7 @@ interface Happened {
   root: string;
 }
 
-export interface App {
+interface App {
   url: string;
   control: (what: string, details?: object) => Promise<Happened>;
 }

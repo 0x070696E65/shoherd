@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { useT } from "./i18n";
 
 interface Toast {
@@ -17,15 +17,12 @@ const PLAIN_MS = 2800;
 export function ToastProvider({ children }: { children: ReactNode }) {
   const t = useT();
   const [toast, setToast] = useState<Toast>();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const show = useCallback<ShowToast>((text, undo) => {
+    clearTimeout(timer.current);
     setToast((last) => ({ id: (last?.id ?? 0) + 1, text, undo }));
+    if (!undo) timer.current = setTimeout(() => setToast(undefined), PLAIN_MS);
   }, []);
-
-  useEffect(() => {
-    if (!toast || toast.undo) return;
-    const timer = setTimeout(() => setToast(undefined), PLAIN_MS);
-    return () => clearTimeout(timer);
-  }, [toast]);
 
   return (
     <ToastContext value={show}>

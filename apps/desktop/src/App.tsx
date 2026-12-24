@@ -1,12 +1,15 @@
+import { useQuery } from "@tanstack/react-query";
 import { Activity, Settings as SettingsIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, type Info, type LogSource, type Settings, type Snapshot } from "./api";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { api, type Info, type LogSource, type Settings } from "./api";
 import { describeError } from "./common/errors";
 import { shortenHome } from "./common/format";
 import { translator, TranslatorContext, useT } from "./common/i18n";
 import { oneOf, useStored } from "./common/stored";
 import { ToastProvider, useToast } from "./common/toast";
 import { DiskPanel } from "./disk/DiskPanel";
+import { useDocumentLanguage } from "./effects/useDocumentLanguage";
+import { useEventListener } from "./effects/useEventListener";
 import { SessionsPanel } from "./sessions/SessionsPanel";
 import { useOpenSession } from "./sessions/useOpenSession";
 import { SettingsPanel } from "./settings/SettingsPanel";
@@ -17,49 +20,65 @@ type Screen = (typeof SCREENS)[number];
 
 const INTERVAL = 2000;
 
+declare global {
+  interface WindowEventMap {
+    "open-settings": Event;
+  }
+}
+
 export default function App() {
-  const [info, setInfo] = useState<Info>();
-  const [settings, setSettings] = useState<Settings>();
-  const [error, setError] = useState<unknown>();
+  const start = useQuery({
+    queryKey: ["start"],
+    queryFn: async () => {
+      const [info, settings] = await Promise.all([api.info(), api.settings()]);
+      return { info, settings };
+    },
+  });
+  if (start.data) return <Started {...start.data} />;
+  return (
+    <Localized language={navigator.language}>
+      <Starting error={start.error} onRetry={() => void start.refetch()} />
+    </Localized>
+  );
+}
 
-  const load = useCallback(() => {
-    setError(undefined);
-    Promise.all([api.info(), api.settings()]).then(([nextInfo, nextSettings]) => {
-      setInfo(nextInfo);
-      setSettings(nextSettings);
-    }, setError);
-  }, []);
-  useEffect(load, [load]);
-
-  const system = info?.systemLanguage ?? navigator.language;
-  const chosen = settings?.language ?? "auto";
-  const language = chosen === "auto" ? system : chosen;
+function Localized({ language, children }: { language: string; children: ReactNode }) {
   const t = useMemo(() => translator(language), [language]);
-  useEffect(() => {
-    document.documentElement.lang = t.language;
-  }, [t]);
-
+  useDocumentLanguage(t.language);
   return (
     <TranslatorContext value={t}>
-      <ToastProvider>
-        {info && settings ? (
-          <Main {...{ info, setInfo, settings, setSettings }} />
-        ) : (
-          <main className="starting">
-            {error === undefined ? (
-              t("common.loading")
-            ) : (
-              <>
-                <p role="alert">{t("monitor.failed", { reason: describeError(error, t) })}</p>
-                <button type="button" className="btn" onClick={load}>
-                  {t("common.retry")}
-                </button>
-              </>
-            )}
-          </main>
-        )}
-      </ToastProvider>
+      <ToastProvider>{children}</ToastProvider>
     </TranslatorContext>
+  );
+}
+
+function Starting({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const t = useT();
+  return (
+    <main className="starting">
+      {error === null ? (
+        t("common.loading")
+      ) : (
+        <>
+          <p role="alert">{t("monitor.failed", { reason: describeError(error, t) })}</p>
+          <button type="button" className="btn" onClick={onRetry}>
+            {t("common.retry")}
+          </button>
+        </>
+      )}
+    </main>
+  );
+}
+
+/** 起動したときの値から始め、設定を変えたら手元の値を先に変える。 */
+function Started(start: { info: Info; settings: Settings }) {
+  const [info, setInfo] = useState(start.info);
+  const [settings, setSettings] = useState(start.settings);
+  const { language } = settings;
+  return (
+    <Localized language={language === "auto" ? info.systemLanguage : language}>
+      <Main {...{ info, setInfo, settings, setSettings }} />
+    </Localized>
   );
 }
 
@@ -76,15 +95,13 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
   const [screen, setScreen] = useStored<Screen>("screen", "sessions", oneOf(SCREENS));
   const { snapshot, failure, refresh } = useSnapshot(screen === "sessions");
   const { seen, open: openSource, guide } = useOpenSession(snapshot, refresh, info.home);
-  useEffect(() => {
+  const show = (next: Screen) => {
+    if (next === screen) return;
+    setScreen(next);
     scrollTo(0, 0);
-  }, [screen]);
+  };
   // メニューの「設定」が選ばれると、Rust 側が知らせる。
-  useEffect(() => {
-    const openSettings = () => setScreen("settings");
-    addEventListener("open-settings", openSettings);
-    return () => removeEventListener("open-settings", openSettings);
-  }, [setScreen]);
+  useEventListener("open-settings", () => show("settings"));
   const latest = useRef(settings);
   const saving = useRef(Promise.resolve());
 
@@ -128,7 +145,7 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
               type="button"
               className="tab"
               aria-current={screen === name ? "page" : undefined}
-              onClick={() => setScreen(name)}
+              onClick={() => show(name)}
             >
               {t(`nav.${name}`)}
             </button>
@@ -140,7 +157,7 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
           aria-label={t("nav.settings")}
           title={t("nav.settings")}
           aria-current={screen === "settings" ? "page" : undefined}
-          onClick={() => setScreen("settings")}
+          onClick={() => show("settings")}
         >
           <SettingsIcon size={18} strokeWidth={1.7} aria-hidden />
         </button>
@@ -149,11 +166,11 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
         {screen === "sessions" && !settings.welcomed && (
           <Welcome
             info={info}
-            onSettings={() => setScreen("settings")}
+            onSettings={() => show("settings")}
             onClose={() => change({ welcomed: true })}
           />
         )}
-        {screen === "sessions" && failure !== undefined && (
+        {screen === "sessions" && failure !== null && (
           <p className="failure" role="alert">
             {t("monitor.failed", { reason: describeError(failure, t) })}
           </p>
@@ -173,50 +190,16 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
 
 /** 画面が見えている間だけ、監視の結果を取りに行く。 */
 function useSnapshot(shown: boolean) {
-  const [snapshot, setSnapshot] = useState<Snapshot>();
-  const [failure, setFailure] = useState<unknown>();
-
-  // 操作の直後に取った新しい結果を、遅れて届いた古い結果で戻さない。
-  // 時計は戻ることがあるので、頼んだ順で比べる。
-  const asked = useRef(0);
-  const shownOrder = useRef(0);
-
-  const refresh = useCallback(async () => {
-    const order = ++asked.current;
-    try {
-      const next = await api.snapshot();
-      if (order < shownOrder.current) return next;
-      shownOrder.current = order;
-      setSnapshot(next);
-      setFailure(undefined);
-      return next;
-    } catch (error) {
-      setFailure(error);
-      return undefined;
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!shown) return;
-    let timer: ReturnType<typeof setTimeout>;
-    let current = true;
-    const loop = async () => {
-      if (!document.hidden) await refresh();
-      if (current) timer = setTimeout(loop, INTERVAL);
-    };
-    const onVisible = () => {
-      if (!document.hidden) refresh();
-    };
-    loop();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [shown, refresh]);
-
-  return { snapshot, failure, refresh };
+  const { data, error, refetch } = useQuery({
+    queryKey: ["snapshot"],
+    queryFn: api.snapshot,
+    enabled: shown,
+    staleTime: 0,
+    refetchInterval: INTERVAL,
+  });
+  // 操作の直後に呼ぶと、先に頼んでいた古い結果は捨てて取り直す。
+  const refresh = async () => (await refetch()).data;
+  return { snapshot: data, failure: error, refresh };
 }
 
 interface WelcomeProps {

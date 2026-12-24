@@ -1,6 +1,7 @@
 import { Cpu, Folder, MemoryStick } from "lucide-react";
-import { useEffect, useState, type MouseEvent } from "react";
+import type { MouseEvent } from "react";
 import type { Session } from "../api";
+import { useNow } from "../common/clock";
 import { formatCpu, formatDuration, formatMemory, formatTime } from "../common/format";
 import { useT } from "../common/i18n";
 import { Tip } from "../common/Tip";
@@ -153,7 +154,7 @@ export function SessionRow(props: Props) {
           {unread && <span className="unread" role="img" aria-label={t("row.unread")} />}
         </span>
         <div className="metrics">
-          <Duration session={session} stoppedAt={props.paused ? takenAt : undefined} />
+          <Duration session={session} takenAt={takenAt} paused={props.paused} />
           <small title={t("row.tokensNote")}>
             <UsageGauge session={session} takenAt={takenAt} />
             {session.contextTokens !== null && t("row.tokens", { count: session.contextTokens })}
@@ -165,18 +166,20 @@ export function SessionRow(props: Props) {
   );
 }
 
-function Duration({ session, stoppedAt }: { session: Session; stoppedAt?: number }) {
+interface DurationProps {
+  session: Session;
+  takenAt: number;
+  paused: boolean;
+}
+
+function Duration({ session, takenAt, paused }: DurationProps) {
   const t = useT();
   const startedAt = isProcessing(session) ? session.turnStartedAt : null;
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    if (startedAt === null || stoppedAt !== undefined) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [startedAt, stoppedAt]);
+  const ticking = startedAt !== null && !paused;
+  const now = useNow(ticking);
 
-  const duration = startedAt === null ? session.lastDuration : (stoppedAt ?? now) - startedAt;
+  const until = ticking ? Math.max(now, takenAt) : takenAt;
+  const duration = startedAt === null ? session.lastDuration : until - startedAt;
   if (duration === null || (isProcessing(session) && startedAt === null)) return <div>&nbsp;</div>;
   const running = startedAt !== null;
   return (

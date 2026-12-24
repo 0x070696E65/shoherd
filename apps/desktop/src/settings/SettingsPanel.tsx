@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { api, type Harness, type Info, type Settings } from "../api";
 import { describeError } from "../common/errors";
 import { shortenHome } from "../common/format";
@@ -16,16 +17,17 @@ interface Props {
 export function SettingsPanel({ settings, info, change }: Props) {
   const t = useT();
   const toast = useToast();
-  const [autostart, setAutostart] = useState<boolean>();
+  const client = useQueryClient();
   const fail = (error: unknown) => toast(t("settings.failed", { reason: describeError(error, t) }));
 
-  useEffect(() => {
-    // 開発中のビルドなど、登録の状態を調べられない環境では切り替えを出さない。
-    api.autostart().then(setAutostart, () => setAutostart(undefined));
-  }, []);
-
+  // 開発中のビルドなど、登録の状態を調べられない環境では切り替えを出さない。
+  const { data: autostart } = useQuery({
+    queryKey: ["autostart"],
+    queryFn: api.autostart,
+    gcTime: 0,
+  });
   const toggleAutostart = (enabled: boolean) =>
-    api.setAutostart(enabled).then(() => setAutostart(enabled), fail);
+    api.setAutostart(enabled).then(() => client.setQueryData(["autostart"], enabled), fail);
 
   const pathOf = (harness: Harness) =>
     shortenHome(info.sources.find((one) => one.harness === harness)?.path ?? "", info.home);
@@ -190,10 +192,9 @@ interface NumberInputProps {
 function NumberInput({ label, note, unit, range: [min, max], value, onChange }: NumberInputProps) {
   const commit = (text: string) => {
     const typed = Math.round(Number(text));
-    if (!text.trim() || !Number.isFinite(typed)) return String(value);
+    if (!text.trim() || !Number.isFinite(typed)) return;
     const next = Math.min(max, Math.max(min, typed));
     if (next !== value) onChange(next);
-    return String(next);
   };
   return (
     <Row label={label} note={note}>
@@ -229,10 +230,9 @@ function PathInput({ label, placeholder, value, onChange }: PathInputProps) {
     const next = text.trim() || null;
     if (next && !/^(\/|~\/|~$)/.test(next)) {
       toast(t("settings.badPath"));
-      return value ?? "";
+      return;
     }
     if (next !== value) onChange(next);
-    return next ?? "";
   };
   return (
     <Row label={label} note={t("settings.logFolderNote")}>
@@ -252,19 +252,22 @@ function PathInput({ label, placeholder, value, onChange }: PathInputProps) {
 
 interface DraftProps extends Omit<React.ComponentProps<"input">, "value"> {
   value: string;
-  /** 確定した文字列を保存し、入力欄に残す文字列を返す */
-  commit: (text: string) => string;
+  /** 確定した文字列を保存する */
+  commit: (text: string) => void;
 }
 
 function DraftInput({ value, commit, ...rest }: DraftProps) {
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
+  // 打っている間だけ持つ。確定したら、保存されている値を見せる。
+  const [draft, setDraft] = useState<string>();
   return (
     <input
       {...rest}
-      value={draft}
+      value={draft ?? value}
       onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => setDraft(commit(draft))}
+      onBlur={() => {
+        if (draft !== undefined) commit(draft);
+        setDraft(undefined);
+      }}
       onKeyDown={(event) => {
         if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
       }}

@@ -6,7 +6,7 @@ import type { Key, Translator } from "../common/i18n";
 
 const toolText = (call: ToolCall) => (call.detail ? `${call.name}: ${call.detail}` : call.name);
 
-export function summaryText(summary: Summary, now: number, t: Translator): string {
+function summaryText(summary: Summary, now: number, t: Translator): string {
   switch (summary.kind) {
     case "none":
       return "";
@@ -82,7 +82,7 @@ const ORIGIN_NAMES: Record<Exclude<Origin, "unknown">, string> = {
   "vs-code": "VS Code",
 };
 
-export const harnessName = (session: Session) =>
+const harnessName = (session: Session) =>
   session.harness === "claude-code" ? "Claude Code" : "Codex";
 
 export const sourceName = (session: Session) =>

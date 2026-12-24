@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "health": {
+    // カバレッジを取っていないため、推定値では判断しない。
+    "maxCrap": 0,
+    // 画面の部品は JSX が長くなる。行数では判断しない。
+    "maxUnitSize": 0,
+    "thresholdOverrides": [
+      {
+        "files": ["apps/desktop/src/sessions/SessionsPanel.tsx"],
+        "functions": ["SessionsPanel"],
+        "maxCyclomatic": 43,
+        "maxCognitive": 31,
+        "reason": "導入した時点の値。これ以上は増やさず、分けたら下げる。",
+      },
+      {
+        "files": ["apps/desktop/src/disk/DiskPanel.tsx"],
+        "functions": ["DiskPanel"],
+        "maxCyclomatic": 38,
+        "maxCognitive": 25,
+        "reason": "導入した時点の値。これ以上は増やさず、分けたら下げる。",
+      },
+    ],
+  },
+}

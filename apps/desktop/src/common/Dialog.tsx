@@ -1,5 +1,5 @@
-import { useRef, type ReactNode } from "react";
-import { useModal } from "./useModal";
+import type { ReactNode } from "react";
+import { showModal } from "./modal";
 
 interface Props {
   title: string;
@@ -10,12 +10,9 @@ interface Props {
 }
 
 export function Dialog({ title, onClose, locked = false, children }: Props) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useModal(ref);
-
   return (
     <dialog
-      ref={ref}
+      ref={showModal}
       className="dialog"
       aria-label={title}
       onCancel={(event) => {
@@ -23,7 +20,7 @@ export function Dialog({ title, onClose, locked = false, children }: Props) {
         if (!locked) onClose();
       }}
       onClick={(event) => {
-        if (event.target === ref.current && !locked) onClose();
+        if (event.target === event.currentTarget && !locked) onClose();
       }}
     >
       <div>

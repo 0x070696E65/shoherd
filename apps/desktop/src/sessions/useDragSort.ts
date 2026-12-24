@@ -1,12 +1,6 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-  type RefObject,
-} from "react";
+import { useCallback, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { flushSync } from "react-dom";
+import { useEventListener } from "../effects/useEventListener";
 import { moveNextTo } from "./view";
 
 /** 長押しとみなす時間（ミリ秒） */
@@ -19,8 +13,6 @@ const EDGE = 48;
 const SCROLL_SPEED = 720;
 
 interface Options {
-  list: RefObject<HTMLElement | null>;
-  ids: string[];
   grid: boolean;
   disabled: boolean;
   onDrop: (ids: string[]) => void;
@@ -63,28 +55,30 @@ function restingRect(item: HTMLElement): DOMRect {
 export function useDragSort(options: Options) {
   const [order, setOrder] = useState<string[]>();
   const [lifted, setLifted] = useState<string>();
-  const latest = useRef(options);
-  useEffect(() => {
-    latest.current = options;
-  });
+  const list = useRef<HTMLElement>(null);
   const press = useRef<Press>(undefined);
   const drag = useRef<Drag>(undefined);
   const current = useRef<string[]>([]);
-  const before = useRef(new Map<HTMLElement, DOMRect>());
   const suppressClick = useRef(false);
 
   /** 持ち上げた行を、一覧の中の位置にかかわらずポインターの下に置く。 */
-  const follow = useCallback(() => {
+  const follow = () => {
     const moving = drag.current;
     if (!moving?.moved) return;
     const { item, x, y, offsetX, offsetY } = moving;
     item.style.transform = "none";
     const base = item.getBoundingClientRect();
     item.style.transform = `translate(${x - offsetX - base.left}px, ${y - offsetY - base.top}px)`;
-  }, []);
+  };
 
-  useLayoutEffect(() => {
-    for (const [item, old] of before.current) {
+  /** 並びを変え、持ち上げた行に押しのけられた行を、元の位置から滑らせる。 */
+  const reorder = (next: string[]) => {
+    const before = itemsOf(list.current).map(
+      (item) => [item, item.getBoundingClientRect()] as const,
+    );
+    current.current = next;
+    flushSync(() => setOrder(next));
+    for (const [item, old] of before) {
       if (item === drag.current?.item) continue;
       const now = item.getBoundingClientRect();
       const [dx, dy] = [old.left - now.left, old.top - now.top];
@@ -95,15 +89,14 @@ export function useDragSort(options: Options) {
         });
       }
     }
-    before.current.clear();
-    follow();
-  }, [order, follow]);
+  };
 
-  const finish = useCallback((cancelled: boolean) => {
+  /** 長押しと移動をやめ、元の見た目に戻す。持ち上げていた行があれば返す。 */
+  const release = useCallback(() => {
     clearTimeout(press.current?.timer);
     press.current = undefined;
     const done = drag.current;
-    if (!done) return;
+    if (!done) return undefined;
     drag.current = undefined;
     done.item.style.transform = "";
     document.body.classList.remove("dragging");
@@ -114,37 +107,47 @@ export function useDragSort(options: Options) {
     setTimeout(() => {
       suppressClick.current = false;
     });
-    if (cancelled) return;
-    if (done.moved) latest.current.onDrop(current.current);
-    else if (done.type === "touch") latest.current.onHold(done.id, done.x, done.y);
+    return done;
   }, []);
 
+  // 移動の途中で一覧が消えたら、そこでやめる。
+  const ref = useCallback(
+    (element: HTMLElement | null) => {
+      list.current = element;
+      return () => {
+        release();
+        list.current = null;
+      };
+    },
+    [release],
+  );
+
+  const drop = (cancelled: boolean) => {
+    const done = release();
+    if (!done || cancelled) return;
+    if (done.moved) options.onDrop(current.current);
+    else if (done.type === "touch") options.onHold(done.id, done.x, done.y);
+  };
+
   /** 持ち上げた行を、ポインターの下にある行の前か後ろへ入れる。 */
-  const place = useCallback(() => {
+  const place = () => {
     const moving = drag.current;
     if (!moving) return;
     const { x, y } = moving;
-    const { list, grid } = latest.current;
     const over = itemsOf(list.current)
       .map((item) => ({ id: item.dataset.id, rect: restingRect(item) }))
       .find(({ rect }) => x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom);
     if (over?.id) {
       const { rect, id } = over;
-      const after = grid ? x > rect.left + rect.width / 2 : y > rect.top + rect.height / 2;
+      const after = options.grid ? x > rect.left + rect.width / 2 : y > rect.top + rect.height / 2;
       const next = moveNextTo(current.current, moving.id, id, after);
-      if (next !== current.current) {
-        before.current = new Map(
-          itemsOf(list.current).map((item) => [item, item.getBoundingClientRect()]),
-        );
-        current.current = next;
-        setOrder(next);
-      }
+      if (next !== current.current) reorder(next);
     }
     follow();
-  }, [follow]);
+  };
 
   /** ポインターが画面の端にある間は、止まっていてもスクロールを続ける。 */
-  const scroll = useCallback(() => {
+  const scroll = () => {
     // 持ち上げた行が下にはみ出すとページが伸びるので、元の高さまでで止める。
     const bottom = document.documentElement.scrollHeight - innerHeight;
     let last = performance.now();
@@ -161,52 +164,42 @@ export function useDragSort(options: Options) {
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
-  }, [place]);
+  };
 
-  useEffect(() => {
-    const move = (event: PointerEvent) => {
-      const pressed = press.current;
-      if (pressed && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > SLOP) {
-        clearTimeout(pressed.timer);
-        press.current = undefined;
-      }
-      const moving = drag.current;
-      if (!moving || event.pointerId !== moving.pointerId) return;
-      const distance = Math.hypot(event.clientX - moving.x, event.clientY - moving.y);
-      if (!moving.moved && distance < 6) return;
-      moving.moved = true;
-      moving.x = event.clientX;
-      moving.y = event.clientY;
-      getSelection()?.removeAllRanges();
-      place();
-    };
-    const up = (event: PointerEvent) => {
-      const active = drag.current ?? press.current;
-      if (active?.pointerId === event.pointerId) finish(event.type === "pointercancel");
-    };
-    const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && drag.current) {
-        event.stopImmediatePropagation();
-        finish(true);
-      }
-    };
-    const keepStill = (event: TouchEvent) => {
-      if (drag.current) event.preventDefault();
-    };
-    addEventListener("pointermove", move);
-    addEventListener("pointerup", up);
-    addEventListener("pointercancel", up);
-    addEventListener("keydown", key, true);
-    addEventListener("touchmove", keepStill, { passive: false });
-    return () => {
-      finish(true);
-      removeEventListener("pointermove", move);
-      removeEventListener("pointerup", up);
-      removeEventListener("pointercancel", up);
-      removeEventListener("keydown", key, true);
-      removeEventListener("touchmove", keepStill);
-    };
-  }, [finish, place]);
+  useEventListener("pointermove", (event) => {
+    const pressed = press.current;
+    if (pressed && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > SLOP) {
+      clearTimeout(pressed.timer);
+      press.current = undefined;
+    }
+    const moving = drag.current;
+    if (!moving || event.pointerId !== moving.pointerId) return;
+    const distance = Math.hypot(event.clientX - moving.x, event.clientY - moving.y);
+    if (!moving.moved && distance < 6) return;
+    moving.moved = true;
+    moving.x = event.clientX;
+    moving.y = event.clientY;
+    getSelection()?.removeAllRanges();
+    place();
+  });
+  const isHeldBy = (event: PointerEvent) =>
+    (drag.current ?? press.current)?.pointerId === event.pointerId;
+  useEventListener("pointerup", (event) => {
+    if (isHeldBy(event)) drop(false);
+  });
+  useEventListener("pointercancel", (event) => {
+    if (isHeldBy(event)) drop(true);
+  });
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || !drag.current) return;
+    event.stopImmediatePropagation();
+    drop(true);
+  };
+  useEventListener("keydown", onKeyDown, { capture: true });
+  const keepStill = (event: TouchEvent) => {
+    if (drag.current) event.preventDefault();
+  };
+  useEventListener("touchmove", keepStill, { passive: false });
 
   const onPointerDown = (event: ReactPointerEvent) => {
     const target = event.target as Element;
@@ -223,8 +216,8 @@ export function useDragSort(options: Options) {
       const rect = item.getBoundingClientRect();
       const [offsetX, offsetY] = [x - rect.left, y - rect.top];
       drag.current = { ...pressed, item, offsetX, offsetY, moved: false };
-      current.current = latest.current.ids;
-      setOrder(latest.current.ids);
+      current.current = itemsOf(list.current).map(({ dataset }) => dataset.id ?? "");
+      setOrder(current.current);
       setLifted(pressed.id);
       document.body.classList.add("dragging");
       getSelection()?.removeAllRanges();
@@ -239,5 +232,5 @@ export function useDragSort(options: Options) {
     event.preventDefault();
   };
 
-  return { order, lifted, onPointerDown, onClickCapture };
+  return { list, order, lifted, ref, onPointerDown, onClickCapture };
 }

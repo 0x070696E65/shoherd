@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { api, type Session, type Target } from "../api";
 import { Dialog } from "../common/Dialog";
 import { describeError } from "../common/errors";
 import { formatCpu, formatMemory, shortenHome } from "../common/format";
 import { useT } from "../common/i18n";
+import { useOnOpen } from "../common/request";
 import { useToast } from "../common/toast";
 import { sourceName } from "./text";
 
@@ -17,47 +19,34 @@ interface Props {
 export function TerminateDialog({ session, home, onClose, onDone }: Props) {
   const t = useT();
   const toast = useToast();
-  const [targets, setTargets] = useState<Target[]>();
+  const [remaining, setRemaining] = useState<{ targets: Target[]; denied: number }>();
   const [phase, setPhase] = useState<"ask" | "working" | "remaining">("ask");
-  const [denied, setDenied] = useState(0);
   const title = session.title ?? t("session.untitled");
   const { id } = session;
   const actions = useRef<HTMLDivElement>(null);
 
-  // 押したボタンは無効になる。フォーカスがダイアログの外へ出ないようにする。
-  useEffect(() => {
-    if (phase === "working") actions.current?.focus();
-    if (phase === "remaining") actions.current?.querySelector<HTMLElement>(".cancel")?.focus();
-  }, [phase]);
-
   // 一覧の表示は最大2秒前のもの。対象は、開いた時点のプロセスから決め直す。
-  useEffect(() => {
-    let current = true;
-    api.terminateTargets(id).then(
-      (found) => {
-        if (current) setTargets(found);
-      },
-      (error) => {
-        if (!current) return;
-        toast(t("kill.refused", { reason: describeError(error, t) }));
-        onClose();
-      },
-    );
-    return () => {
-      current = false;
-    };
-    // 開いたときに1回だけ調べる。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  const found = useOnOpen(
+    () => api.terminateTargets(id),
+    (error) => {
+      toast(t("kill.refused", { reason: describeError(error, t) }));
+      onClose();
+    },
+  );
+  const targets = remaining?.targets ?? found;
 
   const terminate = async (force: boolean) => {
-    setPhase("working");
+    // 押したボタンは無効になる。フォーカスがダイアログの外へ出ないようにする。
+    flushSync(() => setPhase("working"));
+    actions.current?.focus();
     try {
       const result = await api.terminate(id, force);
       if (result.kind === "remaining") {
-        setTargets(result.targets);
-        setDenied(result.denied);
-        setPhase("remaining");
+        flushSync(() => {
+          setRemaining(result);
+          setPhase("remaining");
+        });
+        actions.current?.querySelector<HTMLElement>(".cancel")?.focus();
         return;
       }
       toast(result.kind === "ended" ? t("kill.done", { title }) : t("kill.unconfirmed"));
@@ -111,7 +100,8 @@ export function TerminateDialog({ session, home, onClose, onDone }: Props) {
       {phase === "remaining" ? (
         <p role="alert">
           {t("kill.remaining", { count: targets?.length ?? 0 })}{" "}
-          {denied > 0 && t("kill.denied", { count: denied })} {t("kill.forceNote")}
+          {remaining?.denied ? t("kill.denied", { count: remaining.denied }) : null}{" "}
+          {t("kill.forceNote")}
         </p>
       ) : (
         <p className="note">{t("kill.note")}</p>

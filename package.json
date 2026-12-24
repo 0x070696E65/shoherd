@@ -2,12 +2,20 @@
   "name": "capataz-workspace",
   "private": true,
   "license": "MIT",
-  "packageManager": "pnpm@12.8.1",
   "scripts": {
     "dev": "pnpm --filter desktop tauri dev",
     "build": "pnpm --filter desktop tauri build",
-    "check": "pnpm --filter desktop build && pnpm --filter desktop test && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && pnpm e2e",
+    "check": "pnpm lint && pnpm --filter desktop build && pnpm --filter desktop test && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && pnpm e2e",
     "e2e": "cargo build -p capataz-e2e && pnpm --filter desktop build && pnpm --filter desktop e2e",
+    "lint": "oxfmt --check && oxlint && scripts/check-lint-comments.sh && fallow dead-code --quiet && fallow dupes --fail-on-issues --quiet && fallow health --complexity --quiet",
+    "format": "oxfmt",
     "specs": "scripts/check-specs.sh"
-  }
+  },
+  "devDependencies": {
+    "fallow": "^3.59.1",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "oxlint-tsgolint": "^7.1.2000"
+  },
+  "packageManager": "pnpm@12.8.1"
 }

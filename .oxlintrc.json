@@ -1,0 +1,100 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "eslint",
+    "typescript",
+    "unicorn",
+    "oxc",
+    "react",
+    "jsx-a11y",
+    "import",
+    "promise",
+    "vitest"
+  ],
+  "categories": { "correctness": "error", "suspicious": "error", "perf": "error" },
+  "options": {
+    "typeAware": true,
+    "denyWarnings": true,
+    "reportUnusedDisableDirectives": "error",
+    "respectEslintDisableDirectives": false
+  },
+  "env": { "browser": true, "es2024": true },
+  "ignorePatterns": ["dist", "target"],
+  "rules": {
+    // effect は apps/desktop/src/effects/ の、使い道を絞ったフックの中だけで使う。
+    "eslint/no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "react",
+            "importNames": ["useEffect", "useLayoutEffect", "useInsertionEffect"],
+            "message": "effect は src/effects/ の外で使わない。計算で求まる値は描画中に計算する。操作で起きることはイベントハンドラーに書く。Rust 側への頼みごとは useQuery か useOnOpen、画面全体のイベントは useEventListener、進む時刻は useNow、ブラウザーの状態は useSyncExternalStore、要素が出たときの処理は ref に渡す関数を使う。"
+          },
+          {
+            "name": "react",
+            "importNames": ["default"],
+            "message": "react からは、使うものの名前を挙げて import する。React.useEffect のように、effect の禁止をすり抜けられるため。"
+          }
+        ]
+      }
+    ],
+    "import/no-cycle": "error",
+    "react/exhaustive-deps": "error",
+    "react/rules-of-hooks": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/switch-exhaustiveness-check": [
+      "error",
+      { "considerDefaultExhaustiveForUnions": true }
+    ],
+    "typescript/consistent-type-imports": "error",
+    "typescript/no-misused-promises": ["error", { "checksVoidReturn": { "attributes": false } }],
+
+    // JSX は自動で変換するので、React を import しない。
+    "react/react-in-jsx-scope": "off",
+    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
+    // 型で漏れを確かめているので、最後の return は要らない。
+    "typescript/consistent-return": "off",
+    // DOM と JSON の値は、型を言い切るしかない。
+    "typescript/no-unsafe-type-assertion": "off",
+    // 順に待つことに意味がある所だけで使っている。
+    "eslint/no-await-in-loop": "off",
+    "promise/always-return": "off",
+    "unicorn/consistent-function-scoping": "off",
+    // 元の配列は変えていない。filter などで作った配列を並べ替えている。
+    "unicorn/no-array-sort": "off",
+    "unicorn/prefer-set-has": "off",
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }],
+    // 表示する時刻が今日かどうかを決めるために、描画中に時計を見る。
+    "react/purity": "off",
+    // ダイアログの背景や行の空いた所を押す操作は、中のボタンや Esc でもできる。
+    "jsx-a11y/click-events-have-key-events": "off",
+    "jsx-a11y/no-noninteractive-element-interactions": "off",
+    "jsx-a11y/no-static-element-interactions": "off",
+    // 消す操作のダイアログでは、キャンセルに初めのフォーカスを置く。
+    "jsx-a11y/no-autofocus": "off",
+    "jsx-a11y/prefer-tag-over-role": "off",
+    // チェックボックスの状態は checked から伝わる。
+    "jsx-a11y/role-has-required-aria-props": "off"
+  },
+  "overrides": [
+    {
+      "files": [
+        "apps/desktop/src/effects/useDocumentLanguage.ts",
+        "apps/desktop/src/effects/useEventListener.ts",
+        "apps/desktop/src/effects/useStatusAnimation.ts"
+      ],
+      "rules": { "eslint/no-restricted-imports": "off" }
+    },
+    {
+      // Playwright の use は、React のフックではない。
+      "files": ["apps/desktop/e2e/**"],
+      "rules": { "react/rules-of-hooks": "off" }
+    },
+    {
+      // 長い期待値を、意味のまとまりごとに1行で書くために展開する。
+      "files": ["**/*.test.ts", "**/*.spec.ts"],
+      "rules": { "unicorn/no-useless-spread": "off" }
+    }
+  ]
+}

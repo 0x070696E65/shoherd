@@ -32,7 +32,9 @@ pnpm install
 pnpm dev                                 # Start the desktop app
 cargo run --bin capataz -- status        # Show where logs were found (--json for JSON)
 cargo run --bin capataz -- watch --once  # Print the monitoring results once
-pnpm check                               # Type check, formatting, clippy, tests, and E2E
+pnpm check                               # Lint, type check, formatting, clippy, tests, and E2E
+pnpm lint                                # Lint the UI code only (oxfmt, oxlint, fallow)
+pnpm format                              # Format the UI code with oxfmt
 pnpm specs                               # Check state transitions with TLA+ (requires Java)
 pnpm build --bundles app                 # Build the macOS .app
 ```

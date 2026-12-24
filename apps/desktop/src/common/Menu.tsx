@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { useModal } from "./useModal";
+import { useCallback, useRef, type ReactNode } from "react";
+import { showModal } from "./modal";
 
 export interface Anchor {
   x: number;
@@ -21,26 +21,26 @@ const MARGIN = 6;
 
 /** 画面の上に重ねるメニュー。外側を押すと閉じるだけで、下にあるものは押さない。 */
 export function Menu({ label, anchor, onClose, children }: Props) {
-  const ref = useRef<HTMLDialogElement>(null);
   // 長押しを離したときのクリックでは、指の下にある項目を選ばず、閉じもしない。
   const pressed = useRef(false);
 
-  useModal(ref);
-
-  useLayoutEffect(() => {
-    const menu = ref.current;
-    if (!menu) return;
-    const { offsetWidth: width, offsetHeight: height } = menu;
-    const left = anchor.alignRight ? anchor.x - width : anchor.x;
-    const fits = anchor.y + height + MARGIN <= innerHeight;
-    const top = fits || anchor.top === undefined ? anchor.y : anchor.top - height;
-    menu.style.left = `${Math.max(MARGIN, Math.min(left, innerWidth - width - MARGIN))}px`;
-    menu.style.top = `${Math.max(MARGIN, Math.min(top, innerHeight - height - MARGIN))}px`;
-  }, [anchor]);
+  const open = useCallback(
+    (menu: HTMLDialogElement) => {
+      const close = showModal(menu);
+      const { offsetWidth: width, offsetHeight: height } = menu;
+      const left = anchor.alignRight ? anchor.x - width : anchor.x;
+      const fits = anchor.y + height + MARGIN <= innerHeight;
+      const top = fits || anchor.top === undefined ? anchor.y : anchor.top - height;
+      menu.style.left = `${Math.max(MARGIN, Math.min(left, innerWidth - width - MARGIN))}px`;
+      menu.style.top = `${Math.max(MARGIN, Math.min(top, innerHeight - height - MARGIN))}px`;
+      return close;
+    },
+    [anchor],
+  );
 
   return (
     <dialog
-      ref={ref}
+      ref={open}
       className="menu"
       aria-label={label}
       onCancel={(event) => {

@@ -1,19 +1,20 @@
 import { ArrowDownUp, ChevronDown, LayoutGrid, List, ListFilter, SquareCheck } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { api, type Info, type MarkColor, type Session, type Settings, type Snapshot } from "../api";
 import { describeError } from "../common/errors";
 import { formatCpu, formatMemory } from "../common/format";
 import { useT } from "../common/i18n";
 import type { Anchor } from "../common/Menu";
-import { isRecord, isStrings, oneOf, useStored } from "../common/stored";
+import { isRecord, isStrings, oneOf, read, useStored, write } from "../common/stored";
 import { useToast } from "../common/toast";
 import { CleanupDialog } from "../disk/CleanupDialog";
+import { useEventListener } from "../effects/useEventListener";
+import { useStatusAnimation } from "../effects/useStatusAnimation";
 import { SessionMenu, WorkspaceMenu } from "./SessionMenus";
 import { Metric, SessionRow, type RowActions } from "./SessionRow";
 import { TerminateDialog } from "./TerminateDialog";
 import { conversationNote, sourceName } from "./text";
 import { useDragSort } from "./useDragSort";
-import { useStatusAnimation } from "./useStatusAnimation";
 import {
   comparator,
   isUnread,
@@ -39,6 +40,17 @@ const isColumns = (value: unknown): value is Record<Screen, number> =>
 
 const MB = 1024 * 1024;
 
+/** 初めて起動した時刻。それより前の完了まで「未確認」にしない。 */
+const UNREAD_SINCE = firstRunAt();
+
+function firstRunAt(): number {
+  const saved = read("unreadSince");
+  if (typeof saved === "number" && saved > 0) return saved;
+  const now = Date.now();
+  write("unreadSince", now);
+  return now;
+}
+
 interface Props {
   snapshot: Snapshot;
   settings: Settings;
@@ -58,7 +70,6 @@ export function SessionsPanel(props: Props) {
   const { snapshot, settings, info, refresh, seen, openSource } = props;
   const t = useT();
   const toast = useToast();
-  const list = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useStored<StateTab>("tab", "all", oneOf(STATE_TABS));
   const [storedTool, setTool] = useStored<Tool>("tool", "all", oneOf(TOOLS));
   const [sort, setSort] = useStored<Sort>("sort", "recent", oneOf(SORTS));
@@ -66,20 +77,16 @@ export function SessionsPanel(props: Props) {
   const [collapsed, setCollapsed] = useStored<string[]>("collapsed", ["excluded"], isStrings);
   const [mode, setMode] = useStored<"list" | "grid">("view", "list", oneOf(["list", "grid"]));
   const [columns, setColumns] = useStored("columns", DEFAULT_COLUMNS, isColumns);
-  const since = useUnreadSince();
-  const screen = useScreen();
+  const screen = useSyncExternalStore(watchScreen, currentScreen);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [open, setOpen] = useState<Open>();
 
-  // 無効にしたツールの絞り込みは、初期値に戻す。
+  // 無効にしたツールでは絞り込まない。
   // cmux は macOS にしかない。
   const usesCmux = info.platform === "macos" && settings.cmux;
   const isOff = (storedTool === "t3" && !settings.t3Code) || (storedTool === "cmux" && !usesCmux);
   const tool = isOff ? "all" : storedTool;
-  useEffect(() => {
-    if (tool !== storedTool) setTool(tool);
-  }, [tool, storedTool, setTool]);
 
   const { sessions } = snapshot;
   const compare = useMemo(() => comparator(sort, manual, t.language), [sort, manual, t.language]);
@@ -95,9 +102,7 @@ export function SessionsPanel(props: Props) {
   const byId = new Map(sessions.map((session) => [session.id, session]));
   const titleOf = (session?: Session) => session?.title ?? t("session.untitled");
 
-  const { order, lifted, ...dragging } = useDragSort({
-    list,
-    ids: matching.map((session) => session.id),
+  const { list, order, lifted, ...dragging } = useDragSort({
     grid: mode === "grid",
     disabled: selecting,
     onDrop: (visible) => {
@@ -125,14 +130,9 @@ export function SessionsPanel(props: Props) {
     setSelecting(false);
     setSelected([]);
   };
-  useEffect(() => {
-    if (!selecting || open) return;
-    const cancel = (event: KeyboardEvent) => {
-      if (event.key === "Escape") stopSelecting();
-    };
-    addEventListener("keydown", cancel);
-    return () => removeEventListener("keydown", cancel);
-  }, [selecting, open]);
+  useEventListener("keydown", (event) => {
+    if (event.key === "Escape" && selecting && !open) stopSelecting();
+  });
 
   const setExcluded = async (ids: string[], exclude: boolean) => {
     try {
@@ -144,7 +144,7 @@ export function SessionsPanel(props: Props) {
     await refresh();
     const key = exclude ? "exclude.done" : "exclude.undone";
     const text = ids.length > 1 ? t(`${key}Many`, { count: ids.length }) : t(key);
-    toast(text, exclude ? () => setExcluded(ids, false) : undefined);
+    toast(text, exclude ? () => void setExcluded(ids, false) : undefined);
   };
 
   const setColor = async (id: string, color: MarkColor | null) => {
@@ -189,7 +189,7 @@ export function SessionsPanel(props: Props) {
           peers={session.conflicts.map((id) => titleOf(byId.get(id)))}
           selecting={selecting}
           selected={chosen.includes(session.id)}
-          unread={isUnread(session, seen, since)}
+          unread={isUnread(session, seen, UNREAD_SINCE)}
           lifted={lifted === session.id}
           paused={!settings.monitoring}
           cpuWarning={settings.cpuWarning}
@@ -327,7 +327,7 @@ export function SessionsPanel(props: Props) {
         </div>
       </div>
 
-      <div className={`session-list ${listClass}`} style={listStyle} ref={list} {...dragging}>
+      <div className={`session-list ${listClass}`} style={listStyle} {...dragging}>
         {tab !== "all" && rows.length > 0 && grid}
         {tab === "all" && rows.length > 0 && (
           <Group
@@ -376,7 +376,7 @@ export function SessionsPanel(props: Props) {
             disabled={chosen.length === 0}
             onClick={() => {
               stopSelecting();
-              setExcluded(chosen, true);
+              void setExcluded(chosen, true);
             }}
           >
             {chosen.length
@@ -509,20 +509,6 @@ function WholeUsage({ sessions, machine }: { sessions: Session[]; machine: Snaps
   );
 }
 
-/** 初めて起動した時刻。それより前の完了まで「未確認」にしない。 */
-function useUnreadSince(): number {
-  const [since, setSince] = useStored(
-    "unreadSince",
-    0,
-    (value): value is number => typeof value === "number" && value > 0,
-  );
-  const [firstRun] = useState(Date.now);
-  useEffect(() => {
-    if (!since) setSince(firstRun);
-  }, [since, setSince, firstRun]);
-  return since || firstRun;
-}
-
 const QUERIES: [Screen, string][] = [
   ["mobile", "(max-width: 640px)"],
   ["tablet", "(max-width: 1023px)"],
@@ -532,15 +518,10 @@ function currentScreen(): Screen {
   return QUERIES.find(([, query]) => matchMedia(query).matches)?.[0] ?? "pc";
 }
 
-function useScreen(): Screen {
-  const [screen, setScreen] = useState(currentScreen);
-  useEffect(() => {
-    const update = () => setScreen(currentScreen());
-    const queries = QUERIES.map(([, query]) => matchMedia(query));
-    for (const query of queries) query.addEventListener("change", update);
-    return () => {
-      for (const query of queries) query.removeEventListener("change", update);
-    };
-  }, []);
-  return screen;
+function watchScreen(onChange: () => void) {
+  const queries = QUERIES.map(([, query]) => matchMedia(query));
+  for (const query of queries) query.addEventListener("change", onChange);
+  return () => {
+    for (const query of queries) query.removeEventListener("change", onChange);
+  };
 }

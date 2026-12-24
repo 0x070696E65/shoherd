@@ -63,6 +63,8 @@
 | トレイ・配置（Tauri） | `tauri`（`tray-icon`）+ `tauri-plugin-positioner` | メニューバー/トレイ直下へのポップオーバー表示、ドック非表示 |
 | 通知 | `tauri-plugin-notification` | 無進捗・残留プロセス・worktree 衝突・中断死の OS 通知 |
 | フロントエンド | TypeScript + Vite + React | チャート・テーブル・差分表示の生産性優先。初期は軽量な構成にする |
+| Rust 側への問い合わせ | **TanStack Query** | 読み込み、取り直し、古い結果の破棄を任せ、`useEffect` で書かない |
+| lint と整形（画面） | **oxlint**、**oxfmt**、**fallow** | `useEffect` の禁止、型を使う検査、使っていないコードと重複の検出。設定は `.oxlintrc.json`、`.oxfmtrc.json`、`.fallowrc.jsonc` |
 | アイコン | **Lucide**（`lucide-react` 等） | 約 1,700 個の統一されたアウトライン SVG（ISC ライセンス）。Vite の tree-shaking が効きやすく、Tauri v2 の軽量バイナリと相性が良い。Material Symbols は Web フォント丸ごと同梱すると数 MB 肥大化するため見送り |
 
 ---

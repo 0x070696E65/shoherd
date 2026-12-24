@@ -24,7 +24,7 @@ export type Status =
   | "interrupted"
   | "stopped"
   | "completed";
-export type TerminateBlock =
+type TerminateBlock =
   | "ended"
   | "shared"
   | "unknown"
@@ -151,7 +151,7 @@ export type ToolDataKind =
   | "sqlite"
   | "other";
 export type DiskKind = ToolDataKind | "created-file" | "created-folder" | "memory" | "history";
-export type DiskLock = "database" | "managed" | "worktree" | "tracked" | "replaced" | "unverified";
+type DiskLock = "database" | "managed" | "worktree" | "tracked" | "replaced" | "unverified";
 
 export interface DiskEntry {
   id: string;
@@ -175,7 +175,7 @@ export interface DiskReport {
   total: number | null;
 }
 
-export type InUse = "running" | "recent" | "unknown";
+type InUse = "running" | "recent" | "unknown";
 
 export interface CleanupPlan {
   planId: number;
@@ -185,7 +185,7 @@ export interface CleanupPlan {
   changed: boolean;
 }
 
-export interface CleanupResult {
+interface CleanupResult {
   aborted: boolean;
   moved: number;
   failed: number;
@@ -197,13 +197,13 @@ export interface Target {
   command: string;
 }
 
-export type TerminateResult =
+type TerminateResult =
   | { kind: "ended" | "unconfirmed" }
   | { kind: "remaining"; targets: Target[]; denied: number };
 
 export type OpenWith = "files" | "terminal" | "editor";
 
-export type ApiError =
+type ApiError =
   | { kind: "read-only" | "not-found" }
   | { kind: "blocked"; detail: TerminateBlock }
   | { kind: "sound"; detail: "busy" | "timeout" | "refused" | "unusable" }

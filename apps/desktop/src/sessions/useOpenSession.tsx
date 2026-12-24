@@ -1,14 +1,21 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { api, isApiError, type Session, type Snapshot } from "../api";
 import { Dialog } from "../common/Dialog";
 import { shortenHome } from "../common/format";
 import { useT } from "../common/i18n";
 import { isRecord, useStored } from "../common/stored";
+import { useEventListener } from "../effects/useEventListener";
 
 /** トレイのメニューから開いた結果。成功なら `error` は `null` */
 interface Opened {
   id: string;
   error: unknown;
+}
+
+declare global {
+  interface WindowEventMap {
+    "session-opened": CustomEvent<Opened>;
+  }
 }
 
 /** 元のツールを開く。開いた完了は確認済みにし、開けなければ案内を出す。 */
@@ -21,40 +28,34 @@ export function useOpenSession(
   const [unopened, setUnopened] = useState<{ session: Session; isUnknown: boolean }>();
 
   // 元のツールへ移れない行も、案内を見たら確認済みにする。ほかに印を消す方法がない。
-  const finish = useCallback(
-    (session: Session, sessions: Session[], error: unknown) => {
-      if (error) {
-        setUnopened({ session, isUnknown: isApiError(error) && error.kind === "not-found" });
-      }
-      const { id, finishedAt } = session;
-      if (finishedAt === null) return;
-      // 一覧から消えたセッションの印は、ため込まない。
-      const listed = new Set(sessions.map((one) => one.id));
-      setSeen((last) => {
-        const kept = Object.entries(last).filter(([one]) => listed.has(one));
-        return { ...Object.fromEntries(kept), [id]: finishedAt };
-      });
-    },
-    [setSeen],
-  );
+  const finish = (session: Session, sessions: Session[], error: unknown) => {
+    if (error) {
+      setUnopened({ session, isUnknown: isApiError(error) && error.kind === "not-found" });
+    }
+    const { id, finishedAt } = session;
+    if (finishedAt === null) return;
+    // 一覧から消えたセッションの印は、ため込まない。
+    const listed = new Set(sessions.map((one) => one.id));
+    setSeen((last) => {
+      const kept = Object.entries(last).filter(([one]) => listed.has(one));
+      return { ...Object.fromEntries(kept), [id]: finishedAt };
+    });
+  };
 
-  const open = (session: Session) =>
-    api.openSession(session.id).then(
+  const open = (session: Session) => {
+    void api.openSession(session.id).then(
       () => finish(session, snapshot?.sessions ?? [], null),
       (error) => finish(session, snapshot?.sessions ?? [], error),
     );
+  };
 
   // トレイからは Rust 側が開き、結果だけを知らせる。画面が隠れていると手元の一覧は古い。
-  useEffect(() => {
-    const onOpened = async (event: Event) => {
-      const { id, error } = (event as CustomEvent<Opened>).detail;
-      const sessions = (await refresh())?.sessions ?? [];
-      const session = sessions.find((one) => one.id === id);
-      if (session) finish(session, sessions, error);
-    };
-    addEventListener("session-opened", onOpened);
-    return () => removeEventListener("session-opened", onOpened);
-  }, [refresh, finish]);
+  const onOpened = async ({ id, error }: Opened) => {
+    const sessions = (await refresh())?.sessions ?? [];
+    const session = sessions.find((one) => one.id === id);
+    if (session) finish(session, sessions, error);
+  };
+  useEventListener("session-opened", ({ detail }) => void onOpened(detail));
 
   const guide = unopened && (
     <Unopened {...unopened} home={home} onClose={() => setUnopened(undefined)} />

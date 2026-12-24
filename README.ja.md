@@ -32,7 +32,9 @@ pnpm install
 pnpm dev                                 # デスクトップアプリを起動
 cargo run --bin capataz -- status        # CLI で保存先を確認（--json で JSON 出力）
 cargo run --bin capataz -- watch --once  # 監視の結果を1回だけ表示
-pnpm check                               # 型検査、整形、clippy、テスト、E2E
+pnpm check                               # lint、型検査、整形、clippy、テスト、E2E
+pnpm lint                                # 画面のコードだけを検査（oxfmt、oxlint、fallow）
+pnpm format                              # 画面のコードを oxfmt で整形
 pnpm specs                               # 状態の移り変わりを TLA+ で検査（Java が必要）
 pnpm build --bundles app                 # macOS の .app を作る
 ```

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { api, type Harness, type Settings } from "../api";
 import { describeError } from "../common/errors";
 import { useT } from "../common/i18n";
@@ -61,15 +62,16 @@ interface CreatorProps {
 function Creator({ fail, onAdopt }: CreatorProps) {
   const t = useT();
   const toast = useToast();
-  const [makers, setMakers] = useState<Harness[]>();
+  const { data, isError } = useQuery({
+    queryKey: ["sound-makers"],
+    queryFn: api.soundMakers,
+    gcTime: 0,
+  });
+  const makers = isError ? [] : data;
   const [chosen, setChosen] = useState<Harness>();
   const [request, setRequest] = useState("");
   const [working, setWorking] = useState(false);
   const [created, setCreated] = useState<string>();
-
-  useEffect(() => {
-    api.soundMakers().then(setMakers, () => setMakers([]));
-  }, []);
 
   const maker = chosen ?? makers?.[0];
   const create = async () => {
@@ -98,7 +100,7 @@ function Creator({ fail, onAdopt }: CreatorProps) {
       className="sound-creator"
       onSubmit={(event) => {
         event.preventDefault();
-        create();
+        void create();
       }}
     >
       <label className="setting-label" htmlFor="sound-request">

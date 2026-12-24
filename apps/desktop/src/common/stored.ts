@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from "react";
 
 const PREFIX = "capataz.";
 
-function read(key: string): unknown {
+export function read(key: string): unknown {
   try {
     return JSON.parse(localStorage.getItem(PREFIX + key) ?? "null");
   } catch {
@@ -32,7 +32,7 @@ export function useStored<T>(
   const latest = useRef(value);
   const update = useCallback(
     (next: T | ((last: T) => T)) => {
-      latest.current = next instanceof Function ? next(latest.current) : next;
+      latest.current = typeof next === "function" ? (next as (last: T) => T)(latest.current) : next;
       setValue(latest.current);
       write(key, latest.current);
     },
