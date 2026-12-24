@@ -49,12 +49,16 @@ fn running(world: &World) {
         .fake
         .start(11, 10, now() - 5000, &["zsh", "-c", "pnpm test"]);
 
-    // 同じ作業ツリーを変更している2つ。
+    // 同じ作業ツリーを変更している2つ。並びが作る速さで変わらないよう、時刻を1秒ずつ離す。
     let shared = world.repo("shared-lib");
-    for (pid, id, title) in [(20, "c1", "型定義を整理"), (21, "c2", "テストを追加")] {
+    let cases = [
+        (20, "c1", "型定義を整理", MINUTE + 1000),
+        (21, "c2", "テストを追加", MINUTE + 2000),
+    ];
+    for (pid, id, title, changed) in cases {
         let lines = [
             claude::prompt(3 * MINUTE, &shared, id, title),
-            claude::change(MINUTE, &shared.join("src/index.ts"), "update"),
+            claude::change(changed, &shared.join("src/index.ts"), "update"),
         ];
         world.append(&log(world, &shared, id), &lines, 0);
         world.run_claude(pid, id, started_at);
