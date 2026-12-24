@@ -13,7 +13,7 @@ use capataz_service::{
     Error, Ports, Request, Service, SystemOpener, SystemSignals, SystemTrash, config_dir,
 };
 use serde_json::Value;
-use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Manager, State, WebviewWindowBuilder, WindowEvent};
 
 use crate::desktop::{SystemDesktop, tray_available};
 
@@ -78,7 +78,7 @@ fn main() {
         .expect("Capataz を起動できませんでした")
         .run(|_app, _event| {
             #[cfg(target_os = "macos")]
-            if let RunEvent::Reopen { .. } = _event {
+            if let tauri::RunEvent::Reopen { .. } = _event {
                 show(_app);
             }
         });
