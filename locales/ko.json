@@ -335,7 +335,7 @@
   "settings.trayOnly": "창을 닫으면 Dock 아이콘 숨기기",
   "settings.trayOnlyNote": "메뉴 막대에서 계속 실행됩니다",
   "settings.trayAnimation": "메뉴 막대 아이콘 움직이기",
-  "settings.trayAnimationNote": "컴퓨터의 메모리 사용률이 30, 50, 70, 90%에 이를 때마다 움직임이 더 빨라집니다",
+  "settings.trayAnimationNote": "감시 중인 세션의 메모리 합계가 컴퓨터 메모리의 30%가 되면 움직이기 시작하고, 50, 70, 90%에서 더 빨라집니다",
   "settings.autostart": "로그인 시 열기",
   "settings.autostartNote": "로그인하면 감시 시작",
   "settings.failed": "설정을 저장할 수 없습니다: {reason}",

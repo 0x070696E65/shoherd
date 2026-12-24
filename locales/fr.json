@@ -335,7 +335,7 @@
   "settings.trayOnly": "Masquer l’icône du Dock quand la fenêtre est fermée",
   "settings.trayOnlyNote": "Capataz reste actif dans la barre des menus",
   "settings.trayAnimation": "Animer l’icône de la barre des menus",
-  "settings.trayAnimationNote": "Elle bouge plus vite quand l’ordinateur utilise 30, 50, 70 puis 90 % de sa mémoire",
+  "settings.trayAnimationNote": "Elle s’anime quand les sessions surveillées utilisent ensemble 30 % de la mémoire de l’ordinateur, puis accélère à 50, 70 et 90 %",
   "settings.autostart": "Ouvrir à la connexion",
   "settings.autostartNote": "Démarrer la surveillance à l’ouverture de session",
   "settings.failed": "Impossible d’enregistrer le réglage : {reason}",

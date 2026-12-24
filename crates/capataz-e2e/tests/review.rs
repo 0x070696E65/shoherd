@@ -389,19 +389,37 @@ fn a_conversation_opened_again_but_not_written_is_in_use() {
 }
 
 #[test]
-fn the_tray_animation_follows_memory_and_can_be_turned_off() {
+fn the_tray_animation_follows_the_memory_of_watched_sessions() {
     let scene = scene();
+    scene.begin("s1", "cli");
+    scene.begin("s2", "cli");
     let load = |scene: &Scene| scene.world.fake.state().tray.as_ref().unwrap().load;
+    // PC のメモリは 32 GiB。監視していないプロセスは、いくら使っても数えない。
+    scene.world.fake.start(900, 1, now(), &["other"]);
+    let set = |pid, gib: u64| {
+        let mut state = scene.world.fake.state();
+        state.processes.get_mut(&pid).unwrap().memory = gib << 30;
+    };
+    let (first, second) = (100 + u32::from(b'1'), 100 + u32::from(b'2'));
+    set(900, 30);
     for (gib, expected) in [
-        (8, MemoryLoad::Calm),
-        (12, MemoryLoad::Light),
-        (31, MemoryLoad::Extreme),
-        (20, MemoryLoad::Moderate),
+        ((1, 1), MemoryLoad::Calm),
+        ((5, 4), MemoryLoad::Calm),
+        ((5, 5), MemoryLoad::Light),
+        ((20, 11), MemoryLoad::Extreme),
+        ((10, 10), MemoryLoad::Moderate),
     ] {
-        scene.world.fake.state().used_memory = gib << 30;
+        set(first, gib.0);
+        set(second, gib.1);
         scene.service.step();
-        assert_eq!(load(&scene), expected, "{gib} GiB");
+        assert_eq!(load(&scene), expected, "{gib:?} GiB");
     }
+
+    // 監視対象から外すと、その分は数えない。
+    let id = ["claude-code:s1".to_owned()];
+    scene.service.set_excluded(&id, true).unwrap();
+    assert_eq!(load(&scene), MemoryLoad::Light);
+    scene.service.set_excluded(&id, false).unwrap();
 
     // 切り替えは、次の監視を待たずに反映する。
     let change = |tray_animation| {

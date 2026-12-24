@@ -335,7 +335,7 @@
   "settings.trayOnly": "關閉視窗時隱藏 Dock 圖像",
   "settings.trayOnlyNote": "Capataz 會在選單列中繼續執行",
   "settings.trayAnimation": "讓選單列圖像動起來",
-  "settings.trayAnimationNote": "電腦記憶體使用率達到 30%、50%、70%、90% 時，動作會越來越快",
+  "settings.trayAnimationNote": "監看中的工作階段合計使用電腦記憶體的 30% 時開始動，達到 50%、70%、90% 時會越來越快",
   "settings.autostart": "登入時打開",
   "settings.autostartNote": "登入後開始監看",
   "settings.failed": "無法儲存設定：{reason}",

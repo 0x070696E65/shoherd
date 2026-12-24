@@ -1,10 +1,11 @@
 //! 通知、効果音、トレイの表示。文は画面と同じ翻訳から取る。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, OnceLock};
 
 use capataz_core::{
-    Alert, AlertKind, IconDesign, Look, MemoryLoad, Millis, Origin, Session, Snapshot, Status,
+    Alert, AlertKind, IconDesign, Look, MemoryLoad, Millis, Origin, ProcessState, Session,
+    Snapshot, Status,
 };
 use serde_json::Value;
 
@@ -200,7 +201,7 @@ impl Service {
         Tray {
             state,
             load: if settings.tray_animation {
-                MemoryLoad::of(snapshot.machine.used_memory, snapshot.machine.memory)
+                MemoryLoad::of(watched_memory(&snapshot), snapshot.machine.memory)
             } else {
                 MemoryLoad::Calm
             },
@@ -249,6 +250,20 @@ impl Service {
         let language = resolve(&self.settings().language, &self.ports.system_language);
         message(language, key)
     }
+}
+
+/// 監視中のセッションが使うメモリ。画面の「合計」と同じく、共有するプロセスは1回だけ数える。
+fn watched_memory(snapshot: &Snapshot) -> u64 {
+    let mut shared = HashSet::new();
+    let watched = snapshot.sessions.iter().filter(|session| !session.excluded);
+    watched
+        .map(|session| &session.process)
+        .filter(|process| {
+            process.state != ProcessState::Shared
+                || process.pid.is_none_or(|pid| shared.insert(pid))
+        })
+        .filter_map(|process| process.memory)
+        .sum()
 }
 
 fn tray_state(snapshot: &Snapshot) -> (TrayState, usize, usize) {

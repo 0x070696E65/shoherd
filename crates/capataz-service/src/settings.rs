@@ -44,7 +44,7 @@ pub struct Settings {
     /// `auto` か、画面の言語のコード
     pub language: String,
     pub show_in_dock: bool,
-    /// PC のメモリの使用量に合わせて、メニューバーのアイコンを動かす
+    /// 監視中のセッションのメモリに合わせて、メニューバーのアイコンを動かす
     pub tray_animation: bool,
     /// 標準の波の代わりに、作ったアイコンを出す
     pub use_custom_icon: bool,

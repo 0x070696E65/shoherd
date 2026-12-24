@@ -335,7 +335,7 @@
   "settings.trayOnly": "Nascondi l’icona nel Dock quando la finestra è chiusa",
   "settings.trayOnlyNote": "Capataz resta attivo nella barra dei menu",
   "settings.trayAnimation": "Anima l’icona nella barra dei menu",
-  "settings.trayAnimationNote": "Si muove più velocemente quando il computer usa il 30, 50, 70 e 90% della memoria",
+  "settings.trayAnimationNote": "Inizia a muoversi quando le sessioni monitorate usano insieme il 30% della memoria del computer e accelera al 50, 70 e 90%",
   "settings.autostart": "Apri al login",
   "settings.autostartNote": "Avvia il monitoraggio quando accedi",
   "settings.failed": "Impossibile salvare l’impostazione: {reason}",

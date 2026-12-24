@@ -39,8 +39,6 @@ pub struct State {
     pub answer: Option<Value>,
     pub autostart: bool,
     pub tray: Option<Tray>,
-    /// PC 全体で使っているメモリ（全体は 32 GiB）
-    pub used_memory: u64,
     /// 手前にあるアプリ
     pub frontmost: Option<String>,
 }
@@ -109,7 +107,6 @@ impl ProcessSource for Fake {
         Machine {
             cores: 10,
             memory: 32 << 30,
-            used_memory: self.state().used_memory,
         }
     }
 }

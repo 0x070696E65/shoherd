@@ -1,4 +1,4 @@
-/// PC のメモリをどれくらい使っているか。メニューバーの波の激しさに使う。
+/// PC のメモリのうち、どれくらいを使っているか。メニューバーのアイコンの動きの激しさに使う。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub enum MemoryLoad {
     /// 30% 未満か、分からない
