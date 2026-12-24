@@ -186,12 +186,8 @@ impl Overlay {
         CATransaction::commit();
     }
 
-    /// 止まったアイコンと同じ色。印がなければ、メニューバーの明暗に合わせる。
+    /// 止まったアイコンと同じく、メニューバーの明暗に合わせる。
     fn color(&self) -> Retained<NSColor> {
-        if let Some(badge) = self.show.badge {
-            let [red, green, blue] = badge.color().map(|value| f64::from(value) / 255.0);
-            return NSColor::colorWithSRGBRed_green_blue_alpha(red, green, blue, 1.0);
-        }
         let appearance = self.button.effectiveAppearance().name().to_string();
         if appearance.contains("Dark") {
             NSColor::whiteColor()

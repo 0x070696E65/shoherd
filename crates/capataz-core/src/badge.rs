@@ -11,14 +11,6 @@ pub enum Badge {
 const GAP: f64 = 1.35;
 
 impl Badge {
-    /// 印の色（赤、緑、青）
-    pub fn color(self) -> [u8; 3] {
-        match self {
-            Self::Warning => [232, 163, 61],
-            Self::Conflict => [239, 95, 95],
-        }
-    }
-
     /// 輪郭の頂点。絵の1辺を 1 とし、上が 0
     pub fn outline(self) -> Vec<(f64, f64)> {
         const SIDES: u32 = 32;

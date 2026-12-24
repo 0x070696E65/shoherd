@@ -126,14 +126,9 @@ impl TrayMenu {
         self.open.set_text(&tray.open)?;
         self.settings.set_text(&tray.settings)?;
         self.quit.set_text(&tray.quit)?;
-        // 平常時はメニューバーの明暗に合わせ、異常があるときだけ色を付ける。
-        let is_template = matches!(tray.state, TrayState::Normal | TrayState::Paused);
-        let image = Some(custom_icon(tray).unwrap_or_else(|| icon(tray.state)));
-        if is_template {
-            self.icon.set_icon_templated(image)?;
-        } else {
-            self.icon.set_icon(image)?;
-        }
+        // 色は付けず、メニューバーの明暗に合わせる。警告と衝突は、右上の印の形で見分ける。
+        let image = custom_icon(tray).unwrap_or_else(|| icon(tray.state));
+        self.icon.set_icon_templated(Some(image))?;
         self.show_count(tray.unnoticed)?;
         #[cfg(target_os = "macos")]
         {
@@ -275,9 +270,8 @@ fn custom_icon(tray: &Tray) -> Option<Image<'static>> {
             *one = (u16::from(*one) * 115 / 255) as u8;
         }
     }
-    let color = badge.map_or(PLAIN, Badge::color);
     Some(Image::new_owned(
-        painted(&alpha, color),
+        painted(&alpha, PLAIN),
         SIDE.into(),
         SIDE.into(),
     ))
