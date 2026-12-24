@@ -18,6 +18,8 @@ jobs:
         os: ${{ fromJSON(github.ref_name == 'main' && '["ubuntu-24.04", "macos-15"]' || '["ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
     steps:
       - uses: actions/checkout@v7
       - if: runner.os == 'Linux'
@@ -32,6 +34,9 @@ jobs:
           cache: pnpm
       - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          # 失敗した後の回でも、依存をビルドし直さない。
+          cache-on-failure: true
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter desktop exec playwright install --with-deps webkit
       - run: pnpm check
