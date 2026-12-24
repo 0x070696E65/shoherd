@@ -6,6 +6,8 @@ mod desktop;
 #[cfg(target_os = "macos")]
 mod menu_icons;
 #[cfg(target_os = "macos")]
+mod menu_motion;
+#[cfg(target_os = "macos")]
 mod notification;
 #[cfg(target_os = "macos")]
 mod pointer;

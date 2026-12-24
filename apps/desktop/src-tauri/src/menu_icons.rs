@@ -24,6 +24,8 @@ use objc2_foundation::{
     NSNumber, NSRange, NSRunLoop, NSRunLoopCommonModes, NSSize, NSString, NSTimer,
 };
 
+use crate::menu_motion::MenuMotion;
+
 macro_rules! frames {
     ($($number:literal),*) => {
         [$(include_bytes!(concat!("../icons/status/spin/", $number, ".png")).as_slice()),*]
@@ -87,10 +89,13 @@ pub fn start(
     };
     let is_open = Rc::new(Cell::new(false));
     let was_open = is_open.clone();
+    let motion = MenuMotion::default();
+    let (opening, appearing, closing) = (motion.clone(), motion.clone(), motion.clone());
     observe(began, move |notification| {
         stop_before();
         if menu_of(notification).is_some_and(|menu| is_tray(&menu)) {
             is_open.set(true);
+            opening.open();
             on_open();
         }
         let reduced = NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion();
@@ -122,9 +127,19 @@ pub fn start(
             timer.replace(Some(next));
         }
     });
+    // 次の2つは公開されていない通知。届かなくなっても、標準の開き方と閉じ方に戻るだけで済む。
+    let appears = NSString::from_str("_NSWindowWillBecomeVisible");
+    observe(&appears, move |notification| {
+        if let Some(Ok(window)) = notification.object().map(|object| object.downcast()) {
+            appearing.appear(window);
+        }
+    });
+    let ending = NSString::from_str("NSMenuWillEndTrackingNotification");
+    observe(&ending, move |_| closing.close());
     observe(ended, move |_| {
         stop();
         if was_open.replace(false) {
+            motion.finish();
             on_close();
         }
     });
