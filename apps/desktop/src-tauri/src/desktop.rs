@@ -22,6 +22,7 @@ struct TrayMenu {
     icon: TrayIcon,
     summary: MenuItem<Wry>,
     open: MenuItem<Wry>,
+    settings: MenuItem<Wry>,
     quit: MenuItem<Wry>,
     /// 今出している内容。変わったときだけ書き換える
     shown: Mutex<Option<Tray>>,
@@ -40,21 +41,22 @@ impl TrayMenu {
     fn new(app: &AppHandle) -> tauri::Result<Self> {
         let summary = MenuItem::new(app, "Capataz", false, None::<&str>)?;
         let open = MenuItem::with_id(app, "open", "Capataz", true, None::<&str>)?;
-        let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-        let line = PredefinedMenuItem::separator(app)?;
+        let settings = MenuItem::with_id(app, "settings", "Settings", true, Some("CmdOrCtrl+,"))?;
+        let quit = MenuItem::with_id(app, "quit", "Quit", true, Some("CmdOrCtrl+Q"))?;
+        let line = || PredefinedMenuItem::separator(app);
+        let menu = Menu::with_items(
+            app,
+            &[&summary, &line()?, &open, &settings, &line()?, &quit],
+        )?;
         let icon = TrayIconBuilder::new()
             .icon_templated(icon(TrayState::Normal))
-            .menu(&Menu::with_items(app, &[&summary, &line, &open, &quit])?)
-            .on_menu_event(|app, event| match event.id.as_ref() {
-                "open" => crate::show(app),
-                "quit" => app.exit(0),
-                _ => {}
-            })
+            .menu(&menu)
             .build(app)?;
         Ok(Self {
             icon,
             summary,
             open,
+            settings,
             quit,
             shown: Mutex::default(),
         })
@@ -63,6 +65,7 @@ impl TrayMenu {
     fn show(&self, tray: &Tray) -> tauri::Result<()> {
         self.summary.set_text(&tray.summary)?;
         self.open.set_text(&tray.open)?;
+        self.settings.set_text(&tray.settings)?;
         self.quit.set_text(&tray.quit)?;
         // 平常時はメニューバーの明暗に合わせ、異常があるときだけ色を付ける。
         let is_template = matches!(tray.state, TrayState::Normal | TrayState::Paused);
@@ -74,6 +77,18 @@ impl TrayMenu {
         }
         self.icon.set_tooltip(Some(&tray.summary))
     }
+}
+
+/// アプリのメニューの「About」の下に「Settings…」を加える。ほかの項目と同じく英語にする。
+#[cfg(target_os = "macos")]
+pub fn add_settings_to_app_menu(app: &AppHandle) -> tauri::Result<()> {
+    let items = app.menu().map(|menu| menu.items()).transpose()?;
+    let first = items.unwrap_or_default().into_iter().next();
+    let Some(submenu) = first.as_ref().and_then(|item| item.as_submenu()) else {
+        return Ok(());
+    };
+    let settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("CmdOrCtrl+,"))?;
+    submenu.insert_items(&[&settings, &PredefinedMenuItem::separator(app)?], 2)
 }
 
 fn icon(state: TrayState) -> Image<'static> {

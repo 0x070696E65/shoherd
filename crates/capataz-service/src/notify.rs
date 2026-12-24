@@ -15,6 +15,7 @@ pub struct Tray {
     pub state: TrayState,
     pub summary: String,
     pub open: String,
+    pub settings: String,
     pub quit: String,
 }
 
@@ -97,6 +98,7 @@ impl Service {
             state,
             summary,
             open: self.message("tray.open"),
+            settings: self.message("nav.settings"),
             quit: self.message("tray.quit"),
         }
     }
@@ -171,6 +173,7 @@ mod tests {
                 "status.waiting",
                 "tray.summary",
                 "tray.open",
+                "nav.settings",
                 "tray.quit",
                 "monitor.paused",
             ] {

@@ -77,6 +77,12 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
   useEffect(() => {
     scrollTo(0, 0);
   }, [screen]);
+  // メニューの「設定」が選ばれると、Rust 側が知らせる。
+  useEffect(() => {
+    const openSettings = () => setScreen("settings");
+    addEventListener("open-settings", openSettings);
+    return () => removeEventListener("open-settings", openSettings);
+  }, [setScreen]);
   const latest = useRef(settings);
   const saving = useRef(Promise.resolve());
 

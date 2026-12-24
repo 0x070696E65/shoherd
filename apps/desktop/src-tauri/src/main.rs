@@ -53,6 +53,13 @@ fn main() {
                 .build(),
         )
         .invoke_handler(tauri::generate_handler![call])
+        // トレイとアプリのメニューの両方から届く。
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "open" => show(app),
+            "settings" => show_settings(app),
+            "quit" => app.exit(0),
+            _ => {}
+        })
         .setup(setup)
         .on_window_event(|window, event| match event {
             WindowEvent::CloseRequested { api, .. } => {
@@ -106,6 +113,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn StdError>> {
         has_tray,
     });
     show_in_dock(app.handle(), in_dock);
+    #[cfg(target_os = "macos")]
+    desktop::add_settings_to_app_menu(app.handle())?;
 
     // 画面からの依頼を受けられるようになってから、画面を作る。
     WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?.build()?;
@@ -145,6 +154,13 @@ fn show(app: &AppHandle) {
     }
     if let Some(state) = app.try_state::<App>() {
         let _ = state.wake.send(());
+    }
+}
+
+fn show_settings(app: &AppHandle) {
+    show(app);
+    if let Some(webview) = app.get_webview_window("main") {
+        let _ = webview.eval("dispatchEvent(new Event('open-settings'))");
     }
 }
 
