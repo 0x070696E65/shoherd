@@ -17,8 +17,7 @@ export function SettingsPanel({ settings, info, change }: Props) {
   const t = useT();
   const toast = useToast();
   const [autostart, setAutostart] = useState<boolean>();
-  const fail = (error: unknown) =>
-    toast(t("settings.failed", { reason: describeError(error, t) }));
+  const fail = (error: unknown) => toast(t("settings.failed", { reason: describeError(error, t) }));
 
   useEffect(() => {
     // 開発中のビルドなど、登録の状態を調べられない環境では切り替えを出さない。

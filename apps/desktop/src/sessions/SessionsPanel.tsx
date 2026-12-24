@@ -1,11 +1,4 @@
-import {
-  ArrowDownUp,
-  ChevronDown,
-  LayoutGrid,
-  List,
-  ListFilter,
-  SquareCheck,
-} from "lucide-react";
+import { ArrowDownUp, ChevronDown, LayoutGrid, List, ListFilter, SquareCheck } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { api, type Info, type MarkColor, type Session, type Settings, type Snapshot } from "../api";
 import { describeError } from "../common/errors";
@@ -82,8 +75,7 @@ export function SessionsPanel(props: Props) {
   // 無効にしたツールの絞り込みは、初期値に戻す。
   // cmux は macOS にしかない。
   const usesCmux = info.platform === "macos" && settings.cmux;
-  const isOff =
-    (storedTool === "t3" && !settings.t3Code) || (storedTool === "cmux" && !usesCmux);
+  const isOff = (storedTool === "t3" && !settings.t3Code) || (storedTool === "cmux" && !usesCmux);
   const tool = isOff ? "all" : storedTool;
   useEffect(() => {
     if (tool !== storedTool) setTool(tool);
@@ -279,9 +271,7 @@ export function SessionsPanel(props: Props) {
             <select
               aria-label={t("view.columnsLabel")}
               value={columns[screen]}
-              onChange={(event) =>
-                setColumns({ ...columns, [screen]: Number(event.target.value) })
-              }
+              onChange={(event) => setColumns({ ...columns, [screen]: Number(event.target.value) })}
             >
               {COLUMNS[screen].map((count) => (
                 <option key={count} value={count}>

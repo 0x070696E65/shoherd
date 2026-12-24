@@ -25,7 +25,10 @@ test("ストレージは、片付けられるものを先に、ツールのデ�
   await expect(page.locator(".toast")).toContainText("ツールが自分で管理しているデータ");
 
   // ツールを選ぶと、そのツールのものだけになる。
-  await page.locator(".disk-categories").getByRole("button", { name: /^Codex/ }).click();
+  await page
+    .locator(".disk-categories")
+    .getByRole("button", { name: /^Codex/ })
+    .click();
   await expect(movable).toContainText("片付けられるものはありません。");
   await expect(managed.locator(".disk-row")).toHaveCount(1);
   await expect(managed).toContainText("Codex · データベース");

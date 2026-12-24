@@ -44,8 +44,9 @@ interface Drag extends Press {
   moved: boolean;
 }
 
-const itemsOf = (list: HTMLElement | null) =>
-  [...(list?.querySelectorAll<HTMLElement>("[data-id]") ?? [])];
+const itemsOf = (list: HTMLElement | null) => [
+  ...(list?.querySelectorAll<HTMLElement>("[data-id]") ?? []),
+];
 
 /** 動いている途中でも、止まった後の位置を返す。途中の位置で判定すると、離した場所とずれる。 */
 function restingRect(item: HTMLElement): DOMRect {

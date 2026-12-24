@@ -15,7 +15,15 @@ import { useT, type Key } from "../common/i18n";
 import { Menu, MenuItem, type Anchor } from "../common/Menu";
 import { useToast } from "../common/toast";
 import { CleanupDialog } from "./CleanupDialog";
-import { cleanupNote, cleanupTarget, entryName, entryNote, isFile, isToolData, SOURCE_NAMES } from "./text";
+import {
+  cleanupNote,
+  cleanupTarget,
+  entryName,
+  entryNote,
+  isFile,
+  isToolData,
+  SOURCE_NAMES,
+} from "./text";
 import { REFRESH_MINUTES, useDiskReport } from "./useDiskReport";
 
 /** 一度に並べる行数。作成したファイルは数百件になることがある。 */
@@ -55,7 +63,6 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
 
   const openWith = (entry: DiskEntry, target: OpenWith) =>
     api.openDisk(view, entry.id, target).catch(showError);
-
 
   const movable = entries.filter((entry) => !entry.lock);
   const managed = entries.filter((entry) => entry.lock);

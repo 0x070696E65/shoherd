@@ -12,7 +12,15 @@ import zhHant from "../../../../locales/zh-Hant.json";
 export type Key = keyof typeof ja;
 
 export const MESSAGES: Record<string, Record<string, string>> = {
-  en, fr, pt, it, es, ja, ko, "zh-Hans": zhHans, "zh-Hant": zhHant,
+  en,
+  fr,
+  pt,
+  it,
+  es,
+  ja,
+  ko,
+  "zh-Hans": zhHans,
+  "zh-Hant": zhHant,
 };
 
 /** 設定に並べる、それぞれの言語での名前。 */

@@ -15,8 +15,7 @@ interface Props {
 export function SoundCard({ settings, change }: Props) {
   const t = useT();
   const toast = useToast();
-  const fail = (error: unknown) =>
-    toast(t("sound.failed", { reason: describeError(error, t) }));
+  const fail = (error: unknown) => toast(t("sound.failed", { reason: describeError(error, t) }));
   const { completionSound, useCustomSound, customSound } = settings;
 
   return (

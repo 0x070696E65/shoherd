@@ -69,11 +69,7 @@ interface ItemProps {
 
 export function MenuItem({ onSelect, danger, children }: ItemProps) {
   return (
-    <button
-      type="button"
-      className={danger ? "menu-item danger" : "menu-item"}
-      onClick={onSelect}
-    >
+    <button type="button" className={danger ? "menu-item danger" : "menu-item"} onClick={onSelect}>
       {children}
     </button>
   );

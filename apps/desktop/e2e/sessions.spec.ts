@@ -290,9 +290,7 @@ test("続けて確認しても、未確認の印が戻らない", async ({ page,
   // 1件目の結果が届く前に、2件目を押す。
   await page.evaluate(() => {
     for (const id of ["run", "new"]) {
-      document
-        .querySelector<HTMLElement>(`[data-id="claude-code:${id}"] .session-title`)
-        ?.click();
+      document.querySelector<HTMLElement>(`[data-id="claude-code:${id}"] .session-title`)?.click();
     }
   });
   await expect(page.locator(".unread")).toHaveCount(0);
@@ -452,7 +450,12 @@ test("作業フォルダをターミナルで開ける", async ({ page, app }) =
 
 test.describe("タッチ操作", () => {
   test.use({ hasTouch: true });
-  test("長押しして離すとメニューが出るだけで、項目は選ばれない", async ({ page, app, context, browserName }) => {
+  test("長押しして離すとメニューが出るだけで、項目は選ばれない", async ({
+    page,
+    app,
+    context,
+    browserName,
+  }) => {
     test.skip(browserName !== "chromium", "指の操作を細かく送れるのは Chrome だけ");
     // 画面の下端ではメニューが上にずれ、指を離した位置に項目が重なる。
     const place = (await row(page, "run").locator(".summary").boundingBox())!;
