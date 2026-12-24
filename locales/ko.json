@@ -343,7 +343,6 @@
   "settings.autostart": "로그인 시 열기",
   "settings.autostartNote": "로그인하면 감시 시작",
   "settings.failed": "설정을 저장할 수 없습니다: {reason}",
-  "settings.version": "버전 {version}",
   "tray.summary": "활성 {active} · 경고 {warnings}",
   "tray.open": "열기",
   "tray.quit": "종료"

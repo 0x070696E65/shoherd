@@ -97,7 +97,6 @@ pub enum Request {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Info {
-    pub version: &'static str,
     pub platform: &'static str,
     /// パスを `~` で短く表示するために使う
     pub home: Option<PathBuf>,
@@ -123,7 +122,6 @@ impl Service {
         match request {
             Request::Snapshot => json(&*self.snapshot()),
             Request::Info => json(&Info {
-                version: env!("CARGO_PKG_VERSION"),
                 platform: std::env::consts::OS,
                 home: self.ports.home.clone(),
                 read_only: self.is_read_only(),

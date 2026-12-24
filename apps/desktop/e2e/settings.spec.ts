@@ -87,7 +87,7 @@ test("ログの場所は、使えない書き方なら前の値に戻す", async
 
 test("言語を選ぶと、すぐに切り替わる", async ({ page }) => {
   await openSettings(page, "言語");
-  await page.getByLabel("表示言語（Language）").selectOption("English");
+  await page.getByLabel("表示言語").selectOption("English");
   await expect(button(page, "Sessions")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
@@ -199,7 +199,7 @@ test("アイコンを言葉で頼んで描いてもらい、直してから使�
 test("設定の左のメニューで項目を切り替え、頼みかけの文は残る", async ({ page }) => {
   await button(page, "設定").click();
   const menu = page.getByRole("navigation", { name: "設定の項目" });
-  const names = ["常時監視", "通知", "言語", "起動", "アイコン", "効果音"];
+  const names = ["常時監視", "通知", "言語", "起動", "効果音", "アイコン"];
   await expect(menu.getByRole("button")).toHaveText(names);
   await expect(page.getByLabel("応答なし")).toBeVisible();
 
@@ -209,7 +209,7 @@ test("設定の左のメニューで項目を切り替え、頼みかけの文�
   await page.getByLabel("AI に作ってもらう").fill("鈴の音");
   for (const [name, item] of [
     ["通知", "完了時の OS 通知"],
-    ["言語", "表示言語（Language）"],
+    ["言語", "表示言語"],
     ["アイコン", "表示するアイコン"],
   ]) {
     await button(page, name).click();

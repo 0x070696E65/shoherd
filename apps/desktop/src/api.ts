@@ -135,7 +135,6 @@ export interface LogSource {
 }
 
 export interface Info {
-  version: string;
   platform: string;
   home: string | null;
   readOnly: boolean;

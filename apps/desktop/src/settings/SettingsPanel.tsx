@@ -15,8 +15,8 @@ const SECTIONS = [
   ["notifications", Bell],
   ["language", Languages],
   ["startup", Power],
-  ["icon", Image],
   ["sound", Volume2],
+  ["icon", Image],
 ] as const;
 type Section = (typeof SECTIONS)[number][0];
 
@@ -65,7 +65,6 @@ export function SettingsPanel({ settings, info, change }: Props) {
             {cards[section]}
           </div>
         ))}
-        <small>{t("settings.version", { version: info.version })}</small>
       </div>
     </section>
   );
