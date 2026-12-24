@@ -21,12 +21,27 @@ pub struct ProcessInfo {
 }
 
 impl ProcessInfo {
+    /// 引数の区切りが分かる形のコマンド。空白を含む引数は引用符で囲む。
     pub fn command(&self) -> String {
         if self.args.is_empty() {
-            self.name.clone()
-        } else {
-            self.args.join(" ")
+            return self.name.clone();
         }
+        let args: Vec<_> = self.args.iter().map(|arg| quoted(arg)).collect();
+        args.join(" ")
+    }
+}
+
+fn quoted(arg: &str) -> String {
+    if !arg.contains(char::is_whitespace) {
+        return arg.to_owned();
+    }
+    let quote = |text: &str| format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""));
+    // `--name=値` は値だけを囲み、名前を読み取れるようにする。
+    match arg.split_once('=') {
+        Some((name, value)) if !name.contains(char::is_whitespace) => {
+            format!("{name}={}", quote(value))
+        }
+        _ => quote(arg),
     }
 }
 
@@ -205,6 +220,29 @@ mod tests {
         let ancestors: Vec<_> = table.ancestors(12).iter().map(|p| p.pid).collect();
         assert_eq!(ancestors, [11, 10, 1]);
         assert_eq!(table.ancestors(20).len(), 1);
+    }
+
+    #[test]
+    fn secrets_with_spaces_in_arguments_can_be_masked() {
+        let command = |args: &[&str]| {
+            let process = ProcessInfo {
+                args: args.iter().map(|arg| (*arg).to_owned()).collect(),
+                ..ProcessInfo::default()
+            };
+            capataz_core::mask(&process.command())
+        };
+        assert_eq!(
+            command(&["t", "--password", "a b", "-v"]),
+            "t --password \"***\" -v"
+        );
+        assert_eq!(
+            command(&["t", "--token=a \"b c", "-v"]),
+            "t --token=\"***\" -v"
+        );
+        assert_eq!(
+            command(&["curl", "-H", "Authorization: Basic abc"]),
+            "curl -H \"Authorization: Basic ***\""
+        );
     }
 
     #[test]

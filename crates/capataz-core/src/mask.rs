@@ -91,35 +91,75 @@ fn mask_line(out: &mut String, line: &str) {
         rest = &rest[end..];
 
         let bare = trim_marks(word);
-        let is_scheme = AUTH_SCHEMES.contains(&bare.to_ascii_lowercase().as_str());
-        if hide_next && !is_scheme {
+        // `Authorization:Bearer` や `"--password` のように、前に付いた文字を除いた部分で見る。
+        let last = bare
+            .rsplit(['"', '\'', '`', '=', ':'])
+            .next()
+            .unwrap_or(bare);
+        if hide_next && !is_auth_scheme(bare) {
             out.push_str(&word.replacen(bare, MASK, 1));
             hide_next = false;
             continue;
         }
-        hide_next = hide_next || bare.eq_ignore_ascii_case("bearer") || expects_secret(bare);
+        let follows_name = last.len() < bare.len() && is_auth_scheme(last);
+        hide_next = hide_next
+            || last.eq_ignore_ascii_case("bearer")
+            || follows_name
+            || expects_secret(bare);
         out.push_str(&mask_word(word));
     }
 }
 
-/// 空白までを1語とする。値を囲む引用符の中の空白では切らない。
+fn is_auth_scheme(word: &str) -> bool {
+    AUTH_SCHEMES
+        .iter()
+        .any(|scheme| word.eq_ignore_ascii_case(scheme))
+}
+
+/// 空白までを1語とする。伏せる値を囲む引用符の中の空白では切らない。
 fn word_end(text: &str, is_value: bool) -> usize {
+    let mut in_value = is_value;
     let mut quote = None;
-    for (at, ch) in text.char_indices() {
+    let mut chars = text.char_indices();
+    while let Some((at, ch)) = chars.next() {
         match quote {
             Some(open) if ch == open => quote = None,
+            Some('"') if ch == '\\' => {
+                chars.next();
+            }
             Some(_) => {}
             None if ch.is_whitespace() => return at,
-            None if matches!(ch, '"' | '\'')
-                && (text[..at].ends_with(['=', ':']) || (is_value && at == 0)) =>
-            {
-                quote = Some(ch);
+            None if matches!(ch, '"' | '\'') && in_value => quote = Some(ch),
+            None if matches!(ch, '=' | ':') => {
+                in_value = in_value || hides_value(&text[..at], ch);
             }
             None => {}
         }
     }
     // 引用符が閉じていなければ、値の続きがどこまでか分からない。行の終わりまでを1語とする。
     text.len()
+}
+
+/// `text` の末尾の名前に続く値を伏せるか。
+fn hides_value(text: &str, separator: char) -> bool {
+    let text = text.trim_end_matches(['"', '\'']);
+    let is_name = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-');
+    let start = text
+        .char_indices()
+        .rev()
+        .take_while(|(_, c)| is_name(*c))
+        .last()
+        .map_or(text.len(), |(at, _)| at);
+    let name = &text[start..];
+    if is_secret_name(name) {
+        return true;
+    }
+    // 環境変数の書き方（大文字と `_`）なら、名前にかかわらず値を伏せる。
+    let is_env = name.starts_with(|c: char| c.is_ascii_uppercase() || c == '_')
+        && name
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_');
+    separator == '=' && (is_env || matches!(name, "key" | "sig" | "code"))
 }
 
 fn trim_marks(word: &str) -> &str {
@@ -129,8 +169,11 @@ fn trim_marks(word: &str) -> &str {
 
 /// `--password` や `Authorization:` のように、次の語が値になる書き方。
 fn expects_secret(word: &str) -> bool {
-    let is_option = word.starts_with("--") && !word.contains('=');
-    (is_option || word.ends_with(':')) && is_secret_name(word)
+    if let Some(name) = word.strip_suffix(':') {
+        return hides_value(name, ':');
+    }
+    let last = word.rsplit(['"', '\'', '`', '=']).next().unwrap_or(word);
+    last.starts_with("--") && is_secret_name(last)
 }
 
 fn is_secret_name(name: &str) -> bool {
@@ -170,45 +213,56 @@ fn mask_user_info(word: &str) -> String {
 /// `NAME=値`、`"name":"値"`、`?name=値&…` の値。
 fn mask_pairs(word: &str) -> String {
     let mut out = String::with_capacity(word.len());
-    let mut rest = word;
-    while let Some(at) = rest.find(['=', ':']) {
-        let (before, after) = rest.split_at(at + 1);
-        out.push_str(before);
-        rest = after;
-
-        let name = before[..at].trim_end_matches(['"', '\'']);
-        let is_name = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-');
-        let name = &name[name.rfind(|c| !is_name(c)).map_or(0, |at| {
-            at + name[at..].chars().next().map_or(1, char::len_utf8)
-        })..];
-        // 環境変数の書き方（大文字と `_`）なら、名前にかかわらず値を伏せる。
-        let is_env = before.ends_with('=')
-            && name.starts_with(|c: char| c.is_ascii_uppercase() || c == '_')
-            && name
-                .chars()
-                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_');
-        let is_query_key = before.ends_with('=') && matches!(name, "key" | "sig" | "code");
-        if after.is_empty() || !(is_env || is_query_key || is_secret_name(name)) {
+    let mut done = 0;
+    while let Some(found) = word[done..].find(['=', ':']) {
+        let at = done + found;
+        let separator = if word[at..].starts_with('=') {
+            '='
+        } else {
+            ':'
+        };
+        out.push_str(&word[done..=at]);
+        done = at + 1;
+        let value = &word[done..];
+        // 方式の名前は残し、次の語を伏せる。
+        if value.is_empty()
+            || is_auth_scheme(trim_marks(value))
+            || !hides_value(&word[..at], separator)
+        {
             continue;
         }
 
-        let quote = after.chars().next().filter(|c| matches!(c, '"' | '\''));
-        let (open, value) = after.split_at(quote.map_or(0, char::len_utf8));
+        let before = &word[..at];
+        let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''));
         let end = match quote {
-            Some(quote) => value.find(quote),
-            // 環境変数の値には `&` や `,` も入る。
-            None if is_env => value.find(['"', '\'']),
-            None => value.find(['&', ',', '}', '"', '\'', ')', '#']),
+            Some(quote) => closing_quote(value, quote),
+            None if before.contains(['?', '#']) => value.find(['&', '#']),
+            None if before.contains('{') => value.find([',', '}']),
+            None => None,
         }
         .unwrap_or(value.len());
-        out.push_str(open);
-        if end > 0 {
-            out.push_str(MASK);
+        if let Some(quote) = quote {
+            out.push(quote);
         }
-        rest = &value[end..];
+        out.push_str(MASK);
+        done += end;
     }
-    out.push_str(rest);
+    out.push_str(&word[done..]);
     out
+}
+
+/// 値の先頭の引用符を閉じる位置。
+fn closing_quote(value: &str, quote: char) -> Option<usize> {
+    let mut chars = value.char_indices().skip(1);
+    while let Some((at, ch)) = chars.next() {
+        if ch == quote {
+            return Some(at);
+        }
+        if ch == '\\' && quote == '"' {
+            chars.next();
+        }
+    }
+    None
 }
 
 /// 決まった文字列で始まるトークン。
@@ -270,6 +324,19 @@ mod tests {
                 "https://example.com/sk-proj-0123456789",
                 "https://example.com/***",
             ),
+            ("Authorization:Bearer abc123", "Authorization:Bearer ***"),
+            (
+                "Authorization:Basic abc123 -v",
+                "Authorization:Basic *** -v",
+            ),
+            ("msg=\"--password hunter2\"", "msg=\"--password ***\""),
+            ("msg=\"use Bearer abc", "msg=\"use Bearer ***"),
+            ("tool --password=a&b,c}d", "tool --password=***"),
+            (
+                "tool --password=\"a\\\" b\" -v",
+                "tool --password=\"***\" -v",
+            ),
+            ("KEY=ab\"c d\" run", "KEY=*** run"),
             ("DATABASE_URL=postgres://u:p@db/app?a=1", "DATABASE_URL=***"),
             (
                 "git clone https://me:pw@example.com/a.git",

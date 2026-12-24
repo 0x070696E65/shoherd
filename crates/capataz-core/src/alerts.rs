@@ -25,14 +25,19 @@ pub struct Alert {
     pub session_id: String,
 }
 
+/// 新しく見つけたセッションでは、前回の監視からこの時間だけ前までに終わったものも通知する。
+/// ログに書かれるのが、終わった時刻より少し遅れるため。
+const WRITE_DELAY: Millis = 10_000;
+
+/// 守る条件は specs/Alerts.tla に書いてある。
 #[derive(Debug, Default)]
 pub struct AlertTracker {
     /// 前回までに当てはまっていた警告
     active: HashSet<(String, AlertKind)>,
     sent: HashMap<(String, AlertKind), Millis>,
-    /// 処理中だったセッション
-    processing: HashSet<String>,
-    started: bool,
+    /// 最後に見た処理の終了時刻。監視の間に短い処理が始まって終わっても、見落とさない
+    finished: HashMap<String, Option<Millis>>,
+    updated_at: Option<Millis>,
 }
 
 impl AlertTracker {
@@ -43,39 +48,50 @@ impl AlertTracker {
         repeat_after: Millis,
         now: Millis,
     ) -> Vec<Alert> {
-        let mut active = HashSet::new();
         let mut alerts = Vec::new();
+        let mut active = HashSet::new();
+        let mut finished = HashMap::new();
 
-        for session in sessions.iter().filter(|session| !session.excluded) {
+        for session in sessions {
+            let id = &session.id;
+            let known = self.finished.get(id).copied();
+            finished.insert(id.clone(), session.finished_at.or(known.flatten()));
+            if session.excluded {
+                continue;
+            }
+
             for kind in warnings(session) {
-                let key = (session.id.clone(), kind);
+                let key = (id.clone(), kind);
                 let is_new = !self.active.contains(&key);
                 let quiet = self
                     .sent
                     .get(&key)
                     .is_some_and(|at| now - at < repeat_after);
-                if self.started && is_new && !quiet {
+                if self.updated_at.is_some() && is_new && !quiet {
                     self.sent.insert(key.clone(), now);
                     alerts.push(Alert {
                         kind,
-                        session_id: session.id.clone(),
+                        session_id: id.clone(),
                     });
                 }
                 active.insert(key);
             }
 
-            let finished = match session.status {
-                Status::Completed => Some(AlertKind::Completed),
-                // 処理の途中で答えを待つ場合は、処理の開始時刻が残っていて所要時間がない。
-                Status::Waiting if session.last_duration.is_some() => Some(AlertKind::Question),
-                _ => None,
+            let (Some(at), Some(updated_at)) = (session.finished_at, self.updated_at) else {
+                continue;
             };
-            if let Some(kind) = finished
-                && self.processing.contains(&session.id)
-            {
+            let is_new_end = match known {
+                Some(seen) => seen != Some(at),
+                None => at >= updated_at - WRITE_DELAY,
+            };
+            if is_new_end {
                 alerts.push(Alert {
-                    kind,
-                    session_id: session.id.clone(),
+                    kind: if session.status == Status::Waiting {
+                        AlertKind::Question
+                    } else {
+                        AlertKind::Completed
+                    },
+                    session_id: id.clone(),
                 });
             }
         }
@@ -83,19 +99,10 @@ impl AlertTracker {
         // 見えなくなったセッションの記録は残さない。
         self.sent.retain(|_, at| now - *at < repeat_after);
         self.active = active;
-        self.processing = sessions
-            .iter()
-            .filter(|session| !session.excluded && is_unfinished(session))
-            .map(|session| session.id.clone())
-            .collect();
-        self.started = true;
+        self.finished = finished;
+        self.updated_at = Some(now);
         alerts
     }
-}
-
-fn is_unfinished(session: &Session) -> bool {
-    session.status.is_processing()
-        || (session.status == Status::Waiting && session.last_duration.is_none())
 }
 
 fn warnings(session: &Session) -> impl Iterator<Item = AlertKind> {
@@ -128,6 +135,7 @@ mod tests {
             summary: Summary::None,
             last_io: 0,
             turn_started_at: Some(0),
+            finished_at: (status == Status::Completed).then_some(1),
             last_duration: (!status.is_processing()).then_some(1),
             context_tokens: None,
             usage: vec![],
@@ -207,13 +215,78 @@ mod tests {
     fn waiting_in_the_middle_of_a_turn_is_not_a_completion() {
         let mut tracker = AlertTracker::default();
         tracker.update(&[session(Status::Running)], QUIET, 0);
-        let mut waiting = session(Status::Waiting);
-        waiting.last_duration = None;
+        let waiting = session(Status::Waiting);
         assert!(tracker.update(&[waiting], QUIET, 1).is_empty());
         assert_eq!(
             kinds(tracker.update(&[session(Status::Completed)], QUIET, 2)),
             [AlertKind::Completed]
         );
+    }
+
+    /// specs/Alerts.tla の CompletionNotMissed。監視の間に、次の処理が始まって終わった場合。
+    #[test]
+    fn a_turn_shorter_than_the_interval_is_still_reported() {
+        let mut tracker = AlertTracker::default();
+        let mut done = session(Status::Completed);
+        assert!(
+            tracker
+                .update(std::slice::from_ref(&done), QUIET, 10)
+                .is_empty()
+        );
+        done.finished_at = Some(11);
+        assert_eq!(
+            kinds(tracker.update(std::slice::from_ref(&done), QUIET, 12)),
+            [AlertKind::Completed]
+        );
+        assert!(tracker.update(&[done], QUIET, 13).is_empty());
+    }
+
+    #[test]
+    fn a_question_at_the_end_is_reported_without_completion() {
+        let mut tracker = AlertTracker::default();
+        tracker.update(&[session(Status::Running)], QUIET, 0);
+        let mut asked = session(Status::Waiting);
+        asked.finished_at = Some(1);
+        assert_eq!(
+            kinds(tracker.update(&[asked], QUIET, 2)),
+            [AlertKind::Question]
+        );
+    }
+
+    #[test]
+    fn old_results_are_silent_when_they_come_into_view() {
+        let now = 1_000_000;
+        let mut tracker = AlertTracker::default();
+        tracker.update(&[], QUIET, now);
+        // 監視元を有効にしたときに、昔の完了をまとめて通知しない。
+        assert!(
+            tracker
+                .update(&[session(Status::Completed)], QUIET, now + 1)
+                .is_empty()
+        );
+
+        let mut fresh = session(Status::Completed);
+        fresh.id = "codex:new".into();
+        fresh.finished_at = Some(now - 3_000);
+        assert_eq!(
+            kinds(tracker.update(&[fresh], QUIET, now + 2)),
+            [AlertKind::Completed]
+        );
+    }
+
+    #[test]
+    fn work_finished_while_excluded_stays_silent() {
+        let mut tracker = AlertTracker::default();
+        tracker.update(&[session(Status::Running)], QUIET, 0);
+        let mut done = session(Status::Completed);
+        done.excluded = true;
+        assert!(
+            tracker
+                .update(std::slice::from_ref(&done), QUIET, 1)
+                .is_empty()
+        );
+        done.excluded = false;
+        assert!(tracker.update(&[done], QUIET, 2).is_empty());
     }
 
     #[test]

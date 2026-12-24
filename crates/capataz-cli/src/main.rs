@@ -1,3 +1,5 @@
+mod watch;
+
 use std::error::Error;
 use std::io::{self, Write};
 
@@ -21,11 +23,21 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// 動いているセッションを監視して表示する
+    Watch {
+        /// 1回ごとに1行の JSON で出力する
+        #[arg(long)]
+        json: bool,
+        /// 1回だけ表示して終わる
+        #[arg(long)]
+        once: bool,
+    },
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
     match Cli::parse().command {
         Command::Status { json } => status(json),
+        Command::Watch { json, once } => watch::run(json, once),
     }
 }
 

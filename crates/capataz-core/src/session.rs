@@ -252,6 +252,8 @@ pub struct Session {
     pub summary: Summary,
     pub last_io: Millis,
     pub turn_started_at: Option<Millis>,
+    /// 正常に終わった処理の終了時刻。画面と通知は、これで処理を見分ける
+    pub finished_at: Option<Millis>,
     /// 終わった処理にかかった時間（ミリ秒）
     pub last_duration: Option<Millis>,
     pub context_tokens: Option<u64>,

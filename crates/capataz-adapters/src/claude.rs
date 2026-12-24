@@ -59,6 +59,8 @@ pub struct ClaudeParser {
     custom_title: bool,
     /// 処理を終えた応答の ID。同じ応答の続きの行で、処理を再開したとみなさないために使う
     ended_message: Option<String>,
+    /// 処理が終わった後に、フックなどが書いた時刻。応答が続けば、ここから再開したことになる
+    resumed_at: Option<Millis>,
 }
 
 #[derive(Deserialize)]
@@ -255,6 +257,7 @@ impl ClaudeParser {
             .iter()
             .any(|tag| text.starts_with(tag));
         if line.is_meta || is_command {
+            self.resumed_at.get_or_insert(at);
             return;
         }
 
@@ -285,7 +288,7 @@ impl ClaudeParser {
 
         let continues = message.id.is_some() && message.id == self.ended_message;
         if self.facts.turn.is_none() || (self.is_ended() && !continues) {
-            self.start(at);
+            self.start(self.resumed_at.unwrap_or(at));
         }
         self.facts.last_io = at;
 
@@ -384,10 +387,12 @@ impl ClaudeParser {
     fn start(&mut self, at: Millis) {
         start_turn(&mut self.facts, Some(at));
         self.ended_message = None;
+        self.resumed_at = None;
     }
 
     fn end(&mut self, at: Millis, end: TurnEnd) {
         self.ended_message = None;
+        self.resumed_at = None;
         self.facts.pending.clear();
         let started_at = self.facts.turn.as_ref().and_then(|turn| turn.started_at);
         self.facts.turn = Some(Turn {
@@ -594,6 +599,19 @@ mod tests {
                 ended: None
             })
         );
+    }
+
+    #[test]
+    fn a_turn_resumed_by_a_hook_starts_at_the_hook() {
+        let mut hook = user(50, "Stop hook feedback");
+        hook["isMeta"] = json!(true);
+        let facts = parse(&[
+            user(0, "進めて"),
+            assistant(3, "m1", Some("end_turn"), text("終わりました。")),
+            hook,
+            assistant(60, "m2", Some("end_turn"), text("直しました。")),
+        ]);
+        assert_eq!(facts.turn.unwrap().started_at, Some(ms(50)));
     }
 
     #[test]

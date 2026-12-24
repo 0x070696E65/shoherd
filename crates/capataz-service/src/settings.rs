@@ -1,0 +1,312 @@
+//! 設定と、監視対象外のセッション。1つの JSON ファイルに保存する。
+
+use std::collections::BTreeSet;
+use std::env;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use capataz_adapters::HarnessHomes;
+use capataz_core::{Millis, Thresholds};
+use serde::{Deserialize, Serialize};
+
+const DIR_NAME: &str = "com.hukusuke1007.capataz";
+const FILE_NAME: &str = "settings.json";
+/// Capataz から終了した印を残す期間。一覧に出る期間と同じにする。
+const TERMINATED_FOR: Millis = 24 * 60 * 60_000;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    pub monitoring: bool,
+    pub claude_code: bool,
+    pub codex: bool,
+    pub t3_code: bool,
+    /// ログの場所。空なら自動で見つける
+    pub claude_home: Option<PathBuf>,
+    pub codex_home: Option<PathBuf>,
+    pub stalled_minutes: u32,
+    pub orphan_seconds: u32,
+    pub repeat_minutes: u32,
+    pub cpu_warning: u32,
+    pub memory_warning_mb: u32,
+    pub notify_warnings: bool,
+    pub notify_completion: bool,
+    pub completion_sound: bool,
+    /// `auto` か、画面の言語のコード
+    pub language: String,
+    pub show_in_dock: bool,
+    pub welcomed: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            monitoring: true,
+            claude_code: true,
+            codex: true,
+            t3_code: true,
+            claude_home: None,
+            codex_home: None,
+            stalled_minutes: 10,
+            orphan_seconds: 30,
+            repeat_minutes: 15,
+            cpu_warning: 80,
+            memory_warning_mb: 2048,
+            notify_warnings: true,
+            notify_completion: true,
+            completion_sound: true,
+            language: "auto".into(),
+            show_in_dock: false,
+            welcomed: false,
+        }
+    }
+}
+
+impl Settings {
+    /// 範囲の外の値を、使える値に直す。
+    fn normalized(mut self) -> Self {
+        self.stalled_minutes = self.stalled_minutes.clamp(1, 120);
+        self.orphan_seconds = self.orphan_seconds.clamp(5, 300);
+        self.repeat_minutes = self.repeat_minutes.clamp(1, 120);
+        self.cpu_warning = self.cpu_warning.clamp(1, 10_000);
+        self.memory_warning_mb = self.memory_warning_mb.clamp(1, 1_048_576);
+        for home in [&mut self.claude_home, &mut self.codex_home] {
+            // 相対パスは、起動した場所によって意味が変わる。
+            if home.as_ref().is_some_and(|path| !path.is_absolute()) {
+                *home = None;
+            }
+        }
+        self
+    }
+
+    pub fn thresholds(&self) -> Thresholds {
+        Thresholds {
+            stalled: Millis::from(self.stalled_minutes) * 60_000,
+            orphan: Millis::from(self.orphan_seconds) * 1000,
+        }
+    }
+
+    pub fn repeat_after(&self) -> Millis {
+        Millis::from(self.repeat_minutes) * 60_000
+    }
+
+    pub fn homes(&self, detected: &HarnessHomes) -> HarnessHomes {
+        HarnessHomes {
+            claude: self.claude_home.clone().unwrap_or(detected.claude.clone()),
+            codex: self.codex_home.clone().unwrap_or(detected.codex.clone()),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Terminated {
+    pub id: String,
+    pub at: Millis,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+struct Stored {
+    settings: Settings,
+    excluded: BTreeSet<String>,
+    terminated: Vec<Terminated>,
+}
+
+/// 設定の読み書き。CLI は読むだけにするため、`open_read_only` を使う。
+#[derive(Debug)]
+pub struct Store {
+    path: PathBuf,
+    stored: Stored,
+    writable: bool,
+}
+
+impl Store {
+    pub fn open(dir: &Path) -> Self {
+        let path = dir.join(FILE_NAME);
+        let stored = match read(&path) {
+            Ok(stored) => stored,
+            Err(error) if error.kind() == io::ErrorKind::InvalidData => {
+                // 壊れた内容は残しておき、初期値で始める。
+                let _ = fs::rename(&path, dir.join("settings.json.broken"));
+                Stored::default()
+            }
+            Err(_) => Stored::default(),
+        };
+        Self {
+            path,
+            stored,
+            writable: true,
+        }
+    }
+
+    pub fn open_read_only(dir: &Path) -> Self {
+        let path = dir.join(FILE_NAME);
+        Self {
+            stored: read(&path).unwrap_or_default(),
+            path,
+            writable: false,
+        }
+    }
+
+    pub fn settings(&self) -> &Settings {
+        &self.stored.settings
+    }
+
+    pub fn excluded(&self) -> &BTreeSet<String> {
+        &self.stored.excluded
+    }
+
+    pub fn terminated(&self) -> &[Terminated] {
+        &self.stored.terminated
+    }
+
+    pub fn update_settings(&mut self, settings: Settings) -> io::Result<()> {
+        self.change(|stored| stored.settings = settings.normalized())
+    }
+
+    pub fn set_excluded(&mut self, ids: &[String], excluded: bool) -> io::Result<()> {
+        self.change(|stored| {
+            for id in ids {
+                if excluded {
+                    stored.excluded.insert(id.clone());
+                } else {
+                    stored.excluded.remove(id);
+                }
+            }
+        })
+    }
+
+    pub fn mark_terminated(&mut self, id: &str, at: Millis) -> io::Result<()> {
+        self.change(|stored| {
+            stored
+                .terminated
+                .retain(|mark| mark.id != id && at - mark.at < TERMINATED_FOR);
+            stored.terminated.push(Terminated { id: id.into(), at });
+        })
+    }
+
+    /// 保存できなかったときは変更を取り消し、画面と保存内容を食い違わせない。
+    fn change(&mut self, change: impl FnOnce(&mut Stored)) -> io::Result<()> {
+        if !self.writable {
+            return Err(io::Error::from(io::ErrorKind::PermissionDenied));
+        }
+        let mut next = self.stored.clone();
+        change(&mut next);
+        if next != self.stored {
+            write(&self.path, &next)?;
+            self.stored = next;
+        }
+        Ok(())
+    }
+}
+
+fn read(path: &Path) -> io::Result<Stored> {
+    let mut stored: Stored = serde_json::from_slice(&fs::read(path)?)?;
+    stored.settings = stored.settings.normalized();
+    Ok(stored)
+}
+
+fn write(path: &Path, stored: &Stored) -> io::Result<()> {
+    let dir = path.parent().unwrap_or(Path::new("."));
+    fs::create_dir_all(dir)?;
+    // 書いている途中で止まっても、前の内容が残るようにする。
+    let temporary = path.with_extension("json.tmp");
+    fs::write(&temporary, serde_json::to_vec_pretty(stored)?)?;
+    fs::rename(&temporary, path)
+}
+
+/// 設定を置くフォルダ。
+pub fn config_dir() -> io::Result<PathBuf> {
+    let home = env::home_dir().ok_or_else(|| {
+        io::Error::new(io::ErrorKind::NotFound, "ホームディレクトリが分かりません")
+    })?;
+    if cfg!(target_os = "macos") {
+        return Ok(home.join("Library/Application Support").join(DIR_NAME));
+    }
+    let base = env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .unwrap_or_else(|| home.join(".config"));
+    Ok(base.join("capataz"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn changes_survive_reopening() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open(&dir.path().join("new/dir"));
+        store
+            .set_excluded(&["codex:a".into(), "codex:b".into()], true)
+            .unwrap();
+        store.set_excluded(&["codex:a".into()], false).unwrap();
+        store
+            .update_settings(Settings {
+                stalled_minutes: 9999,
+                claude_home: Some("relative".into()),
+                ..Settings::default()
+            })
+            .unwrap();
+        store.mark_terminated("codex:c", 5).unwrap();
+
+        let store = Store::open(&dir.path().join("new/dir"));
+        assert_eq!(store.excluded().iter().collect::<Vec<_>>(), ["codex:b"]);
+        assert_eq!(store.settings().stalled_minutes, 120);
+        assert_eq!(store.settings().claude_home, None);
+        assert_eq!(store.terminated().len(), 1);
+    }
+
+    #[test]
+    fn broken_file_is_kept_aside_and_defaults_are_used() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(FILE_NAME);
+        fs::write(&path, "{broken").unwrap();
+
+        // CLI は壊れたファイルにも触らない。
+        assert_eq!(
+            Store::open_read_only(dir.path()).settings(),
+            &Settings::default()
+        );
+        assert!(path.exists());
+
+        assert_eq!(Store::open(dir.path()).settings(), &Settings::default());
+        assert!(!path.exists());
+        assert!(dir.path().join("settings.json.broken").exists());
+    }
+
+    #[test]
+    fn unknown_and_missing_fields_are_tolerated() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join(FILE_NAME),
+            r#"{"settings":{"codex":false,"future":1},"future":[]}"#,
+        )
+        .unwrap();
+        let store = Store::open(dir.path());
+        assert!(!store.settings().codex);
+        assert!(store.settings().claude_code);
+    }
+
+    #[test]
+    fn read_only_store_refuses_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open_read_only(dir.path());
+        assert!(store.set_excluded(&["a".into()], true).is_err());
+        assert!(store.excluded().is_empty());
+        assert!(!dir.path().join(FILE_NAME).exists());
+    }
+
+    #[test]
+    fn old_termination_marks_are_dropped() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open(dir.path());
+        store.mark_terminated("a", 0).unwrap();
+        store.mark_terminated("b", TERMINATED_FOR).unwrap();
+        assert_eq!(store.terminated().len(), 1);
+        assert_eq!(store.terminated()[0].id, "b");
+    }
+}

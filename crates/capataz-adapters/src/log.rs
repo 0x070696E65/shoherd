@@ -51,8 +51,8 @@ impl LogTail {
         }
     }
 
-    pub fn path(&self) -> &Path {
-        &self.path
+    pub fn harness(&self) -> Harness {
+        self.harness
     }
 
     pub fn facts(&self) -> &LogFacts {
