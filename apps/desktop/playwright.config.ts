@@ -2,6 +2,11 @@ import process from "node:process";
 import { defineConfig, devices } from "@playwright/test";
 
 const viewport = { width: 1100, height: 760 };
+const webkit = { name: "webkit", use: { ...devices["Desktop Safari"], viewport } };
+const chrome = {
+  name: "chrome",
+  use: { ...devices["Desktop Chrome"], channel: "chrome", viewport },
+};
 
 // 匿名のデータと偽の実行部品で動く capataz-e2e を、テストごとに起動する。
 export default defineConfig({
@@ -12,8 +17,6 @@ export default defineConfig({
   workers: process.env.CI ? 2 : undefined,
   use: { locale: "ja-JP" },
   // 実際の画面は WebKit（macOS の WKWebView、Linux の WebKitGTK）で動く。
-  projects: [
-    { name: "webkit", use: { ...devices["Desktop Safari"], viewport } },
-    { name: "chrome", use: { ...devices["Desktop Chrome"], channel: "chrome", viewport } },
-  ],
+  // CI の Linux は遅いので WebKit だけにし、Chrome は macOS で確かめる。
+  projects: process.env.CI && process.platform === "linux" ? [webkit] : [webkit, chrome],
 });
