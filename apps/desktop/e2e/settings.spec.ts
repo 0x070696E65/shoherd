@@ -1,9 +1,9 @@
-import { button, expect, openMenu, row, test } from "./app";
+import { button, expect, openMenu, row, saveSettings, test } from "./app";
 
 test("初回の案内は、閉じると起動し直しても出ない", async ({ page, app }) => {
   const welcome = page.getByRole("complementary", { name: "監視を始めました" });
   await expect(welcome).toContainText("Claude Code: 会話ログ 12 件");
-  await button(page, "閉じる").click();
+  await saveSettings(page, () => button(page, "閉じる").click());
   await expect(welcome).toHaveCount(0);
   await app.control("restart");
   await page.reload();
@@ -20,10 +20,9 @@ test("メニューの「設定」で、どの画面からでも設定が開く",
 test("設定は起動し直しても残る", async ({ page, app }) => {
   await button(page, "設定").click();
   await page.getByLabel("CPU の警告色").fill("5");
-  await page.getByLabel("CPU の警告色").press("Enter");
-  await page.getByLabel("T3 Code").click();
+  await saveSettings(page, () => page.getByLabel("CPU の警告色").press("Enter"));
+  await saveSettings(page, () => page.getByLabel("T3 Code").click());
   await expect(page.getByLabel("T3 Code")).not.toBeChecked();
-  await page.waitForTimeout(300);
   await app.control("restart");
   await page.reload();
   await expect(page.getByLabel("CPU の警告色")).toHaveValue("5");
@@ -35,7 +34,7 @@ test("設定は起動し直しても残る", async ({ page, app }) => {
 
 test("監視を止めると、変化を取り込まない", async ({ page, app }) => {
   await button(page, "設定").click();
-  await page.getByLabel("常時監視を有効にする").click();
+  await saveSettings(page, () => page.getByLabel("常時監視を有効にする").click());
   await button(page, "セッション").click();
   await expect(page.getByText("常時監視 一時停止中")).toBeVisible();
   const { notified } = await app.control("complete", { session: "run" });
@@ -116,9 +115,8 @@ test("効果音を言葉で頼んで作り、使う音を選べる", async ({ pa
   await button(page, "試聴").click();
   await expect.poll(async () => (await app.control("state")).soundFile).toBe(null);
 
-  await button(page, "この音を使う").click();
+  await saveSettings(page, () => button(page, "この音を使う").click());
   await expect(page.getByLabel("鳴らす音")).toHaveValue("custom");
-  await page.waitForTimeout(300);
   await app.control("restart");
   await page.reload();
   await expect(page.getByLabel("鳴らす音")).toHaveValue("custom");
@@ -127,8 +125,7 @@ test("効果音を言葉で頼んで作り、使う音を選べる", async ({ pa
 
   // オフにすると、完了しても鳴らない。
   const { sounds } = state;
-  await page.getByLabel("完了時の効果音").click();
-  await page.waitForTimeout(300);
+  await saveSettings(page, () => page.getByLabel("完了時の効果音").click());
   await app.control("prompt", { session: "run" });
   state = await app.control("complete", { session: "run" });
   expect(state.sounds).toBe(sounds);
