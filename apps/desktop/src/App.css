@@ -1311,19 +1311,20 @@ button.disk-icon:hover:not(:disabled) {
 .settings-panel {
   flex-direction: row;
   align-items: flex-start;
-  gap: 20px;
-  width: 100%;
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: 12px var(--inset);
 }
+/* 左端に付け、ヘッダー（55px）の下から画面の下まで伸ばす。内容だけがスクロールする。 */
 .settings-menu {
   position: sticky;
-  top: 67px;
+  top: 55px;
   display: flex;
-  flex: 0 0 168px;
+  flex: 0 0 200px;
   flex-direction: column;
   gap: 2px;
+  height: calc(100vh - 55px);
+  padding: 16px 12px;
+  border-right: 1px solid var(--border);
+  background: #1b1b1f;
+  overflow-y: auto;
 }
 .settings-menu .tab {
   display: flex;
@@ -1341,6 +1342,12 @@ button.disk-icon:hover:not(:disabled) {
   flex: 1;
   gap: 12px;
   min-width: 0;
+}
+/* メニューを除いた幅の中央に置く。 */
+.settings-body {
+  max-width: 810px;
+  margin: 0 auto;
+  padding: 24px var(--inset);
 }
 .card {
   display: flex;
@@ -1503,12 +1510,19 @@ button.disk-icon:hover:not(:disabled) {
   .settings-panel {
     flex-direction: column;
     align-items: stretch;
-    gap: 12px;
   }
   .settings-menu {
     position: static;
     flex: none;
     flex-flow: row wrap;
+    height: auto;
+    padding: 8px var(--inset);
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .settings-body {
+    width: 100%;
+    padding: 12px var(--inset);
   }
   .setting-row:has(.path) {
     flex-wrap: wrap;

@@ -219,8 +219,17 @@ test("設定の左のメニューで項目を切り替え、頼みかけの文�
   await expect(page.getByLabel("AI に作ってもらう")).toHaveValue("鈴の音");
 
   const body = page.locator(".settings-body");
-  const left = async () => (await menu.boundingBox())!.x + (await menu.boundingBox())!.width;
-  expect(await left()).toBeLessThanOrEqual((await body.boundingBox())!.x);
+  // メニューは左端から下まで伸び、内容は残りの幅の中央に置く。
+  await page.setViewportSize({ width: 1600, height: 760 });
+  const side = (await menu.boundingBox())!;
+  const content = (await body.boundingBox())!;
+  expect([side.x, side.y + side.height]).toEqual([0, 760]);
+  expect(content.x + content.width / 2).toBeCloseTo((side.width + 1600) / 2, 0);
+  await button(page, "常時監視").click();
+  await page.mouse.move(800, 500);
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  expect((await menu.boundingBox())!.y).toBeCloseTo(side.y, 0);
   // 狭い画面では、メニューを上に置く。
   await page.setViewportSize({ width: 360, height: 640 });
   const { y, height } = (await menu.boundingBox())!;
