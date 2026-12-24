@@ -21,6 +21,9 @@ const CSP: &str = "default-src 'self'; img-src 'self' data:; style-src 'self' 'u
 struct App {
     world: World,
     service: Mutex<Arc<Service>>,
+    /// 定期の監視と、外で起きることを、同時に動かさない。監視が見つけた完了の音を鳴らし終える前に、
+    /// `control` が状態を返すのを防ぐ。
+    stepping: Mutex<()>,
     read_only: bool,
     language: String,
     dist: PathBuf,
@@ -45,6 +48,7 @@ fn main() -> io::Result<()> {
     let language = option("--language").unwrap_or_else(|| "ja-JP".into());
     let app = Arc::new(App {
         service: Mutex::new(Arc::new(service(&world, &language, read_only))),
+        stepping: Mutex::new(()),
         token: token()?,
         dist: option("--dist")
             .map_or_else(|| "apps/desktop/dist".into(), PathBuf::from)
@@ -58,7 +62,10 @@ fn main() -> io::Result<()> {
     let looping = app.clone();
     thread::spawn(move || {
         loop {
-            looping.service().step();
+            {
+                let _stepping = looping.stepping.lock().unwrap();
+                looping.service().step();
+            }
             thread::sleep(Duration::from_millis(500));
         }
     });
@@ -196,6 +203,7 @@ impl App {
 
     /// 外で起きることを起こす。
     fn control(&self, body: &Value) -> Value {
+        let _stepping = self.stepping.lock().unwrap();
         let world = &self.world;
         let session = body["session"].as_str().unwrap_or("run");
         let log = |repo: &str| world.claude_log(&world.root.join("work").join(repo), session);
