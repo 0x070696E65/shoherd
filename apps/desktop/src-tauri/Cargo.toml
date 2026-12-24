@@ -1,0 +1,15 @@
+[package]
+name = "capataz-desktop"
+description = "Capataz のデスクトップアプリ"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+capataz-adapters.workspace = true
+capataz-core.workspace = true
+tauri = { version = "2", features = [] }

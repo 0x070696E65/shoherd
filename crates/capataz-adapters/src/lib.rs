@@ -1,0 +1,186 @@
+//! 各ハーネスのローカルデータを読み取り専用で調べる。
+//!
+//! ここではファイルの本文を開かず、書き込みもしない。
+
+use std::env;
+use std::ffi::OsString;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use capataz_core::{Harness, LogSource, SourceState};
+
+/// 各ハーネスのデータを置くディレクトリ。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HarnessHomes {
+    pub claude: PathBuf,
+    pub codex: PathBuf,
+}
+
+impl HarnessHomes {
+    /// 環境変数 `CLAUDE_CONFIG_DIR` と `CODEX_HOME` を優先し、なければホーム直下を使う。
+    pub fn from_env() -> io::Result<Self> {
+        let home = env::home_dir().ok_or_else(|| {
+            io::Error::new(io::ErrorKind::NotFound, "ホームディレクトリが分かりません")
+        })?;
+
+        Ok(Self::resolve(
+            &home,
+            env::var_os("CLAUDE_CONFIG_DIR"),
+            env::var_os("CODEX_HOME"),
+        ))
+    }
+
+    fn resolve(home: &Path, claude: Option<OsString>, codex: Option<OsString>) -> Self {
+        let pick = |value: Option<OsString>, default: &str| {
+            value
+                .filter(|value| !value.is_empty())
+                .map_or_else(|| home.join(default), PathBuf::from)
+        };
+
+        Self {
+            claude: pick(claude, ".claude"),
+            codex: pick(codex, ".codex"),
+        }
+    }
+}
+
+/// 会話ログの保存先を調べ、ログファイル（`.jsonl`）の数を数える。
+pub fn detect_log_sources(homes: &HarnessHomes) -> Vec<LogSource> {
+    [
+        (Harness::ClaudeCode, homes.claude.join("projects")),
+        (Harness::Codex, homes.codex.join("sessions")),
+    ]
+    .into_iter()
+    .map(|(harness, path)| LogSource {
+        harness,
+        label: harness.label(),
+        state: inspect(&path),
+        path,
+    })
+    .collect()
+}
+
+fn inspect(root: &Path) -> SourceState {
+    let entries = match fs::read_dir(root) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return SourceState::Missing,
+        Err(error) => {
+            return SourceState::Unreadable {
+                reason: error.to_string(),
+            };
+        }
+    };
+
+    let (mut log_files, mut unreadable) = (0, 0);
+    let mut pending = vec![entries];
+    while let Some(entries) = pending.pop() {
+        for entry in entries {
+            // file_type はリンク先をたどらないため、シンボリックリンクは数えない。
+            let Ok((path, kind)) = entry.and_then(|e| Ok((e.path(), e.file_type()?))) else {
+                unreadable += 1;
+                continue;
+            };
+
+            if kind.is_dir() {
+                match fs::read_dir(&path) {
+                    Ok(children) => pending.push(children),
+                    // 数えている間に消えたディレクトリは、読めなかった項目として扱わない。
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                    Err(_) => unreadable += 1,
+                }
+            } else if kind.is_file() && path.extension().is_some_and(|ext| ext == "jsonl") {
+                log_files += 1;
+            }
+        }
+    }
+
+    SourceState::Found {
+        log_files,
+        unreadable,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn write(path: PathBuf) {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "{}\n").unwrap();
+    }
+
+    #[test]
+    fn counts_only_log_files_under_each_harness() {
+        let home = tempfile::tempdir().unwrap();
+        let homes = HarnessHomes::resolve(home.path(), None, None);
+        write(homes.claude.join("projects/-projects-my-app/a.jsonl"));
+        write(
+            homes
+                .claude
+                .join("projects/-projects-my-app/memory/MEMORY.md"),
+        );
+        write(homes.claude.join("history.jsonl"));
+        write(homes.codex.join("sessions/2026/12/24/rollout-a.jsonl"));
+        write(homes.codex.join("sessions/2026/12/23/rollout-b.jsonl"));
+
+        let states: Vec<_> = detect_log_sources(&homes)
+            .into_iter()
+            .map(|source| (source.harness, source.state))
+            .collect();
+
+        let found = |log_files| SourceState::Found {
+            log_files,
+            unreadable: 0,
+        };
+        assert_eq!(
+            states,
+            [(Harness::ClaudeCode, found(1)), (Harness::Codex, found(2))]
+        );
+    }
+
+    #[test]
+    fn missing_directory_is_reported_as_missing() {
+        let home = tempfile::tempdir().unwrap();
+        let homes = HarnessHomes::resolve(home.path(), None, None);
+
+        assert!(
+            detect_log_sources(&homes)
+                .iter()
+                .all(|source| source.state == SourceState::Missing)
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn symbolic_links_are_not_followed() {
+        let home = tempfile::tempdir().unwrap();
+        let homes = HarnessHomes::resolve(home.path(), None, None);
+        write(homes.claude.join("projects/app/a.jsonl"));
+        std::os::unix::fs::symlink(
+            homes.claude.join("projects"),
+            homes.claude.join("projects/app/loop"),
+        )
+        .unwrap();
+
+        assert_eq!(
+            inspect(&homes.claude.join("projects")),
+            SourceState::Found {
+                log_files: 1,
+                unreadable: 0
+            }
+        );
+    }
+
+    #[test]
+    fn environment_overrides_default_unless_empty() {
+        let homes = HarnessHomes::resolve(
+            Path::new("/home/me"),
+            Some("/data/claude".into()),
+            Some("".into()),
+        );
+
+        assert_eq!(homes.claude, Path::new("/data/claude"));
+        assert_eq!(homes.codex, Path::new("/home/me/.codex"));
+    }
+}

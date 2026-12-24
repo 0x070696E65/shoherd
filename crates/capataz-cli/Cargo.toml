@@ -1,0 +1,17 @@
+[package]
+name = "capataz-cli"
+description = "Capataz のコマンドライン版"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "capataz"
+path = "src/main.rs"
+
+[dependencies]
+capataz-adapters.workspace = true
+capataz-core.workspace = true
+clap.workspace = true
+serde_json.workspace = true

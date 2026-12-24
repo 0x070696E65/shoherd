@@ -1,0 +1,2582 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capataz — v0.1 モック / 要件ガイド</title>
+<style>
+  :root {
+    --hcl-bg: var(--background, #0e0e10);
+    --hcl-fg: var(--foreground, #e8ecf2);
+    --hcl-card: var(--card, #17171a);
+    --hcl-secondary: var(--secondary, #222226);
+    --hcl-border: var(--border, #2b2b30);
+    --hcl-code: var(--code-background, #121215);
+    /* プライマリーはモノクロ。色は状態の表示にだけ使う。 */
+    --hcl-primary: #e8ecf2;
+    --hcl-primary-fg: #121215;
+    --hcl-success: var(--success, #22c55e);
+    --hcl-warning: var(--warning, #f59e0b);
+    --hcl-warning-bg: var(--warning-surface, rgba(245, 158, 11, 0.12));
+    --hcl-danger: var(--destructive, #ef4444);
+    --hcl-danger-bg: var(--destructive-surface, rgba(239, 68, 68, 0.12));
+    --hcl-info: var(--info, #38bdf8);
+    --hcl-accent-bg: var(--accent-surface, rgba(59, 130, 246, 0.12));
+    --hcl-radius: var(--radius, 10px);
+    --hcl-sans: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", sans-serif);
+    --hcl-mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--hcl-bg);
+    font-family: var(--hcl-sans);
+    color: var(--hcl-fg);
+    line-height: 1.45;
+  }
+  .page {
+    width: 100%;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 16px 16px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  :root { --sub: color-mix(in srgb,var(--hcl-fg) 68%,var(--hcl-card)); color-scheme: dark; }
+  button, select { font: inherit; color: inherit; cursor:pointer; background:none; border:none; padding:0; }
+  .doc-bar,.mode-switch,.topbar,.tabs,.filter-bar,.state-tabs,.brand,.ws-tag,.live-state,.tool {
+    display:flex; align-items:center; gap:10px;
+  }
+  .doc-bar,.topbar,.filter-bar,.live-state { justify-content:space-between; }
+  .doc-bar,.live-state,.tool,.tabs,.state-tabs,.ws-tag,.source,time,.summary { font-size:12px; color:var(--sub); }
+  .mode-btn,.tab-btn { padding:5px 7px; border-radius:5px; }
+  button:hover,.mode-btn.active,.tab-btn[aria-current] { color:var(--hcl-fg); background:var(--hcl-secondary); }
+  .view-section,.panel { display:none; }
+  .view-section.active,.panel.active,.app-window { display:flex; flex-direction:column; gap:12px; min-width:0; }
+  .app-window { gap:0; border:1px solid var(--hcl-border); background:var(--hcl-card); border-radius:10px; }
+  .app-nav { display:flex; align-items:center; gap:24px; padding:10px 20px; border-bottom:1px solid var(--hcl-border); }
+  .app-nav .tab-btn { padding:7px 12px; font-size:13px; border-radius:6px; }
+  .app-nav .tab-btn[aria-current] { background:#343438; font-weight:600; }
+  #tabSettingsBtn { margin-left:auto; display:grid; place-items:center; padding:8px; color:var(--sub); }
+  #tabSettingsBtn:is(:hover,[aria-current]) { color:var(--hcl-fg); }
+  .topbar { flex-wrap:wrap; padding:10px 20px 2px; }
+  .topbar h2 { margin:0; font-size:15px; }
+  #sessionCount { margin-left:4px; color:var(--sub); font-size:13px; font-weight:400; }
+  .brand { font-size:15px; font-weight:600; letter-spacing:-.35px; }
+  .tabs { gap:3px; }
+  #panelWatch { gap:0; }
+  #panelSettings { padding:12px; }
+  .filter-bar { padding:0 20px; border-bottom:1px solid var(--hcl-border); flex-wrap:wrap; gap:0; }
+  .state-tabs { column-gap:11px; row-gap:0; }
+  .state-tab[aria-pressed="true"] { font-weight:550; }
+  .state-tab { padding:9px 0; border-bottom:2px solid transparent; white-space:nowrap; }
+  .state-tab.active { color:var(--hcl-fg); border-color:currentColor; }
+  .state-tab:hover { background:none; }
+  .state-tab span,.group span { margin-left:4px; color:var(--sub); font-weight:400; font-variant-numeric:tabular-nums; }
+  .tool { margin-left:auto; gap:6px; padding:8px 0; }
+  .tool select { max-width:125px; background:var(--hcl-card); }
+  .tool.sort { margin-left:14px; }
+  .group { margin:0; padding:11px 20px; font-size:12px; font-weight:550; background:var(--hcl-code); }
+  h2.group { padding:0; }
+  .group-toggle { width:100%; display:flex; align-items:center; padding:11px 20px; }
+  .group-toggle svg { margin-right:8px; color:var(--sub); }
+  .group-toggle[aria-expanded="false"] svg { transform:rotate(-90deg); }
+  .session-item { cursor:pointer; border-top:1px solid var(--hcl-border); }
+  .session-item:hover { background:var(--hcl-secondary); }
+  .session-item.running,.session-item.compacting { --state-color:#6baaf0; }
+  .session-item.completed { --state-color:#4cc491; }
+  .session-item.waiting { --state-color:#a397ec; }
+  .session-item.stopped { --state-color:var(--sub); }
+  .session-item.warn { --state-color:#ebaf53; }
+  .session-item.limited { --state-color:#f28abc; }
+  .conflict-note { display:flex; align-items:center; gap:5px; margin-top:4px; font-size:11.5px; color:#f58b90; }
+  .conflict-note svg { flex:none; }
+  .doc-bar,.state-tabs { flex-wrap:wrap; }
+  @media(max-width:680px) {
+    .tool, .tool.sort { order:3; padding:0; margin-left:0; }
+    .tool.sort { margin-left:12px; }
+    .app-nav { padding:8px 12px; gap:12px; }
+    .topbar h2 { display:none; }
+    .tool select { max-width:105px; }
+  }
+  .demo-actions { display:flex; gap:8px; align-items:center; }
+  .demo-actions button:disabled { opacity:.5; cursor:default; }
+  .state { display:flex; align-items:center; gap:6px; white-space:nowrap; }
+  .state svg { color:var(--state-color); flex:none; }
+  @media (min-width:641px) { .state svg { order:-1; } }
+  .unread { width:6px; height:6px; background:var(--state-color); border-radius:50%; }
+  #unreadCount { color:#4cc491; margin-left:5px; font-size:11px; }
+  #unreadCount:empty { display:none; }
+  @keyframes rotate { to { transform:rotate(360deg); } }
+  @keyframes complete { 12% { background:rgba(76,196,145,.17); } 100% { background:transparent; } }
+  @keyframes compress {
+    0%, 100% { transform:translate(0,0); opacity:.65; }
+    50% { transform:translate(2.5px,2.5px); opacity:1; }
+  }
+  .waiting .state svg { width:17px; height:17px; }
+  @keyframes waiting-bounce {
+    0%, 28%, 52%, 100% { transform:translateY(0) scale(1); }
+    14% { transform:translateY(-5px) scale(1.18); }
+    39% { transform:translateY(-2px) scale(1.08); }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .waiting .state svg { animation:waiting-bounce 1.8s ease-in-out infinite; }
+    .compacting .state path { animation:compress 1.3s ease-in-out infinite; }
+    .running .state svg { animation:rotate 1s linear infinite; }
+    .session-row.flash { animation:complete 1s ease-out; }
+  }
+  .session-item.moving { position:relative; z-index:2; background:var(--hcl-card); box-shadow:0 6px 18px rgb(0 0 0 / .28); }
+  .session-row {
+    position:relative; display:grid; align-items:center; gap:14px;
+    grid-template-columns:108px minmax(0,1fr) 108px 148px 150px;
+    padding:14px 20px; font-size:12px;
+  }
+  .ws-wrap { position:relative; justify-self:start; }
+  .ws-tag { gap:7px; padding:5px; margin-left:-5px; border-radius:4px; }
+  .ws-tag:hover { background:var(--hcl-border); }
+  .ws-tag svg { width:14px; height:14px; }
+  .session-title { text-align:left; font-size:13px; font-weight:550; }
+  .summary { display:block; margin-top:4px; font-size:11.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .source-icon { width:24px; height:24px; object-fit:contain; }
+  .metrics,.source { display:grid; gap:4px; font-variant-numeric:tabular-nums; }
+  .metrics { text-align:right; white-space:nowrap; }
+  .metrics small,.source time,.duration-label { font-size:11px; color:var(--sub); }
+  .duration-label { margin-right:6px; }
+  .metrics .resource.high { color:#ebaf53; }
+  .metric { display:inline-flex; align-items:center; gap:3px; }
+  .metric + .metric { margin-left:9px; }
+  .metric svg { flex:none; opacity:.8; }
+  .group-usage .metric { margin-left:9px; }
+  .usage { display:inline-flex; align-items:center; gap:3px; margin-right:7px; }
+  .metrics small { display:flex; align-items:center; justify-content:flex-end; }
+  #sessionList.grid .metrics small { justify-content:flex-start; }
+  .usage svg { flex:none; }
+  .usage.high { color:#ebaf53; }
+  .usage.full { color:#f58b90; }
+  .group .group-usage { margin-left:auto; display:inline-flex; align-items:center; font-size:11px; color:var(--sub); font-weight:400; }
+  .group .group-usage .metric { margin-left:9px; }
+  .running .duration,.compacting .duration { color:var(--state-color); }
+  .live-state { justify-content:flex-start; border-top:1px solid var(--hcl-border); padding:12px 20px; font-size:11px; }
+  #kpiSources { margin-left:auto; }
+  .pulse { width:6px; height:6px; background:#4cc491; border-radius:50%; }
+  .pulse.paused { background:var(--sub); }
+  .mono { font-family:var(--hcl-mono); font-size:10.5px; }
+  @media(max-width:860px) {
+    .session-row { grid-template-columns:100px minmax(0,1fr) 148px 150px; gap:8px; }
+    .source { grid-column:1; grid-row:2; font-size:11px; }
+    .work { grid-column:2; grid-row:1/3; }
+    .ws-tag { padding-block:0; }
+    .session-row > :is(.metrics,.state) { grid-row:1/3; }
+  }
+  @media(max-width:640px) {
+    .page { padding:8px; }
+    .topbar,.filter-bar,p.group,.group-toggle { padding-inline:12px; }
+    .state-tabs { column-gap:12px; font-size:11px; }
+    .state-tab span { margin-left:3px; }
+    .session-row { grid-template-columns:auto 1fr auto; padding:12px; }
+    .session-row > .state { grid-area:1/3; justify-self:end; }
+    .work { grid-area:2/1/3/-1; }
+    .source { grid-area:3/1/4/3; }
+    .session-row > .metrics { grid-area:3/3/4/-1; }
+    .source time { display:block; }
+    .setting-row { flex-wrap:wrap; overflow-wrap:anywhere; }
+    .doc-bar { font-size:11px; }
+  }
+  .ws-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    min-width: 196px;
+    background: var(--hcl-card);
+    border: 1px solid var(--hcl-border);
+    border-radius: 8px;
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    z-index: 40;
+  }
+  .ws-menu-item {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--hcl-fg);
+    font-family: inherit;
+    font-size: 11.5px;
+    text-align: left;
+    padding: 6px 8px;
+    border-radius: 5px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .ws-menu-item:hover { background: var(--hcl-secondary); }
+  .ws-menu-sep { height: 1px; background: var(--hcl-border); margin: 2px 4px; }
+  .status-badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .status-badge.running { color: var(--hcl-success); border: 1px solid var(--hcl-success); background: var(--hcl-card); }
+  .status-badge.completed { color: #34d399; border: 1px solid #34d399; background: var(--hcl-accent-bg); }
+  .status-badge.waiting { color: var(--hcl-info); border: 1px solid var(--hcl-info); background: var(--hcl-card); }
+  .status-badge.stalled, .status-badge.orphan, .status-badge.silent { color: var(--hcl-warning); border: 1px solid var(--hcl-warning); background: var(--hcl-card); }
+  .lang-select {
+    background: var(--hcl-secondary);
+    color: var(--hcl-fg);
+    border: 1px solid var(--hcl-border);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-family: inherit;
+    font-size: 12px;
+  }
+  .btn {
+    appearance: none;
+    border: 1px solid var(--hcl-border);
+    background: var(--hcl-secondary);
+    color: var(--hcl-fg);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .btn:hover { border-color: var(--hcl-primary); }
+  .btn.primary { background: var(--hcl-primary); border-color: var(--hcl-primary); color: var(--hcl-primary-fg); }
+
+  /* Settings */
+  .card {
+    background: var(--hcl-card);
+    border: 1px solid var(--hcl-border);
+    border-radius: var(--hcl-radius);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 700;
+    border-bottom: 1px solid var(--hcl-border);
+    padding-bottom: 6px;
+  }
+  .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
+  .setting-label { font-size: 12.5px; font-weight: 600; }
+  .setting-desc { font-size: 11px; opacity: 0.72; margin-top: 2px; }
+  .setting-group-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    opacity: 0.65;
+    margin-top: 4px;
+  }
+  .switch { position: relative; display: inline-block; width: 38px; height: 22px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background: var(--hcl-secondary);
+    border: 1px solid var(--hcl-border);
+    border-radius: 999px;
+    transition: 0.15s;
+  }
+  .slider::before {
+    content: "";
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    left: 2px;
+    top: 2px;
+    background: var(--hcl-fg);
+    border-radius: 50%;
+    transition: 0.15s;
+  }
+  .switch input:checked + .slider { background: var(--hcl-primary); border-color: var(--hcl-primary); }
+  .switch input:checked + .slider::before { transform: translateX(16px); background: var(--hcl-primary-fg); }
+  .switch input:disabled + .slider { opacity: 0.45; cursor: not-allowed; }
+  .num-input { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+  .num-input input {
+    width: 58px;
+    background: var(--hcl-secondary);
+    color: var(--hcl-fg);
+    border: 1px solid var(--hcl-border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-family: var(--hcl-mono);
+    font-size: 12px;
+    text-align: right;
+  }
+
+  /* Spec Guide View (NOT part of the app UI) */
+  .spec-lead {
+    background: var(--hcl-accent-bg);
+    border: 1px solid var(--hcl-primary);
+    border-radius: var(--hcl-radius);
+    padding: 12px 14px;
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  .spec-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  @media (max-width: 640px) { .spec-grid { grid-template-columns: 1fr; } }
+  .spec-box {
+    background: var(--hcl-code);
+    border: 1px solid var(--hcl-border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 11.5px;
+  }
+  .spec-box-title { font-size: 11.5px; font-weight: 700; margin-bottom: 4px; }
+  .spec-table-wrap { overflow-x: auto; }
+  .spec-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .spec-table th, .spec-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--hcl-border); vertical-align: top; }
+  .spec-table tr:last-child td { border-bottom: none; }
+  .spec-table th { font-size: 10px; font-weight: 700; opacity: 0.72; }
+  .roadmap-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  @media (max-width: 640px) { .roadmap-row { grid-template-columns: 1fr; } }
+  .rm-card {
+    background: var(--hcl-code);
+    border: 1px solid var(--hcl-border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 11px;
+  }
+  .rm-card.current { border-color: var(--hcl-primary); background: var(--hcl-accent-bg); }
+  .rm-ver { font-family: var(--hcl-mono); font-size: 10px; font-weight: 700; opacity: 0.85; margin-bottom: 2px; }
+  .rm-title { font-size: 12px; font-weight: 700; margin-bottom: 3px; }
+
+  .toast {
+    overflow:hidden;
+    position: fixed;
+    bottom: 14px;
+    right: 14px;
+    background: var(--hcl-card);
+    border: 1px solid var(--hcl-primary);
+    color: var(--hcl-fg);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    display: none;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    z-index: 20;
+  }
+  .toast.show { display:flex; gap:14px; align-items:center; max-width:calc(100% - 28px); }
+  .toast button { color:var(--hcl-primary); white-space:nowrap; font-weight:600; }
+  .undo-progress {
+    position:absolute; inset:auto 0 0; height:3px;
+    background:var(--hcl-primary); transform-origin:left;
+    animation:fill-undo 6s linear forwards;
+  }
+  @keyframes fill-undo { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+  /* タッチでは長押しを並び替えとメニューに使うため、OS の文字選択とコールアウトを止める。マウスでは文字を選択できる。 */
+  @media (pointer:coarse) { .session-row { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; } }
+  /* 作業名はボタンだが、マウスでは文字を選択できるようにする。 */
+  @media (pointer:fine) { .session-title, .group-toggle { -webkit-user-select:text; user-select:text; } }
+  body.dragging, body.dragging * { -webkit-user-select:none; user-select:none; }
+  .session-item.lifted { position:relative; z-index:10; cursor:grabbing; background:var(--hcl-secondary);
+    box-shadow:0 10px 28px #0009; scale:1.02; transition:scale .12s, box-shadow .12s; }
+  #sessionList.grid .session-item.lifted { border-color:var(--hcl-primary); }
+  .session-more { display:none; }
+  @media (hover:hover) and (pointer:fine) {
+    .session-row { padding-right:38px; }
+    .session-more { display:block; position:absolute; right:4px; width:30px; height:30px;
+      border-radius:5px; opacity:0; color:var(--sub); font-size:18px; }
+    .session-row:hover .session-more,.session-more:focus-visible,.session-more[aria-expanded="true"] { opacity:1; }
+  }
+  #sessionMenu { position:fixed; margin:0; padding:5px; width:210px; max-width:95vw;
+    background:var(--hcl-card); border:1px solid var(--hcl-border); border-radius:9px;
+    box-shadow:0 8px 28px #0006; color:var(--hcl-fg); }
+  #sessionMenu::backdrop { background:transparent; }
+  #sessionMenu button { width:100%; padding:10px; font-size:13px; }
+  #sessionMenu .exclude { color:#f58b90; }
+  #sessionMenu button:disabled { color:var(--sub); cursor:default; background:none; }
+  #sessionMenu button small { display:block; margin-top:2px; font-size:10.5px; color:var(--sub); white-space:normal; }
+  #sessionMenu button:has(small) { flex-direction:column; align-items:flex-start; gap:0; }
+  :is(#killDialog, #cleanupDialog) { width:min(400px, calc(100vw - 32px)); padding:20px; border:1px solid var(--hcl-border); border-radius:10px;
+    background:var(--hcl-card); color:var(--hcl-fg); box-shadow:0 12px 40px #0008; }
+  :is(#killDialog, #cleanupDialog)::backdrop { background:#0007; }
+  :is(#killDialog, #cleanupDialog) h2 { margin:0 0 8px; font-size:15px; }
+  :is(#killDialog, #cleanupDialog) p { margin:0 0 12px; font-size:12.5px; }
+  :is(#killDialog, #cleanupDialog) dl { display:grid; grid-template-columns:auto 1fr; gap:6px 14px; margin:0 0 12px; padding:10px 12px;
+    border-radius:6px; background:var(--hcl-code); font-size:12px; font-variant-numeric:tabular-nums; }
+  :is(#killDialog, #cleanupDialog) dt { color:var(--sub); }
+  :is(#killDialog, #cleanupDialog) dd { margin:0; overflow-wrap:anywhere; }
+  :is(#killDialog, #cleanupDialog) .kill-note { color:var(--sub); font-size:11.5px; }
+  .kill-actions { display:flex; justify-content:flex-end; gap:8px; }
+  .btn.danger-fill { background:#d9534f; border-color:#d9534f; color:#fff; }
+  .view-toggle { display:flex; margin-left:14px; padding:2px; border-radius:6px; background:var(--hcl-code); }
+  .view-toggle button { display:grid; place-items:center; width:26px; height:24px; border-radius:4px; color:var(--sub); }
+  .view-toggle button[aria-pressed="true"] { color:var(--hcl-fg); background:var(--hcl-secondary); }
+  .cols-control { display:flex; align-items:center; margin-left:14px; }
+  .cols-control:not([hidden]) + .view-toggle { margin-left:6px; }
+  .cols-control[hidden] { display:none; }
+  .cols-control select { padding:4px 6px; border-radius:5px; background:var(--hcl-code); font-size:12px; color:var(--hcl-fg); }
+  #sessionList { --cols:var(--cols-pc, 4); }
+  @media (max-width:1023px) { #sessionList { --cols:var(--cols-tablet, 3); } }
+  @media (max-width:640px) { #sessionList { --cols:var(--cols-mobile, 2); } }
+  #sessionList.grid .session-grid { display:grid; grid-template-columns:repeat(var(--cols), minmax(0, 1fr)); gap:10px; padding:10px clamp(12px, 2vw, 20px) 14px; }
+  #sessionList.grid .session-item { border:1px solid var(--hcl-border); border-radius:8px; overflow:hidden; }
+  #sessionList.grid .session-row { grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:12px; }
+  #sessionList.grid .session-row > .ws-wrap { grid-area:1/1; min-width:0; justify-self:stretch; }
+  #sessionList.grid .session-row > .state { grid-area:1/2; justify-self:end; }
+  #sessionList.grid .session-row > .work { grid-area:2/1/3/-1; }
+  #sessionList.grid .session-row { align-content:start; }
+  #sessionList.grid .ws-tag { max-width:100%; white-space:nowrap; margin-left:0; padding-inline:0; }
+  #sessionList.grid .ws-tag { overflow:hidden; text-overflow:ellipsis; display:block; }
+  #sessionList.grid .ws-tag svg { vertical-align:-2px; margin-right:6px; }
+  #sessionList.grid .session-row > .source { grid-area:3/1/4/-1; display:flex; align-items:center; gap:8px; font-size:11px; }
+  #sessionList.grid .session-row > .metrics { grid-area:4/1/5/-1; justify-items:start; text-align:left; }
+  #sessionList.grid .state svg { order:1; }
+  /* グリッドではチェックボックスを1行目の列に置き、ワークスペース名と上下中央を揃える。 */
+  #sessionList.grid.selecting .session-row { padding-left:12px; grid-template-columns:auto minmax(0,1fr) auto; }
+  #sessionList.grid.selecting .select-box { position:static; translate:none; grid-area:1/1; align-self:center; }
+  #sessionList.grid.selecting .session-row > .ws-wrap { grid-area:1/2; }
+  #sessionList.grid.selecting .session-row > .state { grid-area:1/3; }
+  #sessionList.grid.selecting .session-row > :is(.work,.source,.metrics) { grid-column:1/-1; }
+  @media (hover:hover) and (pointer:fine) { #sessionList.grid .session-row { padding-right:38px; } }
+  .select-toggle { display:flex; align-items:center; gap:5px; margin-left:14px; font-size:12px; padding:5px 7px; border-radius:5px; color:var(--sub); white-space:nowrap; }
+  .select-toggle:hover { color:var(--hcl-fg); }
+  .select-toggle[aria-pressed="true"] { color:var(--hcl-fg); background:var(--hcl-secondary); }
+  .select-bar { position:sticky; bottom:0; z-index:5; display:flex; align-items:center; gap:8px; padding:10px 20px;
+    border-top:1px solid var(--hcl-border); background:var(--hcl-card); box-shadow:0 -6px 18px #0004; font-size:12px; }
+  .select-bar[hidden] { display:none; }
+  .select-bar #selectCount { margin-right:auto; font-variant-numeric:tabular-nums; }
+  .btn.danger { color:#f58b90; }
+  .btn:disabled { opacity:.45; cursor:default; }
+  .select-box { display:none; }
+  .selecting .select-box { display:block; position:absolute; left:20px; top:50%; translate:0 -50%; width:14px; height:14px; margin:0; pointer-events:none; accent-color:var(--hcl-primary); }
+  .selecting .session-row { padding-left:46px; }
+  .selecting .session-more { display:none; }
+  .selecting .ws-wrap { pointer-events:none; }
+  .selecting .session-item.selected { background:color-mix(in srgb, var(--hcl-primary) 8%, transparent); }
+  @media(max-width:640px) {
+    .select-toggle { order:3; margin-left:12px; padding-inline:0; }
+    .view-toggle { order:3; margin-left:auto; }
+    .cols-control { order:3; margin-left:auto; }
+    .tool > svg { display:none; }
+    .topbar { column-gap:6px; }
+    .tool select { max-width:84px; }
+    .tool select { max-width:78px; }
+    .tool.sort { margin-left:8px; }
+    .select-toggle { margin-left:10px; }
+    .select-toggle span { display:none; }
+    .select-bar { padding:10px 12px; flex-wrap:wrap; }
+    .selecting .select-box { left:12px; }
+    .selecting .session-row { padding-left:36px; }
+  }
+  .excluded-row { display:flex; align-items:center; justify-content:space-between; padding:12px clamp(12px, 2vw, 20px); gap:10px; border-top:1px solid var(--hcl-border); }
+  .excluded-row button { white-space:nowrap; }
+  .disk-panel { --disk-inset:20px; padding:var(--disk-inset); font-size:13px; }
+  .disk-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+  .disk-head h2 { font-size:15px; margin:0; }
+  .disk-head select { background:var(--hcl-secondary); color:inherit; padding:6px; border:0; border-radius:6px; }
+  .disk-total { font-size:26px; font-weight:600; letter-spacing:-.6px; }
+  .disk-panel small { font-size:12px; color:#a6a6af; }
+  .disk-categories { display:flex; flex-wrap:wrap; gap:6px; }
+  .disk-categories button { font-size:12px; padding:7px 10px; border:1px solid var(--hcl-border); border-radius:6px; color:var(--sub); }
+  .disk-categories button[aria-pressed=true] { background:var(--hcl-primary); color:var(--hcl-primary-fg); }
+  .disk-body details { grid-column:1/-1; font-size:12px; color:var(--sub); overflow-wrap:anywhere; }
+  .disk-body summary { width:fit-content; color:var(--hcl-fg); }
+  .disk-body details p { margin:6px 0 0; white-space:pre-line; }
+  .disk-body .disk-path { overflow-wrap:anywhere; }
+  .disk-row { display:flex; gap:10px; align-items:center; margin-inline:calc(-1 * var(--disk-inset)); padding:12px var(--disk-inset); border-top:1px solid var(--hcl-border); cursor:pointer; }
+  .disk-row:hover:not(:has(.disk-lock:hover)) { background:var(--hcl-secondary); }
+  .disk-body { display:grid; flex:1; min-width:0; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:5px 10px; }
+  .disk-body code,.disk-body small { overflow-wrap:anywhere; }
+  .disk-body b,.disk-body span { text-align:right; font-variant-numeric:tabular-nums; }
+  .disk-body span { font-size:12px; color:#a6a6af; }
+  .disk-path { padding:0; text-align:left; color:inherit; font-size:13px; }
+  .disk-icon { display:grid; place-items:center; width:36px; height:36px; padding:0; border-radius:6px; color:#b8bec8; }
+  .disk-lock { cursor:default; }
+  button.disk-icon:hover { background:var(--hcl-border); }
+  .cleanup:hover { color:#f58b90; }
+  #diskMenu { position:fixed; inset:auto; margin:0; }
+  #diskMenu:not(:popover-open) { display:none; }
+  .disk-track { grid-column:1/-1; background:var(--hcl-border); border-radius:5px; height:6px; }
+  .disk-track i { display:block; height:100%; background:var(--hcl-primary); border-radius:inherit; }
+  @media(max-width:640px) {
+    .disk-panel { --disk-inset:14px; }
+    .disk-row { gap:4px; }
+    .tabs .tab-btn { padding-inline:7px; }
+    .app-nav .brand { gap:5px; font-size:14px; }
+    /* 画面が4つあるため、狭い幅では切り替えを2段目に置く */
+    .app-nav { flex-wrap:wrap; row-gap:8px; }
+    .app-nav .tabs { order:3; flex-basis:100%; display:flex; }
+    .app-nav .tabs .tab-btn { flex:1 1 0; padding-inline:4px; white-space:nowrap; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Outer documentation bar (NOT part of the implemented app) -->
+  <div class="doc-bar">
+    <div class="demo-actions">
+      <span>モック · v0.1</span>
+      <button class="btn" id="demoDone" onclick="simulateCompletion()">完了を試す</button>
+      <button class="mode-btn" id="demoReset" onclick="resetDemo()">デモを戻す</button>
+    </div>
+    <div class="mode-switch" role="tablist">
+      <button class="mode-btn active" id="modeAppBtn" type="button" onclick="switchMode('app')">アプリ実画面</button>
+      <button class="mode-btn" id="modeSpecBtn" type="button" onclick="switchMode('spec')">要件ガイド（参考）</button>
+    </div>
+  </div>
+
+  <!-- VIEW 1: PURE APP MOCKUP (To be implemented) -->
+  <main class="view-section active" id="viewApp">
+    <div class="app-window">
+
+      <nav class="app-nav" aria-label="メイン">
+        <div class="brand">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>
+          Capataz
+        </div>
+        <div class="tabs">
+          <button class="tab-btn" id="tabWatchBtn" aria-current="page" aria-controls="panelWatch" type="button" onclick="switchTab('watch')">セッション</button>
+          <button class="tab-btn" id="tabStorageBtn" aria-controls="panelStorage" type="button" onclick="switchTab('storage')">ストレージ</button>
+          <button class="tab-btn" id="tabMemoryBtn" aria-controls="panelMemory" type="button" onclick="switchTab('memory')">会話メモリ</button>
+          <button class="tab-btn" id="tabHistoryBtn" aria-controls="panelHistory" type="button" onclick="switchTab('history')">会話履歴</button>
+        </div>
+        <button class="tab-btn" id="tabSettingsBtn" aria-label="設定" title="設定" aria-controls="panelSettings" type="button" onclick="switchTab('settings')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 2h4l.5 2.5 2.3 1.3 2.4-.8 2 3.5-1.9 1.7v3.6l1.9 1.7-2 3.5-2.4-.8-2.3 1.3L14 22h-4l-.5-2.5-2.3-1.3-2.4.8-2-3.5 1.9-1.7v-3.6L2.8 8.5l2-3.5 2.4.8 2.3-1.3Z"/>
+            <circle cx="12" cy="12" r="3.5"/>
+          </svg>
+        </button>
+      </nav>
+
+      <!-- TAB 1: セッション -->
+      <section class="panel active" id="panelWatch">
+        <div class="topbar">
+          <h2>セッション <span id="sessionCount"></span></h2>
+          <label class="tool">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 6h20M5 12h14M9 18h6"/></svg>
+            <select aria-label="ツール" onchange="toolFilter=this.value; renderList()">
+              <option value="all">全ツール</option>
+              <optgroup label="ハーネス">
+                <option value="claude">Claude</option><option value="chatgpt">ChatGPT</option><option value="codex">Codex</option><option value="antigravity">Antigravity</option><option value="grok">Grok Build</option>
+              </optgroup>
+              <optgroup label="オーケストレーター">
+                <option value="t3">T3 Code</option><option value="orca">Orca</option><option value="herdr">Herdr</option>
+              </optgroup>
+            </select>
+          </label>
+          <label class="tool sort">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3"/></svg>
+            <select id="sortSelect" aria-label="並び替え" onchange="setSortOrder(this.value)">
+              <option value="recent">新しい順</option>
+              <option value="project">プロジェクト順</option>
+              <option value="status">状態順</option>
+              <option value="cpu">CPU 順</option>
+              <option value="memory">メモリ順</option>
+              <option value="manual">手動</option>
+            </select>
+          </label>
+          <label class="cols-control" id="colsControl" hidden>
+            <select id="colsSelect" aria-label="1行に並べる数" onchange="setColumns(Number(this.value))"></select>
+          </label>
+          <div class="view-toggle" role="group" aria-label="表示形式">
+            <button type="button" data-view="list" aria-pressed="true" title="リスト表示" aria-label="リスト表示" onclick="setView('list')">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13"/></svg>
+            </button>
+            <button type="button" data-view="grid" aria-pressed="false" title="グリッド表示" aria-label="グリッド表示" onclick="setView('grid')">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+            </button>
+          </div>
+          <button class="select-toggle" id="selectToggle" type="button" aria-label="選択" aria-pressed="false" onclick="setSelecting(!selecting)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12 3 3 5-6"/></svg><span>選択</span>
+          </button>
+        </div>
+        <div class="filter-bar">
+          <div class="state-tabs" role="group" aria-label="状態フィルター">
+            <button class="state-tab active" data-state="all">すべて<span></span></button>
+            <button class="state-tab" data-state="completed">完了<span></span><span id="unreadCount"></span></button>
+            <button class="state-tab" data-state="running">稼働中<span></span></button>
+            <button class="state-tab" data-state="status:running">進行中<span></span></button>
+            <button class="state-tab" data-state="status:waiting">入力待ち<span></span></button>
+            <button class="state-tab" data-state="status:stalled">応答なし<span></span></button>
+            <button class="state-tab" data-state="conflict">衝突警告<span></span></button>
+            <button class="state-tab" data-state="status:limited">制限中<span></span></button>
+            <button class="state-tab" data-state="status:orphan">プロセス残留<span></span></button>
+            <button class="state-tab" data-state="status:interrupted_silent">中断<span></span></button>
+          </div>
+        </div>
+        <div id="sessionList"></div>
+        <div class="select-bar" id="selectBar" hidden>
+          <span id="selectCount" aria-live="polite">0件を選択中</span>
+          <button class="btn" type="button" onclick="setSelecting(false)">キャンセル</button>
+          <button class="btn" id="selectAllBtn" type="button" onclick="toggleSelectAll()">すべて選択</button>
+          <button class="btn danger" id="excludeSelectedBtn" type="button" onclick="excludeSelected()" disabled>監視対象外にする</button>
+        </div>
+        <footer class="live-state"><span class="pulse" id="livePulse"></span><span id="liveStateText"></span><span id="kpiSources"></span></footer>
+      </section>
+
+      <section class="panel disk-panel" id="panelStorage">
+        <div class="disk-head">
+          <h2>ストレージ使用量</h2>
+          <select class="disk-agent" aria-label="エージェント">
+            <option value="">すべてのエージェント</option>
+          </select>
+        </div>
+        <div aria-live="polite"><strong class="disk-total"></strong>　<small class="disk-count"></small></div>
+        <div class="disk-categories" role="group" aria-label="データの種類"></div>
+        <small class="disk-notice"></small>
+        <div class="disk-rows"></div>
+      </section>
+
+      <section class="panel disk-panel" id="panelMemory">
+        <div class="disk-head">
+          <h2>会話メモリ</h2>
+          <select class="disk-agent" aria-label="エージェント">
+            <option value="">すべてのエージェント</option>
+          </select>
+        </div>
+        <div aria-live="polite"><strong class="disk-total"></strong>　<small class="disk-count"></small></div>
+        <small class="disk-notice"></small>
+        <div class="disk-rows"></div>
+      </section>
+
+      <section class="panel disk-panel" id="panelHistory">
+        <div class="disk-head">
+          <h2>会話履歴</h2>
+          <select class="disk-agent" aria-label="エージェント">
+            <option value="">すべてのエージェント</option>
+          </select>
+        </div>
+        <div aria-live="polite"><strong class="disk-total"></strong>　<small class="disk-count"></small></div>
+        <small class="disk-notice"></small>
+        <div class="disk-rows"></div>
+      </section>
+
+      <!-- TAB 3: Settings -->
+      <section class="panel" id="panelSettings">
+        <div class="card">
+          <div class="card-title">常時監視・自動検出</div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">常時監視を有効にする</div>
+              <div class="setting-desc">起動時に自動で監視を開始します</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="swMaster" checked onchange="syncSettings()"><span class="slider"></span></label>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">新しい作業の自動追加</div>
+              <div class="setting-desc">新しいセッションを検出次第リストに追加します</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="swAutoDiscover" checked onchange="syncSettings()"><span class="slider"></span></label>
+          </div>
+
+          <div class="setting-group-label">ハーネス層（CLI / アプリ）</div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Claude（Code CLI / アプリ）</div>
+              <div class="setting-desc mono">~/.claude/projects/</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="swClaude" checked onchange="syncSettings()"><span class="slider"></span></label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label">ChatGPT（アプリ）</div>
+            <label class="switch"><input type="checkbox" id="swChatGPT" checked onchange="syncSettings()"><span class="slider"></span></label>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Codex（CLI / アプリ）</div>
+              <div class="setting-desc mono">~/.codex/sessions/</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="swCodex" checked onchange="syncSettings()"><span class="slider"></span></label>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Antigravity（CLI / アプリ）</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="swAgy" checked onchange="syncSettings()"><span class="slider"></span></label>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Grok Build（CLI / アプリ）</div>
+              <div class="setting-desc mono">~/.grok/sessions/</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="swGrok" checked onchange="syncSettings()"><span class="slider"></span></label>
+          </div>
+
+          <div class="setting-group-label">オーケストレーター層（read-only）</div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">T3 Code</div>
+              <div class="setting-desc mono">~/.t3/userdata/ · ~/.t3/worktrees/</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="swT3" checked onchange="syncSettings()"><span class="slider"></span></label>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Orca</div>
+              <div class="setting-desc mono">~/orca/workspaces/</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="swOrca" checked onchange="syncSettings()"><span class="slider"></span></label>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Herdr</div>
+              <div class="setting-desc mono">バックグラウンド実行ランタイム / セッションログ (read-only)</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="swHerdr" checked onchange="syncSettings()"><span class="slider"></span></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">異常検知のしきい値</div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">応答なし</div>
+              <div class="setting-desc">出力・進行がないまま経過したら警告</div>
+            </div>
+            <div class="num-input"><input type="number" min="1" max="120" value="10"> 分</div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">プロセス残留</div>
+              <div class="setting-desc">終了・キャンセル後に子 PID が生存していたら警告</div>
+            </div>
+            <div class="num-input"><input type="number" min="5" max="300" value="30"> 秒</div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">通知の再送抑制</div>
+              <div class="setting-desc">同一アラートを再通知しない間隔</div>
+            </div>
+            <div class="num-input"><input type="number" min="1" max="120" value="15"> 分</div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">独立 worktree は正常扱い</div>
+              <div class="setting-desc">別パスの worktree は衝突対象外にする</div>
+            </div>
+            <label class="switch"><input type="checkbox" checked><span class="slider"></span></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">通知・効果音・言語・アプリ動作</div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">表示言語（Language）</div>
+              <div class="setting-desc">既定: 英語 / 初回起動時は OS 設定を自動検出</div>
+            </div>
+            <select class="lang-select" id="selLang" onchange="showToast('言語設定を変更: ' + this.options[this.selectedIndex].text)">
+              <option value="auto">自動（OS設定）</option>
+              <option value="en">English (Default)</option>
+              <option value="fr">Français</option>
+              <option value="pt">Português</option>
+              <option value="it">Italiano</option>
+              <option value="es">Español</option>
+              <option value="ja" selected>日本語</option>
+              <option value="ko">한국어</option>
+              <option value="zh-Hans">中文（简体）</option>
+              <option value="zh-Hant">中文（繁體）</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">異常検知の OS 通知</div>
+              <div class="setting-desc">衝突・応答なし・プロセス残留・中断を検知したら通知（ユーザーによる停止を除く）</div>
+            </div>
+            <label class="switch"><input type="checkbox" checked><span class="slider"></span></label>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">完了時の OS 通知</div>
+              <div class="setting-desc">作業が完了したときに1回通知（停止は対象外）</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="swDoneNotify" checked><span class="slider"></span></label>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">完了時の効果音</div>
+              <div class="setting-desc">OS の集中モードに従い、短い音を再生</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button class="btn" type="button" onclick="playChime()">試聴</button>
+              <label class="switch"><input type="checkbox" id="swDoneSound" checked><span class="slider"></span></label>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">メニューバー / トレイのみに表示</div>
+              <div class="setting-desc">Dock に表示せず常駐する</div>
+            </div>
+            <label class="switch"><input type="checkbox" checked><span class="slider"></span></label>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">ログイン時に自動起動</div>
+              <div class="setting-desc">OS 起動後から自動で監視を開始</div>
+            </div>
+            <label class="switch"><input type="checkbox" checked><span class="slider"></span></label>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- VIEW 2: REQUIREMENTS GUIDE (Documentation only, NOT implemented) -->
+  <aside class="view-section" id="viewSpec">
+    <div class="spec-lead">
+      <strong>要件ガイド（実装しない説明用タブ）：</strong>
+      「アプリ実画面」タブの UI がどの要件に対応するかをまとめた参考ページです。正本は <code>REQUIREMENTS.md</code> です。
+    </div>
+
+    <div class="card">
+      <div class="card-title">A. Agent Watch の仕組みと非競合ポリシー</div>
+      <div class="spec-grid">
+        <div class="spec-box">
+          <div class="spec-box-title">1. 自動検出・常時監視</div>
+          手動登録なしで Claude / Codex / Antigravity（CLI・純正アプリ）の新しいセッションを自動監視。設定画面からマスター / 個別に ON・OFF 可能。
+        </div>
+        <div class="spec-box">
+          <div class="spec-box-title">2. T3 Code / Orca / Herdr 非競合連携</div>
+          オーケストレーター層の独自情報（親子スレッド・委譲待機・worktree・常駐ランタイム）を <strong>read-only（WAL 安全）</strong> で取得。スキーマ変更時は落ちず、ハーネス層の監視を継続。
+        </div>
+        <div class="spec-box">
+          <div class="spec-box-title">3. 安全策とプライバシー</div>
+          元ログ・<code>AGENTS.md</code>・<code>.claude/settings.json</code> を自動変更しない。残留 PID は自動 kill せず確認コマンド提示のみ。外部送信は行わない。
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">監視状態の定義（7状態）</div>
+      <div class="spec-table-wrap">
+        <table class="spec-table">
+          <thead>
+            <tr>
+              <th>状態</th>
+              <th>バッジ</th>
+              <th>意味 / 検知条件（既定）</th>
+              <th>通知・操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono">running</td>
+              <td><span class="status-badge running">進行中</span></td>
+              <td>しきい値以内にログ出力またはツール進行がある</td>
+              <td>通知なし</td>
+            </tr>
+            <tr>
+              <td class="mono">compacting</td>
+              <td>コンテキスト圧縮</td>
+              <td>ハーネスが会話履歴を圧縮している</td>
+              <td>稼働中。進行中と同じ位置で計時を続ける。</td>
+            </tr>
+            <tr>
+              <td class="mono">limited</td>
+              <td>制限中</td>
+              <td>利用上限・コンテキスト上限・レート制限により処理が停止している</td>
+              <td>稼働中。理由と、取得できた場合は解除予定時刻を表示する。</td>
+            </tr>
+            <tr>
+              <td class="mono">completed</td>
+              <td><span class="status-badge completed">完了</span></td>
+              <td>進行中だった作業がエラーや中断なく完了した</td>
+              <td>OS 通知＋効果音（各 ON/OFF 可）。元のツールを開くと、その行の未確認の緑点が消える。</td>
+            </tr>
+            <tr>
+              <td class="mono">waiting_user</td>
+              <td><span class="status-badge waiting">入力待ち</span></td>
+              <td>正常にユーザー / 親スレッドの入力待ちに入っている</td>
+              <td>通知なし（「応答なし」の判定対象外）</td>
+            </tr>
+            <tr>
+              <td class="mono">stalled</td>
+              <td><span class="status-badge stalled">応答なし</span></td>
+              <td>ツール実行中、<strong>10分</strong> 以上出力・進行なし</td>
+              <td>OS 通知（15分抑制）</td>
+            </tr>
+            <tr>
+              <td class="mono">orphan_process</td>
+              <td><span class="status-badge orphan">プロセス残留</span></td>
+              <td>終了・キャンセル後 <strong>30秒</strong> 以上、子 PID が生存</td>
+              <td>OS 通知・PID 確認コマンドをコピー</td>
+            </tr>
+            <tr>
+              <td class="mono">interrupted_user</td>
+              <td>停止</td>
+              <td>ユーザーが明示的に停止した</td>
+              <td>完了カテゴリの末尾に表示。警告・通知なし</td>
+            </tr>
+            <tr>
+              <td class="mono">interrupted_silent</td>
+              <td><span class="status-badge silent">中断</span></td>
+              <td>ユーザーによる停止を示す記録がなく、中断後に処理が再開されない</td>
+              <td>OS 通知・根拠ログ抜粋を表示</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>衝突警告（<code>worktree_conflict</code>）は状態に追加して表示する。同じ作業ツリーで変更を検知した場合、該当する各行に赤い三角形と相手の情報を表示する。警告にポインターを合わせると対象パスとセッション ID を確認できる。</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">セッションの開き方と表示言語</div>
+      <div class="spec-grid">
+        <div class="spec-box">
+          <div class="spec-box-title">GUI アプリ / オーケストレーター</div>
+          セッション行を押すと、作業元のアプリを前面に表示する。対応している場合は対象スレッドを開く。モックでは移動先を通知で示す。
+        </div>
+        <div class="spec-box">
+          <div class="spec-box-title">CLI 直接実行 / Antigravity ACP</div>
+          CLI は実行中のターミナル、ACP は接続元のツールを表示する。メッセージの入力と送信は移動先で行う。
+        </div>
+        <div class="spec-box">
+          <div class="spec-box-title">多言語対応（9言語）</div>
+          en（既定）・fr・pt・it・es・ja・ko・zh-Hans・zh-Hant。初回起動時に OS 言語を自動選択し、非対応は英語にフォールバック。
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">段階リリース全体像（A → B → C）</div>
+      <div class="roadmap-row">
+        <div class="rm-card current">
+          <div class="rm-ver">v0.1 · このモックの対象</div>
+          <div class="rm-title">A. Agent Watch</div>
+          稼働中セッションの自動監視・異常検知・T3/Orca 連携を単体リリース。
+        </div>
+        <div class="rm-card">
+          <div class="rm-ver">v0.2 · 次期</div>
+          <div class="rm-title">B. Evidence Gate</div>
+          モデル・推論設定・環境・コミット SHA・基準チェックリストを SHA-256 束縛して検査。
+        </div>
+        <div class="rm-card">
+          <div class="rm-ver">v0.3 · その次</div>
+          <div class="rm-title">C. Retrospective → Hook</div>
+          過去ログを横断集計し、繰り返しパターンをフック強制策（差分・戻し可）へ昇格。
+        </div>
+      </div>
+    </div>
+  </aside>
+
+</div>
+
+<dialog id="sessionMenu" aria-label="セッションの操作">
+  <button class="ws-menu-item" data-action="open">元のツールで開く</button>
+  <div class="ws-menu-sep"></div>
+  <button class="ws-menu-item exclude" data-action="kill">プロセスを終了する</button>
+  <button class="ws-menu-item exclude" data-action="exclude">監視対象から外す</button>
+</dialog>
+<div id="diskMenu" class="ws-menu" popover>
+  <button class="ws-menu-item" type="button" data-target="Finder">Finder で開く</button>
+  <button class="ws-menu-item" type="button" data-target="ターミナル">ターミナルで開く</button>
+</div>
+<dialog id="cleanupDialog" aria-labelledby="cleanupTitle">
+  <h2 id="cleanupTitle">ゴミ箱に移しますか？</h2>
+  <dl>
+    <dt>対象</dt><dd id="cleanupPath"></dd>
+    <dt>容量</dt><dd id="cleanupSize"></dd>
+  </dl>
+  <p id="cleanupNote"></p>
+  <p class="kill-note">モックのため、実際のファイルは移動しません。</p>
+  <div class="kill-actions">
+    <button class="btn" type="button" autofocus onclick="cleanupDialog.close()">キャンセル</button>
+    <button class="btn danger-fill" type="button" id="cleanupConfirm">ゴミ箱に移す</button>
+  </div>
+</dialog>
+<dialog id="killDialog" aria-labelledby="killTitle">
+  <div>
+    <h2 id="killTitle">プロセスを終了しますか？</h2>
+    <p id="killTarget"></p>
+    <dl id="killDetail"></dl>
+    <p class="kill-note">実行中のツールやテストも終了します。保存されていない変更や途中の出力は失われることがあります。元のツールのセッション履歴は残ります。</p>
+    <div class="kill-actions">
+      <button class="btn" type="button" autofocus onclick="killDialog.close()">キャンセル</button>
+      <button class="btn danger-fill" type="button" id="killConfirm" onclick="confirmKill()">終了する</button>
+    </div>
+  </div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+// モック用。T3 Code、Orca、Claude、ChatGPT、Antigravity、Grok Build（旧 Cursor.app 3.35）は macOS 版、Herdr は https://github.com/herdrdev/herdr-app/blob/master/assets/icons/Herdr.icns のアイコン。
+const appIcons = {
+};
+
+const SESSIONS = [
+  {
+    id: 'app-128-main',
+    workspace: 'my-app',
+    harness: 'claude',
+    harnessLabel: 'Claude Code',
+    orch: 't3',
+    orchLabel: 'T3 Code · 親',
+    title: 'PR #128 認証ミドルウェア実装',
+    status: 'running',
+    statusLabel: '進行中',
+    summary: 'Bash: pnpm test:auth',
+    completionSummary: 'テストは全18件通過しました',
+    branch: 'feat/auth-guard',
+    path: '~/.t3/worktrees/my-app/auth-guard',
+    model: 'claude-opus-5-5',
+    contextTokens: 42680,
+    durationSeconds: 192,
+    lastEvent: '13:29:56',
+    isChild: false,
+    log: `[13:29:12] tool: Bash -> pnpm test:auth (running)\n[13:29:40] stdout: PASS src/auth/scope.test.ts (8/18)\n[13:29:56] stdout: PASS src/auth/guard.test.ts (12/18)\n[info] 独立 worktree のため他スレッドと競合なし (T3 read-only 連携)`
+  },
+  {
+    id: 'api-compact',
+    workspace: 'api-server',
+    harness: 'codex',
+    harnessLabel: 'Codex',
+    orch: 't3',
+    orchLabel: 'T3 Code',
+    title: '検索 API のページング対応',
+    status: 'compacting',
+    statusLabel: 'コンテキスト圧縮',
+    summary: '会話履歴を圧縮中',
+    branch: 'feat/pagination',
+    path: '~/.t3/worktrees/api-server/pagination',
+    model: 'gpt-6.2-sol (high)',
+    contextTokens: 182420,
+    durationSeconds: 526,
+    lastEvent: '13:29:51',
+    log: '[13:29:51] コンテキスト圧縮を開始'
+  },
+  {
+    id: 'report-limit',
+    workspace: 'reports',
+    harness: 'claude',
+    harnessLabel: 'Claude Code CLI',
+    orch: null,
+    title: '集計クエリの最適化',
+    status: 'limited',
+    statusLabel: '制限中',
+    summary: '利用上限に到達 · 16:00 にリセット予定',
+    branch: 'perf/queries',
+    path: '~/projects/reports',
+    model: 'claude-opus-5-5',
+    contextTokens: 51760,
+    durationSeconds: 427,
+    lastEvent: '13:28:59',
+    log: '[13:28:59] 利用上限に到達。リセット予定 16:00'
+  },
+  {
+    id: 'app-128-child',
+    workspace: 'my-app',
+    harness: 'codex',
+    harnessLabel: 'Codex',
+    orch: 't3',
+    orchLabel: 'T3 delegate_task · 子',
+    title: 'PR #128 差分レビュー（独立検証）',
+    status: 'waiting',
+    statusLabel: '入力待ち',
+    summary: '「親スレッドの修正が終わったら再レビューしますか？」',
+    branch: 'feat/auth-guard',
+    path: '~/.t3/worktrees/my-app/auth-guard-rev',
+    model: 'gpt-6.2-sol (high)',
+    contextTokens: 18304,
+    durationSeconds: 87,
+    lastEvent: '13:28:11',
+    isChild: true,
+    log: `[13:27:45] assistant: 2件の指摘を親スレッドへ返却しました\n[13:28:11] orch(t3): state = waiting_for_parent\n[info] 正常な待機状態のため「応答なし」の警告対象外`
+  },
+  {
+    id: 'build-assets',
+    workspace: 'web-ui',
+    harness: 'claude',
+    harnessLabel: 'Claude Code CLI',
+    orch: null,
+    orchLabel: null,
+    title: '配信用アセットのビルド',
+    status: 'stalled',
+    statusLabel: '応答なし',
+    summary: 'Bash: pnpm build:assets の実行後 11分間出力なし',
+    branch: 'build/assets',
+    path: '~/projects/web-ui-build',
+    model: 'claude-opus-5-5',
+    contextTokens: 21940,
+    durationSeconds: 784,
+    lastEvent: '13:19:12',
+    isChild: false,
+    log: `[13:17:20] tool: Bash -> pnpm build\n[13:19:12] stdout: Optimizing assets...\n[13:29:12] WARN stalled: 10分間出力なし。終了イベントなし`
+  },
+  {
+    id: 'eval-run-09',
+    workspace: 'eval-suite',
+    harness: 'codex',
+    harnessLabel: 'Codex CLI',
+    orch: null,
+    orchLabel: null,
+    title: 'eval-suite ローカル評価実行',
+    status: 'orphan',
+    statusLabel: 'プロセス残留',
+    summary: 'キャンセル後も子プロセスが残留 · PID 48210',
+    branch: 'main',
+    path: '~/projects/eval-suite',
+    model: 'gpt-6.2-sol (high)',
+    contextTokens: 92351,
+    durationSeconds: 3918,
+    lastEvent: '13:19:02',
+    isChild: false,
+    copyCmd: 'ps -p 48210 -o pid,ppid,etime,command',
+    log: `[13:18:55] tool: Bash -> node dist/eval.js --parallel 8\n[13:19:02] event: cancel_requested by user\n[13:19:35] WARN orphan_process: PID 48210 (node dist/eval.js) が終了後も生存中\n[13:29:02] WARN orphan_process: PID 48210 は引き続き生存中`
+  },
+  {
+    id: 'sidechat-api',
+    workspace: 'api-server',
+    harness: 'claude',
+    harnessLabel: 'Claude Code',
+    orch: 't3',
+    orchLabel: 'T3 Code · サイド',
+    title: 'release cherry-pick 対応',
+    status: 'running',
+    statusLabel: '進行中',
+    summary: 'Bash: git cherry-pick 3f2a91c',
+    completionSummary: 'cherry-pick が完了し、競合はありませんでした',
+    worktreeChanged: true,
+    branch: 'release/cherry-pick',
+    path: '~/projects/api-server',
+    model: 'claude-fable-5-2',
+    contextTokens: 29750,
+    durationSeconds: 54,
+    lastEvent: '13:29:44',
+    isChild: false,
+    log: `[13:26:10] git: checkout release/cherry-pick (in api-server)\n[13:29:44] DANGER worktree_conflict: 同一作業ツリーに 2 つのアクティブセッションを検出\n  - session A: sidechat-api (release/cherry-pick)\n  - session B: hotfix-142 (fix/rate-limit)\n[hint] どちらかを独立 worktree へ分離してください`
+  },
+  {
+    id: 'hotfix-142',
+    workspace: 'api-server',
+    harness: 'codex',
+    harnessLabel: 'Codex CLI',
+    orch: null,
+    title: '認証エラーの修正',
+    status: 'stalled',
+    statusLabel: '応答なし',
+    summary: 'Bash: go test ./auth/... の実行後 10分間出力なし',
+    branch: 'fix/rate-limit',
+    path: '~/projects/api-server',
+    worktreeChanged: true,
+    model: 'gpt-6.2-sol (high)',
+    contextTokens: 18920,
+    durationSeconds: 755,
+    lastEvent: '13:19:29',
+    log: '[13:19:29] テスト開始。以降の出力なし'
+  },
+  {
+    id: 'orca-web-ui',
+    workspace: 'web-ui',
+    harness: 'claude',
+    harnessLabel: 'Claude Code',
+    orch: 'orca',
+    orchLabel: 'Orca · workspace',
+    title: 'web-ui レイアウト確認',
+    status: 'interrupted_user',
+    statusLabel: '停止',
+    summary: 'ユーザーの操作で停止',
+    branch: 'feat/layout',
+    path: '~/orca/workspaces/web-ui-layout',
+    model: 'claude-opus-5-5',
+    contextTokens: 34190,
+    durationSeconds: 288,
+    lastEvent: '13:22:08',
+    isChild: false,
+    log: `[13:22:05] event: [Request interrupted by user]\n[13:22:08] ユーザーによる停止を確認`
+  },
+  {
+    id: 'search-interrupted',
+    workspace: 'search-api',
+    harness: 'codex',
+    harnessLabel: 'Codex CLI',
+    orch: null,
+    title: '検索条件のテスト追加',
+    status: 'interrupted_silent',
+    statusLabel: '中断',
+    summary: '中断後に再開なし · 最後: Edit: search/query_test.go',
+    branch: 'test/search',
+    path: '~/projects/search-api',
+    model: 'gpt-6.2-sol (high)',
+    contextTokens: 14280,
+    durationSeconds: 155,
+    lastEvent: '13:21:14',
+    log: `[13:21:14] 中断を検知。ユーザーの停止操作を示す記録なし。再開を確認できません`
+  },
+  {
+    id: 'herdr-agy-nightly',
+    workspace: 'docs-site',
+    harness: 'antigravity',
+    harnessLabel: 'Antigravity · ACP',
+    orch: 'herdr',
+    orchLabel: 'Herdr · runtime',
+    title: 'docs-site リンク切れ定期修正',
+    status: 'running',
+    statusLabel: '進行中',
+    summary: 'Bash: npx linkinator ./dist',
+    completionSummary: 'リンク切れ3件を修正しました',
+    branch: 'chore/link-check',
+    path: '~/projects/docs-site',
+    model: 'gemini-helium',
+    contextTokens: 8412,
+    durationSeconds: 58,
+    lastEvent: '13:29:43',
+    isChild: false,
+    log: `[13:28:10] orch(herdr): detached runtime active\n[13:29:02] tool: check_links -> 3/5 pages ok\n[13:29:43] assistant: 4ページ目の内部リンクを修正中`
+  },
+  {
+    id: 'claude-desktop',
+    workspace: 'notes',
+    harness: 'claude',
+    harnessLabel: 'Claude',
+    desktopApp: 'claude',
+    title: 'オンボーディングの改善',
+    status: 'running',
+    statusLabel: '進行中',
+    summary: 'Read: src/onboarding/Welcome.tsx',
+    completionSummary: '改善案を3つにまとめました',
+    path: '~/projects/notes',
+    model: 'claude-opus-5-5',
+    contextTokens: 21380,
+    durationSeconds: 127,
+    lastEvent: '13:29:07'
+  },
+  {
+    id: 'chatgpt-desktop',
+    workspace: 'planner',
+    harness: 'chatgpt',
+    harnessLabel: 'ChatGPT',
+    desktopApp: 'chatgpt',
+    title: 'リリース計画の整理',
+    status: 'running',
+    statusLabel: '進行中',
+    summary: 'Edit: docs/release-plan.md',
+    completionSummary: 'リリース計画を作成しました',
+    path: '~/projects/planner',
+    model: 'gpt-6.2-sol (high)',
+    contextTokens: 9610,
+    durationSeconds: 46,
+    lastEvent: '13:29:46'
+  },
+  {
+    id: 'antigravity-desktop',
+    workspace: 'storefront',
+    harness: 'antigravity',
+    harnessLabel: 'Antigravity',
+    desktopApp: 'antigravity',
+    title: '商品一覧の表示調整',
+    status: 'running',
+    statusLabel: '進行中',
+    summary: 'Browser: localhost:5173/products',
+    completionSummary: 'モバイル表示の確認が終わりました',
+    path: '~/projects/storefront',
+    model: 'gemini-helium',
+    contextTokens: 33520,
+    durationSeconds: 234,
+    lastEvent: '13:29:54'
+  },
+  {
+    id: 'grok-desktop',
+    workspace: 'docs-site',
+    harness: 'grok',
+    harnessLabel: 'Grok Build',
+    desktopApp: 'grok',
+    title: 'API リファレンスの再構成',
+    status: 'waiting',
+    statusLabel: '入力待ち',
+    summary: '「見出し構成をこの案で進めてよいですか？」',
+    path: '~/projects/docs-site',
+    model: 'grok-build',
+    contextTokens: 26410,
+    durationSeconds: 151,
+    lastEvent: '13:29:58'
+  },
+  {
+    id: 'grok-cli',
+    workspace: 'search-api',
+    harness: 'grok',
+    harnessLabel: 'Grok Build CLI',
+    title: 'インデックス更新バッチの高速化',
+    status: 'running',
+    statusLabel: '進行中',
+    summary: 'Bash: cargo bench --bench index_update',
+    completionSummary: '処理時間を38%短縮しました',
+    path: '~/projects/search-api',
+    model: 'grok-build',
+    contextTokens: 37905,
+    durationSeconds: 318,
+    lastEvent: '13:29:49'
+  },
+  {
+    id: 'cli-done-sample',
+    workspace: 'my-cli',
+    harness: 'claude',
+    harnessLabel: 'Claude Code CLI',
+    orch: null,
+    orchLabel: null,
+    title: 'my-cli リファクタ完了',
+    status: 'completed',
+    statusLabel: '完了',
+    summary: 'リファクタが完了し、エラーはありませんでした',
+    branch: 'refactor/parser',
+    path: '~/projects/my-cli',
+    model: 'claude-opus-5-5',
+    contextTokens: 15802,
+    durationSeconds: 132,
+    lastEvent: '13:29:10',
+    isChild: false,
+    log: `[13:28:58] tool: Bash -> cargo test (34 passed, 0 failed)\n[13:29:10] state: running -> completed\n[13:29:10] notify: OS notification + sound effect emitted (once)`
+  }
+];
+
+let stateFilter = 'all';
+let toolFilter = 'all';
+const sortKey = 'live-watch.mock.sort.v1';
+const SORT_ORDERS = ['recent', 'project', 'status', 'cpu', 'memory', 'manual'];
+// 手動の並び順。長押しで移動した結果をセッション ID の列で保存する。
+const manualKey = 'live-watch.mock.manual-order.v1';
+let manualOrder = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(manualKey) || '[]');
+  if (Array.isArray(saved)) manualOrder = saved;
+} catch {}
+let sortOrder = 'recent';
+try {
+  const saved = localStorage.getItem(sortKey);
+  if (SORT_ORDERS.includes(saved)) sortOrder = saved;
+} catch {
+  // ストレージが使えない場合は新しい順で表示する。
+}
+
+// 表示形式とグリッドの列数。画面の幅ごとに列数を持つ。
+const viewKey = 'live-watch.mock.view.v1';
+const COLUMN_CHOICES = {pc: [2, 3, 4, 5, 6], tablet: [2, 3, 4], mobile: [2]};
+const view = {mode: 'list', cols: {pc: 4, tablet: 3, mobile: 2}};
+try {
+  const saved = JSON.parse(localStorage.getItem(viewKey) || '{}');
+  if (['list', 'grid'].includes(saved.mode)) view.mode = saved.mode;
+  for (const size in view.cols) {
+    if (COLUMN_CHOICES[size].includes(saved.cols?.[size])) view.cols[size] = saved.cols[size];
+  }
+} catch {
+  // 保存できない場合は初期値で表示する。
+}
+
+function saveView() {
+  try { localStorage.setItem(viewKey, JSON.stringify(view)); } catch {}
+  applyView();
+}
+
+function setView(mode) {
+  view.mode = mode;
+  saveView();
+}
+
+function applyView() {
+  const list = document.getElementById('sessionList');
+  list.classList.toggle('grid', view.mode === 'grid');
+  for (const size in view.cols) list.style.setProperty(`--cols-${size}`, view.cols[size]);
+  document.querySelectorAll('.view-toggle button').forEach(button =>
+    button.setAttribute('aria-pressed', button.dataset.view === view.mode));
+  renderColumnsControl();
+}
+
+// 列数は今の画面の幅に対応する値だけを切り替える。幅を変えると、その幅の値を表示する。
+const screenQueries = {mobile: matchMedia('(max-width:640px)'), tablet: matchMedia('(max-width:1023px)')};
+function currentScreenSize() {
+  if (screenQueries.mobile.matches) return 'mobile';
+  return screenQueries.tablet.matches ? 'tablet' : 'pc';
+}
+
+function setColumns(n) {
+  view.cols[currentScreenSize()] = n;
+  saveView();
+}
+
+function renderColumnsControl() {
+  const size = currentScreenSize();
+  const select = document.getElementById('colsSelect');
+  select.innerHTML = COLUMN_CHOICES[size].map(n => `<option value="${n}">${n} 列</option>`).join('');
+  select.value = view.cols[size];
+  // 選べる列数が1つだけの幅（スマホ）ではメニューを出さない。
+  document.getElementById('colsControl').hidden = view.mode !== 'grid' || COLUMN_CHOICES[size].length < 2;
+}
+Object.values(screenQueries).forEach(query => query.addEventListener('change', renderColumnsControl));
+
+function setSortOrder(order) {
+  sortOrder = order;
+  try { localStorage.setItem(sortKey, order); } catch {}
+  renderList();
+}
+let openWsMenuId = null;
+const exclusionKey = 'live-watch.mock.excluded.v1';
+const excludedIds = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem(exclusionKey) || '[]');
+  if (Array.isArray(saved)) saved.forEach(id => excludedIds.add(id));
+} catch {
+  // ストレージが使えない場合も、ページを開いている間は除外できる。
+}
+
+function setExcluded(id, excluded) {
+  setExcludedMany([id], excluded);
+}
+
+function setExcludedMany(ids, excluded) {
+  for (const id of ids) {
+    if (excluded) excludedIds.add(id);
+    else excludedIds.delete(id);
+  }
+  const target = ids.length > 1 ? `${ids.length}件を` : '';
+  let notice = excluded ? `${target}監視対象から外しました` : `${target}監視対象に戻しました`;
+  try {
+    localStorage.setItem(exclusionKey, JSON.stringify([...excludedIds]));
+  } catch {
+    notice += '（このページのみ）';
+  }
+  renderList();
+  showToast(notice, excluded ? () => setExcludedMany(ids, false) : null);
+}
+
+// プロセスの終了。PID はモック用の値。
+const killDialog = document.getElementById('killDialog');
+let killTargetId;
+
+function sessionPid(s) {
+  if (s.copyCmd) return Number(s.copyCmd.match(/-p (\d+)/)[1]);
+  return 41000 + [...s.id].reduce((sum, c) => sum + c.charCodeAt(0), 0) * 7;
+}
+
+function killUnavailableReason(s) {
+  if (!s || s.cpu === null) return 'プロセスは終了しています';
+  if (s.desktopApp) return 'アプリ全体が終了するため、元のアプリで停止してください';
+  return '';
+}
+
+function openKillDialog(id) {
+  const s = SESSIONS.find(item => item.id === id);
+  if (killUnavailableReason(s)) return;
+  killTargetId = id;
+  document.getElementById('killTarget').textContent = `${s.workspace} ／ ${s.title}（${sourceName(s)}）`;
+  const children = s.status === 'orphan' ? 3 : isProcessing(s) ? 2 : 0;
+  document.getElementById('killDetail').innerHTML = `
+    <dt>PID</dt><dd>${sessionPid(s)}（子プロセス ${children} 件を含む）</dd>
+    <dt>状態</dt><dd>${s.statusLabel}</dd>
+    <dt>CPU</dt><dd>${Math.round(s.cpu)}%</dd>
+    <dt>メモリ</dt><dd>${formatMemory(s.memoryMb)}</dd>
+    <dt>作業パス</dt><dd class="mono">${s.path}</dd>`;
+  killDialog.showModal();
+}
+
+function confirmKill() {
+  killDialog.close();
+  killSession(killTargetId);
+}
+
+// 実装では SIGTERM をプロセスグループに送り、5秒で終わらなければ強制終了を提案する。
+function killSession(id) {
+  const s = SESSIONS.find(item => item.id === id);
+  if (!s || killUnavailableReason(s)) return;
+  s.durationSeconds = processingSeconds(s);
+  s.status = 'interrupted_user';
+  s.statusLabel = '停止';
+  s.summary = 'Capataz からプロセスを終了';
+  s.cpu = null;
+  s.memoryMb = null;
+  unread.delete(id);
+  renderList();
+  showToast(`${s.title} のプロセスを終了しました（モック）`);
+}
+
+// 選択モード中は行を押すと選択を切り替え、元のツールは開かない。
+let selecting = false;
+const selectedIds = new Set();
+let selectableIds = [];
+
+function setSelecting(on) {
+  selecting = on;
+  if (!on) selectedIds.clear();
+  renderList();
+}
+
+function toggleSelected(id) {
+  if (!selectedIds.delete(id)) selectedIds.add(id);
+  renderList();
+}
+
+function toggleSelectAll() {
+  const all = selectableIds.length && selectableIds.every(id => selectedIds.has(id));
+  for (const id of selectableIds) all ? selectedIds.delete(id) : selectedIds.add(id);
+  renderList();
+}
+
+function excludeSelected() {
+  const ids = [...selectedIds];
+  if (!ids.length) return;
+  selecting = false;
+  selectedIds.clear();
+  setExcludedMany(ids, true);
+}
+
+function renderSelection() {
+  document.getElementById('sessionList').classList.toggle('selecting', selecting);
+  const toggle = document.getElementById('selectToggle');
+  toggle.setAttribute('aria-pressed', selecting);
+  document.getElementById('selectBar').hidden = !selecting;
+  const count = selectedIds.size;
+  document.getElementById('selectCount').textContent = `${count}件を選択中`;
+  const all = selectableIds.length && selectableIds.every(id => selectedIds.has(id));
+  document.getElementById('selectAllBtn').textContent = all ? '選択を解除' : 'すべて選択';
+  const exclude = document.getElementById('excludeSelectedBtn');
+  exclude.disabled = !count;
+  exclude.textContent = count ? `${count}件を監視対象外にする` : '監視対象外にする';
+}
+
+function onRowClick(id, target) {
+  // 文字を選択し終えたときのクリックでは元のツールを開かない。
+  const selection = getSelection();
+  if (!selecting && !selection.isCollapsed && document.getElementById('row-' + id)?.contains(selection.anchorNode)) return;
+  if (selecting) toggleSelected(id);
+  else openTargetApp(id, target);
+}
+
+function renderExcludedSession(s) {
+  return `
+    <div class="excluded-row">
+      <div><div class="setting-label">${s.title}</div>
+        <div class="summary">${s.workspace} · ${sourceName(s)}</div>
+      </div>
+      <button class="btn" onclick="setExcluded('${s.id}', false)">監視を再開</button>
+    </div>`;
+}
+
+const sessionMenu = document.getElementById('sessionMenu');
+const sessionList = document.getElementById('sessionList');
+let menuRow;
+
+function openSessionMenu(row, x, y) {
+  if (sessionMenu.open || openWsMenuId !== null) return;
+  pressedInMenu = false;
+  menuRow = row;
+  const more = row.querySelector('.session-more');
+  more.setAttribute('aria-expanded', 'true');
+  const kill = sessionMenu.querySelector('[data-action="kill"]');
+  const reason = killUnavailableReason(SESSIONS.find(s => s.id === row.dataset.id));
+  kill.disabled = Boolean(reason);
+  kill.innerHTML = reason ? `プロセスを終了する<small>${reason}</small>` : 'プロセスを終了する';
+  sessionMenu.showModal();
+  const rect = more.getBoundingClientRect();
+  const left = x ?? rect.right - sessionMenu.offsetWidth;
+  const top = y ?? rect.bottom;
+  sessionMenu.style.left = Math.max(6, Math.min(left, innerWidth - sessionMenu.offsetWidth - 6)) + 'px';
+  sessionMenu.style.top = Math.max(6, Math.min(top, innerHeight - sessionMenu.offsetHeight - 6)) + 'px';
+}
+
+sessionMenu.addEventListener('close', () => {
+  menuRow.querySelector('.session-more').setAttribute('aria-expanded', 'false');
+});
+// 長押しを離したときの合成クリックではメニューを閉じない。
+let pressedInMenu = false;
+sessionMenu.addEventListener('pointerdown', () => { pressedInMenu = true; });
+sessionMenu.addEventListener('click', e => {
+  if (e.detail && !pressedInMenu) return;
+  const action = e.target.closest('button')?.dataset.action;
+  if (!action && e.target !== sessionMenu) return;
+  sessionMenu.close();
+  const id = menuRow.dataset.id;
+  if (action === 'open') menuRow.querySelector('.session-title').click();
+  if (action === 'exclude') setExcluded(id, true);
+  if (action === 'kill') openKillDialog(id);
+});
+
+sessionList.addEventListener('contextmenu', e => {
+  const row = e.target.closest('.session-row');
+  if (!row || e.target.closest('.ws-wrap')) return;
+  e.preventDefault();
+  if (selecting) return;
+  openSessionMenu(row, e.clientX, e.clientY);
+});
+
+// 長押しで行やカードを持ち上げ、動かすと並び替える。動かさずに離すとタッチではメニューを開く。
+let currentCompare;
+const LIFT_DELAY = {touch: 300, mouse: 250, pen: 280};
+let press = null;
+let drag = null;
+let suppressClick = false;
+
+function cancelPress() {
+  if (press) clearTimeout(press.timer);
+  press = null;
+}
+
+sessionList.addEventListener('pointerdown', e => {
+  cancelPress();
+  const item = e.target.closest('.session-grid > .session-item');
+  if (!item || drag || selecting || !e.isPrimary || e.button !== 0) return;
+  if (e.target.closest('.ws-wrap, .session-more')) return;
+  press = {item, pointerId: e.pointerId, type: e.pointerType, x: e.clientX, y: e.clientY};
+  press.timer = setTimeout(() => liftItem(e.pointerType), LIFT_DELAY[e.pointerType] ?? 400);
+});
+
+function liftItem(type) {
+  const {item, x, y, pointerId} = press;
+  const rect = item.getBoundingClientRect();
+  drag = {item, type, pointerId, startX: x, startY: y, offsetX: x - rect.left, offsetY: y - rect.top, moved: false, x, y};
+  press = null;
+  item.classList.add('lifted');
+  document.body.classList.add('dragging');
+  getSelection().removeAllRanges();
+  navigator.vibrate?.(10);
+}
+
+function moveDraggedTo(x, y) {
+  const {item} = drag;
+  const grid = item.parentElement;
+  item.style.pointerEvents = 'none';
+  const over = document.elementFromPoint(x, y)?.closest('.session-item');
+  item.style.pointerEvents = '';
+  if (over && over !== item && over.parentElement === grid) {
+    const siblings = [...grid.children];
+    const before = new Map(siblings.map(el => [el, el.getBoundingClientRect()]));
+    const r = before.get(over);
+    const isGrid = sessionList.classList.contains('grid');
+    const after = isGrid ? x > r.left + r.width / 2 : y > r.top + r.height / 2;
+    const target = after ? over.nextElementSibling : over;
+    if (target !== item && target !== item.nextElementSibling || (after && over.nextElementSibling === item)) {
+      grid.insertBefore(item, target);
+      for (const el of siblings) {
+        if (el === item) continue;
+        const old = before.get(el);
+        const now = el.getBoundingClientRect();
+        const dx = old.left - now.left;
+        const dy = old.top - now.top;
+        if (dx || dy) el.animate([{transform:`translate(${dx}px, ${dy}px)`}, {transform:'none'}], {duration:180, easing:'ease-out'});
+      }
+    }
+  }
+  // 持ち上げた要素は、DOM 上の位置にかかわらず指やポインターの下に置く。
+  item.style.transform = 'none';
+  const base = item.getBoundingClientRect();
+  item.style.transform = `translate(${x - drag.offsetX - base.left}px, ${y - drag.offsetY - base.top}px)`;
+}
+
+sessionList.addEventListener('pointermove', e => {
+  if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) cancelPress();
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 6) return;
+  drag.moved = true;
+  getSelection().removeAllRanges();
+  drag.x = e.clientX;
+  drag.y = e.clientY;
+  if (e.clientY < 48) scrollBy(0, -12);
+  else if (e.clientY > innerHeight - 48) scrollBy(0, 12);
+  moveDraggedTo(e.clientX, e.clientY);
+});
+
+// 持ち上げた後はページをスクロールさせない。
+sessionList.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, {passive:false});
+
+function dropItem(cancelled) {
+  const {item, moved, type, startX, startY} = drag;
+  drag = null;
+  item.classList.remove('lifted');
+  document.body.classList.remove('dragging');
+  item.style.transform = '';
+  suppressClick = true;
+  setTimeout(() => { suppressClick = false; }, 0);
+  if (!moved) {
+    if (!cancelled && type === 'touch') openSessionMenu(item.querySelector('.session-row'), startX, startY);
+    return;
+  }
+  const visible = [...item.parentElement.children].map(el => el.querySelector('.session-row').dataset.id);
+  const switched = sortOrder !== 'manual';
+  // 絞り込みで隠れている行の位置は保ち、表示中の行の枠だけを新しい順に入れ替える。
+  const all = SESSIONS.filter(s => !excludedIds.has(s.id)).sort(currentCompare).map(s => s.id);
+  const slots = new Set(visible);
+  const queue = [...visible];
+  manualOrder = all.map(id => slots.has(id) ? queue.shift() : id);
+  try { localStorage.setItem(manualKey, JSON.stringify(manualOrder)); } catch {}
+  setSortOrder('manual');
+  if (switched) showToast('並び替えを「手動」に切り替えました');
+}
+
+for (const event of ['pointerup', 'pointercancel']) {
+  sessionList.addEventListener(event, e => {
+    cancelPress();
+    if (drag && e.pointerId === drag.pointerId) dropItem(event === 'pointercancel');
+  });
+}
+sessionList.addEventListener('click', e => {
+  if (suppressClick) { e.stopPropagation(); e.preventDefault(); }
+}, true);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && drag) {
+    drag.moved = false;
+    dropItem(true);
+    renderList();
+  }
+});
+
+
+document.addEventListener('click', (e) => {
+  if (openWsMenuId !== null && !e.target.closest('.ws-menu')) {
+    e.stopPropagation();
+    e.preventDefault();
+    openWsMenuId = null;
+    renderList();
+  }
+}, true);
+
+const statusShapes = {
+  compacting: [0, 90, 180, 270].map(angle =>
+    `<g transform="rotate(${angle} 12 12)"><path d="M2 2l6 6M3 8h5V3"/></g>`
+  ).join(''),
+  limited: '<circle cx="12" cy="12" r="9"/><path d="M7 12h10"/>',
+  running: '<circle cx="12" cy="12" r="9" opacity=".25"/><path d="M12 3a9 9 0 0 1 9 9"/>',
+  interrupted_user: '<circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" fill="currentColor" stroke="none"/>',
+  completed: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  waiting: '<path d="M5 4h14q2 0 2 2v10q0 2-2 2H9l-6 4V6q0-2 2-2Z"/>',
+  conflict: '<path d="M12 3 22 21H2ZM12 10v4m0 3v.1"/>',
+  paused: '<circle cx="12" cy="12" r="9"/><path d="M10 9v6m4-6v6"/>'
+};
+
+function statusIcon(status) {
+  return `<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none"
+    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    ${statusShapes[status] || statusShapes.paused}</svg>`;
+}
+
+let audio;
+async function playChime() {
+  try {
+    audio ??= new AudioContext();
+    await audio.resume();
+    const start = audio.currentTime;
+    [660, 880].forEach((frequency, i) => {
+      const t = start + i * 0.105;
+      const tone = audio.createOscillator();
+      const volume = audio.createGain();
+      tone.frequency.value = frequency;
+      volume.gain.setValueAtTime(0, t);
+      volume.gain.linearRampToValueAtTime(0.065, t + 0.012);
+      volume.gain.exponentialRampToValueAtTime(0.0001, t + 0.36);
+      tone.connect(volume).connect(audio.destination);
+      tone.start(t);
+      tone.stop(t + 0.37);
+    });
+  } catch {
+    showToast('効果音を再生できませんでした');
+  }
+}
+
+// モックではページを開いた時点の経過秒数から計測を再開する。
+let demoStartedAt = performance.now();
+function isWorking(s) {
+  return s.status === 'running' || s.status === 'compacting';
+}
+
+function isProcessing(s) {
+  return isWorking(s) || s.status === 'stalled';
+}
+
+function inRunningGroup(s) {
+  return !inCompletedGroup(s);
+}
+
+// 衝突警告は「応答なし」の次に並べる。状態は変えない。
+const RUNNING_ORDER = ['working', 'waiting', 'stalled', 'conflict', 'limited', 'orphan', 'interrupted_silent'];
+// サンプルの時刻は当日内の時刻として比べ、デモ中の更新はそれより新しく扱う。
+function eventTime(s) {
+  if (s.updatedAt !== undefined) return s.updatedAt;
+  const [h, m, sec] = s.lastEvent.split(':').map(Number);
+  return h * 3600 + m * 60 + sec;
+}
+
+function statusPriority(s, hasConflict) {
+  if (s.status === 'completed') return 0;
+  if (s.status === 'interrupted_user') return 1;
+  return 2 + runningPriority(s, hasConflict);
+}
+
+function compareSessions(a, b, hasConflict) {
+  const newer = eventTime(b) - eventTime(a);
+  // 手動順に未登録のセッション（新しく検出したもの）は先頭に新しい順で置く。
+  if (sortOrder === 'manual') {
+    const ia = manualOrder.indexOf(a.id);
+    const ib = manualOrder.indexOf(b.id);
+    if (ia < 0 || ib < 0) return (ib < 0) - (ia < 0) || newer;
+    return ia - ib;
+  }
+  if (sortOrder === 'status') return statusPriority(a, hasConflict(a)) - statusPriority(b, hasConflict(b)) || newer;
+  // モックの workspace はリポジトリ名なので、別 worktree の行も同じプロジェクトにまとまる。
+  if (sortOrder === 'project') return a.workspace.localeCompare(b.workspace, 'ja') || newer;
+  // 使用量の多い順。プロセス終了の行は末尾に置く。
+  if (sortOrder === 'cpu') return (b.cpu ?? -1) - (a.cpu ?? -1) || newer;
+  if (sortOrder === 'memory') return (b.memoryMb ?? -1) - (a.memoryMb ?? -1) || newer;
+  return newer;
+}
+
+function runningPriority(s, hasConflict) {
+  const key = hasConflict ? 'conflict' : isWorking(s) ? 'working' : s.status;
+  const rank = RUNNING_ORDER.indexOf(key);
+  return rank < 0 ? RUNNING_ORDER.length : rank;
+}
+
+function inCompletedGroup(s) {
+  return s.status === 'completed' || s.status === 'interrupted_user';
+}
+
+function processingSeconds(s) {
+  if (!isProcessing(s)) return s.durationSeconds;
+  return s.durationSeconds + Math.floor((performance.now() - demoStartedAt) / 1000);
+}
+
+function formatDuration(seconds) {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  const pad = n => String(n).padStart(2, '0');
+  return (hours ? pad(hours) + ':' : '') + pad(minutes) + ':' + pad(seconds % 60);
+}
+
+// 開いているメニューを維持するため、時間の文字列だけを更新する。
+// CPU はコア1つ分を100%とした値、メモリは常駐メモリ（RSS）。プロセス終了後は null。
+const RESOURCE_SAMPLES = {
+  'app-128-main': [38, 612], 'api-compact': [9, 1840], 'report-limit': [0.3, 286],
+  'app-128-child': [0.1, 248], 'build-assets': [0, 3120], 'eval-run-09': [96, 1420],
+  'sidechat-api': [22, 534], 'hotfix-142': [0.2, 402], 'orca-web-ui': null,
+  'search-interrupted': null, 'herdr-agy-nightly': [14, 455], 'claude-desktop': [6, 780],
+  'chatgpt-desktop': [4, 690], 'antigravity-desktop': [11, 1210], 'grok-desktop': [2, 920], 'grok-cli': [27, 488], 'cli-done-sample': null,
+};
+const CPU_HIGH = 80;
+// モックの PC 構成。実装では OS から論理コア数と物理メモリ量を取得する。
+const MACHINE = {cores: 10, memoryMb: 32 * 1024};
+
+// Lucide（ISC License）の cpu / memory-stick アイコン。
+const LUCIDE = {
+  cpu: '<rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/>',
+  memory: '<path d="M6 19v-3M10 19v-3M14 19v-3M18 19v-3M8 11V9M16 11V9M12 11V9M2 15h20"/><path d="M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v1.1a2 2 0 0 0 0 3.837V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5.1a2 2 0 0 0 0-3.837Z"/>',
+};
+
+function metricHtml(icon, value, label) {
+  return `<span class="metric" aria-label="${label} ${value}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LUCIDE[icon]}</svg>${value}</span>`;
+}
+
+function totalUsageHtml(rows) {
+  const live = rows.filter(s => s.cpu !== null);
+  const cpu = live.reduce((sum, s) => sum + s.cpu, 0) / (MACHINE.cores * 100) * 100;
+  const memory = live.reduce((sum, s) => sum + s.memoryMb, 0);
+  const memoryRate = memory / MACHINE.memoryMb * 100;
+  const title = `監視中 ${live.length} 件の合計 · CPU ${MACHINE.cores} コア中 ${(cpu * MACHINE.cores / 100).toFixed(1)} コア分 · メモリ ${formatMemory(memory)} / ${formatMemory(MACHINE.memoryMb)}`;
+  return `<span class="group-usage" title="${title}">PC 全体${metricHtml('cpu', `${cpu.toFixed(cpu < 10 ? 1 : 0)}%`, 'CPU')}${metricHtml('memory', `${Math.round(memoryRate)}%`, 'メモリ')}</span>`;
+}
+
+function updateTotalUsage() {
+  const usage = document.querySelector('#sessionList .group-usage');
+  const rows = [...document.querySelectorAll('#group-watching .session-row')]
+    .map(row => SESSIONS.find(s => s.id === row.dataset.id));
+  if (usage) usage.outerHTML = totalUsageHtml(rows);
+}
+const MEMORY_HIGH_MB = 2048;
+for (const s of SESSIONS) {
+  const sample = RESOURCE_SAMPLES[s.id];
+  s.cpu = sample?.[0] ?? null;
+  s.memoryMb = sample?.[1] ?? null;
+}
+
+// プランの利用上限（モック用の値）。上限はセッションではなくアカウント単位で共有される。
+// 実装では Codex の rate_limits など、ハーネスが記録した値を読む。
+const USAGE_LIMITS = {
+  'claude': {label: 'Claude', windows: [['5時間枠', 46, '15:10'], ['週', 22, '12/24 09:00']]},
+  'claude-work': {label: 'Claude（仕事用）', windows: [['5時間枠', 100, '16:00'], ['週', 61, '12/23 09:00']]},
+  'codex': {label: 'Codex', windows: [['5時間枠', 32, '14:20'], ['週', 84, '12/22 18:00']]},
+  'grok': {label: 'Grok Build', windows: [['5時間枠', 58, '15:40'], ['週', 37, '12/25 08:00']]},
+  'antigravity': {label: 'Antigravity', windows: [['5時間枠', 12, '17:45'], ['週', 9, '12/26 10:00']]},
+};
+
+function usageAccount(s) {
+  if (s.id === 'report-limit') return 'claude-work';
+  return {chatgpt: 'codex'}[s.harness] ?? s.harness;
+}
+
+function usageHtml(s) {
+  const usage = USAGE_LIMITS[usageAccount(s)];
+  if (!usage) return '';
+  // 最も使用率の高い枠が先に上限に達するので、ゲージはその枠で表す。
+  const [name, used] = usage.windows.reduce((a, b) => b[1] > a[1] ? b : a);
+  const rate = Math.min(100, used) / 100;
+  const level = used >= 95 ? ' full' : used >= 80 ? ' high' : '';
+  const r = 5;
+  const length = 2 * Math.PI * r;
+  const title = `${usage.label} の利用上限 · ` + usage.windows.map(([n, u, reset]) => `${n} ${u}% 使用（${reset} にリセット）`).join(' · ');
+  return `<span class="usage${level}" title="${title}" aria-label="${title}">
+    <svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true">
+      <circle cx="6.5" cy="6.5" r="${r}" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/>
+      <circle cx="6.5" cy="6.5" r="${r}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+        stroke-dasharray="${(length * rate).toFixed(2)} ${length.toFixed(2)}" transform="rotate(-90 6.5 6.5)"/>
+    </svg>${Math.round(used)}%</span>`;
+}
+
+function formatMemory(mb) {
+  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`;
+}
+
+function resourceHtml(s) {
+  if (s.cpu === null) return '<small class="resource" title="プロセスは終了しています">プロセス終了</small>';
+  const high = s.cpu >= CPU_HIGH || s.memoryMb >= MEMORY_HIGH_MB;
+  const cpu = s.cpu < 1 && s.cpu > 0 ? '<1' : Math.round(s.cpu);
+  return `<small class="resource${high ? ' high' : ''}" title="CPU（1コア=100%）と使用メモリ。子プロセスを含む">${metricHtml('cpu', `${cpu}%`, 'CPU')}${metricHtml('memory', formatMemory(s.memoryMb), 'メモリ')}</small>`;
+}
+
+// デモ用に、処理中のプロセスだけ CPU 使用率を揺らす。
+function updateResources() {
+  for (const s of SESSIONS) {
+    if (s.cpu === null || !['running', 'compacting', 'orphan'].includes(s.status)) continue;
+    const base = RESOURCE_SAMPLES[s.id]?.[0] ?? s.cpu;
+    s.cpu = Math.max(1, Math.min(400, base * (0.75 + Math.random() * 0.5)));
+    s.memoryMb += (Math.random() - 0.4) * 6;
+    const el = document.querySelector('#row-' + s.id + ' .resource');
+    if (el) el.outerHTML = resourceHtml(s);
+  }
+  updateTotalUsage();
+}
+setInterval(updateResources, 2000);
+
+function updateDurations() {
+  for (const s of SESSIONS) {
+    if (excludedIds.has(s.id) || !isProcessing(s)) continue;
+    const timer = document.querySelector('#row-' + s.id + ' .duration');
+    if (timer) timer.textContent = formatDuration(processingSeconds(s));
+  }
+}
+setInterval(updateDurations, 1000);
+
+const initialRuns = SESSIONS.filter(s => s.status === 'running').map(s => ({...s}));
+const unread = new Set();
+let demoTarget;
+let toastTimer;
+
+function simulateCompletion() {
+  const s = demoTarget;
+  if (!s || excludedIds.has(s.id) || s.status !== 'running') return;
+  const time = new Date().toTimeString().slice(0, 8);
+  s.durationSeconds = processingSeconds(s);
+  s.status = 'completed';
+  if (s.cpu !== null) s.cpu = 0.1;
+  s.statusLabel = '完了';
+  // 実装では最後の応答の1行目を使う。
+  s.summary = s.completionSummary ?? '作業が完了しました';
+  s.lastEvent = time;
+  s.updatedAt = 86400 + performance.now() / 1000;
+  s.log += `\n[${time}] ${s.summary} · running → completed`;
+  unread.add(s.id);
+  const before = document.getElementById('row-' + s.id)?.getBoundingClientRect().top;
+  renderList();
+  const row = document.getElementById('row-' + s.id);
+  row?.classList.add('flash');
+  if (row) animateMove(row.parentElement, before);
+  if (document.getElementById('swDoneNotify').checked) {
+    showToast(`通知プレビュー · ${s.workspace} ／ ${s.title} が完了しました`);
+  }
+  if (document.getElementById('swDoneSound').checked) playChime();
+}
+
+// 並び替え後の位置へ元の位置から滑らせる（FLIP）。
+function animateMove(item, beforeTop) {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (beforeTop === undefined || item.closest('[hidden]') || reduce) {
+    item.scrollIntoView({block:'nearest'});
+    return;
+  }
+  const delta = beforeTop - item.getBoundingClientRect().top;
+  item.classList.add('moving');
+  item.animate([
+    {transform:`translateY(${delta}px)`},
+    {transform:'translateY(0)'},
+  ], {duration:600, easing:'cubic-bezier(.2,.8,.2,1)'}).finished.finally(() => {
+    item.classList.remove('moving');
+    item.scrollIntoView({block:'nearest', behavior:'smooth'});
+  });
+}
+
+function resetDemo() {
+  demoStartedAt = performance.now();
+  for (const run of initialRuns) {
+    const s = SESSIONS.find(item => item.id === run.id);
+    delete s.updatedAt;
+    Object.assign(s, run);
+  }
+  unread.clear();
+  document.getElementById('toast').classList.remove('show');
+  setStateFilter('all');
+}
+
+function showToast(msg, undo) {
+  const t = document.getElementById('toast');
+  clearTimeout(toastTimer);
+  t.textContent = msg;
+  t.classList.add('show');
+  if (undo) {
+    const button = document.createElement('button');
+    button.textContent = '元に戻す';
+    button.onclick = undo;
+    const progress = document.createElement('span');
+    progress.className = 'undo-progress';
+    progress.setAttribute('aria-hidden', 'true');
+    progress.onanimationend = () => {
+      if (progress.parentElement === t) t.classList.remove('show');
+    };
+    t.append(button, progress);
+  } else {
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+}
+
+function switchMode(mode) {
+  document.querySelector('.demo-actions').style.visibility = mode === 'app' && document.getElementById('panelWatch').classList.contains('active') ? 'visible' : 'hidden';
+  document.getElementById('modeAppBtn').classList.toggle('active', mode === 'app');
+  document.getElementById('modeSpecBtn').classList.toggle('active', mode === 'spec');
+  document.getElementById('viewApp').classList.toggle('active', mode === 'app');
+  document.getElementById('viewSpec').classList.toggle('active', mode === 'spec');
+}
+
+// モックの作成記録と計測値。親子の重複を除いた集計対象だけを表示する。
+const diskEntries = [
+  ['eval-run-09', 'runs/eval-09', 8400],
+  ['app-128-child', '.worktrees/review-128', 3600],
+  ['build-assets', 'dist', 2100],
+  ['app-128-main', 'test-results', 960],
+  ['api-compact', 'benchmarks/pagination', 640],
+  ['report-limit', 'exports', 300],
+  ['build-assets', 'release.zip', 1250, true],
+  ['api-compact', 'profiles/trace.json', 150, true],
+].map(([id, relativePath, mb, file = false]) => {
+  const session = SESSIONS.find(item => item.id === id);
+  return {
+    agent: session.harness, label: session.harnessLabel, title: session.title,
+    path: '~/projects/' + session.workspace + '/' + relativePath, mb, file,
+    category: file ? '作成したファイル' : '作成したフォルダ'
+  };
+});
+// 容量はサンプル。ローカルデータはログ本文や DB の中身を読み込まない。
+const agentLabel = agent => agent === 'codex' ? 'Codex' : 'Claude Code';
+const sumParts = parts => parts.reduce((sum, [, size]) => sum + size, 0);
+for (const [path, title, parts] of [
+  ['~/.codex/logs_2.sqlite', 'ログデータベース', [['logs_2.sqlite', 820], ['logs_2.sqlite-wal', 79], ['logs_2.sqlite-shm', 1]]],
+  ['~/.codex/state_5.sqlite', '状態データベース', [['state_5.sqlite', 204], ['state_5.sqlite-wal', 15], ['state_5.sqlite-shm', 1]]],
+]) {
+  diskEntries.push({ agent: 'codex', label: 'Codex', category: 'SQLite', path, title, parts, file: true, mb: sumParts(parts) });
+}
+
+// 会話メモリ。Claude Code はプロジェクトごと、Codex は全ディレクトリ共通で保存する。
+const claudeDir = name => '~/.claude/projects/-Users-me-projects-' + name;
+const memoryEntries = [
+  ['claude', 'api-server', [['MEMORY.md', 0.003], ['api-conventions.md', 0.012], ['pagination-notes.md', 0.009]], '今日 14:02'],
+  ['claude', 'my-app', [['MEMORY.md', 0.004], ['build-commands.md', 0.003], ['debugging.md', 0.006]], '今日 11:40'],
+  ['claude', 'web-ui', [['MEMORY.md', 0.002], ['design-tokens.md', 0.005]], '昨日'],
+  ['claude', 'docs-site', [['MEMORY.md', 0.001]], '12月12日'],
+  ['codex', null, [['rollout_summaries/', 4.2], ['MEMORY.md', 0.002]], '今日 09:15'],
+].map(([agent, name, parts, updated]) => ({
+  agent, label: agentLabel(agent), parts, mb: sumParts(parts),
+  path: name ? '~/projects/' + name : 'すべてのディレクトリ（共通）',
+  location: name ? claudeDir(name) + '/memory' : '~/.codex/memories',
+  meta: parts.length + ' ファイル · 最終更新 ' + updated,
+}));
+
+// 会話履歴。Codex の rollout は日付フォルダにあるため、記録された作業ディレクトリでまとめる。
+const historyEntries = [
+  ['codex', 'my-app', [['2026/12/21/rollout-…a1.jsonl', 2400], ['2026/12/18/rollout-…c4.jsonl', 700]], '今日 15:20'],
+  ['claude', 'my-app', [['a1f3….jsonl', 1250], ['c9d2….jsonl', 550]], '今日 15:31'],
+  ['codex', 'search-api', [['2026/12/20/rollout-…b2.jsonl', 1600]], '昨日'],
+  ['claude', 'api-server', [['5e7a….jsonl', 880], ['0b4c….jsonl', 410], ['9f21….jsonl', 96]], '今日 14:02'],
+  ['claude', 'web-ui', [['77d0….jsonl', 320], ['e3b8….jsonl', 140]], '昨日'],
+  ['codex', 'eval-suite', [['2026/12/19/rollout-…d7.jsonl', 380]], '12月19日'],
+].map(([agent, name, parts, updated]) => ({
+  agent, label: agentLabel(agent), parts, mb: sumParts(parts),
+  path: '~/projects/' + name,
+  location: agent === 'codex' ? '~/.codex/sessions' : claudeDir(name),
+  meta: '会話 ' + parts.length + ' 件 · 最終更新 ' + updated,
+}));
+
+const DISK_VIEWS = {
+  storage: {
+    entries: diskEntries, unit: '件', categories: true,
+    notice: '端末の空き容量 32 GB / 512 GB（サンプル） · フォルダは配下を含みます。会話履歴と会話メモリはそれぞれの画面で確認します。',
+    describe: entry => entry.label + ' · ' + entry.category + ' · ' + entry.title,
+    canCleanup: entry => entry.category !== 'SQLite',
+    details: entry => entry.category === 'SQLite' && {
+      summary: '内訳と管理方法',
+      guidance: '本体と関連ファイルはまとめて集計しています。破損を防ぐため個別に削除できません。',
+      action: ['Finder で表示', () => openDiskDirectory(entry.path, 'Finder')],
+    },
+  },
+  memory: {
+    entries: memoryEntries, unit: 'ディレクトリ',
+    notice: 'エージェントが会話をまたいで覚えておく情報です。PC のメモリ（RAM）ではありません。',
+    describe: entry => entry.label + ' · ' + entry.meta,
+    canCleanup: () => true,
+    details: entry => ({
+      summary: 'メモリファイル',
+      guidance: '保存先 ' + entry.location + '\n' + (entry.agent === 'codex'
+        ? 'Codex のメモリはすべてのディレクトリで共有されます。'
+        : 'ゴミ箱アイコンでこのディレクトリのメモリをまとめて移動できます。会話履歴は残ります。'),
+      action: [entry.label + ' で管理', () => showToast(entry.label + ' を開きます（モック）')],
+    }),
+  },
+  history: {
+    entries: historyEntries, unit: 'ディレクトリ',
+    notice: '会話の記録（JSONL）を作業ディレクトリごとに集計しています。ゴミ箱に移した会話は再開できなくなります。',
+    describe: entry => entry.label + ' · ' + entry.meta,
+    canCleanup: () => true,
+    details: entry => ({
+      summary: '会話ファイル',
+      guidance: '保存先 ' + entry.location + '\n' + 'ゴミ箱アイコンでこのディレクトリの会話ファイルをまとめて移動できます。会話メモリは残ります。',
+      action: [entry.label + ' で管理', () => showToast(entry.label + ' を開きます（モック）')],
+    }),
+  },
+};
+
+for (const [key, view] of Object.entries(DISK_VIEWS)) {
+  view.panel = document.getElementById('panel' + key[0].toUpperCase() + key.slice(1));
+  view.agent = view.panel.querySelector('.disk-agent');
+  view.agent.onchange = () => renderDiskView(key);
+  for (const [agent, label] of new Map(view.entries.map(entry => [entry.agent, entry.label]))) {
+    view.agent.add(new Option(label, agent));
+  }
+  view.category = 'すべて';
+  view.categoryEl = view.panel.querySelector('.disk-categories');
+  if (!view.categoryEl) continue;
+  for (const category of new Set([view.category, ...view.entries.map(entry => entry.category)])) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.category = category;
+    button.onclick = () => {
+      view.category = category;
+      renderDiskView(key);
+    };
+    view.categoryEl.append(button);
+  }
+}
+
+function diskSize(mb) {
+  if (mb > 0 && mb < 1) return Math.max(1, Math.round(mb * 1000)) + ' KB';
+  return mb >= 1000 ? Number((mb / 1000).toFixed(2)) + ' GB' : Number(mb.toFixed(2)) + ' MB';
+}
+
+const cleanupDialog = document.getElementById('cleanupDialog');
+
+function requestCleanup(key, entry) {
+  const view = DISK_VIEWS[key];
+  if (!view.canCleanup(entry)) return;
+  const location = key === 'history'
+    ? entry.location + ' 内の会話ファイル ' + entry.parts.length + ' 件'
+    : entry.location ?? entry.path;
+  document.getElementById('cleanupNote').textContent = key === 'history'
+    ? entry.path + ' の ' + entry.label + ' の会話ファイルだけを移動します。これらの会話は再開できなくなります。実行中のセッションの会話は移動しません。会話メモリは残ります。'
+    : key === 'memory'
+    ? (entry.agent === 'codex'
+      ? 'Codex のメモリフォルダ全体を移動します。すべてのディレクトリで、保存した情報を今後の会話で参照できなくなる場合があります。会話履歴は残ります。'
+      : entry.path + ' の Claude Code のメモリフォルダ全体を移動します。保存した情報を今後の会話で参照できなくなる場合があります。会話履歴は残ります。')
+    : entry.file
+      ? 'このファイルを移動します。使用中の作業に影響する場合があります。'
+      : '後から追加されたファイルも含めてフォルダ全体を移動します。';
+  document.getElementById('cleanupPath').textContent = location;
+  document.getElementById('cleanupSize').textContent = diskSize(entry.mb);
+  document.getElementById('cleanupConfirm').onclick = () => {
+    const index = view.entries.indexOf(entry);
+    cleanupDialog.close();
+    if (index < 0) return;
+    view.entries.splice(index, 1);
+    renderDiskView(key);
+    showToast('ゴミ箱に移しました（モック）');
+  };
+  cleanupDialog.showModal();
+}
+
+const diskMenu = document.getElementById('diskMenu');
+function openDiskDirectory(path, target) {
+  showToast(path + ' を ' + target + ' で開きます（モック）');
+}
+
+function showDiskMenu(button, path, file) {
+  diskMenu.querySelector('[data-target="Finder"]').textContent = file ? 'Finder で表示' : 'Finder で開く';
+  diskMenu.querySelector('[data-target="ターミナル"]').textContent = file ? '親フォルダをターミナルで開く' : 'ターミナルで開く';
+  diskMenu.onclick = event => {
+    const target = event.target.dataset.target;
+    if (!target) return;
+    diskMenu.hidePopover();
+    openDiskDirectory(file && target === 'ターミナル' ? path.slice(0, path.lastIndexOf('/')) : path, target);
+  };
+  diskMenu.showPopover();
+  const rect = button.getBoundingClientRect();
+  diskMenu.style.left = Math.min(rect.left, innerWidth - diskMenu.offsetWidth - 8) + 'px';
+  diskMenu.style.top = (rect.bottom + diskMenu.offsetHeight + 8 > innerHeight
+    ? rect.top - diskMenu.offsetHeight - 4 : rect.bottom + 4) + 'px';
+}
+
+function renderDiskView(key) {
+  const view = DISK_VIEWS[key];
+  const { panel } = view;
+  const scope = view.entries.filter(entry => !view.agent.value || entry.agent === view.agent.value);
+  const matches = category => scope.filter(entry => category === 'すべて' || entry.category === category);
+  for (const button of view.categoryEl?.children ?? []) {
+    const category = button.dataset.category;
+    const size = matches(category).reduce((sum, entry) => sum + entry.mb, 0);
+    button.textContent = category + '　' + diskSize(size);
+    button.setAttribute('aria-pressed', category === view.category);
+  }
+  panel.querySelector('.disk-notice').textContent = view.notice;
+  const entries = matches(view.category).sort((a, b) => b.mb - a.mb);
+  const total = entries.reduce((sum, entry) => sum + entry.mb, 0);
+  panel.querySelector('.disk-total').textContent = diskSize(total);
+  panel.querySelector('.disk-count').textContent = entries.length + ' ' + view.unit + ' · 容量の大きい順';
+  const rows = panel.querySelector('.disk-rows');
+  rows.replaceChildren();
+  if (!entries.length) rows.textContent = '該当するデータはありません';
+  for (const entry of entries) {
+    const { path, mb, file, parts } = entry;
+    const location = entry.location ?? path;
+    const share = mb / total * 100;
+    const row = document.createElement('div');
+    row.className = 'disk-row';
+    row.innerHTML = `
+      <button type="button" class="disk-icon disk-folder" title="開く方法を選択"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg></button>
+      <div class="disk-body">
+        <button class="disk-path" type="button"><code></code></button><b></b>
+        <small></small><span></span>
+        <div class="disk-track" aria-hidden="true"><i></i></div>
+      </div>`;
+    const folder = row.querySelector('.disk-folder');
+    if (file) folder.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 2h9l5 5v15H5zM14 2v6h5M8 13h8m-8 4h8"/></svg>';
+    folder.setAttribute('aria-label', location + ' の開き方を選択');
+    folder.onclick = () => showDiskMenu(folder, location, file);
+    row.onclick = event => {
+      if (!event.target.closest('.disk-icon, details') && !window.getSelection().toString()) {
+        openDiskDirectory(location, 'Finder');
+      }
+    };
+    row.querySelector('code').textContent = path;
+    row.querySelector('b').textContent = diskSize(mb);
+    row.querySelector('small').textContent = view.describe(entry);
+    row.querySelector('span').textContent = share < 0.1 ? '0.1%未満' : share.toFixed(1) + '%';
+    row.querySelector('i').style.width = share + '%';
+    const info = view.details(entry);
+    if (info) {
+      const details = document.createElement('details');
+      details.innerHTML = '<summary></summary><p></p>';
+      details.querySelector('summary').textContent = info.summary;
+      details.querySelector('p').textContent = parts.map(([name, size]) => name + '　' + diskSize(size)).join('\n') + '\n' + info.guidance;
+      const manage = document.createElement('button');
+      manage.className = 'btn';
+      manage.type = 'button';
+      [manage.textContent, manage.onclick] = info.action;
+      details.append(manage);
+      row.querySelector('.disk-body').append(details);
+    }
+    if (!view.canCleanup(entry)) {
+      const lock = document.createElement('span');
+      lock.className = 'disk-icon disk-lock';
+      lock.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-label="この画面から削除できません"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
+      row.append(lock);
+      rows.append(row);
+      continue;
+    }
+    const cleanup = document.createElement('button');
+    cleanup.className = 'disk-icon cleanup';
+    cleanup.type = 'button';
+    cleanup.title = 'クリーンアップ';
+    cleanup.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>';
+    cleanup.setAttribute('aria-label', path + '（' + entry.label + '）をクリーンアップ');
+    cleanup.onclick = () => requestCleanup(key, entry);
+    row.append(cleanup);
+    rows.append(row);
+  }
+}
+
+function switchTab(tab) {
+  if (DISK_VIEWS[tab]) renderDiskView(tab);
+  document.querySelector('.demo-actions').style.visibility = tab === 'watch' ? 'visible' : 'hidden';
+  for (const button of document.querySelectorAll('.app-nav .tab-btn')) {
+    const panel = document.getElementById(button.getAttribute('aria-controls'));
+    const active = panel.id.toLowerCase() === 'panel' + tab;
+    panel.classList.toggle('active', active);
+    if (active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+}
+
+function setStateFilter(f) {
+  stateFilter = f;
+  document.querySelectorAll('.state-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.state === f);
+  });
+  renderList();
+}
+
+document.querySelectorAll('.state-tab').forEach(btn => {
+  btn.onclick = () => setStateFilter(btn.dataset.state);
+});
+
+function isEnabledBySettings(s) {
+  if (excludedIds.has(s.id)) return false;
+  if (!document.getElementById('swMaster').checked) return true;
+  if (s.harness === 'claude' && !document.getElementById('swClaude').checked) return false;
+  if (s.harness === 'chatgpt' && !document.getElementById('swChatGPT').checked) return false;
+  if (s.harness === 'codex' && !document.getElementById('swCodex').checked) return false;
+  if (s.harness === 'antigravity' && !document.getElementById('swAgy').checked) return false;
+  if (s.harness === 'grok' && !document.getElementById('swGrok').checked) return false;
+  return true;
+}
+
+function syncSettings() {
+  const master = document.getElementById('swMaster').checked;
+  const claude = document.getElementById('swClaude').checked;
+  const chatgpt = document.getElementById('swChatGPT').checked;
+  const codex = document.getElementById('swCodex').checked;
+  const agy = document.getElementById('swAgy').checked;
+  const grok = document.getElementById('swGrok').checked;
+  const t3 = document.getElementById('swT3').checked;
+  const orca = document.getElementById('swOrca').checked;
+  const herdr = document.getElementById('swHerdr').checked;
+
+  document.getElementById('livePulse').classList.toggle('paused', !master);
+  document.getElementById('liveStateText').textContent = master
+    ? (document.getElementById('swAutoDiscover').checked ? '監視中 · 自動検出オン' : '監視中')
+    : '常時監視 一時停止中';
+
+  const count = [claude, chatgpt, codex, agy, grok, t3, orca, herdr].filter(Boolean).length;
+  document.getElementById('kpiSources').textContent = master ? `${count} ソース · 読み取り専用` : '';
+
+  renderList();
+}
+
+const collapsedGroups = new Set(['group-excluded']);
+
+function toggleGroup(button) {
+  const id = button.getAttribute('aria-controls');
+  const collapsing = button.getAttribute('aria-expanded') === 'true';
+  if (collapsing) collapsedGroups.add(id);
+  else collapsedGroups.delete(id);
+  button.setAttribute('aria-expanded', !collapsing);
+  document.getElementById(id).hidden = collapsing;
+}
+
+function sourceName(s) {
+  const app = {t3:['swT3','T3 Code'], orca:['swOrca','Orca'], herdr:['swHerdr','Herdr']}[s.orch];
+  return app && document.getElementById(app[0]).checked ? app[1] : s.harnessLabel;
+}
+
+function renderList() {
+  const t3On = document.getElementById('swT3').checked;
+  const orcaOn = document.getElementById('swOrca').checked;
+  const herdrOn = document.getElementById('swHerdr').checked;
+  const list = document.getElementById('sessionList');
+
+  // ツールで絞り込んでも、表示対象外の相手との衝突は残す。
+  const monitored = SESSIONS.filter(isEnabledBySettings);
+  const writers = monitored.filter(s => s.worktreeChanged && ['running', 'stalled'].includes(s.status));
+  const conflicts = new Map();
+  for (const writer of writers) {
+    const peers = writers.filter(other => other !== writer && other.path === writer.path);
+    if (peers.length) conflicts.set(writer.id, peers);
+  }
+  function matchesTool(s) {
+    // Tool filter (AND)
+    if (toolFilter === 'claude' && s.harness !== 'claude') return false;
+    if (toolFilter === 'chatgpt' && s.harness !== 'chatgpt') return false;
+    if (toolFilter === 'codex' && s.harness !== 'codex') return false;
+    if (toolFilter === 'antigravity' && s.harness !== 'antigravity') return false;
+    if (toolFilter === 'grok' && s.harness !== 'grok') return false;
+    if (toolFilter === 't3' && !(s.orch === 't3' && t3On)) return false;
+    if (toolFilter === 'orca' && !(s.orch === 'orca' && orcaOn)) return false;
+    if (toolFilter === 'herdr' && !(s.orch === 'herdr' && herdrOn)) return false;
+    return true;
+  }
+  const available = monitored.filter(matchesTool);
+
+  const hasWarningStatus = s => ['orphan', 'stalled', 'interrupted_silent'].includes(s.status);
+  function matches(s, state) {
+    if (state === 'running') return inRunningGroup(s);
+    if (state === 'completed') return inCompletedGroup(s);
+    if (state === 'conflict') return conflicts.has(s.id);
+    return state === 'all' || state === `status:${s.status}`;
+  }
+  document.querySelectorAll('.state-tab').forEach(btn => {
+    btn.querySelector('span').textContent = available.filter(s => matches(s, btn.dataset.state)).length;
+    btn.setAttribute('aria-pressed', btn.dataset.state === stateFilter);
+  });
+  const items = available.filter(s => matches(s, stateFilter));
+  const count = available.filter(s => unread.has(s.id)).length;
+  document.getElementById('unreadCount').textContent = count ? `未確認 ${count}` : '';
+  demoTarget = document.getElementById('swMaster').checked && items.find(s => s.status === 'running');
+  const demo = document.getElementById('demoDone');
+  demo.disabled = !demoTarget;
+  demo.textContent = demoTarget ? `${demoTarget.workspace} の完了を試す` : '完了を試す';
+  document.getElementById('demoReset').hidden = !initialRuns.some(run =>
+    SESSIONS.some(s => s.id === run.id && s.status === 'completed'));
+  document.getElementById('sortSelect').value = sortOrder;
+  const compare = (a, b) => compareSessions(a, b, s => conflicts.has(s.id));
+  // 絞り込みで見えなくなった行は選択から外し、見えない行を除外しないようにする。
+  document.getElementById('sessionCount').textContent = items.length;
+  selectableIds = items.map(s => s.id);
+  for (const id of selectedIds) if (!selectableIds.includes(id)) selectedIds.delete(id);
+  renderSelection();
+  currentCompare = compare;
+  const groups = [['watching', '監視中', items.sort(compare)]];
+  if (stateFilter === 'all') {
+    const excluded = SESSIONS.filter(s => excludedIds.has(s.id) && matchesTool(s)).sort(compare);
+    groups.push(['excluded', '監視対象外', excluded, renderExcludedSession]);
+  }
+  list.innerHTML = groups.map(([key, label, rows, renderRow = renderSession]) => {
+    if (!rows.length) return '';
+    const content = key === 'watching'
+      ? `<div class="session-grid">${rows.map(renderRow).join('')}</div>`
+      : rows.map(renderRow).join('');
+    if (stateFilter !== 'all') return content;
+    const id = 'group-' + key;
+    const collapsed = collapsedGroups.has(id);
+    return `
+      <h2 class="group">
+        <button class="group-toggle" type="button" aria-expanded="${!collapsed}" aria-controls="${id}" onclick="toggleGroup(this)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>${label}<span>${rows.length}</span>${key === 'watching' ? totalUsageHtml(rows) : ''}
+        </button>
+      </h2>
+      <div id="${id}" ${collapsed ? 'hidden' : ''}>${content}</div>`;
+  }).join('') || '<p class="group">該当するセッションはありません。</p>';
+
+  function renderSession(s) {
+    const peers = conflicts.get(s.id);
+    const cls = [
+      'session-item',
+      isWorking(s) ? s.status : '',
+      s.status === 'completed' ? 'completed' : '',
+      s.status === 'waiting' ? 'waiting' : '',
+      s.status === 'interrupted_user' ? 'stopped' : '',
+      hasWarningStatus(s) ? 'warn' : '',
+      s.status === 'limited' ? 'limited' : '',
+      selectedIds.has(s.id) ? 'selected' : '',
+    ].filter(Boolean).join(' ');
+
+    const source = sourceName(s);
+    const iconKey = s.desktopApp ?? (source !== s.harnessLabel ? s.orch : null);
+    const appIcon = appIcons[iconKey];
+    const sourceLabel = appIcon
+      ? `<img class="source-icon" data-app="${iconKey}" src="${appIcon}" alt="${source}" title="${source}">`
+      : source;
+    const target = source.endsWith('CLI') ? `${source} のターミナル` : source;
+    const wsMenuHtml = openWsMenuId === s.id
+      ? `<div class="ws-menu" role="menu" onclick="event.stopPropagation()">
+           <button class="ws-menu-item" type="button" onclick="openWith('${s.id}', 'ターミナル')">ターミナルで開く</button>
+           <button class="ws-menu-item" type="button" onclick="openWith('${s.id}', 'Finder')">Finder で開く</button>
+           <button class="ws-menu-item" type="button" onclick="openWith('${s.id}', 'エディタ (VS Code)')">エディタで開く（VS Code 等）</button>
+           ${s.orch && source !== s.harnessLabel ? `<button class="ws-menu-item" type="button" onclick="openWith('${s.id}', '${source}')">${source} で開く</button>` : ''}
+           <div class="ws-menu-sep"></div>
+           <button class="ws-menu-item" type="button" onclick="workspaceCopy('${s.id}', 'path')">作業パスをコピー</button>
+           ${s.copyCmd ? `<button class="ws-menu-item" type="button" onclick="workspaceCopy('${s.id}', 'copyCmd')">PID 確認コマンドをコピー</button>` : ''}
+         </div>`
+      : '';
+
+    return `
+      <div class="${cls}" onclick="onRowClick('${s.id}', '${target}')">
+        <div class="session-row" id="row-${s.id}" data-id="${s.id}">
+          ${selecting ? `<input class="select-box" type="checkbox" tabindex="-1" aria-hidden="true" ${selectedIds.has(s.id) ? 'checked' : ''}>` : ''}
+          <button class="session-more" aria-label="${s.title} の操作" aria-haspopup="dialog" aria-expanded="false"
+            onclick="event.stopPropagation(); openSessionMenu(this.parentElement)">⋯</button>
+            <span class="ws-wrap" onclick="event.stopPropagation()">
+              <button class="ws-tag" type="button" aria-haspopup="menu" aria-expanded="${openWsMenuId === s.id}" onclick="toggleWsMenu('${s.id}')"><svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>${s.workspace}</button>
+              ${wsMenuHtml}
+            </span>
+          <div class="work">
+            <button type="button" class="session-title" ${selecting ? `aria-pressed="${selectedIds.has(s.id)}" aria-label="${s.title} を選択"` : `aria-label="${s.title} を ${target} で表示"`}>${s.title}</button>
+            <span class="summary" title="${s.summary}">${s.summary}</span>
+            ${peers ? `<span class="conflict-note" title="${s.path} · ${[s, ...peers].map(item => item.id).join(' / ')}">${statusIcon('conflict')}衝突警告 · ${peers.map(item => item.id).join('、')} と同じ作業ツリーを変更中</span>` : ''}
+          </div>
+          <span class="source">${sourceLabel}<time title="最終更新（最後の入出力）">${s.lastEvent}</time></span>
+          <span class="state">
+            ${s.statusLabel}${statusIcon(s.status)}
+            ${unread.has(s.id) ? '<span class="unread" role="img" aria-label="未確認"></span>' : ''}
+          </span>
+          <div class="metrics">
+            <div title="${isProcessing(s) ? '処理開始からの経過時間' : '直近の処理の所要時間'}">
+              <span class="duration-label">${isProcessing(s) ? '経過' : '前回'}</span><span class="duration">${formatDuration(processingSeconds(s))}</span>
+            </div>
+            <small title="現在のコンテキスト使用量">${usageHtml(s)}${s.contextTokens.toLocaleString('ja-JP')} tokens</small>
+            ${resourceHtml(s)}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+}
+
+function toggleWsMenu(id) {
+  openWsMenuId = (openWsMenuId === id) ? null : id;
+  renderList();
+}
+
+function openWith(id, target) {
+  const s = SESSIONS.find(x => x.id === id);
+  openWsMenuId = null;
+  renderList();
+  if (!s) return;
+  showToast(`${s.workspace} を ${target} で開きます（モック）`);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && selecting && openWsMenuId === null && !sessionMenu.open) setSelecting(false);
+  if (e.key === 'Escape' && openWsMenuId !== null) {
+    openWsMenuId = null;
+    renderList();
+  }
+});
+
+function openTargetApp(id, target) {
+  const s = SESSIONS.find(item => item.id === id);
+  showToast(`${target} を前面に表示（モック） · ${s.title}`);
+  if (unread.delete(id)) {
+    const restoreFocus = document.activeElement.classList.contains('session-title');
+    renderList();
+    if (restoreFocus) document.querySelector('#row-' + id + ' .session-title')?.focus({preventScroll:true});
+  }
+}
+
+function workspaceCopy(id, field) {
+  const s = SESSIONS.find(item => item.id === id);
+  openWsMenuId = null;
+  renderList();
+  showToast(`コピー（モック） · ${s[field]}`);
+}
+
+
+applyView();
+syncSettings();
+</script>
+</body>
+</html>

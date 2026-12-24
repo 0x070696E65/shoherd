@@ -1,0 +1,13 @@
+[package]
+name = "capataz-adapters"
+description = "各ハーネスのローカルデータを読み取り専用で調べる"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+capataz-core.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

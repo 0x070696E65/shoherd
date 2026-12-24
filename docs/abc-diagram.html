@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>クロスハーネス実行監査・検証コントロール層 — ABC 製品イメージ</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+    color: var(--foreground);
+    line-height: 1.45;
+  }
+  .wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+    padding-bottom: 4px;
+  }
+
+  /* Architecture flow band */
+  .arch-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 16px;
+  }
+  .section-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--info, var(--primary));
+    margin-bottom: 8px;
+  }
+  .arch-flow {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1.25fr;
+    gap: 8px;
+    align-items: center;
+  }
+  @media (max-width: 600px) {
+    .arch-flow {
+      grid-template-columns: 1fr;
+    }
+    .flow-arrow { transform: rotate(90deg); justify-self: center; }
+  }
+  .flow-box {
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius, 10px) - 2px);
+    padding: 10px 12px;
+  }
+  .flow-box-title {
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    color: var(--foreground);
+  }
+  .pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .pill {
+    font-size: 10.5px;
+    font-family: var(--font-mono, monospace);
+    padding: 2px 6px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--foreground);
+    white-space: nowrap;
+  }
+  .flow-note {
+    font-size: 10.5px;
+    opacity: 0.72;
+    margin-top: 5px;
+  }
+  .flow-arrow {
+    font-size: 16px;
+    font-weight: 700;
+    opacity: 0.55;
+    text-align: center;
+    padding: 0 2px;
+  }
+  .store-box {
+    background: var(--accent-surface, var(--secondary));
+    border: 1px solid var(--primary);
+    border-radius: calc(var(--radius, 10px) - 2px);
+    padding: 10px 12px;
+  }
+  .pillar-chips {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    margin-top: 6px;
+  }
+  .pchip {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-align: center;
+    padding: 4px 4px;
+    border-radius: 6px;
+    background: var(--card);
+    border: 1px solid var(--border);
+  }
+  .pchip.a { border-left: 3px solid var(--info, var(--chart-1)); }
+  .pchip.b { border-left: 3px solid var(--success, var(--chart-2)); }
+  .pchip.c { border-left: 3px solid var(--warning, var(--chart-3)); }
+
+  /* Arrow bridge between arch and ABC cards */
+  .bridge {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 600;
+    opacity: 0.72;
+    margin: -6px 0 -6px;
+  }
+
+  /* ABC Mockup Grid */
+  .abc-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .pillar-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .pillar-card.card-a { border-top: 3px solid var(--info, var(--chart-1)); }
+  .pillar-card.card-b { border-top: 3px solid var(--success, var(--chart-2)); }
+  .pillar-card.card-c { border-top: 3px solid var(--warning, var(--chart-3)); }
+
+  .pillar-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .pillar-title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 800;
+    font-family: var(--font-mono, monospace);
+    color: var(--primary-foreground, #fff);
+  }
+  .badge.a { background: var(--info, var(--chart-1)); }
+  .badge.b { background: var(--success, var(--chart-2)); }
+  .badge.c { background: var(--warning, var(--chart-3)); }
+  .pillar-name {
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .pillar-phase {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--secondary);
+    border: 1px solid var(--border);
+  }
+  .pillar-desc {
+    font-size: 12px;
+    opacity: 0.85;
+    margin: 0;
+  }
+
+  /* Mini UI mocks inside each card */
+  .mock-shell {
+    background: var(--code-background, var(--secondary));
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius, 10px) - 2px);
+    padding: 10px 12px;
+    font-size: 11.5px;
+  }
+  .mock-topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--font-mono, monospace);
+    font-size: 10.5px;
+    opacity: 0.72;
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* A: Agent Watch rows */
+  .watch-row {
+    display: grid;
+    grid-template-columns: 120px 1fr auto;
+    gap: 8px;
+    align-items: center;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    margin-bottom: 5px;
+  }
+  .watch-row:last-child { margin-bottom: 0; }
+  .watch-row.warn {
+    background: var(--warning-surface, var(--card));
+    border-color: var(--warning);
+  }
+  .watch-row.danger {
+    background: var(--destructive-surface, var(--card));
+    border-color: var(--destructive);
+  }
+  @media (max-width: 560px) {
+    .watch-row { grid-template-columns: 1fr; gap: 3px; }
+  }
+  .mono { font-family: var(--font-mono, monospace); font-size: 10.5px; }
+  .status-tag {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .status-tag.ok { background: var(--secondary); color: var(--success); border: 1px solid var(--success); }
+  .status-tag.warn { background: var(--card); color: var(--warning); border: 1px solid var(--warning); }
+  .status-tag.danger { background: var(--card); color: var(--destructive); border: 1px solid var(--destructive); }
+
+  /* B: Evidence Gate table */
+  .table-wrap { overflow-x: auto; }
+  .ev-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+  .ev-table th, .ev-table td {
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  .ev-table tr:last-child td { border-bottom: none; }
+  .ev-table th {
+    font-size: 10px;
+    font-weight: 700;
+    opacity: 0.72;
+    text-transform: uppercase;
+  }
+  .ev-summary {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+  }
+  .ev-metric {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 9px;
+  }
+
+  /* C: Retro -> Hook pipeline */
+  .retro-grid {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1fr;
+    gap: 8px;
+    align-items: stretch;
+  }
+  @media (max-width: 600px) {
+    .retro-grid { grid-template-columns: 1fr; }
+    .retro-arrow { transform: rotate(90deg); justify-self: center; align-self: center; }
+  }
+  .retro-col {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .retro-col-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    opacity: 0.75;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 4px;
+    margin-bottom: 2px;
+  }
+  .bar-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    gap: 6px;
+  }
+  .bar-track {
+    height: 5px;
+    background: var(--secondary);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 2px;
+  }
+  .bar-fill { height: 100%; background: var(--warning, var(--chart-3)); border-radius: 999px; }
+  .retro-arrow {
+    align-self: center;
+    font-size: 15px;
+    font-weight: 700;
+    opacity: 0.55;
+  }
+  .hook-item {
+    font-size: 10.5px;
+    padding: 4px 6px;
+    border-radius: 5px;
+    background: var(--secondary);
+    border: 1px solid var(--border);
+  }
+  .hook-item code {
+    font-family: var(--font-mono, monospace);
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  /* Footer loop */
+  .loop-bar {
+    background: var(--card);
+    border: 1px dashed var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .loop-pill {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    font-size: 11px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Common Architecture Layer -->
+  <div class="arch-card">
+    <div class="section-kicker">共通基盤（ハーネスを書き換えずに外付けする構成）</div>
+    <div class="arch-flow">
+      <div class="flow-box">
+        <div class="flow-box-title">ベンダー製ハーネス（無改造）</div>
+        <div class="pill-row">
+          <span class="pill">Claude Code</span>
+          <span class="pill">Codex</span>
+          <span class="pill">Antigravity</span>
+        </div>
+        <div class="flow-note">既存サブスク / CLI をそのまま起動</div>
+      </div>
+
+      <div class="flow-arrow">→</div>
+
+      <div class="flow-box">
+        <div class="flow-box-title">横から読むセンサー</div>
+        <div class="pill-row">
+          <span class="pill">JSONL ログ</span>
+          <span class="pill">Hooks</span>
+          <span class="pill">OS プロセス</span>
+          <span class="pill">Git worktree</span>
+        </div>
+        <div class="flow-note">OS 非依存・絶対パス非依存</div>
+      </div>
+
+      <div class="flow-arrow">→</div>
+
+      <div class="store-box">
+        <div class="flow-box-title">ローカル台帳（SQLite）</div>
+        <div class="flow-note" style="margin-top:0;">正規化イベント・証拠ハッシュ・モデル帰属</div>
+        <div class="pillar-chips">
+          <div class="pchip a">A. 実行中</div>
+          <div class="pchip b">B. 完了前</div>
+          <div class="pchip c">C. 実行後</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bridge">
+    <span>↓ A に供給</span>
+    <span>↓ B に供給</span>
+    <span>↓ C に供給</span>
+  </div>
+
+  <!-- A / B / C Product Mockups -->
+  <div class="abc-stack">
+
+    <!-- A: Agent Watch -->
+    <div class="pillar-card card-a">
+      <div class="pillar-head">
+        <div class="pillar-title-group">
+          <span class="badge a">A</span>
+          <span class="pillar-name">Agent Watch — 実行中の観測・暴走検知</span>
+        </div>
+        <span class="pillar-phase">走っている間</span>
+      </div>
+      <p class="pillar-desc">「今何してる？」を55回聞かずに済む状態画面。無進捗・キャンセル漏れ・worktree 衝突・中断死を自動検知して知らせる。</p>
+      <div class="mock-shell">
+        <div class="mock-topbar">
+          <span>capataz watch --all-threads</span>
+          <span>更新: 13:01 JST · 稼働 3 スレッド</span>
+        </div>
+
+        <div class="watch-row">
+          <span class="mono"><strong>claude</strong> · pr-128</span>
+          <span>テスト実行中（12/18 件）・最終出力 28秒前 · <span class="mono">wt/auth-guard</span></span>
+          <span class="status-tag ok">正常進行</span>
+        </div>
+
+        <div class="watch-row warn">
+          <span class="mono"><strong>codex</strong> · eval-run</span>
+          <span>ツール呼び出し後 <strong>11分間無進捗</strong>（キャンセル要求後の残留 PID 48210 を検知）</span>
+          <span class="status-tag warn">要確認 / 残留</span>
+        </div>
+
+        <div class="watch-row danger">
+          <span class="mono"><strong>claude</strong> · sidechat</span>
+          <span><span class="mono">repo/ei</span> がメインスレッドと<strong>同一チェックアウトで衝突</strong>（別ブランチ編集中）</span>
+          <span class="status-tag danger">衝突警告</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- B: Evidence Gate -->
+    <div class="pillar-card card-b">
+      <div class="pillar-head">
+        <div class="pillar-title-group">
+          <span class="badge b">B</span>
+          <span class="pillar-name">Evidence Gate — 証拠束縛・一致率ゲート</span>
+        </div>
+        <span class="pillar-phase">終わる前 / CI</span>
+      </div>
+      <p class="pillar-desc">「完了しました」を信用せず、<strong>どのモデル・推論設定・環境・コミット・チェックリスト版</strong>に対する証拠かを SHA-256 で検査して出荷可否を決める。</p>
+      <div class="mock-shell">
+        <div class="mock-topbar">
+          <span>capataz gate verify --pr 5407 --base-checklist pre-merge</span>
+          <span>CI (ubuntu-latest) / ローカル両対応</span>
+        </div>
+        <div class="table-wrap">
+          <table class="ev-table">
+            <thead>
+              <tr>
+                <th>項目</th>
+                <th>実装</th>
+                <th>検証</th>
+                <th>環境 / コミット</th>
+                <th>判定</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>AC-01</strong> 権限境界チェック</td>
+                <td class="mono">opus-5.5</td>
+                <td class="mono">codex (high)</td>
+                <td class="mono">dev · a1b2c3d</td>
+                <td><span class="status-tag ok">PASS</span></td>
+              </tr>
+              <tr>
+                <td><strong>AC-02</strong> 画像解析API</td>
+                <td class="mono">opus-5.5</td>
+                <td class="mono">ollama (local)</td>
+                <td class="mono">local ≠ vLLM</td>
+                <td><span class="status-tag warn">環境差</span></td>
+              </tr>
+              <tr>
+                <td><strong>AC-03</strong> Web検索経路</td>
+                <td class="mono">local-llm</td>
+                <td class="mono">gpt で合格報告</td>
+                <td class="mono">古い SHA</td>
+                <td><span class="status-tag danger">BLOCK</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="ev-summary">
+          <span class="ev-metric">チェックリスト一致率: <strong>1 / 3</strong>（設計誤り 0・環境差 1・すり替え 1）</span>
+          <span class="ev-metric">マージ前基準版 SHA-256: <span class="mono">9f3a…c812</span></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- C: Retrospective -> Hook -->
+    <div class="pillar-card card-c">
+      <div class="pillar-head">
+        <div class="pillar-title-group">
+          <span class="badge c">C</span>
+          <span class="pillar-name">Retrospective → Hook — 振り返りの自動強制化</span>
+        </div>
+        <span class="pillar-phase">走った後</span>
+      </div>
+      <p class="pillar-desc">複数ハーネスのログを横断集計し、<code>AGENTS.md</code> に書いても守られない繰り返しパターンを<strong>フック / CI チェックへ昇格</strong>させる。</p>
+      <div class="mock-shell">
+        <div class="mock-topbar">
+          <span>capataz retro --since 7d --propose-hooks</span>
+          <span>入力: JSONL 82件（890 発言・重複除去済み）</span>
+        </div>
+        <div class="retro-grid">
+          <div class="retro-col">
+            <div class="retro-col-title">① 頻出パターン抽出</div>
+            <div>
+              <div class="bar-row"><span>状態確認「今何してる？」</span><strong>55回</strong></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 100%;"></div></div>
+            </div>
+            <div>
+              <div class="bar-row"><span>食い違いの繰り返し報告</span><strong>17回</strong></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 48%;"></div></div>
+            </div>
+            <div>
+              <div class="bar-row"><span>実装後の設計方針ずれ</span><strong>13回</strong></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 38%;"></div></div>
+            </div>
+            <div>
+              <div class="bar-row"><span>PR 文字化け / 英語化</span><strong>5回</strong></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 18%;"></div></div>
+            </div>
+          </div>
+
+          <div class="retro-arrow">→</div>
+
+          <div class="retro-col">
+            <div class="retro-col-title">② 対策レベルの仕分け</div>
+            <div class="hook-item">プロンプト追記では再発<br>→ <strong>フック強制</strong>に昇格</div>
+            <div class="hook-item">モデル/環境違いの報告<br>→ <strong>Evidence Gate</strong> へ</div>
+            <div class="hook-item">ハーネス中断バグ<br>→ <strong>記録・検知のみ</strong></div>
+          </div>
+
+          <div class="retro-arrow">→</div>
+
+          <div class="retro-col">
+            <div class="retro-col-title">③ 自動生成する強制策</div>
+            <div class="hook-item"><code>PostToolUse</code><br>10分無報告で進捗通知</div>
+            <div class="hook-item"><code>Stop / compact</code><br>日本語回答チェック</div>
+            <div class="hook-item"><code>Pre-PR CI</code><br>文字化け &amp; 証拠検査</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Feedback Loop Footer -->
+  <div class="loop-bar">
+    <span class="loop-pill">A. 実行中に守る</span>
+    <span>→</span>
+    <span class="loop-pill">B. 完了前に証拠で止める</span>
+    <span>→</span>
+    <span class="loop-pill">C. ログから強制策を増やす</span>
+    <span>→</span>
+    <span class="loop-pill">次の A・B が賢くなる</span>
+  </div>
+
+</div>
+</body>
+</html>
