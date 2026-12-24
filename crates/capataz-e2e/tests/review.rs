@@ -246,7 +246,8 @@ fn the_tray_lists_recent_sessions_that_are_watched() {
         ids,
         ["s7", "s5", "s4", "s3", "s2"].map(|id| format!("claude-code:{id}"))
     );
-    assert_eq!(sessions[0].label, format!("完了 · {}…", "長".repeat(30)));
+    assert_eq!(sessions[0].title, format!("{}…", "長".repeat(30)));
+    assert_eq!(sessions[0].status, Status::Completed);
 }
 
 #[test]

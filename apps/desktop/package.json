@@ -8,6 +8,7 @@
     "build": "tsc && tsc -p tsconfig.node.json && vite build",
     "test": "vitest run",
     "e2e": "playwright test",
+    "icons:status": "node scripts/tray-status-icons.ts",
     "tauri": "tauri"
   },
   "dependencies": {

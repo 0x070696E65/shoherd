@@ -456,9 +456,14 @@ dependencies = [
 name = "capataz-desktop"
 version = "0.1.0"
 dependencies = [
+ "block2",
  "capataz-adapters",
+ "capataz-core",
  "capataz-service",
  "jiff",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
  "serde_json",
  "sys-locale",
  "tauri",

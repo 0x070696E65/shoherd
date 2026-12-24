@@ -2,12 +2,13 @@
 
 use std::io;
 use std::process::{Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::thread;
 
+use capataz_core::Status;
 use capataz_service::{Desktop, Tray, TraySession, TrayState};
 use tauri::image::Image;
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{IconMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Wry, include_image};
 use tauri_plugin_autostart::ManagerExt;
@@ -18,13 +19,20 @@ pub struct SystemDesktop {
     tray: Option<TrayMenu>,
 }
 
+struct SessionItem {
+    session: TraySession,
+    item: IconMenuItem<Wry>,
+}
+
 struct TrayMenu {
     app: AppHandle,
     icon: TrayIcon,
     menu: Menu<Wry>,
     summary: MenuItem<Wry>,
     /// 件数の下に並ぶセッション
-    sessions: Mutex<Vec<(String, MenuItem<Wry>)>>,
+    sessions: Mutex<Vec<SessionItem>>,
+    /// アイコンを回す項目の、メニューでの位置と文字
+    spinning: Arc<Mutex<Vec<(usize, String)>>>,
     open: MenuItem<Wry>,
     settings: MenuItem<Wry>,
     quit: MenuItem<Wry>,
@@ -56,12 +64,16 @@ impl TrayMenu {
             .icon_templated(icon(TrayState::Normal))
             .menu(&menu)
             .build(app)?;
+        let spinning = Arc::default();
+        #[cfg(target_os = "macos")]
+        crate::menu_icons::start(Arc::clone(&spinning));
         Ok(Self {
             app: app.clone(),
             icon,
             menu,
             summary,
             sessions: Mutex::default(),
+            spinning,
             open,
             settings,
             quit,
@@ -72,6 +84,17 @@ impl TrayMenu {
     fn show(&self, tray: &Tray) -> tauri::Result<()> {
         self.summary.set_text(&tray.summary)?;
         self.show_sessions(&tray.sessions)?;
+        let running = tray
+            .sessions
+            .iter()
+            .enumerate()
+            .filter(|(_, session)| session.status == Status::Running && !session.is_conflict);
+        *self
+            .spinning
+            .lock()
+            .unwrap_or_else(|error| error.into_inner()) = running
+            .map(|(index, session)| (FIRST_SESSION + index, session.title.clone()))
+            .collect();
         self.open.set_text(&tray.open)?;
         self.settings.set_text(&tray.settings)?;
         self.quit.set_text(&tray.quit)?;
@@ -88,29 +111,35 @@ impl TrayMenu {
 
     fn show_sessions(&self, sessions: &[TraySession]) -> tauri::Result<()> {
         // 1つだけの `&` は、メニューでは記号として扱われて消える。
-        let text = |session: &TraySession| session.label.replace('&', "&&");
+        let text = |session: &TraySession| session.title.replace('&', "&&");
         let mut items = self
             .sessions
             .lock()
             .unwrap_or_else(|error| error.into_inner());
-        let is_same = items
-            .iter()
-            .map(|(id, _)| id)
-            .eq(sessions.iter().map(|session| &session.id));
-        if is_same {
-            for ((_, item), session) in items.iter().zip(sessions) {
-                item.set_text(text(session))?;
+        let shown = items.iter().map(|shown| &shown.session.id);
+        if shown.eq(sessions.iter().map(|session| &session.id)) {
+            for (shown, session) in items.iter_mut().zip(sessions) {
+                shown.item.set_text(text(session))?;
+                if status_key(&shown.session) != status_key(session) {
+                    shown.item.set_icon(Some(status_icon(session)))?;
+                }
+                shown.session = session.clone();
             }
             return Ok(());
         }
-        for (_, item) in items.drain(..) {
-            self.menu.remove(&item)?;
+        for shown in items.drain(..) {
+            self.menu.remove(&shown.item)?;
         }
         for (index, session) in sessions.iter().enumerate() {
             let id = format!("{SESSION_ITEM}{}", session.id);
-            let item = MenuItem::with_id(&self.app, id, text(session), true, None::<&str>)?;
-            self.menu.insert(&item, 1 + index)?;
-            items.push((session.id.clone(), item));
+            let icon = Some(status_icon(session));
+            let item =
+                IconMenuItem::with_id(&self.app, id, text(session), true, icon, None::<&str>)?;
+            self.menu.insert(&item, FIRST_SESSION + index)?;
+            items.push(SessionItem {
+                session: session.clone(),
+                item,
+            });
         }
         Ok(())
     }
@@ -118,6 +147,31 @@ impl TrayMenu {
 
 /// メニューの項目の ID のうち、セッションを表すもの。後ろにセッションの ID が続く。
 pub const SESSION_ITEM: &str = "session:";
+
+/// メニューでの、最初のセッションの位置。上には件数がある。
+const FIRST_SESSION: usize = 1;
+
+fn status_key(session: &TraySession) -> (Status, bool) {
+    (session.status, session.is_conflict)
+}
+
+/// 一覧と同じ絵。`scripts/tray-status-icons.ts` で作る。
+fn status_icon(session: &TraySession) -> Image<'static> {
+    if session.is_conflict {
+        return include_image!("icons/status/conflict.png");
+    }
+    match session.status {
+        Status::Running => include_image!("icons/status/running.png"),
+        Status::Compacting => include_image!("icons/status/compacting.png"),
+        Status::Waiting => include_image!("icons/status/waiting.png"),
+        Status::Stalled | Status::Orphan | Status::Interrupted => {
+            include_image!("icons/status/stalled.png")
+        }
+        Status::Limited => include_image!("icons/status/limited.png"),
+        Status::Stopped => include_image!("icons/status/stopped.png"),
+        Status::Completed => include_image!("icons/status/completed.png"),
+    }
+}
 
 /// アプリのメニューの「About」の下に「Settings…」を加える。ほかの項目と同じく英語にする。
 #[cfg(target_os = "macos")]

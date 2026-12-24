@@ -11,6 +11,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 capataz-adapters.workspace = true
+capataz-core.workspace = true
 capataz-service.workspace = true
 jiff.workspace = true
 serde_json.workspace = true
@@ -19,3 +20,9 @@ tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-autostart = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-single-instance = "2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSImage", "NSMenu", "NSMenuItem", "NSWorkspace", "NSAccessibility"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSArray", "NSData", "NSGeometry", "NSNotification", "NSOperation", "NSRunLoop", "NSString", "NSTimer"] }
