@@ -50,7 +50,7 @@ The E2E tests in `pnpm check` use Google Chrome and WebKit. Run `pnpm --filter d
 | `crates/capataz-e2e` | Anonymous test data and a server that connects the UI to it |
 | `apps/desktop` | Desktop app (Tauri v2 + React) |
 | `locales` | Text in nine languages, shared by the UI and notifications |
-| `specs` | TLA+ specs for alerts, ending processes, Trash, and matching Codex processes |
+| `specs` | TLA+ specs for alerts, the menu bar badge, ending processes, Trash, and matching Codex processes |
 | `.agents/skills` | Instructions for AI agents working on this repository (`.claude` links to `.agents`) |
 | `docs` | [Concept](docs/README.md), [requirements](docs/REQUIREMENTS.md), [architecture diagrams](docs/ARCHITECTURE.md), [design](docs/DESIGN.md), [tech stack](docs/TECH-STACK.md), [progress](docs/PROGRESS.md), and [UI mock](docs/mock/index.html), all in Japanese |
 

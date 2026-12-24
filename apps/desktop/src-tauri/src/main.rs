@@ -7,6 +7,8 @@ mod desktop;
 mod menu_icons;
 #[cfg(target_os = "macos")]
 mod notification;
+#[cfg(target_os = "macos")]
+mod pointer;
 
 use std::error::Error as StdError;
 use std::sync::Arc;
@@ -84,6 +86,10 @@ fn main() {
             WindowEvent::Focused(true) => {
                 attention(window.app_handle(), true);
                 attention(window.app_handle(), false);
+                #[cfg(target_os = "macos")]
+                if let Some(webview) = window.app_handle().get_webview_window("main") {
+                    pointer::track_always(&webview);
+                }
             }
             #[cfg(target_os = "macos")]
             WindowEvent::Resized(_) => mark_fullscreen(window),
@@ -133,7 +139,12 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn StdError>> {
     desktop::add_settings_to_app_menu(app.handle())?;
 
     // 画面からの依頼を受けられるようになってから、画面を作る。
-    WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?.build()?;
+    let window =
+        WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?.build()?;
+    #[cfg(target_os = "macos")]
+    pointer::follow_while_inactive(&window);
+    #[cfg(not(target_os = "macos"))]
+    drop(window);
     // トレイがないと画面を出す手段がないので、隠さない。
     if !has_tray || !std::env::args().any(|arg| arg == HIDDEN_ARG) {
         show(app.handle());

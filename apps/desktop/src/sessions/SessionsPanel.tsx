@@ -316,7 +316,14 @@ export function SessionsPanel(props: Props) {
               {tabLabel(value, t)}
               <span>{available.filter((session) => matchesState(session, value)).length}</span>
               {value === "completed" && unreadCount > 0 && (
-                <span className="unread-count">{t("tabs.unread", { count: unreadCount })}</span>
+                <span
+                  className="unread-count"
+                  role="img"
+                  aria-label={t("tabs.unread", { count: unreadCount })}
+                  title={t("tabs.unread", { count: unreadCount })}
+                >
+                  {unreadCount}
+                </span>
               )}
             </button>
           ))}
