@@ -1,0 +1,218 @@
+import { invoke } from "@tauri-apps/api/core";
+
+// crates/capataz-service の api.rs と、crates/capataz-core の型に合わせる。
+
+export type Harness = "claude-code" | "codex";
+export type Origin =
+  | "claude-cli"
+  | "claude-desktop"
+  | "codex-cli"
+  | "chat-gpt"
+  | "t3-code"
+  | "orca"
+  | "vs-code"
+  | "unknown";
+export type Status =
+  | "running"
+  | "compacting"
+  | "waiting"
+  | "stalled"
+  | "limited"
+  | "orphan"
+  | "interrupted"
+  | "stopped"
+  | "completed";
+export type TerminateBlock =
+  | "ended"
+  | "shared"
+  | "unknown"
+  | "duplicated"
+  | "own-ancestor"
+  | "in-progress";
+
+export interface ToolCall {
+  name: string;
+  detail: string | null;
+}
+
+export type Summary =
+  | { kind: "none" | "compacting" | "stopped-by-user" | "stopped-by-capataz" }
+  | { kind: "tool"; call: ToolCall }
+  | { kind: "text" | "question"; text: string }
+  | { kind: "background-agents"; count: number }
+  | { kind: "no-output"; call: ToolCall | null; since: number }
+  | { kind: "limited"; limit: "usage" | "rate" | "context" | "unknown"; resetsAt: number | null }
+  | { kind: "orphan"; leftovers: { pid: number; command: string }[] }
+  | { kind: "interrupted"; last: ToolCall | null };
+
+export interface UsageWindow {
+  minutes: number | null;
+  usedPercent: number;
+  resetsAt: number | null;
+}
+
+export interface Session {
+  id: string;
+  harness: Harness;
+  sessionId: string;
+  origin: Origin;
+  title: string | null;
+  status: Status;
+  summary: Summary;
+  lastIo: number;
+  turnStartedAt: number | null;
+  finishedAt: number | null;
+  lastDuration: number | null;
+  contextTokens: number | null;
+  usage: UsageWindow[];
+  cwd: string | null;
+  worktree: string | null;
+  project: string;
+  process: {
+    state: "alive" | "shared" | "ended" | "unknown";
+    pid: number | null;
+    children: number;
+    cpu: number | null;
+    memory: number | null;
+    blocked: TerminateBlock | null;
+  };
+  conflicts: string[];
+  delegation: { parentTitle: string | null; childrenDone: number; childrenTotal: number } | null;
+  excluded: boolean;
+}
+
+export interface Snapshot {
+  takenAt: number;
+  ready: boolean;
+  sessions: Session[];
+  machine: { cores: number; memory: number };
+}
+
+export interface Settings {
+  monitoring: boolean;
+  claudeCode: boolean;
+  codex: boolean;
+  t3Code: boolean;
+  claudeHome: string | null;
+  codexHome: string | null;
+  stalledMinutes: number;
+  orphanSeconds: number;
+  repeatMinutes: number;
+  cpuWarning: number;
+  memoryWarningMb: number;
+  notifyWarnings: boolean;
+  notifyCompletion: boolean;
+  completionSound: boolean;
+  language: string;
+  showInDock: boolean;
+  welcomed: boolean;
+}
+
+export interface LogSource {
+  harness: Harness;
+  label: string;
+  path: string;
+  state: "found" | "missing" | "unreadable";
+  log_files?: number;
+  unreadable?: number;
+  reason?: string;
+}
+
+export interface Info {
+  version: string;
+  platform: string;
+  home: string | null;
+  readOnly: boolean;
+  systemLanguage: string;
+  sources: LogSource[];
+}
+
+export type DiskView = "storage" | "memory" | "history";
+export type DiskSource = "claude-code" | "codex" | "t3-code";
+export type DiskKind = "created-file" | "created-folder" | "sqlite" | "memory" | "history";
+export type DiskLock = "database" | "worktree" | "tracked" | "replaced" | "unverified";
+
+export interface DiskEntry {
+  id: string;
+  source: DiskSource;
+  kind: DiskKind;
+  path: string | null;
+  location: string;
+  title: string | null;
+  bytes: number;
+  modifiedAt: number | null;
+  parts: { name: string; bytes: number }[];
+  count: number;
+  lock: DiskLock | null;
+}
+
+export interface DiskReport {
+  measuredAt: number | null;
+  entries: DiskEntry[];
+  scanning: { done: number; total: number } | null;
+  free: number | null;
+  total: number | null;
+}
+
+export type InUse = "running" | "recent" | "unknown";
+
+export interface CleanupPlan {
+  planId: number;
+  entryId: string;
+  count: number;
+  bytes: number;
+  inUse: [InUse, number][];
+  changed: boolean;
+}
+
+export interface CleanupResult {
+  aborted: boolean;
+  moved: number;
+  failed: number;
+  skipped: number;
+}
+
+export interface Target {
+  pid: number;
+  command: string;
+}
+
+export type TerminateResult =
+  | { kind: "ended" | "unconfirmed" }
+  | { kind: "remaining"; targets: Target[] };
+
+export type OpenWith = "files" | "terminal" | "editor";
+
+export type ApiError =
+  | { kind: "read-only" | "not-found" }
+  | { kind: "blocked"; detail: TerminateBlock }
+  | { kind: "failed"; detail: string };
+
+const call = <T>(type: string, args: object = {}) =>
+  invoke<T>("call", { request: { type, ...args } });
+
+export const api = {
+  snapshot: () => call<Snapshot>("snapshot"),
+  info: () => call<Info>("info"),
+  settings: () => call<Settings>("settings"),
+  updateSettings: (settings: Settings) => call<Settings>("update-settings", { settings }),
+  setExcluded: (ids: string[], excluded: boolean) => call<null>("set-excluded", { ids, excluded }),
+  openSession: (id: string) => call<null>("open-session", { id }),
+  openWorkspace: (id: string, openWith: OpenWith) =>
+    call<null>("open-workspace", { id, with: openWith }),
+  terminateTargets: (id: string) => call<Target[]>("terminate-targets", { id }),
+  terminate: (id: string, force: boolean) => call<TerminateResult>("terminate", { id, force }),
+  diskReport: (view: DiskView) => call<DiskReport>("disk-report", { view }),
+  measure: (view: DiskView) => call<DiskReport>("measure", { view }),
+  planCleanup: (view: DiskView, entryId: string) =>
+    call<CleanupPlan>("plan-cleanup", { view, entryId }),
+  cleanup: (planId: number) => call<CleanupResult>("cleanup", { planId }),
+  openDisk: (view: DiskView, entryId: string, openWith: OpenWith) =>
+    call<null>("open-disk", { view, entryId, with: openWith }),
+  autostart: () => call<boolean>("autostart"),
+  setAutostart: (enabled: boolean) => call<null>("set-autostart", { enabled }),
+  previewSound: () => call<null>("preview-sound"),
+};
+
+export const isApiError = (error: unknown): error is ApiError =>
+  typeof error === "object" && error !== null && "kind" in error;

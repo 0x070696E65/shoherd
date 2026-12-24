@@ -1,0 +1,48 @@
+const MB = 1024 * 1024;
+const pad = (value: number) => String(value).padStart(2, "0");
+
+/** 1時間未満は分:秒、それ以上は時:分:秒。 */
+export function formatDuration(milliseconds: number): string {
+  const seconds = Math.max(0, Math.floor(milliseconds / 1000));
+  const hours = Math.floor(seconds / 3600);
+  const rest = `${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
+  return hours ? `${pad(hours)}:${rest}` : rest;
+}
+
+export function formatMemory(bytes: number): string {
+  const mb = bytes / MB;
+  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`;
+}
+
+export function formatCpu(percent: number): string {
+  return percent > 0 && percent < 1 ? "<1%" : `${Math.round(percent)}%`;
+}
+
+/** Finder と同じく、1 KB を1000バイトとして数える。 */
+export function formatSize(bytes: number): string {
+  if (bytes < 1000) return `${bytes} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = bytes / 1000;
+  let unit = 0;
+  // 999.9 KB を丸めて「1000 KB」と出さないよう、丸めた後の値で判断する。
+  while (Number(value.toFixed(value < 10 ? 2 : 1)) >= 1000 && unit < units.length - 1) {
+    value /= 1000;
+    unit += 1;
+  }
+  return `${Number(value.toFixed(unit === 0 ? 0 : value < 10 ? 2 : 1))} ${units[unit]}`;
+}
+
+/** 今日なら時刻、それより前なら日付と時刻。 */
+export function formatTime(at: number, now: number, language: string): string {
+  const [date, today] = [new Date(at), new Date(now)];
+  const time = { hour: "2-digit", minute: "2-digit" } as const;
+  if (date.toDateString() === today.toDateString()) {
+    return date.toLocaleTimeString(language, { ...time, second: "2-digit" });
+  }
+  return date.toLocaleString(language, { month: "numeric", day: "numeric", ...time });
+}
+
+export function shortenHome(path: string, home: string | null | undefined): string {
+  if (home && (path === home || path.startsWith(`${home}/`))) return `~${path.slice(home.length)}`;
+  return path;
+}

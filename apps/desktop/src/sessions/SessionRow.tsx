@@ -1,0 +1,252 @@
+import { Cpu, Folder, MemoryStick } from "lucide-react";
+import { useEffect, useState, type MouseEvent } from "react";
+import type { Session } from "../api";
+import { formatCpu, formatDuration, formatMemory, formatTime } from "../common/format";
+import { useT } from "../common/i18n";
+import chatgpt from "../icons/chatgpt.png";
+import claude from "../icons/claude.png";
+import orca from "../icons/orca.png";
+import t3 from "../icons/t3.png";
+import { StatusIcon } from "./StatusIcon";
+import { limitTitle, rowSummary, sourceName } from "./text";
+import { isProcessing, isWarning } from "./view";
+
+const ICONS: Partial<Record<Session["origin"], string>> = {
+  "t3-code": t3,
+  "claude-desktop": claude,
+  "chat-gpt": chatgpt,
+  orca,
+};
+
+export interface RowActions {
+  open: (session: Session) => void;
+  toggle: (id: string) => void;
+  showMenu: (session: Session, event: MouseEvent, fromButton: boolean) => void;
+  showWorkspaceMenu: (session: Session, button: HTMLElement) => void;
+}
+
+interface Props {
+  session: Session;
+  takenAt: number;
+  /** 衝突している相手の作業名 */
+  peers: string[];
+  selecting: boolean;
+  selected: boolean;
+  unread: boolean;
+  lifted: boolean;
+  cpuWarning: number;
+  memoryWarning: number;
+  actions: RowActions;
+}
+
+function stateClass(session: Session): string {
+  return isWarning(session) ? "warn" : session.status;
+}
+
+export function SessionRow(props: Props) {
+  const { session, takenAt, peers, selecting, selected, unread, lifted, actions } = props;
+  const t = useT();
+  const title = session.title ?? t("session.untitled");
+  const source = sourceName(session);
+  const summary = rowSummary(session, takenAt, t);
+  const icon = ICONS[session.origin];
+  const classes = ["session-item", stateClass(session)];
+  if (selected) classes.push("selected");
+  if (lifted) classes.push("lifted");
+
+  const activate = (event: MouseEvent<HTMLElement>) => {
+    if (selecting) {
+      actions.toggle(session.id);
+      return;
+    }
+    // 文字を選択し終えて離したときは、元のツールを開かない。
+    const selection = getSelection();
+    const isSelectingText =
+      selection && !selection.isCollapsed && event.currentTarget.contains(selection.anchorNode);
+    if (!isSelectingText) actions.open(session);
+  };
+
+  return (
+    // キーボードでは、中にある作業名のボタンで同じ操作をする。
+    <div className={classes.join(" ")} data-id={session.id} onClick={activate}>
+      <div
+        className="session-row"
+        onContextMenu={(event) => {
+          event.preventDefault();
+          if (!selecting) actions.showMenu(session, event, false);
+        }}
+      >
+        {selecting && (
+          <input
+            className="select-box"
+            type="checkbox"
+            tabIndex={-1}
+            aria-hidden
+            readOnly
+            checked={selected}
+          />
+        )}
+        <button
+          type="button"
+          className="session-more"
+          aria-label={t("row.actions", { title })}
+          aria-haspopup="dialog"
+          onClick={(event) => {
+            event.stopPropagation();
+            actions.showMenu(session, event, true);
+          }}
+        >
+          ⋯
+        </button>
+        <span className="ws-wrap">
+          <button
+            type="button"
+            className="ws-tag"
+            aria-haspopup="dialog"
+            title={session.cwd ?? undefined}
+            disabled={selecting || !session.cwd}
+            onClick={(event) => {
+              event.stopPropagation();
+              actions.showWorkspaceMenu(session, event.currentTarget);
+            }}
+          >
+            <Folder size={14} aria-hidden />
+            <span>{session.project || t("row.noWorkspace")}</span>
+          </button>
+        </span>
+        <div className="work">
+          <button
+            type="button"
+            className="session-title"
+            aria-pressed={selecting ? selected : undefined}
+            aria-label={
+              selecting ? t("row.select", { title }) : t("row.open", { title, tool: source })
+            }
+          >
+            {title}
+          </button>
+          <span className="summary" title={summary}>
+            {summary}
+          </span>
+          {peers.length > 0 && (
+            <span
+              className="conflict-note"
+              title={[session.worktree, session.id, ...session.conflicts].join(" · ")}
+            >
+              <StatusIcon status="conflict" />
+              <span>
+                {t("row.conflict", { status: t("status.conflict"), peers: peers.join(", ") })}
+              </span>
+            </span>
+          )}
+        </div>
+        <span className="source">
+          {icon ? <img className="source-icon" src={icon} alt={source} title={source} /> : source}
+          <time title={t("row.updatedNote")} dateTime={new Date(session.lastIo).toISOString()}>
+            {formatTime(session.lastIo, takenAt, t.language)}
+          </time>
+        </span>
+        <span className="state">
+          {t(`status.${session.status}`)}
+          <StatusIcon status={session.status} />
+          {unread && <span className="unread" role="img" aria-label={t("row.unread")} />}
+        </span>
+        <div className="metrics">
+          <Duration session={session} />
+          <small title={t("row.tokensNote")}>
+            <UsageGauge session={session} takenAt={takenAt} />
+            {session.contextTokens !== null && t("row.tokens", { count: session.contextTokens })}
+          </small>
+          <Resource {...props} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Duration({ session }: { session: Session }) {
+  const t = useT();
+  const startedAt = isProcessing(session) ? session.turnStartedAt : null;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (startedAt === null) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [startedAt]);
+
+  const duration = startedAt === null ? session.lastDuration : now - startedAt;
+  if (duration === null || (isProcessing(session) && startedAt === null)) return <div>&nbsp;</div>;
+  const running = startedAt !== null;
+  return (
+    <div title={t(running ? "row.elapsedNote" : "row.previousNote")}>
+      <span className="duration-label">{t(running ? "row.elapsed" : "row.previous")}</span>
+      <span className="duration">{formatDuration(duration)}</span>
+    </div>
+  );
+}
+
+/** プランの利用上限。いちばん使っている枠が先に上限に達するので、その枠を表す。 */
+function UsageGauge({ session, takenAt }: { session: Session; takenAt: number }) {
+  const t = useT();
+  // リセットの時刻を過ぎた記録は、もう今の値ではない。
+  const windows = session.usage.filter((one) => one.resetsAt === null || one.resetsAt > takenAt);
+  if (!windows.length) return null;
+  const used = Math.max(...windows.map((one) => one.usedPercent));
+  const level = used >= 95 ? " full" : used >= 80 ? " high" : "";
+  const length = 2 * Math.PI * 5;
+  const filled = (length * Math.min(100, used)) / 100;
+  const title = limitTitle({ ...session, usage: windows }, takenAt, t);
+  return (
+    <span className={`usage${level}`} title={title} role="img" aria-label={title}>
+      <svg width="13" height="13" viewBox="0 0 13 13" aria-hidden>
+        <g fill="none" stroke="currentColor" strokeWidth="2">
+          <circle cx="6.5" cy="6.5" r="5" strokeOpacity=".25" />
+          <circle
+            cx="6.5"
+            cy="6.5"
+            r="5"
+            strokeLinecap="round"
+            strokeDasharray={`${filled} ${length}`}
+            transform="rotate(-90 6.5 6.5)"
+          />
+        </g>
+      </svg>
+      {Math.round(used)}%
+    </span>
+  );
+}
+
+function Resource({ session, cpuWarning, memoryWarning }: Props) {
+  const t = useT();
+  const { cpu, memory, state } = session.process;
+  if (cpu === null || memory === null) {
+    const ended = state === "ended";
+    return (
+      <small className="resource" title={t(ended ? "block.ended" : "usage.unknownNote")}>
+        {t(ended ? "usage.ended" : "usage.unknown")}
+      </small>
+    );
+  }
+  const high = cpu >= cpuWarning || memory >= memoryWarning;
+  return (
+    <small
+      className={high ? "resource high" : "resource"}
+      title={t(state === "shared" ? "usage.sharedNote" : "usage.note")}
+    >
+      <Metric kind="cpu" value={formatCpu(cpu)} />
+      <Metric kind="memory" value={formatMemory(memory)} />
+    </small>
+  );
+}
+
+export function Metric({ kind, value }: { kind: "cpu" | "memory"; value: string }) {
+  const t = useT();
+  const Icon = kind === "cpu" ? Cpu : MemoryStick;
+  return (
+    <span className="metric" role="img" aria-label={`${t(`usage.${kind}`)} ${value}`}>
+      <Icon size={12} aria-hidden />
+      {value}
+    </span>
+  );
+}

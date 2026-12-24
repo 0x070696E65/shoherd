@@ -39,12 +39,19 @@ impl OpenWith {
             path.parent().unwrap_or(path)
         };
         match self {
-            Self::Files if path.is_dir() => Destination::Folder(path.to_owned()),
+            Self::Files if path.is_dir() && !is_package(path) => {
+                Destination::Folder(path.to_owned())
+            }
             Self::Files => Destination::Reveal(path.to_owned()),
             Self::Terminal => Destination::Terminal(folder.to_owned()),
             Self::Editor => Destination::Editor(path.to_owned()),
         }
     }
+}
+
+/// 開くと、中身が見えずにアプリとして起動しうるフォルダ（`A.app` など）か。
+fn is_package(folder: &Path) -> bool {
+    folder.extension().is_some() || folder.join("Contents").exists()
 }
 
 /// アプリを開く処理。テストでは記録するだけのものに差し替える。
@@ -55,7 +62,8 @@ pub trait Opener: Send + Sync {
 /// セッションを始めたツール。分からなければ `None`
 pub fn origin_app(session: &Session, table: Option<&ProcessTable>) -> Option<Destination> {
     let bundle = match session.origin {
-        Origin::ChatGpt => {
+        // ID はログから読んだ文字列なので、リンクの別の部分に化けない形だけを使う。
+        Origin::ChatGpt if is_plain_id(&session.session_id) => {
             return Some(Destination::Url(format!(
                 "codex://threads/{}",
                 session.session_id
@@ -65,6 +73,7 @@ pub fn origin_app(session: &Session, table: Option<&ProcessTable>) -> Option<Des
         Origin::ClaudeDesktop => Some("com.anthropic.claudefordesktop"),
         Origin::Orca => Some("com.stablyai.orca"),
         Origin::VsCode => Some("com.microsoft.VSCode"),
+        Origin::ChatGpt => Some("com.openai.codex"),
         Origin::ClaudeCli | Origin::CodexCli | Origin::Unknown => None,
     };
     // 動いていれば、実際に起動しているアプリを使う。ベータ版などはバンドル ID が違う。
@@ -76,6 +85,10 @@ pub fn origin_app(session: &Session, table: Option<&ProcessTable>) -> Option<Des
     running
         .map(Destination::AppAt)
         .or(bundle.map(Destination::App))
+}
+
+fn is_plain_id(id: &str) -> bool {
+    id.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
 }
 
 /// `/Applications/A.app/Contents/MacOS/A` から `/Applications/A.app` を取り出す。
@@ -112,7 +125,7 @@ fn open_on_mac(destination: &Destination) -> io::Result<()> {
         Destination::App(bundle) => run(open().args(["-b", bundle])),
         Destination::AppAt(path) => run(open().arg("-a").arg(path)),
         Destination::Reveal(path) => run(open().arg("-R").arg(path)),
-        Destination::Folder(path) => run(open().arg(path)),
+        Destination::Folder(path) => run(open().args(["-a", "Finder"]).arg(path)),
         Destination::Terminal(path) => run(open().args(["-a", "Terminal"]).arg(path)),
         // 入っているものが見つかるまで順に試す。
         Destination::Editor(path) => EDITORS
@@ -190,5 +203,13 @@ mod tests {
             OpenWith::Files.destination(dir.path()),
             Destination::Folder(dir.path().into())
         );
+        // フォルダに見せかけたアプリを起動しない。
+        for package in ["a.app", "b/Contents"] {
+            std::fs::create_dir_all(dir.path().join(package)).unwrap();
+        }
+        for package in ["a.app", "b"].map(|name| dir.path().join(name)) {
+            let destination = OpenWith::Files.destination(&package);
+            assert_eq!(destination, Destination::Reveal(package));
+        }
     }
 }

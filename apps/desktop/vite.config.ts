@@ -12,6 +12,8 @@ export default defineConfig(() => ({
   //
   // 1. prevent Vite from obscuring rust errors
   clearScreen: false,
+  // CSP で data: の画像を許さないため、小さい画像も埋め込まない。
+  build: { assetsInlineLimit: 0 },
   // 2. tauri expects a fixed port, fail if that port is not available
   server: {
     port: 1420,
