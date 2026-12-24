@@ -1,5 +1,6 @@
 import { useState } from "react";
-import type { Harness, Info, Settings } from "../api";
+import { api, type Harness, type Info, type Settings } from "../api";
+import { describeError } from "../common/errors";
 import { shortenHome } from "../common/format";
 import { useT } from "../common/i18n";
 import { useToast } from "../common/toast";
@@ -34,6 +35,7 @@ export function MonitoringCards({ settings, info, change }: Props) {
           onChange={(claudeCode) => change({ claudeCode })}
         />
         <PathInput
+          harness="claude-code"
           label={t("settings.logFolder", { tool: "Claude Code" })}
           placeholder="/path/to/.claude"
           value={settings.claudeHome}
@@ -46,6 +48,7 @@ export function MonitoringCards({ settings, info, change }: Props) {
           onChange={(codex) => change({ codex })}
         />
         <PathInput
+          harness="codex"
           label={t("settings.logFolder", { tool: "Codex" })}
           placeholder="/path/to/.codex"
           value={settings.codexHome}
@@ -158,13 +161,14 @@ function NumberInput({ label, note, unit, range: [min, max], value, onChange }: 
 }
 
 interface PathInputProps {
+  harness: Harness;
   label: string;
   placeholder: string;
   value: string | null;
   onChange: (value: string | null) => void;
 }
 
-function PathInput({ label, placeholder, value, onChange }: PathInputProps) {
+function PathInput({ harness, label, placeholder, value, onChange }: PathInputProps) {
   const t = useT();
   const toast = useToast();
   const commit = (text: string) => {
@@ -175,17 +179,39 @@ function PathInput({ label, placeholder, value, onChange }: PathInputProps) {
     }
     if (next !== value) onChange(next);
   };
+  const [picking, setPicking] = useState(false);
+  const pick = async () => {
+    setPicking(true);
+    try {
+      const picked = await api.pickLogFolder(harness);
+      if (picked !== null) commit(picked);
+    } catch (error) {
+      toast(t("settings.pickFailed", { reason: describeError(error, t) }));
+    }
+    setPicking(false);
+  };
   return (
     <Row label={label} note={t("settings.logFolderNote")}>
       {(id) => (
-        <DraftInput
-          id={id}
-          className="field path mono"
-          placeholder={placeholder}
-          spellCheck={false}
-          value={value ?? ""}
-          commit={commit}
-        />
+        <>
+          <DraftInput
+            id={id}
+            className="field path mono"
+            placeholder={placeholder}
+            spellCheck={false}
+            value={value ?? ""}
+            commit={commit}
+          />
+          <button
+            type="button"
+            className="btn"
+            aria-label={`${label}: ${t("settings.browse")}`}
+            disabled={picking}
+            onClick={pick}
+          >
+            {t("settings.browse")}
+          </button>
+        </>
       )}
     </Row>
   );

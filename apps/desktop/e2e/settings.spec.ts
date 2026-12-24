@@ -74,7 +74,7 @@ test("監視を止めると、変化を取り込まない", async ({ page, app }
 
 test("ログの場所は、使えない書き方なら前の値に戻す", async ({ page }) => {
   await button(page, "設定").click();
-  const place = page.getByLabel("Claude Code のログの場所");
+  const place = page.getByLabel("Claude Code のログの場所", { exact: true });
   await place.fill("~/logs");
   await place.press("Enter");
   await expect(place).toHaveValue(/^\/.*\/work\/logs$/);
@@ -83,6 +83,24 @@ test("ログの場所は、使えない書き方なら前の値に戻す", async
   await place.press("Enter");
   await expect(page.locator(".toast")).toContainText("「/」か「~/」で始まる場所");
   await expect(place).toHaveValue(saved);
+});
+
+test("ログの場所を、フォルダを選ぶ画面で決められる", async ({ page, app }) => {
+  await button(page, "設定").click();
+  const place = page.getByLabel("Claude Code のログの場所", { exact: true });
+  const browse = button(page, "Claude Code のログの場所: 選択…");
+  await browse.click();
+  await expect(browse).toBeEnabled();
+  await expect(place).toHaveValue("");
+
+  // ログそのもののフォルダを選んでも、その上のフォルダにする。
+  const { root } = await app.control("pick", { folder: "claude/projects" });
+  await saveSettings(page, () => browse.click());
+  await expect(place).toHaveValue(`${root}/claude`);
+  await app.control("pick", { folder: "work" });
+  await saveSettings(page, () => browse.click());
+  await expect(place).toHaveValue(`${root}/work`);
+  await expect(page.getByText("~/projects")).toBeVisible();
 });
 
 test("言語を選ぶと、すぐに切り替わる", async ({ page }) => {

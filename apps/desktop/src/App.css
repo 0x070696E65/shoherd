@@ -1506,6 +1506,18 @@ button.disk-icon:hover:not(:disabled) {
   transform: translateX(16px);
   background: var(--primary-fg);
 }
+@media (max-width: 860px) {
+  .setting-row:has(.path) {
+    flex-wrap: wrap;
+  }
+  .setting-row:has(.path) .setting-control {
+    width: 100%;
+  }
+  .field.path {
+    flex: 1;
+    min-width: 0;
+  }
+}
 @media (max-width: 640px) {
   .settings-panel {
     flex-direction: column;
@@ -1523,14 +1535,5 @@ button.disk-icon:hover:not(:disabled) {
   .settings-body {
     width: 100%;
     padding: 12px var(--inset);
-  }
-  .setting-row:has(.path) {
-    flex-wrap: wrap;
-  }
-  .field.path {
-    width: 100%;
-  }
-  .setting-row:has(.path) .setting-control {
-    width: 100%;
   }
 }

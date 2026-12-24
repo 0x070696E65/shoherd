@@ -35,7 +35,7 @@ test("進行中の経過時間は、一覧を取り直さなくても進む", as
 
 test("知らせは、しばらくすると消える", async ({ page }) => {
   await button(page, "設定").click();
-  await page.getByLabel("Claude Code のログの場所").fill("work");
+  await page.getByLabel("Claude Code のログの場所", { exact: true }).fill("work");
   await page.keyboard.press("Enter");
   await expect(page.locator(".toast")).toBeVisible();
   await expect(page.locator(".toast")).toBeHidden();

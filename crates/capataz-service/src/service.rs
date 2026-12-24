@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use capataz_adapters::{HarnessHomes, ProcessSource, detect_log_sources, environment_id};
 use capataz_core::{
-    Alert, Attention, DiskView, IconDesign, LogSource, MarkColor, Millis, Origin, Session,
+    Alert, Attention, DiskView, Harness, IconDesign, LogSource, MarkColor, Millis, Origin, Session,
     Snapshot, TerminateBlock,
 };
 use serde::Serialize;
@@ -23,6 +23,15 @@ use crate::settings::{Settings, Store};
 use crate::terminate::{Sent, Signals};
 use crate::trash::Trash;
 
+/// フォルダを選ぶ画面に出す内容。
+#[derive(Debug, Clone)]
+pub struct FolderPrompt {
+    pub message: String,
+    pub choose: String,
+    /// 最初に開いておく場所
+    pub start: PathBuf,
+}
+
 /// デスクトップアプリだけが持つ機能。
 pub trait Desktop: Send + Sync {
     fn autostart(&self) -> io::Result<bool>;
@@ -31,6 +40,8 @@ pub trait Desktop: Send + Sync {
     fn play_sound(&self, file: Option<&Path>) -> io::Result<()>;
     fn notify(&self, title: &str, body: &str) -> io::Result<()>;
     fn show_tray(&self, tray: &Tray) -> io::Result<()>;
+    /// フォルダを選ばせ、終わるまで待つ。取り消されたら `None`
+    fn pick_folder(&self, prompt: &FolderPrompt) -> io::Result<Option<PathBuf>>;
     /// 手前にあるアプリのバンドル ID。分からなければ `None`
     fn frontmost_app(&self) -> Option<String>;
     /// この PC に入っているアプリのアイコン（PNG）。なければ `None`
@@ -178,6 +189,28 @@ impl Service {
 
     pub fn log_sources(&self) -> Vec<LogSource> {
         detect_log_sources(&self.homes())
+    }
+
+    /// 会話ログのある場所を、利用者に選ばせる。選んだだけでは、設定は変えない。
+    pub fn pick_log_folder(&self, harness: Harness) -> Result<Option<PathBuf>, Error> {
+        let homes = self.homes();
+        let (current, tool, logs) = match harness {
+            Harness::ClaudeCode => (homes.claude, "Claude Code", "projects"),
+            Harness::Codex => (homes.codex, "Codex", "sessions"),
+            Harness::Agy => return Err(Error::NotFound),
+        };
+        let start = [Some(current), self.ports.home.clone()];
+        let prompt = FolderPrompt {
+            message: self.message("settings.logFolder").replace("{tool}", tool),
+            choose: self.message("settings.choose"),
+            start: (start.into_iter().flatten().find(|path| path.is_dir())).unwrap_or_default(),
+        };
+        let picked = self.ports.desktop.pick_folder(&prompt)?;
+        // 画面にはログそのもののフォルダを出しているので、そちらを選んでも通じるようにする。
+        Ok(picked.map(|path| match path.parent() {
+            Some(home) if path.ends_with(logs) && !path.join(logs).is_dir() => home.to_owned(),
+            _ => path,
+        }))
     }
 
     /// 元のツールを開く。どのツールか分からなければ `NotFound`

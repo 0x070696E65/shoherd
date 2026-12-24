@@ -8,7 +8,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use capataz_adapters::{ProcessInfo, ProcessSource, ProcessTable};
 use capataz_core::{Harness, Machine, Millis};
-use capataz_service::{Agent, AskError, Desktop, Destination, Opener, Signals, Trash, Tray};
+use capataz_service::{
+    Agent, AskError, Desktop, Destination, FolderPrompt, Opener, Signals, Trash, Tray,
+};
 use serde_json::Value;
 
 /// 起きたことの記録と、次に起こすこと。
@@ -38,6 +40,10 @@ pub struct State {
     pub asked: Vec<String>,
     pub answer: Option<Value>,
     pub autostart: bool,
+    /// 最後に出した、フォルダを選ぶ画面
+    pub folder_prompt: Option<FolderPrompt>,
+    /// 次に選ぶフォルダ。なければ取り消す
+    pub picked: Option<PathBuf>,
     pub tray: Option<Tray>,
     /// 手前にあるアプリ
     pub frontmost: Option<String>,
@@ -199,6 +205,12 @@ impl Desktop for Fake {
     fn show_tray(&self, tray: &Tray) -> io::Result<()> {
         self.state().tray = Some(tray.clone());
         Ok(())
+    }
+
+    fn pick_folder(&self, prompt: &FolderPrompt) -> io::Result<Option<PathBuf>> {
+        let mut state = self.state();
+        state.folder_prompt = Some(prompt.clone());
+        Ok(state.picked.take())
     }
 
     /// ChatGPT だけが入っている PC のふりをする。

@@ -24,7 +24,7 @@ pub use design::DesignError;
 pub use monitor::Monitor;
 pub use notify::{Tray, TraySession, TrayState};
 pub use open::{Destination, OpenWith, Opener, SystemOpener};
-pub use service::{Desktop, Error, Ports, Service};
+pub use service::{Desktop, Error, FolderPrompt, Ports, Service};
 pub use settings::{Settings, Store, config_dir};
 pub use terminate::{Signals, SystemSignals, Target, TerminateResult};
 pub use trash::{SystemTrash, Trash};

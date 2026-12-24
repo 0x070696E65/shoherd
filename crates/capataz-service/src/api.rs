@@ -71,6 +71,9 @@ pub enum Request {
         entry_id: String,
         with: OpenWith,
     },
+    PickLogFolder {
+        harness: Harness,
+    },
     Autostart,
     SetAutostart {
         enabled: bool,
@@ -147,6 +150,7 @@ impl Service {
                 entry_id,
                 with,
             } => json(&self.open_disk(view, &entry_id, with)?),
+            Request::PickLogFolder { harness } => json(&self.pick_log_folder(harness)?),
             Request::Autostart => json(&self.ports.desktop.autostart()?),
             Request::SetAutostart { enabled } => json(&self.ports.desktop.set_autostart(enabled)?),
             Request::PreviewSound => json(&self.play_completion_sound()?),

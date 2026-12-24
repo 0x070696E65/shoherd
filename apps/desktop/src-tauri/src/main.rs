@@ -4,6 +4,8 @@
 mod app_icon;
 mod desktop;
 #[cfg(target_os = "macos")]
+mod folder_panel;
+#[cfg(target_os = "macos")]
 mod menu_icons;
 #[cfg(target_os = "macos")]
 mod menu_motion;
@@ -60,7 +62,7 @@ async fn call(state: State<'_, App>, request: Request) -> Result<Value, Error> {
 }
 
 fn main() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         // 二重に起動したら、先に動いているほうの画面を出す。最初に登録する必要がある。
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_notification::init())
@@ -68,8 +70,10 @@ fn main() {
             tauri_plugin_autostart::Builder::new()
                 .args([HIDDEN_ARG])
                 .build(),
-        )
-        .invoke_handler(tauri::generate_handler![call])
+        );
+    #[cfg(not(target_os = "macos"))]
+    let app = app.plugin(tauri_plugin_dialog::init());
+    app.invoke_handler(tauri::generate_handler![call])
         // トレイとアプリのメニューの両方から届く。
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show(app),
