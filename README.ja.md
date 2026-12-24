@@ -1,0 +1,56 @@
+# Capataz
+
+[English](README.md) | 日本語
+
+Claude Code や Codex などの AI エージェントのセッション、容量、会話メモリ、会話履歴を手元で管理するアプリです。名前はスペイン語で「現場監督」を意味し、「カパタス」と読みます。
+
+対象は macOS と Linux です。監視では各ツールのデータを読むだけで、書き換えず、外部にも送信しません。
+
+## 今できること
+
+v0.1 を開発中で、まだ配布していません。macOS のアプリと CLI で次のことができます。
+
+- **セッション:** 24時間以内に動いたセッションと実行中のセッションを、状態、作業の概要、CPU とメモリの使用量と一緒に並べます。応答なし、プロセスの残留、中断、同じ作業ツリーの同時変更を見つけると通知します。行から元のツールを開き、プロセスを終了できます。
+- **ストレージ:** エージェントが作成したファイルとフォルダ、データベースの容量を表示します。
+- **会話メモリ・会話履歴:** ディレクトリごとに容量を集計します。
+- **片付け:** 不要なファイル、会話メモリ、会話履歴を OS のゴミ箱に移せます。完全な削除はしません。
+- **常駐:** 画面を閉じてもメニューバー（Linux はトレイ）に残り、監視を続けます。
+- **`capataz watch`:** 同じ監視の結果をターミナルに表示します。
+
+本物のゴミ箱への移動とプロセスの終了は、開発中の決まりで実行していないため、動作を確認していません。Linux は自動テストだけで、実機では確認していません。
+
+保存先は `~/.claude/projects` と `~/.codex/sessions` です。`CLAUDE_CONFIG_DIR` と `CODEX_HOME` を設定している場合は、そちらを使います。
+
+## 開発
+
+Rust（`Cargo.toml` の `rust-version` 以上）、Node.js、pnpm が必要です。Linux では [Tauri の前提パッケージ](https://v2.tauri.app/start/prerequisites/#linux)も入れてください。
+
+```sh
+pnpm install
+pnpm dev                                 # デスクトップアプリを起動
+cargo run --bin capataz -- status        # CLI で保存先を確認（--json で JSON 出力）
+cargo run --bin capataz -- watch --once  # 監視の結果を1回だけ表示
+pnpm check                               # 型検査、整形、clippy、テスト、E2E
+pnpm specs                               # 状態の移り変わりを TLA+ で検査（Java が必要）
+pnpm build --bundles app                 # macOS の .app を作る
+```
+
+`pnpm check` の E2E には Google Chrome と WebKit を使います。初回だけ `pnpm --filter desktop exec playwright install webkit` を実行してください。
+
+## 構成
+
+| 場所 | 役割 |
+|---|---|
+| `crates/capataz-core` | 型、状態の判定、伏せ字 |
+| `crates/capataz-adapters` | 各ツールのローカルデータの読み取り |
+| `crates/capataz-service` | 定期監視、設定の保存、開く・終了・ゴミ箱の操作 |
+| `crates/capataz-cli` | `capataz` コマンド |
+| `crates/capataz-e2e` | テスト用の匿名データと、画面をつなぐサーバー |
+| `apps/desktop` | デスクトップアプリ（Tauri v2 + React） |
+| `locales` | 9言語の文。画面と通知で共有する |
+| `specs` | 通知、終了、ゴミ箱、Codex の対応付けの TLA+ 仕様 |
+| `docs` | [企画](docs/README.md)、[要件](docs/REQUIREMENTS.md)、[アーキテクチャの図解](docs/ARCHITECTURE.md)、[設計](docs/DESIGN.md)、[技術構成](docs/TECH-STACK.md)、[進捗](docs/PROGRESS.md)、[画面のモック](docs/mock/index.html) |
+
+実データで動作を確かめるときは、`CAPATAZ_READ_ONLY=1` を付けて実行ファイルを直接起動します。ゴミ箱への移動とプロセスの終了ができなくなります。
+
+アイコンを変えるときは `apps/desktop/app-icon.svg` を編集し、`pnpm --filter desktop tauri icon app-icon.svg` で `src-tauri/icons` の画像を作り直します。
