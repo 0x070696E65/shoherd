@@ -6,7 +6,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::agy::{conversations_of, is_agy};
 use capataz_core::{Machine, Millis};
-use sysinfo::{ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System, UpdateKind};
+use sysinfo::{
+    MemoryRefreshKind, ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System, UpdateKind,
+};
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ProcessInfo {
@@ -128,6 +130,7 @@ impl Default for SystemProcesses {
         let machine = Machine {
             cores: std::thread::available_parallelism().map_or(1, usize::from),
             memory: system.total_memory(),
+            used_memory: system.used_memory(),
         };
         Self { system, machine }
     }
@@ -170,6 +173,9 @@ impl ProcessSource for SystemProcesses {
             return None;
         }
         self.reread_young();
+        self.system
+            .refresh_memory_specifics(MemoryRefreshKind::nothing().with_ram());
+        self.machine.used_memory = self.system.used_memory();
 
         // 終わった後も、親が確認するまで一覧に残るプロセスは数えない。
         let alive = self.system.processes().values().filter(|process| {
@@ -454,6 +460,8 @@ mod tests {
             own.cwd.as_deref(),
             Some(std::env::current_dir().unwrap().as_path())
         );
-        assert!(source.machine().cores > 0 && source.machine().memory > 0);
+        let machine = source.machine();
+        assert!(machine.cores > 0);
+        assert!((1..machine.memory).contains(&machine.used_memory));
     }
 }

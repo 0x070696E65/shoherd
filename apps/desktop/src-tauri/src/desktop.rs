@@ -135,6 +135,15 @@ impl TrayMenu {
             self.icon.set_icon(image)?;
         }
         self.show_count(tray.unnoticed)?;
+        #[cfg(target_os = "macos")]
+        {
+            let (state, load) = (tray.state, tray.wave);
+            self.icon.with_inner_tray_icon(move |icon| {
+                if let Some(item) = icon.ns_status_item() {
+                    crate::tray_wave::show(&item, state, load);
+                }
+            })?;
+        }
         self.icon.set_tooltip(Some(&tray.summary))
     }
 

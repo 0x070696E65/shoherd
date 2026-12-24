@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use capataz_core::{Alert, AlertKind, Look, Millis, Origin, Session, Snapshot, Status};
+use capataz_core::{Alert, AlertKind, Look, MemoryLoad, Millis, Origin, Session, Snapshot, Status};
 use serde_json::Value;
 
 use crate::language::resolve;
@@ -15,6 +15,8 @@ use crate::settings::APP_ID;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tray {
     pub state: TrayState,
+    /// アイコンの波の激しさ。`Calm` なら動かさない
+    pub wave: MemoryLoad,
     pub summary: String,
     /// 監視中のうち、直近に動いたもの
     pub sessions: Vec<TraySession>,
@@ -180,7 +182,8 @@ impl Service {
 
     pub fn tray(&self) -> Tray {
         let snapshot = self.snapshot();
-        let (state, summary) = if self.settings().monitoring {
+        let settings = self.settings();
+        let (state, summary) = if settings.monitoring {
             let (state, active, warnings) = tray_state(&snapshot);
             let summary = self
                 .message("tray.summary")
@@ -192,6 +195,11 @@ impl Service {
         };
         Tray {
             state,
+            wave: if settings.tray_animation {
+                MemoryLoad::of(snapshot.machine.used_memory, snapshot.machine.memory)
+            } else {
+                MemoryLoad::Calm
+            },
             summary,
             sessions: self.tray_sessions(&snapshot),
             unnoticed: {

@@ -29,6 +29,7 @@ impl ProcessSource for FakeProcesses {
         Machine {
             cores: 10,
             memory: 32 << 30,
+            used_memory: 0,
         }
     }
 }

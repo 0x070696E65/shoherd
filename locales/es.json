@@ -316,6 +316,8 @@
   "settings.preview": "Escuchar",
   "settings.trayOnly": "Ocultar el icono del Dock al cerrar la ventana",
   "settings.trayOnlyNote": "Capataz sigue activo en la barra de menús",
+  "settings.trayAnimation": "Animar el icono de la barra de menús",
+  "settings.trayAnimationNote": "La onda se intensifica cuando el ordenador usa el 30, 50, 70 y 90 % de la memoria",
   "settings.autostart": "Abrir al iniciar sesión",
   "settings.autostartNote": "Empezar a supervisar cuando inicies sesión",
   "settings.failed": "No se pudo guardar el ajuste: {reason}",

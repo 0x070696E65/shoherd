@@ -316,6 +316,8 @@
   "settings.preview": "Play",
   "settings.trayOnly": "Hide Dock icon when the window is closed",
   "settings.trayOnlyNote": "Capataz keeps running in the menu bar",
+  "settings.trayAnimation": "Animate the menu bar icon",
+  "settings.trayAnimationNote": "A wave runs faster and higher as your computer uses more memory (30, 50, 70, and 90%)",
   "settings.autostart": "Open at login",
   "settings.autostartNote": "Start monitoring when you log in",
   "settings.failed": "Could not save the setting: {reason}",

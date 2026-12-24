@@ -316,6 +316,8 @@
   "settings.preview": "試聴",
   "settings.trayOnly": "閉じている間は Dock に表示しない",
   "settings.trayOnlyNote": "ウィンドウを閉じても、メニューバーで監視を続けます",
+  "settings.trayAnimation": "メニューバーのアイコンを動かす",
+  "settings.trayAnimationNote": "PC のメモリの使用率が30・50・70・90%以上になるごとに、波が激しくなります",
   "settings.autostart": "ログイン時に自動起動",
   "settings.autostartNote": "OS 起動後から自動で監視を開始",
   "settings.failed": "設定を保存できませんでした: {reason}",

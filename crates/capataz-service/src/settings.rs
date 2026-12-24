@@ -44,6 +44,8 @@ pub struct Settings {
     /// `auto` か、画面の言語のコード
     pub language: String,
     pub show_in_dock: bool,
+    /// PC のメモリの使用量に合わせて、メニューバーのアイコンを動かす
+    pub tray_animation: bool,
     pub welcomed: bool,
 }
 
@@ -70,6 +72,7 @@ impl Default for Settings {
             custom_sound: None,
             language: "auto".into(),
             show_in_dock: false,
+            tray_animation: true,
             welcomed: false,
         }
     }

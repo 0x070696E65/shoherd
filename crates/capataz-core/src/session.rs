@@ -302,6 +302,9 @@ pub struct Session {
 pub struct Machine {
     pub cores: usize,
     pub memory: u64,
+    /// PC 全体で使っているメモリ。画面には出さない
+    #[serde(skip)]
+    pub used_memory: u64,
 }
 
 /// ある時点の一覧。画面と CLI は、これを表示するだけにする。

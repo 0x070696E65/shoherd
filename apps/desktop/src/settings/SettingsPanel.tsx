@@ -163,12 +163,20 @@ export function SettingsPanel({ settings, info, change }: Props) {
           onChange={(notifyCompletion) => change({ notifyCompletion })}
         />
         {info.platform === "macos" && (
-          <Toggle
-            label={t("settings.trayOnly")}
-            note={t("settings.trayOnlyNote")}
-            checked={!settings.showInDock}
-            onChange={(trayOnly) => change({ showInDock: !trayOnly })}
-          />
+          <>
+            <Toggle
+              label={t("settings.trayOnly")}
+              note={t("settings.trayOnlyNote")}
+              checked={!settings.showInDock}
+              onChange={(trayOnly) => change({ showInDock: !trayOnly })}
+            />
+            <Toggle
+              label={t("settings.trayAnimation")}
+              note={t("settings.trayAnimationNote")}
+              checked={settings.trayAnimation}
+              onChange={(trayAnimation) => change({ trayAnimation })}
+            />
+          </>
         )}
         {autostart !== undefined && (
           <Toggle

@@ -32,6 +32,20 @@ test("設定は起動し直しても残る", async ({ page, app }) => {
   await expect(page.getByLabel("ツール").getByText("T3 Code")).toHaveCount(0);
 });
 
+test("メニューバーのアイコンの動きは最初からオンで、止めると起動し直しても残る", async ({
+  page,
+  app,
+}) => {
+  test.skip(process.platform !== "darwin", "動くのは macOS だけ");
+  await button(page, "設定").click();
+  const animation = page.getByLabel("メニューバーのアイコンを動かす");
+  await expect(animation).toBeChecked();
+  await saveSettings(page, () => animation.click());
+  await app.control("restart");
+  await page.reload();
+  await expect(animation).not.toBeChecked();
+});
+
 test("監視を止めると、変化を取り込まない", async ({ page, app }) => {
   await button(page, "設定").click();
   await saveSettings(page, () => page.getByLabel("常時監視を有効にする").click());

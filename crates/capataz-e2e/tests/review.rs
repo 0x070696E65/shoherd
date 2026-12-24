@@ -6,7 +6,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use capataz_adapters::ProcessInfo;
-use capataz_core::{DiskView, InUse, Origin, ProcessState, Status, TerminateBlock};
+use capataz_core::{DiskView, InUse, MemoryLoad, Origin, ProcessState, Status, TerminateBlock};
 use capataz_e2e::world::{MINUTE, World, ago, claude, codex, now};
 use capataz_service::{Destination, Error, Service, Settings, TerminateResult};
 use serde_json::json;
@@ -384,6 +384,35 @@ fn a_conversation_opened_again_but_not_written_is_in_use() {
             ProcessState::Alive
         );
     }
+}
+
+#[test]
+fn the_tray_wave_follows_memory_and_can_be_turned_off() {
+    let scene = scene();
+    let wave = |scene: &Scene| scene.world.fake.state().tray.as_ref().unwrap().wave;
+    for (gib, load) in [
+        (8, MemoryLoad::Calm),
+        (12, MemoryLoad::Light),
+        (31, MemoryLoad::Extreme),
+        (20, MemoryLoad::Moderate),
+    ] {
+        scene.world.fake.state().used_memory = gib << 30;
+        scene.service.step();
+        assert_eq!(wave(&scene), load, "{gib} GiB");
+    }
+
+    // 切り替えは、次の監視を待たずに反映する。
+    let change = |tray_animation| {
+        let settings = Settings {
+            tray_animation,
+            ..scene.service.settings()
+        };
+        scene.service.update_settings(settings).unwrap();
+    };
+    change(false);
+    assert_eq!(wave(&scene), MemoryLoad::Calm);
+    change(true);
+    assert_eq!(wave(&scene), MemoryLoad::Moderate);
 }
 
 /// 新しく終わったセッションの数と、メニューに印が付いたセッション。

@@ -117,6 +117,7 @@ export interface Settings {
   customSound: string | null;
   language: string;
   showInDock: boolean;
+  trayAnimation: boolean;
   welcomed: boolean;
 }
 
