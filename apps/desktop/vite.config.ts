@@ -1,6 +1,5 @@
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
-// @ts-expect-error type error without @types/node package
 import process from "node:process";
 const host = process.env.TAURI_DEV_HOST;
 
@@ -14,6 +13,7 @@ export default defineConfig(() => ({
   clearScreen: false,
   // CSP で data: の画像を許さないため、小さい画像も埋め込まない。
   build: { assetsInlineLimit: 0 },
+  test: { include: ["src/**/*.test.ts"] },
   // 2. tauri expects a fixed port, fail if that port is not available
   server: {
     port: 1420,

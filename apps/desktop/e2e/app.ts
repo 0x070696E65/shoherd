@@ -1,0 +1,98 @@
+import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+import { test as base, expect, type Page } from "@playwright/test";
+
+const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+
+/** 起きたことの記録。シグナルとゴミ箱は偽物で、本物には何もしない。 */
+interface Happened {
+  signals: [number, boolean][];
+  trashed: string[];
+  opened: string[];
+  notified: [string, string][];
+  sounds: number;
+  tray: string;
+  /** 匿名のデータを置いた一時フォルダ */
+  root: string;
+}
+
+export interface App {
+  url: string;
+  control: (what: string, details?: object) => Promise<Happened>;
+}
+
+interface Fixtures {
+  /** サーバーに渡す引数 */
+  args: string[];
+  app: App;
+  page: Page;
+}
+
+export const test = base.extend<Fixtures>({
+  args: [[], { option: true }],
+
+  app: async ({ args }, use) => {
+    const server = spawn(
+      `${ROOT}target/debug/capataz-e2e`,
+      ["--dist", `${ROOT}apps/desktop/dist`, "--until-stdin-closes", ...args],
+      { stdio: ["pipe", "pipe", "inherit"] },
+    );
+    const line = await new Promise<string>((resolve, reject) => {
+      createInterface(server.stdout).once("line", resolve);
+      server.once("exit", () => reject(new Error("capataz-e2e が起動しない")));
+      server.once("error", reject);
+    });
+    const { url, token } = JSON.parse(line) as { url: string; token: string };
+    const control = async (what: string, details = {}) => {
+      const reply = await fetch(`${url}control`, {
+        method: "POST",
+        headers: { "x-token": token },
+        body: JSON.stringify({ do: what, ...details }),
+      });
+      return (await reply.json()) as Happened;
+    };
+    await use(Object.assign({ url, control }, { token }));
+    const ended = new Promise((resolve) => server.once("exit", resolve));
+    server.stdin.end();
+    await ended;
+  },
+
+  // Tauri の受け渡しだけを HTTP に置き換える。
+  page: async ({ page, app }, use) => {
+    const { token } = app as App & { token: string };
+    await page.addInitScript((secret) => {
+      const invoke = async (_command: string, args: { request: object }) => {
+        const reply = await fetch("/call", {
+          method: "POST",
+          headers: { "x-token": secret },
+          body: JSON.stringify(args.request),
+        });
+        const result = await reply.json();
+        if ("error" in result) throw result.error;
+        return result.ok;
+      };
+      Object.assign(window, { __TAURI_INTERNALS__: { invoke } });
+    }, token);
+    const problems: string[] = [];
+    page.on("pageerror", (error) => problems.push(String(error)));
+    page.on("console", (message) => {
+      if (message.type() === "error") problems.push(message.text());
+    });
+    await page.goto(app.url);
+    await use(page);
+    expect(problems).toEqual([]);
+  },
+});
+
+export { expect };
+
+export const row = (page: Page, id: string) => page.locator(`[data-id="claude-code:${id}"]`);
+export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+export async function openMenu(page: Page, id: string) {
+  await row(page, id).hover();
+  await row(page, id).locator(".session-more").click();
+}
+
+export const titles = (page: Page) => page.locator(".session-title").allTextContents();

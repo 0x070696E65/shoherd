@@ -150,12 +150,12 @@ export function SessionsPanel({ snapshot, settings, info, refresh }: Props) {
     try {
       await api.openSession(session.id);
     } catch (error) {
-      if (isApiError(error) && error.kind === "not-found") {
-        setOpen({ kind: "unknown-source", session });
-      } else {
+      if (!isApiError(error) || error.kind !== "not-found") {
         toast(t("open.failed", { reason: describeError(error, t) }));
+        return;
       }
-      return;
+      // 元のツールへ移れない行も、案内を見たら確認済みにする。ほかに印を消す方法がない。
+      setOpen({ kind: "unknown-source", session });
     }
     if (session.finishedAt !== null) {
       // 一覧から消えたセッションの印は、ため込まない。

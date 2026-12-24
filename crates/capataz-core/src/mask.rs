@@ -99,7 +99,9 @@ fn mask_line(out: &mut String, line: &str) {
         }
         // `password = 値` のように、名前と値の間に空白がある書き方。
         let assigned = rest.starts_with(['=', ':']) && hides_value(trim_marks(previous), '=');
-        let end = word_end(rest, hide_next || assigned);
+        let is_login = takes_login(previous);
+        let has_attached = !attached_option(rest, takes_password).is_empty();
+        let end = word_end(rest, hide_next || assigned || is_login || has_attached);
         let word = &rest[..end];
         rest = &rest[end..];
 
@@ -117,8 +119,12 @@ fn mask_line(out: &mut String, line: &str) {
                 continue;
             }
             Some(at) if assigned => {
+                let value = trim_marks(&word[at..]);
+                // 方式の名前は残し、次の語を伏せる。
+                hide_next = is_auth_scheme(value);
+                let mask = if hide_next { value } else { MASK };
                 out.push_str(&word[..at]);
-                out.push_str(&word[at..].replacen(trim_marks(&word[at..]), MASK, 1));
+                out.push_str(&word[at..].replacen(value, mask, 1));
                 previous = word;
                 continue;
             }
@@ -126,10 +132,14 @@ fn mask_line(out: &mut String, line: &str) {
         }
         takes_password = PASSWORD_COMMANDS.contains(&bare.rsplit('/').next().unwrap_or(bare))
             || takes_password && !matches!(word, "|" | "||" | "&&" | ";");
-        let is_login = matches!(previous, "-u" | "--user" | "-U" | "--proxy-user");
-        if let Some(shown) = hidden_part(word, is_login, takes_password) {
-            out.push_str(shown);
+        let option = attached_option(word, takes_password);
+        if is_login && word.contains(':') || !option.is_empty() {
+            out.push_str(option);
             out.push_str(MASK);
+            // 語の全体を囲む引用符は閉じておく。
+            if option.starts_with('"') {
+                out.push('"');
+            }
             hide_next = false;
             previous = word;
             continue;
@@ -152,18 +162,30 @@ fn mask_line(out: &mut String, line: &str) {
     }
 }
 
-/// `-u name:password` や `mysql -ppassword` のように、短いオプションで渡す値。残す部分を返す。
-fn hidden_part(word: &str, is_login: bool, takes_password: bool) -> Option<&str> {
-    if is_login && word.contains(':') {
-        return Some("");
-    }
-    let attached = word
-        .strip_prefix("-p")
-        .is_some_and(|value| !value.is_empty());
-    if takes_password && attached {
-        return Some("-p");
-    }
-    (word.starts_with("-u") && word.contains(':')).then_some("-u")
+/// `curl -u name:password` のように、次の語でログイン情報を渡すオプション。`-su` のような束ねた形も含む。
+fn takes_login(word: &str) -> bool {
+    let short = |flags: &str| {
+        flags.ends_with(['u', 'U']) && flags.bytes().all(|byte| byte.is_ascii_alphabetic())
+    };
+    matches!(word, "--user" | "--proxy-user") || word.strip_prefix('-').is_some_and(short)
+}
+
+/// `-uname:password` や `mysql -ppassword` のように、値が続けて付くオプション。値の手前までを返す。
+fn attached_option(text: &str, takes_password: bool) -> &str {
+    let bare = text.trim_start_matches('"');
+    let quotes = text.len() - bare.len();
+    let end = if quotes > 0 {
+        closing_quote(bare, "\"").unwrap_or(bare.len())
+    } else {
+        word_end(bare, true)
+    };
+    let first = &bare[..end];
+    let login = ["--user=", "--proxy-user=", "-u", "-U"]
+        .into_iter()
+        .find(|option| bare.starts_with(option) && first.contains(':'));
+    let password = Some("-p")
+        .filter(|option| takes_password && first.len() > option.len() && first.starts_with(option));
+    &text[..login.or(password).map_or(0, |option| quotes + option.len())]
 }
 
 fn is_auth_scheme(word: &str) -> bool {
@@ -461,6 +483,17 @@ mod tests {
                 "curl -ume:pw https://a.example",
                 "curl -u*** https://a.example",
             ),
+            ("curl -su me:pw x", "curl -su *** x"),
+            ("curl --user=me:pw x", "curl --user=*** x"),
+            ("curl -u \"me:p w\" x", "curl -u *** x"),
+            ("curl \"-ume:p w\" x", "curl \"-u***\" x"),
+            ("curl --user=\"me:p w\" x", "curl --user=*** x"),
+            ("curl \"-ume me:p w\" x", "curl \"-u***\" x"),
+            ("curl --user=\"a b:p w\" x", "curl --user=*** x"),
+            ("mysql \"-pa b\" db", "mysql \"-p***\" db"),
+            ("mysql -pa=\"b c\" db", "mysql -p*** db"),
+            ("Authorization :Bearer abc", "Authorization :Bearer ***"),
+            ("Authorization =Basic abc -v", "Authorization =Basic *** -v"),
             ("tool --pass pw -v", "tool --pass *** -v"),
             ("tool --pass=pw -v", "tool --pass=*** -v"),
             ("mysql -uroot -ppw db", "mysql -uroot -p*** db"),

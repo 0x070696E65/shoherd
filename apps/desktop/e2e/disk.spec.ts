@@ -1,0 +1,95 @@
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { button, expect, test } from "./app";
+
+const entry = (name: string) => `.disk-row:has(code:text("${name}"))`;
+
+test("ストレージは種類で絞り込め、200件まで並べる", async ({ page }) => {
+  await button(page, "ストレージ").click();
+  await expect(page.locator(".disk-row")).toHaveCount(200);
+  await expect(page.getByText("ほか 32 件（容量の小さいもの）")).toBeVisible();
+  await page.getByRole("button", { name: /^SQLite/ }).click();
+  await expect(page.locator(".disk-row")).toHaveCount(1);
+  await expect(page.getByLabel("データベースのため、この画面からは移動できません")).toBeVisible();
+  await page.getByRole("button", { name: /^作成したフォルダ/ }).click();
+  await expect(page.getByLabel(/^Git の作業ツリーのため/)).toBeVisible();
+});
+
+test("行を押すと Finder、アイコンからターミナルで開ける", async ({ page, app }) => {
+  await button(page, "ストレージ").click();
+  await page.locator(entry("~/notes/229.md")).locator(".disk-path").click();
+  await page.getByLabel("~/notes/229.md の開き方を選択").click();
+  await button(page, "親フォルダをターミナルで開く").click();
+  await expect.poll(async () => (await app.control("state")).opened.length).toBe(2);
+});
+
+// ゴミ箱へ移す操作は、偽の実行部品でも確定しない。
+test("ゴミ箱に移す前に、対象を確かめられる", async ({ page, app }) => {
+  await button(page, "ストレージ").click();
+  await page.getByLabel("~/notes/229.md をゴミ箱に移す").click();
+  const dialog = page.getByRole("dialog", { name: "ゴミ箱に移しますか？" });
+  await expect(dialog).toContainText("~/notes/229.md");
+  await expect(button(page, "キャンセル")).toBeFocused();
+  await button(page, "キャンセル").click();
+  await expect(dialog).toHaveCount(0);
+
+  await button(page, "会話履歴").click();
+  await page.getByLabel("~/web-ui をゴミ箱に移す").click();
+  await expect(dialog).toContainText("使用中の可能性がある会話 1 件は移動しません");
+  await page.keyboard.press("Escape");
+
+  await button(page, "会話メモリ").click();
+  await page.getByLabel("~/web-ui をゴミ箱に移す").click();
+  await expect(dialog).toContainText("メモリフォルダ全体を移動します");
+  await page.keyboard.press("Escape");
+  expect((await app.control("state")).trashed).toEqual([]);
+});
+
+test("会話メモリと会話履歴は、内訳を開ける", async ({ page }) => {
+  await button(page, "会話メモリ").click();
+  const memory = page.locator(entry("~/web-ui"));
+  await memory.getByText("メモリファイル").click();
+  await expect(memory).toContainText("style.md");
+  await expect(page.locator(".disk-row")).toHaveCount(2);
+  await button(page, "会話履歴").click();
+  await expect(page.locator(entry("~/api-server"))).toContainText("会話 4 件");
+});
+
+/** ツールのファイルの中身と更新時刻。 */
+function fingerprint(root: string) {
+  const files = ["claude", "codex", "t3"].flatMap((name) =>
+    readdirSync(join(root, name), { recursive: true, withFileTypes: true })
+      .filter((item) => item.isFile())
+      .map((item) => join(item.parentPath, item.name)),
+  );
+  return files.sort().map((path) => {
+    const hash = createHash("sha256").update(readFileSync(path)).digest("hex");
+    return [path, hash, statSync(path).mtimeMs];
+  });
+}
+
+test("すべての画面を見ても、ツールのファイルは変わらない", async ({ page, app }) => {
+  const { root } = await app.control("state");
+  const before = fingerprint(root);
+  expect(before.length).toBeGreaterThan(10);
+  for (const name of ["ストレージ", "会話メモリ", "会話履歴", "設定", "セッション"]) {
+    await button(page, name).click();
+    if (await button(page, "再計測").isVisible()) await button(page, "再計測").click();
+    await page.waitForTimeout(700);
+  }
+  expect(fingerprint(root)).toEqual(before);
+});
+
+test.describe("読み取り専用", () => {
+  test.use({ args: ["--read-only"] });
+  test("ゴミ箱と終了を選べない", async ({ page }) => {
+    await expect(page.locator(".badge")).toHaveText("読み取り専用");
+    await page.locator('[data-id="claude-code:run"]').hover();
+    await page.locator('[data-id="claude-code:run"] .session-more').click();
+    await expect(page.getByRole("button", { name: "プロセスを終了する" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await button(page, "会話履歴").click();
+    await expect(page.getByLabel("~/web-ui をゴミ箱に移す")).toBeDisabled();
+  });
+});

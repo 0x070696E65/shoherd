@@ -1,0 +1,211 @@
+//! 画面の確認に使う、ひととおりの状態がそろったデータ。
+
+use std::path::{Path, PathBuf};
+
+use rusqlite::Connection;
+use serde_json::{Value, json};
+
+use crate::world::{MINUTE, World, ago, claude, codex, now};
+
+pub const CODEX: &str = "00000000-0000-0000-0000-000000000001";
+
+/// T3 Code の DB は、開いている間だけ読まれる。
+pub struct Scenario {
+    _t3: Connection,
+}
+
+pub fn build(world: &World) -> Scenario {
+    running(world);
+    finished(world);
+    warnings(world);
+    chatgpt(world);
+    storage(world);
+    Scenario { _t3: t3(world) }
+}
+
+fn log(world: &World, repo: &Path, id: &str) -> PathBuf {
+    world.claude_log(repo, id)
+}
+
+fn bash(at: i64, command: &str) -> Value {
+    claude::call(at, "Bash", &json!({"command": command}))
+}
+
+fn running(world: &World) {
+    let started_at = now() - 20 * MINUTE;
+    let web = world.repo("web-ui");
+    let lines = [
+        claude::prompt(6 * MINUTE, &web, "run", "一覧の並べ替えを直して"),
+        claude::title("一覧の並べ替えを修正"),
+        bash(5000, "pnpm test --token abc123"),
+    ];
+    world.append(&log(world, &web, "run"), &lines, 0);
+    world.run_claude(10, "run", started_at);
+    world
+        .fake
+        .start(11, 10, now() - 5000, &["zsh", "-c", "pnpm test"]);
+
+    // 同じ作業ツリーを変更している2つ。
+    let shared = world.repo("shared-lib");
+    for (pid, id, title) in [(20, "c1", "型定義を整理"), (21, "c2", "テストを追加")] {
+        let lines = [
+            claude::prompt(3 * MINUTE, &shared, id, title),
+            claude::change(MINUTE, &shared.join("src/index.ts"), "update"),
+        ];
+        world.append(&log(world, &shared, id), &lines, 0);
+        world.run_claude(pid, id, started_at);
+    }
+}
+
+fn finished(world: &World) {
+    let started_at = now() - 60 * MINUTE;
+    let api = world.repo("api-server");
+    let cases: [(u32, &str, &str, Value); 4] = [
+        (
+            30,
+            "done",
+            "ログイン API を追加",
+            claude::reply(8 * MINUTE, "ログイン API を追加しました。"),
+        ),
+        (
+            31,
+            "wait",
+            "DB の移行方針",
+            claude::reply(9 * MINUTE, "既存のデータも移しますか？"),
+        ),
+        (
+            32,
+            "stop",
+            "ログ出力を整理",
+            claude::interrupted(15 * MINUTE),
+        ),
+        (
+            33,
+            "limit",
+            "ドキュメントを翻訳",
+            claude::limited(
+                12 * MINUTE,
+                "You've hit your session limit · resets 11pm (Asia/Tokyo)",
+            ),
+        ),
+    ];
+    for (pid, id, title, end) in cases {
+        let lines = [claude::prompt(20 * MINUTE, &api, id, title), end];
+        world.append(&log(world, &api, id), &lines, 8 * MINUTE);
+        world.run_claude(pid, id, started_at);
+    }
+}
+
+fn warnings(world: &World) {
+    let started_at = now() - 60 * MINUTE;
+    let batch = world.repo("batch");
+    let lines = [
+        claude::prompt(30 * MINUTE, &batch, "stall", "夜間処理を高速化"),
+        bash(12 * MINUTE, "cargo test --workspace"),
+    ];
+    world.append(&log(world, &batch, "stall"), &lines, 12 * MINUTE);
+    world.run_claude(40, "stall", started_at);
+
+    let lines = [
+        claude::prompt(30 * MINUTE, &batch, "orphan", "開発サーバーを確認"),
+        claude::interrupted(5 * MINUTE),
+    ];
+    world.append(&log(world, &batch, "orphan"), &lines, 5 * MINUTE);
+    world.run_claude(41, "orphan", started_at);
+    world
+        .fake
+        .start(42, 41, now() - 20 * MINUTE, &["node", "server.js"]);
+
+    let lines = [
+        claude::prompt(50 * MINUTE, &batch, "broken", "依存を更新"),
+        bash(40 * MINUTE, "pnpm update"),
+    ];
+    world.append(&log(world, &batch, "broken"), &lines, 40 * MINUTE);
+}
+
+fn chatgpt(world: &World) {
+    let repo = world.repo("search-api");
+    let at = 4 * MINUTE;
+    let mut lines = codex::start(at, CODEX, &repo, "Codex Desktop", "検索の結果を絞り込む");
+    lines.push(json!({"type": "event_msg", "timestamp": ago(MINUTE), "payload": {"type": "token_count",
+        "info": {"last_token_usage": {"total_tokens": 83_120}},
+        "rate_limits": {
+            "primary": {"used_percent": 82.0, "window_minutes": 300, "resets_at": (now() + 60 * MINUTE) / 1000},
+            "secondary": {"used_percent": 20.0, "window_minutes": 10_080, "resets_at": (now() + 6000 * MINUTE) / 1000}}}}));
+    lines.push(codex::complete(MINUTE, "絞り込みを追加しました。"));
+    world.append(&world.codex_log(CODEX), &lines, MINUTE);
+    let app = "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT";
+    world.fake.start(50, 1, now() - 60 * MINUTE, &[app]);
+    world
+        .fake
+        .start(51, 50, now() - 60 * MINUTE, &["codex", "app-server"]);
+}
+
+fn storage(world: &World) {
+    let repo = world.repo("web-ui");
+    let root = &world.root;
+    let mut lines = vec![claude::prompt(
+        90 * MINUTE,
+        &repo,
+        "files",
+        "調査結果をまとめて",
+    )];
+    // 作成の記録と、ファイルの作成日時が同じになるようにする。
+    for number in 0..230 {
+        let path = root.join(format!("work/notes/{number:03}.md"));
+        world.write(&path, &"x".repeat(1000 + number * 10), 0);
+        lines.push(claude::change(0, &path, "create"));
+    }
+    lines.push(claude::reply(0, "まとめました。"));
+    world.append(&log(world, &repo, "files"), &lines, 70 * MINUTE);
+
+    let project = log(world, &repo, "run").with_file_name("memory");
+    for (name, size) in [("MEMORY.md", 1200), ("style.md", 5400)] {
+        world.write(&project.join(name), &"x".repeat(size), 30 * MINUTE);
+    }
+    let shared = root.join("codex/memories/MEMORY.md");
+    world.write(&shared, &"x".repeat(9000), 30 * MINUTE);
+    for (name, size) in [("state_5.sqlite", 60_000), ("state_5.sqlite-wal", 4000)] {
+        world.write(&root.join("codex").join(name), &"x".repeat(size), MINUTE);
+    }
+}
+
+fn t3(world: &World) -> Connection {
+    let worktree = world.root.join("t3/worktrees/web-ui/fix-login");
+    world.write(&worktree.join("README.md"), &"x".repeat(20_000), MINUTE);
+    let lines = [
+        claude::prompt(7 * MINUTE, &worktree, "t3", "ログイン画面を直して"),
+        claude::call(
+            2 * MINUTE,
+            "Read",
+            &json!({"file_path": worktree.join("README.md")}),
+        ),
+    ];
+    world.append(&log(world, &worktree, "t3"), &lines, 0);
+    world.run_claude(60, "t3", now() - 30 * MINUTE);
+
+    let dir = world.root.join("t3/userdata");
+    std::fs::create_dir_all(&dir).unwrap();
+    let db = Connection::open(dir.join("statev2.sqlite")).unwrap();
+    db.execute_batch(
+        "PRAGMA journal_mode = WAL;
+         CREATE TABLE orchestration_v2_projection_provider_threads (thread_id, updated_at, payload_json);
+         CREATE TABLE orchestration_v2_projection_threads (thread_id, title, payload_json);
+         CREATE TABLE orchestration_v2_projection_subagents (thread_id, status, started_at, payload_json);
+         INSERT INTO orchestration_v2_projection_provider_threads VALUES ('t', '1', '{\"nativeThreadRef\":{\"nativeId\":\"t3\"}}');",
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO orchestration_v2_projection_threads VALUES ('t', 'ログイン画面の修正', ?)",
+        [json!({"worktreePath": worktree}).to_string()],
+    )
+    .unwrap();
+    for status in ["completed", "running", "running"] {
+        db.execute(
+            "INSERT INTO orchestration_v2_projection_subagents VALUES ('t', ?, ?, '{}')",
+            [status.to_owned(), ago(5 * MINUTE)],
+        )
+        .unwrap();
+    }
+    db
+}

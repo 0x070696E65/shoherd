@@ -74,6 +74,9 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
   const toast = useToast();
   const [screen, setScreen] = useStored<Screen>("screen", "sessions", oneOf(SCREENS));
   const { snapshot, failure, refresh } = useSnapshot(screen === "sessions");
+  useEffect(() => {
+    scrollTo(0, 0);
+  }, [screen]);
   const latest = useRef(settings);
   const saving = useRef(Promise.resolve());
 

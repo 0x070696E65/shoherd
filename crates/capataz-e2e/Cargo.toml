@@ -11,5 +11,6 @@ capataz-adapters.workspace = true
 capataz-core.workspace = true
 capataz-service.workspace = true
 jiff.workspace = true
+rusqlite.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

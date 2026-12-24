@@ -316,6 +316,7 @@ dependencies = [
  "capataz-core",
  "capataz-service",
  "jiff",
+ "rusqlite",
  "serde_json",
  "tempfile",
 ]
