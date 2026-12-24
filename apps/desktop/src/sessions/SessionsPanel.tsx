@@ -202,6 +202,12 @@ export function SessionsPanel(props: Props) {
       collapsed.includes(name) ? collapsed.filter((one) => one !== name) : [...collapsed, name],
     );
 
+  /** 並ぶ行が変わるので、一覧の先頭から見せる。 */
+  const relist = (apply: () => void) => {
+    apply();
+    scrollTo(0, 0);
+  };
+
   const listStyle = Object.fromEntries(
     Object.entries(columns).map(([size, count]) => [`--cols-${size}`, count]),
   ) as CSSProperties;
@@ -211,105 +217,109 @@ export function SessionsPanel(props: Props) {
 
   return (
     <section className="panel" aria-label={t("nav.sessions")}>
-      <div className="topbar">
-        <h2>
-          {t("nav.sessions")} <span className="session-count">{matching.length}</span>
-        </h2>
-        <label className="tool">
-          <ListFilter size={16} strokeWidth={1.7} aria-hidden />
-          <select
-            aria-label={t("tool.label")}
-            value={tool}
-            onChange={(event) => setTool(event.target.value as Tool)}
-          >
-            <option value="all">{t("tool.all")}</option>
-            <optgroup label={t("tool.harness")}>
-              <option value="claude">Claude Code</option>
-              <option value="codex">Codex</option>
-              <option value="agy">agy</option>
-            </optgroup>
-            <optgroup label={t("tool.app")}>
-              <option value="chatgpt">ChatGPT</option>
-              <option value="antigravity">Antigravity</option>
-              {settings.t3Code && <option value="t3">T3 Code</option>}
-              <option value="orca">Orca</option>
-              {usesCmux && <option value="cmux">cmux</option>}
-              <option value="herdr">Herdr</option>
-            </optgroup>
-          </select>
-        </label>
-        <label className="tool sort">
-          <ArrowDownUp size={16} strokeWidth={1.7} aria-hidden />
-          <select
-            aria-label={t("sort.label")}
-            value={sort}
-            onChange={(event) => setSort(event.target.value as Sort)}
-          >
-            {SORTS.map((value) => (
-              <option key={value} value={value}>
-                {t(`sort.${value}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        {mode === "grid" && COLUMNS[screen].length > 1 && (
-          <label className="cols-control">
+      <div className="session-head">
+        <div className="topbar">
+          <h2>
+            {t("nav.sessions")} <span className="session-count">{matching.length}</span>
+          </h2>
+          <label className="tool">
+            <ListFilter size={16} strokeWidth={1.7} aria-hidden />
             <select
-              aria-label={t("view.columnsLabel")}
-              value={columns[screen]}
-              onChange={(event) => setColumns({ ...columns, [screen]: Number(event.target.value) })}
+              aria-label={t("tool.label")}
+              value={tool}
+              onChange={(event) => relist(() => setTool(event.target.value as Tool))}
             >
-              {COLUMNS[screen].map((count) => (
-                <option key={count} value={count}>
-                  {t("view.columns", { count })}
+              <option value="all">{t("tool.all")}</option>
+              <optgroup label={t("tool.harness")}>
+                <option value="claude">Claude Code</option>
+                <option value="codex">Codex</option>
+                <option value="agy">agy</option>
+              </optgroup>
+              <optgroup label={t("tool.app")}>
+                <option value="chatgpt">ChatGPT</option>
+                <option value="antigravity">Antigravity</option>
+                {settings.t3Code && <option value="t3">T3 Code</option>}
+                <option value="orca">Orca</option>
+                {usesCmux && <option value="cmux">cmux</option>}
+                <option value="herdr">Herdr</option>
+              </optgroup>
+            </select>
+          </label>
+          <label className="tool sort">
+            <ArrowDownUp size={16} strokeWidth={1.7} aria-hidden />
+            <select
+              aria-label={t("sort.label")}
+              value={sort}
+              onChange={(event) => relist(() => setSort(event.target.value as Sort))}
+            >
+              {SORTS.map((value) => (
+                <option key={value} value={value}>
+                  {t(`sort.${value}`)}
                 </option>
               ))}
             </select>
           </label>
-        )}
-        <div className="view-toggle" role="group" aria-label={t("view.label")}>
-          {(["list", "grid"] as const).map((value) => {
-            const Icon = value === "list" ? List : LayoutGrid;
-            return (
+          {mode === "grid" && COLUMNS[screen].length > 1 && (
+            <label className="cols-control">
+              <select
+                aria-label={t("view.columnsLabel")}
+                value={columns[screen]}
+                onChange={(event) =>
+                  setColumns({ ...columns, [screen]: Number(event.target.value) })
+                }
+              >
+                {COLUMNS[screen].map((count) => (
+                  <option key={count} value={count}>
+                    {t("view.columns", { count })}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className="view-toggle" role="group" aria-label={t("view.label")}>
+            {(["list", "grid"] as const).map((value) => {
+              const Icon = value === "list" ? List : LayoutGrid;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={mode === value}
+                  title={t(`view.${value}`)}
+                  aria-label={t(`view.${value}`)}
+                  onClick={() => setMode(value)}
+                >
+                  <Icon size={15} aria-hidden />
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            className="select-toggle"
+            aria-label={t("select.start")}
+            aria-pressed={selecting}
+            onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+          >
+            <SquareCheck size={15} strokeWidth={1.8} aria-hidden />
+            <span>{t("select.start")}</span>
+          </button>
+        </div>
+
+        <div className="filter-bar">
+          <div className="state-tabs" role="group" aria-label={t("tabs.label")}>
+            {STATE_TABS.map((value) => (
               <button
                 key={value}
                 type="button"
-                aria-pressed={mode === value}
-                title={t(`view.${value}`)}
-                aria-label={t(`view.${value}`)}
-                onClick={() => setMode(value)}
+                className="state-tab"
+                aria-pressed={tab === value}
+                onClick={() => relist(() => setTab(value))}
               >
-                <Icon size={15} aria-hidden />
+                {tabLabel(value, t)}
+                <span>{available.filter((session) => matchesState(session, value)).length}</span>
               </button>
-            );
-          })}
-        </div>
-        <button
-          type="button"
-          className="select-toggle"
-          aria-label={t("select.start")}
-          aria-pressed={selecting}
-          onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
-        >
-          <SquareCheck size={15} strokeWidth={1.8} aria-hidden />
-          <span>{t("select.start")}</span>
-        </button>
-      </div>
-
-      <div className="filter-bar">
-        <div className="state-tabs" role="group" aria-label={t("tabs.label")}>
-          {STATE_TABS.map((value) => (
-            <button
-              key={value}
-              type="button"
-              className="state-tab"
-              aria-pressed={tab === value}
-              onClick={() => setTab(value)}
-            >
-              {tabLabel(value, t)}
-              <span>{available.filter((session) => matchesState(session, value)).length}</span>
-            </button>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
 

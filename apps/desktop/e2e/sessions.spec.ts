@@ -129,6 +129,25 @@ test("グリッドでも並べ替えられる", async ({ page }) => {
   expect(after.indexOf("調査結果をまとめて")).toBe(after.indexOf("型定義を整理") - 1);
 });
 
+test("一覧をスクロールしても、絞り込みの列は動かない", async ({ page }) => {
+  await button(page, "閉じる").click();
+  const head = page.locator(".session-head");
+  for (const [width, height] of [
+    [1100, 420],
+    [400, 500],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const nav = (await page.locator(".app-nav").boundingBox())!;
+    await page.evaluate(() => scrollTo(0, 300));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+    expect((await head.boundingBox())!.y).toBeCloseTo(nav.height, 0);
+    // 絞り込むと、一覧の先頭に戻る。
+    await page.locator(".state-tab", { hasText: "完了" }).click();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    await page.locator(".state-tab", { hasText: "すべて" }).click();
+  }
+});
+
 test("並べ替えの間、画面の端で止めていてもスクロールする", async ({ page }) => {
   await button(page, "閉じる").click();
   await page.setViewportSize({ width: 1100, height: 420 });
@@ -141,6 +160,10 @@ test("並べ替えの間、画面の端で止めていてもスクロールす�
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThanOrEqual(limit - 1);
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => scrollY)).toBeLessThanOrEqual(limit);
+  // 上へは、固定した操作の列の近くで戻る。
+  const head = (await page.locator(".session-head").boundingBox())!;
+  await page.mouse.move(from.x + 5, head.y + head.height + 10, { steps: 5 });
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   await page.mouse.up();
   await expect(page.getByLabel("並び替え")).toHaveValue("manual");
 });

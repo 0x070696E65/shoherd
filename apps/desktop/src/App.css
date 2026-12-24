@@ -16,6 +16,7 @@
   --warn: #ebaf53;
   --alert: #f58b90;
   --inset: 20px;
+  --nav-height: 55px;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", sans-serif;
   font-size: 13px;
@@ -26,6 +27,7 @@
 @media (max-width: 640px) {
   :root {
     --inset: 12px;
+    --nav-height: 96px;
   }
 }
 
@@ -123,6 +125,7 @@ main {
   display: flex;
   align-items: center;
   gap: 8px 24px;
+  height: var(--nav-height);
   padding: 10px var(--inset);
   border-bottom: 1px solid var(--border);
   background: var(--bg);
@@ -192,7 +195,17 @@ main {
   color: var(--sub);
 }
 
-/* セッションの一覧の操作 */
+/* セッションの一覧の操作。一覧をスクロールしても、ヘッダーの下に残す。 */
+.session-head {
+  position: sticky;
+  top: var(--nav-height);
+  z-index: 11;
+  background: var(--bg);
+}
+/* キーボードで移った行が、固定した部分に隠れないようにする。 */
+html:has(.session-head) {
+  scroll-padding-top: calc(var(--nav-height) + 120px);
+}
 .topbar {
   display: flex;
   flex-wrap: wrap;
@@ -1313,15 +1326,15 @@ button.disk-icon:hover:not(:disabled) {
   flex-direction: row;
   align-items: flex-start;
 }
-/* 左端に付け、ヘッダー（55px）の下から画面の下まで伸ばす。内容だけがスクロールする。 */
+/* 左端に付け、ヘッダーの下から画面の下まで伸ばす。内容だけがスクロールする。 */
 .settings-menu {
   position: sticky;
-  top: 55px;
+  top: var(--nav-height);
   display: flex;
   flex: 0 0 200px;
   flex-direction: column;
   gap: 2px;
-  height: calc(100vh - 55px);
+  height: calc(100vh - var(--nav-height));
   padding: 16px 12px;
   border-right: 1px solid var(--border);
   background: #1b1b1f;

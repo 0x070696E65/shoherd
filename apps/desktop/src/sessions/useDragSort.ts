@@ -154,7 +154,9 @@ export function useDragSort(options: Options) {
     const step = (now: number) => {
       const moving = drag.current;
       if (!moving) return;
-      const direction = moving.y < EDGE ? -1 : moving.y > innerHeight - EDGE ? 1 : 0;
+      // 一覧の上には、固定した操作の列がある。
+      const top = list.current?.previousElementSibling?.getBoundingClientRect().bottom ?? 0;
+      const direction = moving.y < top + EDGE ? -1 : moving.y > innerHeight - EDGE ? 1 : 0;
       if (moving.moved && direction) {
         const distance = (direction * SCROLL_SPEED * Math.min(now - last, 50)) / 1000;
         scrollTo(0, Math.min(scrollY + distance, bottom));
