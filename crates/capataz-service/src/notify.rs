@@ -3,11 +3,13 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use capataz_core::{Alert, AlertKind, Snapshot, Status};
+use capataz_core::{Alert, AlertKind, Look, Millis, Origin, Session, Snapshot, Status};
 use serde_json::Value;
 
 use crate::language::resolve;
-use crate::service::Service;
+use crate::open::bundle_id;
+use crate::service::{Service, lock};
+use crate::settings::APP_ID;
 
 /// トレイのアイコンとメニューに出す内容。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,6 +18,8 @@ pub struct Tray {
     pub summary: String,
     /// 監視中のうち、直近に動いたもの
     pub sessions: Vec<TraySession>,
+    /// 終わったことに、まだ気づいていないセッションの数
+    pub unnoticed: usize,
     pub open: String,
     pub settings: String,
     pub quit: String,
@@ -26,6 +30,8 @@ pub struct TraySession {
     pub id: String,
     pub status: Status,
     pub is_conflict: bool,
+    /// 終わったことに、まだ気づいていない
+    pub is_new: bool,
     /// 長ければ途中で省いた作業名
     pub title: String,
 }
@@ -33,6 +39,8 @@ pub struct TraySession {
 /// トレイのメニューに並べるセッションの数と、作業名の長さの上限（文字数）
 const TRAY_SESSIONS: usize = 5;
 const TRAY_TITLE: usize = 30;
+/// ツールの記録とログの時刻のずれとして許す長さ
+const CLOCK_GAP: Millis = 3_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayState {
@@ -55,8 +63,81 @@ impl Service {
 
     fn observe(&self, asked: bool) {
         let alerts = self.tick(asked);
+        self.mark_completed(&alerts);
         self.deliver(&alerts);
+        self.refresh_tray();
+    }
+
+    fn mark_completed(&self, alerts: &[Alert]) {
+        let snapshot = self.snapshot();
+        let mut attention = lock(&self.attention);
+        for alert in alerts.iter().filter(|one| one.kind == AlertKind::Completed) {
+            let session = snapshot
+                .sessions
+                .iter()
+                .find(|one| one.id == alert.session_id);
+            if let Some(finished_at) = session.and_then(|session| session.finished_at) {
+                attention.mark(&alert.session_id, finished_at, (self.ports.now)());
+            }
+        }
+    }
+
+    /// 見終わった印を外し、トレイを描き直す。
+    ///
+    /// 古い内容で描き直さないよう、同時には1つしか動かさない。描くにはメインスレッドを待つので、
+    /// メインスレッドからは呼ばない。
+    pub fn refresh_tray(&self) {
+        let _drawing = lock(&self.drawing_tray);
+        if self.has_unnoticed() {
+            let snapshot = self.snapshot();
+            let front = self.ports.desktop.frontmost_app();
+            let look = |session: &Session| self.look(session, front.as_deref());
+            let looks: HashMap<_, _> = snapshot
+                .sessions
+                .iter()
+                .filter(|session| lock(&self.attention).is_marked(&session.id))
+                .map(|session| (session.id.clone(), look(session)))
+                .collect();
+            let look = |session: &Session| looks.get(&session.id).copied().unwrap_or(Look::No);
+            lock(&self.attention).update(&snapshot.sessions, look, (self.ports.now)());
+        }
         let _ = self.ports.desktop.show_tray(&self.tray());
+    }
+
+    /// 気づいていない完了があるか。
+    pub fn has_unnoticed(&self) -> bool {
+        !lock(&self.attention).is_empty()
+    }
+
+    /// 新しく終わったものを見せる画面かメニューを開いた。
+    pub fn open_attention(&self) {
+        lock(&self.attention).open();
+    }
+
+    /// 画面かメニューを見終わった。見せたものの印を外す。
+    pub fn close_attention(&self) {
+        lock(&self.attention).close();
+        self.refresh_tray();
+    }
+
+    fn look(&self, session: &Session, front: Option<&str>) -> Look {
+        if front == Some(APP_ID) {
+            return Look::Seen;
+        }
+        let app = bundle_id(session.origin);
+        if app.is_none() || app != front {
+            return Look::No;
+        }
+        if session.origin != Origin::T3Code {
+            return Look::Seen;
+        }
+        // T3 Code だけは、どのスレッドをいつ見たかが分かる。
+        let homes = self.homes();
+        let visited = self.lock_monitor().t3_visited(&homes, &session.session_id);
+        match (visited, session.finished_at) {
+            (Some(visited), Some(finished)) if visited + CLOCK_GAP >= finished => Look::Seen,
+            _ => Look::Maybe,
+        }
     }
 
     fn deliver(&self, alerts: &[Alert]) {
@@ -113,6 +194,11 @@ impl Service {
             state,
             summary,
             sessions: self.tray_sessions(&snapshot),
+            unnoticed: {
+                let attention = lock(&self.attention);
+                let ids = snapshot.sessions.iter().map(|session| &session.id);
+                ids.filter(|id| attention.contains(id)).count()
+            },
             open: self.message("tray.open"),
             settings: self.message("nav.settings"),
             quit: self.message("tray.quit"),
@@ -120,8 +206,13 @@ impl Service {
     }
 
     fn tray_sessions(&self, snapshot: &Snapshot) -> Vec<TraySession> {
+        let attention = lock(&self.attention);
         let watched = snapshot.sessions.iter().filter(|session| !session.excluded);
-        watched
+        // 新しく終わったものを先に、その後は直近に動いた順に並べる。
+        let (new, rest): (Vec<_>, Vec<_>) =
+            watched.partition(|session| attention.contains(&session.id));
+        new.into_iter()
+            .chain(rest)
             .take(TRAY_SESSIONS)
             .map(|session| {
                 let untitled = || self.message("session.untitled");
@@ -134,6 +225,7 @@ impl Service {
                     id: session.id.clone(),
                     status: session.status,
                     is_conflict: !session.conflicts.is_empty(),
+                    is_new: attention.contains(&session.id),
                     title: short,
                 }
             })

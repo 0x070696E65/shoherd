@@ -39,6 +39,8 @@ pub struct State {
     pub answer: Option<Value>,
     pub autostart: bool,
     pub tray: Option<Tray>,
+    /// 手前にあるアプリ
+    pub frontmost: Option<String>,
 }
 
 type Hook = Box<dyn FnOnce(&mut State) + Send>;
@@ -187,6 +189,10 @@ impl Desktop for Fake {
     fn notify(&self, title: &str, body: &str) -> io::Result<()> {
         self.state().notified.push((title.into(), body.into()));
         Ok(())
+    }
+
+    fn frontmost_app(&self) -> Option<String> {
+        self.state().frontmost.clone()
     }
 
     fn show_tray(&self, tray: &Tray) -> io::Result<()> {

@@ -8,7 +8,9 @@ use std::time::Duration;
 use capataz_adapters::{
     HarnessHomes, ProcessSource, desktop_session, detect_log_sources, environment_id,
 };
-use capataz_core::{Alert, DiskView, LogSource, Millis, Origin, Session, Snapshot, TerminateBlock};
+use capataz_core::{
+    Alert, Attention, DiskView, LogSource, Millis, Origin, Session, Snapshot, TerminateBlock,
+};
 use serde::Serialize;
 
 use crate::agent::Agent;
@@ -29,6 +31,8 @@ pub trait Desktop: Send + Sync {
     fn play_sound(&self, file: Option<&Path>) -> io::Result<()>;
     fn notify(&self, title: &str, body: &str) -> io::Result<()>;
     fn show_tray(&self, tray: &Tray) -> io::Result<()>;
+    /// 手前にあるアプリのバンドル ID。分からなければ `None`
+    fn frontmost_app(&self) -> Option<String>;
     /// この PC に入っているアプリのアイコン（PNG）。なければ `None`
     fn app_icon(&self, bundle_id: &str) -> Option<Vec<u8>>;
 }
@@ -76,6 +80,8 @@ pub struct Service {
     /// 設定と、作った効果音を置くフォルダ
     pub(crate) config: PathBuf,
     pub(crate) creating_sound: Mutex<()>,
+    pub(crate) attention: Mutex<Attention>,
+    pub(crate) drawing_tray: Mutex<()>,
     read_only: bool,
 }
 
@@ -99,6 +105,8 @@ impl Service {
             sent: Mutex::default(),
             config: config.to_owned(),
             creating_sound: Mutex::default(),
+            attention: Mutex::default(),
+            drawing_tray: Mutex::default(),
             disk: Disk::default(),
             ports,
             read_only,

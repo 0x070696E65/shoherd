@@ -10,7 +10,7 @@ import { createServer } from "vite";
 /** メニューでは 18pt に縮まる。その2倍で描く */
 const SIZE = 36;
 /** 進行中のアイコンを1回転させるコマ数。menu_icons.rs が読み込む数と合わせる */
-const FRAMES = 12;
+const FRAMES = 60;
 /** メニューの背景は明るい場合も暗い場合もあるので、どちらでも見える色にする */
 const COLORS = {
   running: "#3b8eea",
@@ -36,14 +36,19 @@ await page.setViewportSize({ width: SIZE, height: SIZE });
 
 for (const [status, color] of Object.entries(COLORS)) {
   const svg = renderToStaticMarkup(createElement(StatusIcon, { status }));
-  const draw = async (name: string, angle: number) => {
+  const draw = async (name: string, angle: number, extra = "") => {
     await page.setContent(`<style>
       body { margin: 0; height: ${SIZE}px; display: grid; place-items: center; color: ${color}; }
       svg { width: 32px; height: 32px; transform: rotate(${angle}deg); }
+      ${extra}
     </style>${svg}`);
     await page.screenshot({ path: `${output}/${name}.png`, omitBackground: true });
   };
   await draw(status, 0);
+  if (status === "completed") {
+    // 新しく終わったものは塗りつぶして、前からあるものと見分けられるようにする。
+    await draw("completed-new", 0, "circle { fill: currentColor; } path { stroke: #fff; }");
+  }
   if (status !== "running") continue;
   for (let frame = 0; frame < FRAMES; frame++) {
     await draw(`spin/${String(frame).padStart(2, "0")}`, (360 / FRAMES) * frame);

@@ -3,7 +3,9 @@
 use std::io;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::sync::{Arc, Mutex};
+#[cfg(target_os = "macos")]
+use std::sync::Arc;
+use std::sync::Mutex;
 use std::thread;
 
 use capataz_core::Status;
@@ -18,6 +20,8 @@ use tauri_plugin_notification::NotificationExt;
 pub struct SystemDesktop {
     app: AppHandle,
     tray: Option<TrayMenu>,
+    #[cfg(target_os = "macos")]
+    frontmost: Arc<Mutex<Option<String>>>,
 }
 
 struct SessionItem {
@@ -32,8 +36,8 @@ struct TrayMenu {
     summary: MenuItem<Wry>,
     /// 件数の下に並ぶセッション
     sessions: Mutex<Vec<SessionItem>>,
-    /// アイコンを回す項目の、メニューでの位置と文字
-    spinning: Arc<Mutex<Vec<(usize, String)>>>,
+    #[cfg(target_os = "macos")]
+    shown_items: Arc<Mutex<crate::menu_icons::Shown>>,
     open: MenuItem<Wry>,
     settings: MenuItem<Wry>,
     quit: MenuItem<Wry>,
@@ -50,6 +54,11 @@ impl SystemDesktop {
         Ok(Self {
             app: app.clone(),
             tray: has_tray.then(|| TrayMenu::new(app)).transpose()?,
+            #[cfg(target_os = "macos")]
+            frontmost: {
+                let app = app.clone();
+                crate::menu_icons::watch_frontmost(move || crate::front_changed(&app))
+            },
         })
     }
 }
@@ -69,16 +78,25 @@ impl TrayMenu {
             .icon_templated(icon(TrayState::Normal))
             .menu(&menu)
             .build(app)?;
-        let spinning = Arc::default();
         #[cfg(target_os = "macos")]
-        crate::menu_icons::start(Arc::clone(&spinning));
+        let shown_items = {
+            let shown = Arc::default();
+            let (opened, closed) = (app.clone(), app.clone());
+            crate::menu_icons::start(
+                Arc::clone(&shown),
+                move || crate::attention(&opened, true),
+                move || crate::attention(&closed, false),
+            );
+            shown
+        };
         Ok(Self {
             app: app.clone(),
             icon,
             menu,
             summary,
             sessions: Mutex::default(),
-            spinning,
+            #[cfg(target_os = "macos")]
+            shown_items,
             open,
             settings,
             quit,
@@ -89,17 +107,22 @@ impl TrayMenu {
     fn show(&self, tray: &Tray) -> tauri::Result<()> {
         self.summary.set_text(&tray.summary)?;
         self.show_sessions(&tray.sessions)?;
-        let running = tray
-            .sessions
-            .iter()
-            .enumerate()
-            .filter(|(_, session)| session.status == Status::Running && !session.is_conflict);
-        *self
-            .spinning
-            .lock()
-            .unwrap_or_else(|error| error.into_inner()) = running
-            .map(|(index, session)| (FIRST_SESSION + index, session.title.clone()))
-            .collect();
+        #[cfg(target_os = "macos")]
+        {
+            let running =
+                tray.sessions.iter().enumerate().filter(|(_, session)| {
+                    session.status == Status::Running && !session.is_conflict
+                });
+            let spinning = running
+                .map(|(index, session)| (FIRST_SESSION + index, session.title.clone()))
+                .collect();
+            let mut shown = self
+                .shown_items
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+            shown.summary.clone_from(&tray.summary);
+            shown.spinning = spinning;
+        }
         self.open.set_text(&tray.open)?;
         self.settings.set_text(&tray.settings)?;
         self.quit.set_text(&tray.quit)?;
@@ -111,7 +134,23 @@ impl TrayMenu {
         } else {
             self.icon.set_icon(image)?;
         }
+        self.show_count(tray.unnoticed)?;
         self.icon.set_tooltip(Some(&tray.summary))
+    }
+
+    #[cfg(target_os = "macos")]
+    fn show_count(&self, count: usize) -> tauri::Result<()> {
+        self.icon.with_inner_tray_icon(move |icon| {
+            if let Some(item) = icon.ns_status_item() {
+                crate::menu_icons::show_count(&item, count);
+            }
+        })
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn show_count(&self, count: usize) -> tauri::Result<()> {
+        self.icon
+            .set_title((count > 0).then(|| format!("● {count}")))
     }
 
     fn show_sessions(&self, sessions: &[TraySession]) -> tauri::Result<()> {
@@ -156,8 +195,8 @@ pub const SESSION_ITEM: &str = "session:";
 /// メニューでの、最初のセッションの位置。上には件数がある。
 const FIRST_SESSION: usize = 1;
 
-fn status_key(session: &TraySession) -> (Status, bool) {
-    (session.status, session.is_conflict)
+fn status_key(session: &TraySession) -> (Status, bool, bool) {
+    (session.status, session.is_conflict, session.is_new)
 }
 
 /// 一覧と同じ絵。`scripts/tray-status-icons.ts` で作る。
@@ -174,6 +213,7 @@ fn status_icon(session: &TraySession) -> Image<'static> {
         }
         Status::Limited => include_image!("icons/status/limited.png"),
         Status::Stopped => include_image!("icons/status/stopped.png"),
+        Status::Completed if session.is_new => include_image!("icons/status/completed-new.png"),
         Status::Completed => include_image!("icons/status/completed.png"),
     }
 }
@@ -264,6 +304,20 @@ impl Desktop for SystemDesktop {
             .body(body)
             .show()
             .map_err(io::Error::other)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn frontmost_app(&self) -> Option<String> {
+        let front = self
+            .frontmost
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        front.clone()
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn frontmost_app(&self) -> Option<String> {
+        None
     }
 
     fn show_tray(&self, tray: &Tray) -> io::Result<()> {

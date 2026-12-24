@@ -3,6 +3,7 @@
 //! ここではファイルやプロセスに触らない。
 
 mod alerts;
+mod attention;
 mod disk;
 mod judge;
 mod mask;
@@ -11,6 +12,7 @@ mod text;
 mod tone;
 
 pub use alerts::{Alert, AlertKind, AlertTracker};
+pub use attention::{Attention, Look};
 pub use disk::*;
 pub use judge::{Judged, Thresholds, judge};
 pub use mask::mask;

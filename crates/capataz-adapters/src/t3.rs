@@ -16,6 +16,8 @@ pub struct T3Thread {
     /// 委譲した側のスレッド
     pub parent: Option<String>,
     pub worktree: Option<PathBuf>,
+    /// 利用者がこのスレッドを最後に見た時刻
+    pub visited_at: Option<Millis>,
 }
 
 /// 委譲した作業の1件。
@@ -120,15 +122,18 @@ fn read(path: &Path) -> rusqlite::Result<T3Data> {
     let mut query = db.prepare(
         "SELECT thread_id, title, json_extract(payload_json, '$.worktreePath'),
                 CASE json_extract(payload_json, '$.lineage.relationshipToParent')
-                  WHEN 'subagent' THEN json_extract(payload_json, '$.lineage.parentThreadId') END
+                  WHEN 'subagent' THEN json_extract(payload_json, '$.lineage.parentThreadId') END,
+                json_extract(payload_json, '$.lastVisitedAt')
          FROM orchestration_v2_projection_threads",
     )?;
     let threads = query.query_map([], |row| {
         let worktree: Option<String> = row.get(2)?;
+        let visited_at: Option<String> = row.get(4)?;
         let thread = T3Thread {
             title: row.get(1)?,
             parent: row.get(3)?,
             worktree: worktree.map(PathBuf::from),
+            visited_at: visited_at.as_deref().and_then(parse_time),
         };
         Ok((row.get::<_, String>(0)?, thread))
     })?;
@@ -175,7 +180,7 @@ mod tests {
               ('kid', '1', '{"nativeThreadRef":{"nativeId":"n2"}}'),
               ('x', '1', '{}');
             INSERT INTO orchestration_v2_projection_threads VALUES
-              ('new', '親の作業', '{"worktreePath":"/w/a","lineage":{"parentThreadId":null}}'),
+              ('new', '親の作業', '{"worktreePath":"/w/a","lineage":{"parentThreadId":null},"lastVisitedAt":"1970-01-01T00:00:01.000Z"}'),
               ('kid', '子の作業', '{"lineage":{"parentThreadId":"new","relationshipToParent":"subagent"}}'),
               ('fork', '分岐', '{"lineage":{"parentThreadId":"new","relationshipToParent":"fork"}}');
             INSERT INTO orchestration_v2_projection_subagents VALUES
@@ -196,6 +201,8 @@ mod tests {
         let (id, thread) = data.thread_of("n1").unwrap();
         assert_eq!((id, thread.title.as_deref()), ("new", Some("親の作業")));
         assert_eq!(thread.worktree.as_deref(), Some(Path::new("/w/a")));
+        assert_eq!(thread.visited_at, Some(1000));
+        assert_eq!(data.threads["kid"].visited_at, None);
         assert_eq!(
             data.thread_of("n2").unwrap().1.parent.as_deref(),
             Some("new")

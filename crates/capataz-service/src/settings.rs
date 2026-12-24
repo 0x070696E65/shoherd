@@ -10,7 +10,8 @@ use capataz_adapters::HarnessHomes;
 use capataz_core::{Millis, Thresholds};
 use serde::{Deserialize, Serialize};
 
-const DIR_NAME: &str = "com.hukusuke1007.capataz";
+/// アプリのバンドル ID。設定のフォルダの名前にも使う
+pub const APP_ID: &str = "com.hukusuke1007.capataz";
 const FILE_NAME: &str = "settings.json";
 /// Capataz から終了した印を残す期間。一覧に出る期間と同じにする。
 const TERMINATED_FOR: Millis = 24 * 60 * 60_000;
@@ -230,7 +231,7 @@ pub fn config_dir() -> io::Result<PathBuf> {
         io::Error::new(io::ErrorKind::NotFound, "ホームディレクトリが分かりません")
     })?;
     if cfg!(target_os = "macos") {
-        return Ok(home.join("Library/Application Support").join(DIR_NAME));
+        return Ok(home.join("Library/Application Support").join(APP_ID));
     }
     let base = env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)

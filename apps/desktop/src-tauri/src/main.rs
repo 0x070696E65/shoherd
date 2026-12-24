@@ -81,6 +81,10 @@ fn main() {
                     show_in_dock(window.app_handle(), state.service.settings().show_in_dock);
                 }
             }
+            WindowEvent::Focused(true) => {
+                attention(window.app_handle(), true);
+                attention(window.app_handle(), false);
+            }
             #[cfg(target_os = "macos")]
             WindowEvent::Resized(_) => mark_fullscreen(window),
             _ => {}
@@ -152,6 +156,30 @@ fn watch(app: &AppHandle, service: &Service, woken: &Receiver<()>) {
         if woken.recv_timeout(interval) == Err(RecvTimeoutError::Disconnected) {
             return;
         }
+    }
+}
+
+/// 新しく終わったものを見せるメニューか画面を、開いた（`open`）か、見終わった。
+fn attention(app: &AppHandle, open: bool) {
+    let Some(service) = app.try_state::<App>().map(|state| state.service.clone()) else {
+        return;
+    };
+    if open {
+        service.open_attention();
+    } else {
+        // トレイを描き直すのにメインスレッドを使うので、ここでは待たない。
+        thread::spawn(move || service.close_attention());
+    }
+}
+
+/// 手前のアプリが変わった。見終わったものがあるかもしれないので、すぐに印を見直す。
+#[cfg(target_os = "macos")]
+fn front_changed(app: &AppHandle) {
+    let Some(service) = app.try_state::<App>().map(|state| state.service.clone()) else {
+        return;
+    };
+    if service.has_unnoticed() {
+        thread::spawn(move || service.refresh_tray());
     }
 }
 

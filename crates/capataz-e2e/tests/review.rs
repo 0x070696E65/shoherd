@@ -384,3 +384,120 @@ fn a_conversation_opened_again_but_not_written_is_in_use() {
         );
     }
 }
+
+/// 新しく終わったセッションの数と、メニューに印が付いたセッション。
+fn unnoticed(service: &Service) -> (usize, Vec<String>) {
+    let tray = service.tray();
+    let new = tray.sessions.into_iter().filter(|session| session.is_new);
+    (tray.unnoticed, new.map(|session| session.id).collect())
+}
+
+impl Scene {
+    /// 進行中のセッションを1つ始める。
+    fn begin(&self, id: &str, entrypoint: &str) {
+        let mut start = claude::prompt(MINUTE, &self.repo, id, "直して");
+        start["entrypoint"] = entrypoint.into();
+        let log = self.world.claude_log(&self.repo, id);
+        self.world.append(&log, &[start], 0);
+        let pid = 100 + u32::from(id.as_bytes()[1]);
+        self.world.run_claude(pid, id, now() - 2 * MINUTE);
+        self.service.step();
+    }
+
+    fn end(&self, id: &str) {
+        let log = self.world.claude_log(&self.repo, id);
+        self.world
+            .append(&log, &[claude::reply(0, "直しました。")], 0);
+        self.service.step();
+    }
+
+    fn bring_to_front(&self, app: &str) {
+        self.world.fake.state().frontmost = Some(app.into());
+        self.service.refresh_tray();
+    }
+}
+
+/// specs/Attention.tla の UnseenIsMarked と SeenIsCleared。
+#[test]
+fn a_completion_is_marked_until_the_user_notices_it() {
+    let scene = scene();
+    scene.begin("s1", "cli");
+    scene.begin("s2", "claude-desktop");
+    assert_eq!(unnoticed(&scene.service), (0, vec![]));
+    scene.end("s1");
+    scene.end("s2");
+    assert_eq!(unnoticed(&scene.service).0, 2);
+
+    // ほかのアプリを使っていても消えず、元のアプリを手前に出すと、その分だけ消える。
+    scene.bring_to_front("com.google.Chrome");
+    assert_eq!(unnoticed(&scene.service).0, 2);
+    scene.bring_to_front("com.anthropic.claudefordesktop");
+    let left = (1, vec!["claude-code:s1".to_owned()]);
+    assert_eq!(unnoticed(&scene.service), left);
+
+    // 次の指示を送れば、前の結果は見ている。
+    let log = scene.world.claude_log(&scene.repo, "s1");
+    let next = claude::prompt(0, &scene.repo, "s1", "次");
+    scene.world.append(&log, &[next], 0);
+    scene.service.step();
+    assert_eq!(unnoticed(&scene.service), (0, vec![]));
+}
+
+/// specs/Attention.tla の NoticeNotLost。
+#[test]
+fn a_completion_while_the_menu_is_open_keeps_its_mark() {
+    let scene = scene();
+    for id in ["s1", "s2"] {
+        scene.begin(id, "cli");
+    }
+    scene.end("s1");
+    scene.service.open_attention();
+    scene.end("s2");
+    scene.service.close_attention();
+    let left = (1, vec!["claude-code:s2".to_owned()]);
+    assert_eq!(unnoticed(&scene.service), left);
+    scene.service.open_attention();
+    scene.service.close_attention();
+    assert_eq!(unnoticed(&scene.service), (0, vec![]));
+}
+
+/// T3 Code では、手前にあるだけでは消さず、そのスレッドを見たときに消す。
+#[test]
+fn a_thread_of_t3_code_is_noticed_when_it_is_visited() {
+    let scene = scene();
+    let dir = scene.world.root.join("t3/userdata");
+    fs::create_dir_all(&dir).unwrap();
+    let db = rusqlite::Connection::open(dir.join("statev2.sqlite")).unwrap();
+    db.execute_batch(
+        "PRAGMA journal_mode = WAL;
+         CREATE TABLE orchestration_v2_projection_provider_threads (thread_id, updated_at, payload_json);
+         CREATE TABLE orchestration_v2_projection_threads (thread_id, title, payload_json);
+         CREATE TABLE orchestration_v2_projection_subagents (thread_id, status, started_at, payload_json);
+         INSERT INTO orchestration_v2_projection_provider_threads VALUES
+           ('a', '1', '{\"nativeThreadRef\":{\"nativeId\":\"s1\"}}'),
+           ('b', '1', '{\"nativeThreadRef\":{\"nativeId\":\"s2\"}}');
+         INSERT INTO orchestration_v2_projection_threads VALUES ('a', 'A', '{}'), ('b', 'B', '{}');",
+    )
+    .unwrap();
+    for id in ["s1", "s2"] {
+        scene.begin(id, "cli");
+        scene.end(id);
+    }
+    assert_eq!(unnoticed(&scene.service).0, 2);
+
+    let visit = "UPDATE orchestration_v2_projection_threads
+         SET payload_json = json_object('lastVisitedAt', ?1) WHERE thread_id = 'a'";
+    let at = capataz_e2e::world::ago(-1000);
+    // 更新時刻の違いで変化に気づくため、時刻が進むのを待つ。
+    std::thread::sleep(Duration::from_millis(20));
+    db.execute(visit, [at]).unwrap();
+    // 開いたままのスレッドには、見ていなくても時刻が付く。手前にないうちは消さない。
+    scene.bring_to_front("com.google.Chrome");
+    assert_eq!(unnoticed(&scene.service).0, 2);
+    // 手前に来た直後は、もう一方も見ているかもしれないので、印を見せずに待つ。
+    scene.bring_to_front("com.t3tools.t3code");
+    assert_eq!(unnoticed(&scene.service), (0, vec![]));
+    scene.bring_to_front("com.google.Chrome");
+    let left = (1, vec!["claude-code:s2".to_owned()]);
+    assert_eq!(unnoticed(&scene.service), left);
+}

@@ -303,6 +303,12 @@ impl Monitor {
         self.source.list()
     }
 
+    /// T3 Code で、ハーネスのセッションに対応するスレッドを最後に見た時刻。
+    pub fn t3_visited(&mut self, homes: &HarnessHomes, session_id: &str) -> Option<Millis> {
+        let (_, thread) = self.t3.refresh(&homes.t3).thread_of(session_id)?;
+        thread.visited_at
+    }
+
     /// ハーネスのセッションに対応する、T3 Code のスレッド ID。
     pub fn t3_thread(&mut self, homes: &HarnessHomes, session_id: &str) -> Option<String> {
         let (id, _) = self.t3.refresh(&homes.t3).thread_of(session_id)?;
