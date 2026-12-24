@@ -17,7 +17,7 @@ export function SoundCard({ settings, change }: Props) {
   const { completionSound, useCustomSound, customSound } = settings;
 
   return (
-    <Card title={t("settings.soundCard")}>
+    <Card title={t("settings.section.sound")}>
       <Toggle
         label={t("settings.sound")}
         note={t("settings.soundNote")}

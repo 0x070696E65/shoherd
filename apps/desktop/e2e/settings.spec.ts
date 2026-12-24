@@ -1,4 +1,4 @@
-import { button, expect, openMenu, row, saveSettings, test } from "./app";
+import { button, expect, openMenu, openSettings, row, saveSettings, test } from "./app";
 
 test("初回の案内は、閉じると起動し直しても出ない", async ({ page, app }) => {
   const welcome = page.getByRole("complementary", { name: "監視を始めました" });
@@ -37,12 +37,13 @@ test("メニューバーのアイコンの動きは最初からオンで、止�
   app,
 }) => {
   test.skip(process.platform !== "darwin", "動くのは macOS だけ");
-  await button(page, "設定").click();
+  await openSettings(page, "アイコン");
   const animation = page.getByLabel("メニューバーのアイコンを動かす");
   await expect(animation).toBeChecked();
   await saveSettings(page, () => animation.click());
   await app.control("restart");
   await page.reload();
+  await openSettings(page, "アイコン");
   await expect(animation).not.toBeChecked();
 });
 
@@ -85,7 +86,7 @@ test("ログの場所は、使えない書き方なら前の値に戻す", async
 });
 
 test("言語を選ぶと、すぐに切り替わる", async ({ page }) => {
-  await button(page, "設定").click();
+  await openSettings(page, "言語");
   await page.getByLabel("表示言語（Language）").selectOption("English");
   await expect(button(page, "Sessions")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -108,7 +109,7 @@ for (const [system, sessions] of [
 test("効果音を言葉で頼んで作り、使う音を選べる", async ({ page, app }) => {
   const note = { wave: "sine", frequency: 880, endFrequency: 880, start: 0 };
   const answer = { name: "ころりん", notes: [{ ...note, duration: 0.2, attack: 0.01, volume: 1 }] };
-  await button(page, "設定").click();
+  await openSettings(page, "効果音");
   const request = page.getByLabel("AI に作ってもらう");
   await expect(button(page, "作る")).toBeDisabled();
   await request.fill("木琴のような音");
@@ -133,6 +134,7 @@ test("効果音を言葉で頼んで作り、使う音を選べる", async ({ pa
   await expect(page.getByLabel("鳴らす音")).toHaveValue("custom");
   await app.control("restart");
   await page.reload();
+  await openSettings(page, "効果音");
   await expect(page.getByLabel("鳴らす音")).toHaveValue("custom");
   state = await app.control("complete", { session: "run" });
   expect(state.soundFile).toBe("completed.wav");
@@ -161,7 +163,7 @@ test("アイコンを言葉で頼んで描いてもらい、直してから使�
       },
     ],
   });
-  await button(page, "設定").click();
+  await openSettings(page, "アイコン");
   const request = page.getByLabel("AI に描いてもらう");
   await request.fill("跳ねるボール");
   await app.control("answer", { answer: { name: "空", parts: [] } });
@@ -187,10 +189,43 @@ test("アイコンを言葉で頼んで描いてもらい、直してから使�
   await expect(page.getByLabel("表示するアイコン")).toHaveValue("custom");
   await app.control("restart");
   await page.reload();
+  await openSettings(page, "アイコン");
   await expect(page.getByRole("img", { name: "大きなボール" })).toBeVisible();
   expect((await app.control("state")).trayIcon).toBe("大きなボール");
   await saveSettings(page, () => page.getByLabel("表示するアイコン").selectOption("standard"));
   expect((await app.control("state")).trayIcon).toBe(null);
+});
+
+test("設定の左のメニューで項目を切り替え、頼みかけの文は残る", async ({ page }) => {
+  await button(page, "設定").click();
+  const menu = page.getByRole("navigation", { name: "設定の項目" });
+  const names = ["常時監視", "通知", "言語", "起動", "アイコン", "効果音"];
+  await expect(menu.getByRole("button")).toHaveText(names);
+  await expect(page.getByLabel("応答なし")).toBeVisible();
+
+  await button(page, "効果音").click();
+  await expect(button(page, "効果音")).toHaveAttribute("aria-current", "true");
+  await expect(page.getByLabel("常時監視を有効にする")).toBeHidden();
+  await page.getByLabel("AI に作ってもらう").fill("鈴の音");
+  for (const [name, item] of [
+    ["通知", "完了時の OS 通知"],
+    ["言語", "表示言語（Language）"],
+    ["アイコン", "表示するアイコン"],
+  ]) {
+    await button(page, name).click();
+    await expect(page.getByLabel(item)).toBeVisible();
+  }
+  await button(page, "効果音").click();
+  await expect(page.getByLabel("AI に作ってもらう")).toHaveValue("鈴の音");
+
+  const body = page.locator(".settings-body");
+  const left = async () => (await menu.boundingBox())!.x + (await menu.boundingBox())!.width;
+  expect(await left()).toBeLessThanOrEqual((await body.boundingBox())!.x);
+  // 狭い画面では、メニューを上に置く。
+  await page.setViewportSize({ width: 360, height: 640 });
+  const { y, height } = (await menu.boundingBox())!;
+  expect(y + height).toBeLessThanOrEqual((await body.boundingBox())!.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
 test("横に並ぶボタンと選択欄は、高さが揃う", async ({ page }) => {
@@ -198,9 +233,14 @@ test("横に並ぶボタンと選択欄は、高さが揃う", async ({ page }) 
     page
       .locator(`${scope} :is(button.btn, select, input.field)`)
       .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().height));
-  await button(page, "設定").click();
-  await expect(button(page, "作る")).toBeVisible();
-  expect(new Set(await heights(".card"))).toEqual(new Set([30]));
+  for (const [section, item] of [
+    ["アイコン", "描いてもらう"],
+    ["効果音", "作る"],
+  ]) {
+    await openSettings(page, section);
+    await expect(button(page, item)).toBeVisible();
+    expect(new Set(await heights(".settings-section:not([hidden])"))).toEqual(new Set([30]));
+  }
   await button(page, "会話履歴").click();
   await button(page, "再計測").waitFor();
   expect(await heights(".disk-tools")).toEqual([30, 30]);

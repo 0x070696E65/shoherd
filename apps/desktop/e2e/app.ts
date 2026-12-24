@@ -96,6 +96,12 @@ export { expect };
 export const row = (page: Page, id: string) => page.locator(`[data-id$=":${id}"]`);
 export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
+/** 設定画面を開き、左のメニューから項目を選ぶ。 */
+export async function openSettings(page: Page, section: string) {
+  await button(page, "設定").click();
+  await button(page, section).click();
+}
+
 /** 設定を変え、保存が終わるまで待つ。画面は保存より先に変わるので、見た目では終わりが分からない。 */
 export async function saveSettings(page: Page, change: () => Promise<unknown>) {
   const saved = page.waitForResponse(
