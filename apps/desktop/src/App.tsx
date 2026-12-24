@@ -167,11 +167,18 @@ function useSnapshot(shown: boolean) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [failure, setFailure] = useState<unknown>();
 
+  // 操作の直後に取った新しい結果を、遅れて届いた古い結果で戻さない。
+  // 時計は戻ることがあるので、頼んだ順で比べる。
+  const asked = useRef(0);
+  const shownOrder = useRef(0);
+
   const refresh = useCallback(async () => {
+    const order = ++asked.current;
     try {
       const next = await api.snapshot();
-      // 操作の直後に取った新しい結果を、遅れて届いた古い結果で戻さない。
-      setSnapshot((last) => (last && last.takenAt > next.takenAt ? last : next));
+      if (order < shownOrder.current) return;
+      shownOrder.current = order;
+      setSnapshot(next);
       setFailure(undefined);
     } catch (error) {
       setFailure(error);

@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useModal } from "./useModal";
 
 export interface Anchor {
   x: number;
@@ -21,18 +22,14 @@ const MARGIN = 6;
 /** 画面の上に重ねるメニュー。外側を押すと閉じるだけで、下にあるものは押さない。 */
 export function Menu({ label, anchor, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
-  // 長押しを離したときのクリックでは閉じない。
+  // 長押しを離したときのクリックでは、指の下にある項目を選ばず、閉じもしない。
   const pressed = useRef(false);
 
-  useEffect(() => {
-    const menu = ref.current;
-    if (!menu?.open) menu?.showModal();
-  }, []);
+  useModal(ref);
 
   useLayoutEffect(() => {
     const menu = ref.current;
     if (!menu) return;
-    if (!menu.open) menu.showModal();
     const { offsetWidth: width, offsetHeight: height } = menu;
     const left = anchor.alignRight ? anchor.x - width : anchor.x;
     const fits = anchor.y + height + MARGIN <= innerHeight;
@@ -53,14 +50,11 @@ export function Menu({ label, anchor, onClose, children }: Props) {
       onPointerDown={() => {
         pressed.current = true;
       }}
-      onClick={(event) => {
+      onClickCapture={(event) => {
         // キーボードで押したときは detail が 0 になる。
-        if (event.detail && !pressed.current) {
-          event.stopPropagation();
-          return;
-        }
-        onClose();
+        if (event.detail && !pressed.current) event.stopPropagation();
       }}
+      onClick={onClose}
     >
       {children}
     </dialog>

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 const PREFIX = "capataz.";
 
@@ -23,15 +23,18 @@ export function useStored<T>(
   key: string,
   initial: T,
   accept: (value: unknown) => value is T,
-): [T, (value: T) => void] {
+): [T, (next: T | ((last: T) => T)) => void] {
   const [value, setValue] = useState<T>(() => {
     const saved = read(key);
     return accept(saved) ? saved : initial;
   });
+  // 描画を待たずに続けて変えても、前の変更を落とさない。
+  const latest = useRef(value);
   const update = useCallback(
-    (next: T) => {
-      setValue(next);
-      write(key, next);
+    (next: T | ((last: T) => T)) => {
+      latest.current = next instanceof Function ? next(latest.current) : next;
+      setValue(latest.current);
+      write(key, latest.current);
     },
     [key],
   );

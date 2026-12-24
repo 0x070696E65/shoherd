@@ -27,9 +27,18 @@ pub enum TrayState {
 }
 
 impl Service {
-    /// 1回分の監視をし、通知とトレイを更新する。
+    /// 定期的な1回分の監視をし、通知とトレイを更新する。
     pub fn step(&self) {
-        let alerts = self.tick();
+        self.observe(false);
+    }
+
+    /// 利用者の操作の結果を、次の監視を待たずに一覧へ反映する。
+    pub(crate) fn reflect(&self) {
+        self.observe(true);
+    }
+
+    fn observe(&self, asked: bool) {
+        let alerts = self.tick(asked);
         self.deliver(&alerts);
         let _ = self.ports.desktop.show_tray(&self.tray());
     }

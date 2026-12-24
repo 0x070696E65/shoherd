@@ -1,4 +1,4 @@
-import { button, expect, row, test } from "./app";
+import { button, expect, openMenu, row, test } from "./app";
 
 test("初回の案内は、閉じると起動し直しても出ない", async ({ page, app }) => {
   const welcome = page.getByRole("complementary", { name: "監視を始めました" });
@@ -34,6 +34,35 @@ test("監視を止めると、変化を取り込まない", async ({ page, app }
   await expect(page.getByText("常時監視 一時停止中")).toBeVisible();
   const { notified } = await app.control("complete", { session: "run" });
   expect(notified.filter(([, body]) => body.includes("一覧の並べ替えを修正"))).toEqual([]);
+
+  const duration = row(page, "run").locator(".duration");
+  const before = await duration.textContent();
+  await page.waitForTimeout(2500);
+  await expect(duration).toHaveText(before!);
+  await expect(row(page, "run")).toContainText("進行中");
+
+  // 自分の操作はすぐに反映する。
+  await openMenu(page, "stop");
+  await button(page, "監視対象から外す").click();
+  await expect(row(page, "stop")).toHaveCount(0);
+
+  // 止めたまま起動し直しても、一覧は出る。
+  await app.control("restart");
+  await page.reload();
+  await expect(page.locator(".session-item")).toHaveCount(12);
+});
+
+test("ログの場所は、使えない書き方なら前の値に戻す", async ({ page }) => {
+  await button(page, "設定").click();
+  const place = page.getByLabel("Claude Code のログの場所");
+  await place.fill("~/logs");
+  await place.press("Enter");
+  await expect(place).toHaveValue(/^\/.*\/work\/logs$/);
+  const saved = await place.inputValue();
+  await place.fill("logs");
+  await place.press("Enter");
+  await expect(page.locator(".toast")).toContainText("「/」か「~/」で始まる場所");
+  await expect(place).toHaveValue(saved);
 });
 
 test("言語を選ぶと、すぐに切り替わる", async ({ page }) => {

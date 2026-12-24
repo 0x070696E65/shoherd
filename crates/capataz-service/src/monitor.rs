@@ -229,7 +229,7 @@ impl Monitor {
 
     /// 監視を一時停止する。止めている間に起きたことは、再開した後も知らせない。
     pub fn pause(&mut self) {
-        self.alerts = AlertTracker::default();
+        self.alerts.pause();
     }
 
     /// 終了の途中の印を付ける。付いている間は通知せず、二重に終了させない。

@@ -15,6 +15,8 @@ const LIFT_DELAY: Record<string, number> = { touch: 300, mouse: 250 };
 const SLOP = 8;
 /** 画面の端からこの範囲で、一覧をスクロールする */
 const EDGE = 48;
+/** 端にいる間、1秒に動かす量 */
+const SCROLL_SPEED = 720;
 
 interface Options {
   list: RefObject<HTMLElement | null>;
@@ -116,6 +118,50 @@ export function useDragSort(options: Options) {
     else if (done.type === "touch") latest.current.onHold(done.id, done.x, done.y);
   }, []);
 
+  /** 持ち上げた行を、ポインターの下にある行の前か後ろへ入れる。 */
+  const place = useCallback(() => {
+    const moving = drag.current;
+    if (!moving) return;
+    const { x, y } = moving;
+    const { list, grid } = latest.current;
+    const over = itemsOf(list.current)
+      .map((item) => ({ id: item.dataset.id, rect: restingRect(item) }))
+      .find(({ rect }) => x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom);
+    if (over?.id) {
+      const { rect, id } = over;
+      const after = grid ? x > rect.left + rect.width / 2 : y > rect.top + rect.height / 2;
+      const next = moveNextTo(current.current, moving.id, id, after);
+      if (next !== current.current) {
+        before.current = new Map(
+          itemsOf(list.current).map((item) => [item, item.getBoundingClientRect()]),
+        );
+        current.current = next;
+        setOrder(next);
+      }
+    }
+    follow();
+  }, [follow]);
+
+  /** ポインターが画面の端にある間は、止まっていてもスクロールを続ける。 */
+  const scroll = useCallback(() => {
+    // 持ち上げた行が下にはみ出すとページが伸びるので、元の高さまでで止める。
+    const bottom = document.documentElement.scrollHeight - innerHeight;
+    let last = performance.now();
+    const step = (now: number) => {
+      const moving = drag.current;
+      if (!moving) return;
+      const direction = moving.y < EDGE ? -1 : moving.y > innerHeight - EDGE ? 1 : 0;
+      if (moving.moved && direction) {
+        const distance = (direction * SCROLL_SPEED * Math.min(now - last, 50)) / 1000;
+        scrollTo(0, Math.min(scrollY + distance, bottom));
+        place();
+      }
+      last = now;
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }, [place]);
+
   useEffect(() => {
     const move = (event: PointerEvent) => {
       const pressed = press.current;
@@ -131,34 +177,7 @@ export function useDragSort(options: Options) {
       moving.x = event.clientX;
       moving.y = event.clientY;
       getSelection()?.removeAllRanges();
-      if (event.clientY < EDGE) scrollBy(0, -12);
-      else if (event.clientY > innerHeight - EDGE) scrollBy(0, 12);
-
-      const { list, grid } = latest.current;
-      const over = itemsOf(list.current)
-        .map((item) => ({ id: item.dataset.id, rect: restingRect(item) }))
-        .find(
-          ({ rect }) =>
-            event.clientX >= rect.left &&
-            event.clientX < rect.right &&
-            event.clientY >= rect.top &&
-            event.clientY < rect.bottom,
-        );
-      if (over?.id) {
-        const { rect, id } = over;
-        const after = grid
-          ? event.clientX > rect.left + rect.width / 2
-          : event.clientY > rect.top + rect.height / 2;
-        const next = moveNextTo(current.current, moving.id, id, after);
-        if (next !== current.current) {
-          before.current = new Map(
-            itemsOf(list.current).map((item) => [item, item.getBoundingClientRect()]),
-          );
-          current.current = next;
-          setOrder(next);
-        }
-      }
-      follow();
+      place();
     };
     const up = (event: PointerEvent) => {
       const active = drag.current ?? press.current;
@@ -186,12 +205,14 @@ export function useDragSort(options: Options) {
       removeEventListener("keydown", key, true);
       removeEventListener("touchmove", keepStill);
     };
-  }, [finish, follow]);
+  }, [finish, place]);
 
   const onPointerDown = (event: ReactPointerEvent) => {
     const target = event.target as Element;
     const item = target.closest<HTMLElement>("[data-id]");
     if (!item?.dataset.id || options.disabled || !event.isPrimary || event.button !== 0) return;
+    // macOS では Control を押しながらのクリックがメニューを開く操作になる。
+    if (event.ctrlKey) return;
     if (target.closest(".ws-wrap, .session-more")) return;
     clearTimeout(press.current?.timer);
     const { pointerId, pointerType: type, clientX: x, clientY: y } = event;
@@ -206,6 +227,7 @@ export function useDragSort(options: Options) {
       setLifted(pressed.id);
       document.body.classList.add("dragging");
       getSelection()?.removeAllRanges();
+      scroll();
     }, LIFT_DELAY[type] ?? 280);
     press.current = pressed;
   };

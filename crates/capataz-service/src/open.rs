@@ -129,12 +129,24 @@ fn open_on_mac(destination: &Destination) -> io::Result<()> {
         Destination::Folder(path) => run(open().args(["-a", "Finder"]).arg(path)),
         Destination::Terminal(path) => run(open().args(["-a", "Terminal"]).arg(path)),
         // 入っているものが見つかるまで順に試す。
-        Destination::Editor(path) => EDITORS
-            .iter()
-            .map(|bundle| run(open().args(["-b", bundle]).arg(path)))
-            .reduce(io::Result::or)
-            .unwrap_or_else(|| Err(io::Error::from(io::ErrorKind::NotFound))),
+        Destination::Editor(path) => first_success(
+            EDITORS
+                .iter()
+                .map(|bundle| run(open().args(["-b", bundle]).arg(path))),
+        ),
     }
+}
+
+/// 成功したところで止める。すべて失敗すれば最後の理由を返す。
+fn first_success(attempts: impl Iterator<Item = io::Result<()>>) -> io::Result<()> {
+    let mut last = Err(io::Error::from(io::ErrorKind::NotFound));
+    for attempt in attempts {
+        last = attempt;
+        if last.is_ok() {
+            break;
+        }
+    }
+    last
 }
 
 fn open_on_linux(destination: &Destination) -> io::Result<()> {
@@ -190,6 +202,21 @@ mod tests {
         );
         assert_eq!(app("-zsh"), None);
         assert_eq!(app("x.app/Contents/MacOS/x"), None);
+    }
+
+    #[test]
+    fn only_the_first_installed_editor_is_opened() {
+        let mut tried = Vec::new();
+        let attempts = [false, true, true].into_iter().enumerate();
+        let result = first_success(attempts.map(|(number, installed)| {
+            tried.push(number);
+            installed
+                .then_some(())
+                .ok_or(io::ErrorKind::NotFound.into())
+        }));
+        assert!(result.is_ok());
+        assert_eq!(tried, [0, 1]);
+        assert!(first_success(std::iter::empty()).is_err());
     }
 
     #[test]

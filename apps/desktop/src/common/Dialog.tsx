@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { useModal } from "./useModal";
 
 interface Props {
   title: string;
@@ -10,9 +11,7 @@ interface Props {
 
 export function Dialog({ title, onClose, locked = false, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
+  useModal(ref);
 
   return (
     <dialog

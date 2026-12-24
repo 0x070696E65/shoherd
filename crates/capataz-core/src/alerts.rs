@@ -41,6 +41,16 @@ pub struct AlertTracker {
 }
 
 impl AlertTracker {
+    /// 監視を止める。止めている間に起きたことは、再開した後も知らせない。
+    ///
+    /// 警告した時刻は残す。残さないと、再開した後にすぐ同じ警告を繰り返す。
+    pub fn pause(&mut self) {
+        *self = Self {
+            sent: std::mem::take(&mut self.sent),
+            ..Self::default()
+        };
+    }
+
     /// 前回から新しく起きたことだけを返す。最初の呼び出しは基準として覚え、何も返さない。
     ///
     /// `muted` のセッションは前回のまま扱い、何も知らせない。
@@ -237,6 +247,25 @@ mod tests {
             kinds(tracker.update(&[session(Status::Stalled)], |_| false, QUIET, QUIET + 1)),
             [AlertKind::Stalled]
         );
+    }
+
+    /// specs/Alerts.broken-pause.cfg の場合。
+    #[test]
+    fn a_pause_does_not_shorten_the_interval() {
+        let mut tracker = AlertTracker::default();
+        let mut tell = |status, now| {
+            let alerts = tracker.update(&[session(status)], |_| false, QUIET, now);
+            if now == 1 {
+                tracker.pause();
+            }
+            kinds(alerts)
+        };
+        assert!(tell(Status::Running, 0).is_empty());
+        assert_eq!(tell(Status::Stalled, 1), [AlertKind::Stalled]);
+        assert!(tell(Status::Running, 2).is_empty());
+        assert!(tell(Status::Stalled, 3).is_empty());
+        assert!(tell(Status::Running, 4).is_empty());
+        assert_eq!(tell(Status::Stalled, QUIET + 1), [AlertKind::Stalled]);
     }
 
     #[test]

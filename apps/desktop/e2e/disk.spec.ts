@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { button, expect, test } from "./app";
+import { button, expect, openMenu, row, test } from "./app";
 
 const entry = (name: string) => `.disk-row:has(code:text("${name}"))`;
 
@@ -69,15 +69,24 @@ function fingerprint(root: string) {
   });
 }
 
-test("すべての画面を見ても、ツールのファイルは変わらない", async ({ page, app }) => {
+test("画面を見ても操作しても、ツールのファイルは変わらない", async ({ page, app }) => {
   const { root } = await app.control("state");
   const before = fingerprint(root);
   expect(before.length).toBeGreaterThan(10);
   for (const name of ["ストレージ", "会話メモリ", "会話履歴", "設定", "セッション"]) {
     await button(page, name).click();
-    if (await button(page, "再計測").isVisible()) await button(page, "再計測").click();
-    await page.waitForTimeout(700);
+    if (["ストレージ", "会話メモリ", "会話履歴"].includes(name)) {
+      await button(page, "再計測").click();
+      await expect(button(page, "再計測")).toBeEnabled();
+    }
   }
+  await openMenu(page, "stop");
+  await button(page, "監視対象から外す").click();
+  await row(page, "t3").locator(".session-title").click();
+  await openMenu(page, "run");
+  await button(page, "プロセスを終了する").click();
+  await button(page, "終了する").click();
+  await expect(row(page, "run").locator(".state")).toContainText("停止");
   expect(fingerprint(root)).toEqual(before);
 });
 

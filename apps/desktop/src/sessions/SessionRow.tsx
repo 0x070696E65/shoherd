@@ -34,6 +34,8 @@ interface Props {
   selected: boolean;
   unread: boolean;
   lifted: boolean;
+  /** 監視を止めている間は、経過時間も一覧を作った時点で止める */
+  paused: boolean;
   cpuWarning: number;
   memoryWarning: number;
   actions: RowActions;
@@ -115,16 +117,23 @@ export function SessionRow(props: Props) {
           </button>
         </span>
         <div className="work">
-          <button
-            type="button"
+          {/* button 要素の中の文字は、WebKit では選択できない。押すと行のクリックになる。 */}
+          <span
+            role="button"
+            tabIndex={0}
             className="session-title"
             aria-pressed={selecting ? selected : undefined}
             aria-label={
               selecting ? t("row.select", { title }) : t("row.open", { title, tool: source })
             }
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              if (!event.repeat) event.currentTarget.click();
+            }}
           >
             {title}
-          </button>
+          </span>
           <span className="summary" title={summary}>
             {summary}
           </span>
@@ -152,7 +161,7 @@ export function SessionRow(props: Props) {
           {unread && <span className="unread" role="img" aria-label={t("row.unread")} />}
         </span>
         <div className="metrics">
-          <Duration session={session} />
+          <Duration session={session} stoppedAt={props.paused ? takenAt : undefined} />
           <small title={t("row.tokensNote")}>
             <UsageGauge session={session} takenAt={takenAt} />
             {session.contextTokens !== null && t("row.tokens", { count: session.contextTokens })}
@@ -164,18 +173,18 @@ export function SessionRow(props: Props) {
   );
 }
 
-function Duration({ session }: { session: Session }) {
+function Duration({ session, stoppedAt }: { session: Session; stoppedAt?: number }) {
   const t = useT();
   const startedAt = isProcessing(session) ? session.turnStartedAt : null;
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    if (startedAt === null) return;
+    if (startedAt === null || stoppedAt !== undefined) return;
     setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [startedAt]);
+  }, [startedAt, stoppedAt]);
 
-  const duration = startedAt === null ? session.lastDuration : now - startedAt;
+  const duration = startedAt === null ? session.lastDuration : (stoppedAt ?? now) - startedAt;
   if (duration === null || (isProcessing(session) && startedAt === null)) return <div>&nbsp;</div>;
   const running = startedAt !== null;
   return (

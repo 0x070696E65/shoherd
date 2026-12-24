@@ -58,6 +58,92 @@ test("長押しで並べ替えると手動になり、開き直しても残る",
   await expect.poll(() => titles(page)).toEqual(after);
 });
 
+test("並べ替えの途中で Esc を押すと、元に戻る", async ({ page, app }) => {
+  await row(page, "files").waitFor();
+  const before = await titles(page);
+  const from = (await row(page, "files").locator(".summary").boundingBox())!;
+  const to = (await row(page, "c1").boundingBox())!;
+  await page.mouse.move(from.x + 5, from.y + 5);
+  await page.mouse.down();
+  await expect(row(page, "files")).toHaveClass(/lifted/);
+  await page.mouse.move(to.x + 200, to.y + to.height - 6, { steps: 8 });
+  await expect.poll(() => titles(page)).not.toEqual(before);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect.poll(() => titles(page)).toEqual(before);
+  await expect(page.getByLabel("並び替え")).toHaveValue("recent");
+  expect((await app.control("state")).opened).toEqual([]);
+});
+
+test("グリッドでも並べ替えられる", async ({ page }) => {
+  await button(page, "グリッド表示").click();
+  const from = (await row(page, "files").locator(".summary").boundingBox())!;
+  const to = (await row(page, "c1").boundingBox())!;
+  await page.mouse.move(from.x + 5, from.y + 5);
+  await page.mouse.down();
+  await expect(row(page, "files")).toHaveClass(/lifted/);
+  await page.mouse.move(to.x + 10, to.y + 30, { steps: 8 });
+  await page.mouse.up();
+  const after = await titles(page);
+  expect(after.indexOf("調査結果をまとめて")).toBe(after.indexOf("型定義を整理") - 1);
+});
+
+test("並べ替えの間、画面の端で止めていてもスクロールする", async ({ page }) => {
+  await button(page, "閉じる").click();
+  await page.setViewportSize({ width: 1100, height: 420 });
+  const limit = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  const from = (await page.locator(".session-item").first().locator(".summary").boundingBox())!;
+  await page.mouse.move(from.x + 5, from.y + 5);
+  await page.mouse.down();
+  await expect(page.locator(".lifted")).toHaveCount(1);
+  await page.mouse.move(from.x + 5, 410, { steps: 5 });
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThanOrEqual(limit - 1);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => scrollY)).toBeLessThanOrEqual(limit);
+  await page.mouse.up();
+  await expect(page.getByLabel("並び替え")).toHaveValue("manual");
+});
+
+test("文字をなぞって選択でき、元のツールは開かない", async ({ page, app }) => {
+  const title = (await row(page, "t3").locator(".session-title").boundingBox())!;
+  await page.mouse.move(title.x + 1, title.y + title.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(title.x + title.width - 1, title.y + title.height / 2, { steps: 4 });
+  await page.mouse.up();
+  expect((await page.evaluate(() => String(getSelection()))).length).toBeGreaterThan(2);
+  expect((await app.control("state")).opened).toEqual([]);
+});
+
+test("Control を押しながらのクリックでは、並べ替えを始めない", async ({ page }) => {
+  const from = (await row(page, "files").locator(".summary").boundingBox())!;
+  await page.keyboard.down("Control");
+  await page.mouse.move(from.x + 5, from.y + 5);
+  await page.mouse.down();
+  await page.waitForTimeout(500);
+  await expect(page.locator(".lifted")).toHaveCount(0);
+  await page.mouse.up();
+  await page.keyboard.up("Control");
+});
+
+test("キーボードだけで開け、閉じるとフォーカスが元の場所に戻る", async ({ page, app }) => {
+  const title = row(page, "t3").locator(".session-title");
+  await title.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await app.control("state")).opened.length).toBe(1);
+
+  const more = row(page, "run").locator(".session-more");
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(button(page, "元のツールで開く")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+  await page.keyboard.press("Enter");
+  await button(page, "プロセスを終了する").press("Enter");
+  await expect(button(page, "キャンセル")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+});
+
 test("すぐ離すと並べ替えず、元のツールを開く", async ({ page, app }) => {
   await row(page, "t3").locator(".session-title").click();
   await expect.poll(async () => (await app.control("state")).opened.length).toBe(1);
@@ -106,6 +192,16 @@ test("まとめて選び、監視対象から外せる", async ({ page }) => {
   await expect(page.locator(".select-bar")).toHaveCount(0);
 });
 
+test("絞り込みで見えなくなった行は、選択から外れたままになる", async ({ page }) => {
+  await button(page, "選択").click();
+  await row(page, "run").click();
+  await row(page, "done").click();
+  await page.locator(".state-tab", { hasText: "完了" }).click();
+  await expect(page.getByText("1件を選択中")).toBeVisible();
+  await page.locator(".state-tab", { hasText: "すべて" }).click();
+  await expect(page.getByText("1件を選択中")).toBeVisible();
+});
+
 test("完了すると印が付いて上へ動き、通知と音が1回だけ出る", async ({ page, app }) => {
   await page.getByLabel("並び替え").selectOption("状態順");
   await app.control("complete", { session: "run" });
@@ -122,6 +218,31 @@ test("完了すると印が付いて上へ動き、通知と音が1回だけ出�
   await row(page, "run").locator(".session-title").click();
   await expect(page.getByRole("dialog", { name: "元のツールを特定できません" })).toBeVisible();
   await expect(page.locator(".state-tab", { hasText: "完了" })).not.toContainText("未確認");
+});
+
+test("アプリを開けない環境では、案内を出して確認済みにする", async ({ page, app }) => {
+  await app.control("cannot-open");
+  await row(page, "t3").locator(".session-title").click();
+  const dialog = page.getByRole("dialog", { name: "元のツールを開けません" });
+  await expect(dialog).toContainText("セッション ID");
+});
+
+test("続けて確認しても、未確認の印が戻らない", async ({ page, app }) => {
+  await row(page, "run").waitFor();
+  await app.control("complete", { session: "run" });
+  await app.control("add", { session: "new", repo: "new-app" });
+  await app.control("complete", { session: "new", repo: "new-app" });
+  const completed = page.locator(".state-tab", { hasText: "完了" });
+  await expect(completed).toContainText("未確認 2");
+  // 1件目の結果が届く前に、2件目を押す。
+  await page.evaluate(() => {
+    for (const id of ["run", "new"]) {
+      document
+        .querySelector<HTMLElement>(`[data-id="claude-code:${id}"] .session-title`)
+        ?.click();
+    }
+  });
+  await expect(completed).not.toContainText("未確認");
 });
 
 test("新しく始まったセッションが一覧に加わる", async ({ page, app }) => {
@@ -154,6 +275,25 @@ test("終わらないプロセスが残ると、強制終了を選べる", async
   const { signals } = await app.control("state");
   expect(signals.filter(([, force]) => force)).toEqual([[11, true]]);
   expect(new Set(signals.map(([pid]) => pid))).toEqual(new Set([10, 11]));
+  await expect(row(page, "run").locator(".state")).toContainText("停止");
+  await expect(row(page, "run").locator(".resource")).toHaveText("プロセス終了");
+});
+
+test("「終了する」を続けて押しても、強制終了にはならない", async ({ page, app }) => {
+  await app.control("stubborn", { pid: 11 });
+  await openMenu(page, "run");
+  await button(page, "プロセスを終了する").click();
+  await expect(button(page, "終了する")).toBeEnabled();
+  const place = (await button(page, "終了する").boundingBox())!;
+  const [x, y] = [place.x + place.width / 2, place.y + place.height / 2];
+  while (!(await button(page, "強制終了").isVisible())) {
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(100);
+  }
+  await expect(button(page, "キャンセル")).toBeFocused();
+  await page.mouse.dblclick(x, y);
+  await expect(button(page, "強制終了")).toBeVisible();
+  expect((await app.control("state")).signals.some(([, force]) => force)).toBe(false);
 });
 
 test("アプリと共有するプロセスは終了できない", async ({ page }) => {
@@ -171,6 +311,42 @@ test("作業フォルダをターミナルで開ける", async ({ page, app }) =
   await expect
     .poll(async () => (await app.control("state")).opened.join())
     .toMatch(/web-ui.*Terminal|Terminal.*web-ui/);
+});
+
+test.describe("タッチ操作", () => {
+  test.use({ hasTouch: true });
+  test("長押しして離すとメニューが出るだけで、項目は選ばれない", async ({ page, app, context, browserName }) => {
+    test.skip(browserName !== "chromium", "指の操作を細かく送れるのは Chrome だけ");
+    // 画面の下端ではメニューが上にずれ、指を離した位置に項目が重なる。
+    const place = (await row(page, "run").locator(".summary").boundingBox())!;
+    await page.setViewportSize({ width: 1100, height: Math.ceil(place.y) + 70 });
+    const point = { x: place.x + 40, y: place.y + 5 };
+    const touch = await context.newCDPSession(page);
+    const send = (type: string, touchPoints: object[]) =>
+      touch.send("Input.dispatchTouchEvent", { type, touchPoints } as never);
+    await send("touchStart", [point]);
+    await expect(row(page, "run")).toHaveClass(/lifted/);
+    await send("touchEnd", []);
+    const menu = page.getByRole("dialog", { name: "セッションの操作" });
+    await expect(menu).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(menu).toBeVisible();
+    expect((await app.control("state")).opened).toEqual([]);
+    await expect(page.locator(".session-item")).toHaveCount(13);
+  });
+});
+
+test.describe("タブレットの幅", () => {
+  test.use({ viewport: { width: 800, height: 900 } });
+  test("列数の選択肢と値が、その幅のものに変わる", async ({ page }) => {
+    await button(page, "グリッド表示").click();
+    const columns = page.getByLabel("1行に並べる数");
+    await expect(columns).toHaveValue("3");
+    await expect(columns.locator("option")).toHaveCount(3);
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await expect(columns).toHaveValue("4");
+    await expect(columns.locator("option")).toHaveCount(5);
+  });
 });
 
 test.describe("狭い画面", () => {

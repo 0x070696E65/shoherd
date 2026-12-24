@@ -86,6 +86,7 @@ impl Service {
         let result = self.signal_and_wait(id, force);
         // 途中で失敗しても印を残さない。残ると、そのセッションの通知が止まり続ける。
         self.lock_monitor().end_terminating(id);
+        self.reflect();
         result
     }
 

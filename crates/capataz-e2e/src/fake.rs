@@ -27,6 +27,8 @@ pub struct State {
     pub untrashable: HashSet<PathBuf>,
     pub after_trash: Option<Hook>,
     pub opened: Vec<Destination>,
+    /// アプリを開けない環境（Linux など）か
+    pub cannot_open: bool,
     pub notified: Vec<(String, String)>,
     pub sounds: usize,
     pub autostart: bool,
@@ -138,7 +140,11 @@ impl Trash for Fake {
 
 impl Opener for Fake {
     fn open(&self, destination: &Destination) -> io::Result<()> {
-        self.state().opened.push(destination.clone());
+        let mut state = self.state();
+        if state.cannot_open {
+            return Err(io::ErrorKind::Unsupported.into());
+        }
+        state.opened.push(destination.clone());
         Ok(())
     }
 }

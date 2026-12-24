@@ -40,7 +40,9 @@ impl Trash for SystemTrash {
         fs::create_dir_all(&infos)?;
 
         let name = path.file_name().ok_or(io::ErrorKind::InvalidFilename)?;
-        let deleted_at = jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S").to_string();
+        let deleted_at = jiff::ZonedDateTime::now()
+            .strftime("%Y-%m-%dT%H:%M:%S")
+            .to_string();
         for number in 1..10_000 {
             let mut unique = name.to_owned();
             if number > 1 {

@@ -282,8 +282,13 @@ interface PathInputProps {
 
 function PathInput({ label, placeholder, value, onChange }: PathInputProps) {
   const t = useT();
+  const toast = useToast();
   const commit = (text: string) => {
     const next = text.trim() || null;
+    if (next && !/^(\/|~\/|~$)/.test(next)) {
+      toast(t("settings.badPath"));
+      return value ?? "";
+    }
     if (next !== value) onChange(next);
     return next ?? "";
   };

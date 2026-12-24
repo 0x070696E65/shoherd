@@ -221,6 +221,7 @@ impl App {
                 let pid = u32::try_from(body["pid"].as_u64().unwrap_or(0)).unwrap_or(0);
                 world.fake.state().stubborn.insert(pid);
             }
+            "cannot-open" => world.fake.state().cannot_open = true,
             // 設定と監視対象外が、起動し直しても残ることを確かめる。
             "restart" => {
                 let next = service(world, &self.language, self.read_only);

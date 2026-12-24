@@ -55,7 +55,8 @@ interface Props {
 
 type Open =
   | { kind: "menu" | "workspace"; id: string; anchor: Anchor }
-  | { kind: "terminate" | "unknown-source"; session: Session };
+  | { kind: "terminate"; session: Session }
+  | { kind: "unopened"; session: Session; isUnknown: boolean };
 
 export function SessionsPanel({ snapshot, settings, info, refresh }: Props) {
   const t = useT();
@@ -119,6 +120,7 @@ export function SessionsPanel({ snapshot, settings, info, refresh }: Props) {
 
   // 絞り込みで見えなくなった行を、気付かずに除外しない。
   const chosen = selected.filter((id) => matching.some((session) => session.id === id));
+  if (chosen.length < selected.length) setSelected(chosen);
   const allChosen = matching.length > 0 && chosen.length === matching.length;
   const stopSelecting = () => {
     setSelecting(false);
@@ -150,17 +152,17 @@ export function SessionsPanel({ snapshot, settings, info, refresh }: Props) {
     try {
       await api.openSession(session.id);
     } catch (error) {
-      if (!isApiError(error) || error.kind !== "not-found") {
-        toast(t("open.failed", { reason: describeError(error, t) }));
-        return;
-      }
       // 元のツールへ移れない行も、案内を見たら確認済みにする。ほかに印を消す方法がない。
-      setOpen({ kind: "unknown-source", session });
+      const isUnknown = isApiError(error) && error.kind === "not-found";
+      setOpen({ kind: "unopened", session, isUnknown });
     }
-    if (session.finishedAt !== null) {
+    const { id, finishedAt } = session;
+    if (finishedAt !== null) {
       // 一覧から消えたセッションの印は、ため込まない。
-      const kept = Object.entries(seen).filter(([id]) => byId.has(id));
-      setSeen({ ...Object.fromEntries(kept), [session.id]: session.finishedAt });
+      setSeen((last) => {
+        const kept = Object.entries(last).filter(([one]) => byId.has(one));
+        return { ...Object.fromEntries(kept), [id]: finishedAt };
+      });
     }
   };
 
@@ -199,6 +201,7 @@ export function SessionsPanel({ snapshot, settings, info, refresh }: Props) {
           selected={chosen.includes(session.id)}
           unread={isUnread(session, seen, since)}
           lifted={lifted === session.id}
+          paused={!settings.monitoring}
           cpuWarning={settings.cpuWarning}
           memoryWarning={settings.memoryWarningMb * MB}
           actions={actions}
@@ -439,8 +442,11 @@ export function SessionsPanel({ snapshot, settings, info, refresh }: Props) {
           onDone={refresh}
         />
       )}
-      {open?.kind === "unknown-source" && (
-        <Dialog title={t("open.unknownTitle")} onClose={() => setOpen(undefined)}>
+      {open?.kind === "unopened" && (
+        <Dialog
+          title={t(open.isUnknown ? "open.unknownTitle" : "open.failedTitle")}
+          onClose={() => setOpen(undefined)}
+        >
           <p>{t("open.unknownNote")}</p>
           <dl>
             <dt>{t("kill.path")}</dt>

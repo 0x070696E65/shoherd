@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type Session, type Target } from "../api";
 import { Dialog } from "../common/Dialog";
 import { describeError } from "../common/errors";
@@ -22,6 +22,13 @@ export function TerminateDialog({ session, home, onClose, onDone }: Props) {
   const [denied, setDenied] = useState(0);
   const title = session.title ?? t("session.untitled");
   const { id } = session;
+  const actions = useRef<HTMLDivElement>(null);
+
+  // 押したボタンは無効になる。フォーカスがダイアログの外へ出ないようにする。
+  useEffect(() => {
+    if (phase === "working") actions.current?.focus();
+    if (phase === "remaining") actions.current?.querySelector<HTMLElement>(".cancel")?.focus();
+  }, [phase]);
 
   // 一覧の表示は最大2秒前のもの。対象は、開いた時点のプロセスから決め直す。
   useEffect(() => {
@@ -109,10 +116,21 @@ export function TerminateDialog({ session, home, onClose, onDone }: Props) {
       ) : (
         <p className="note">{t("kill.note")}</p>
       )}
-      <div className="dialog-actions">
+      <div className="dialog-actions" ref={actions} tabIndex={phase === "working" ? -1 : undefined}>
+        {/* 「終了する」を続けて押しても強制終了にならないよう、離れた場所に出す。 */}
+        {phase === "remaining" && (
+          <button
+            type="button"
+            className="btn danger-fill apart"
+            disabled={!targets?.length}
+            onClick={() => terminate(true)}
+          >
+            {t("kill.force")}
+          </button>
+        )}
         <button
           type="button"
-          className="btn"
+          className="btn cancel"
           autoFocus
           disabled={phase === "working"}
           onClick={onClose}
@@ -122,12 +140,10 @@ export function TerminateDialog({ session, home, onClose, onDone }: Props) {
         <button
           type="button"
           className="btn danger-fill"
-          disabled={!targets?.length || phase === "working"}
-          onClick={() => terminate(phase === "remaining")}
+          disabled={!targets?.length || phase !== "ask"}
+          onClick={() => terminate(false)}
         >
-          {phase === "working"
-            ? t("kill.working")
-            : t(phase === "remaining" ? "kill.force" : "kill.confirm")}
+          {t(phase === "working" ? "kill.working" : "kill.confirm")}
         </button>
       </div>
     </Dialog>

@@ -188,6 +188,60 @@ fn a_completion_noticed_by_another_operation_is_still_reported() {
     assert_eq!(scene.notified(), 1);
 }
 
+/// 止めている間は勝手に変わらず、利用者の操作だけを反映する。
+#[test]
+fn a_paused_list_changes_only_when_the_user_acts() {
+    let scene = scene();
+    let log = scene.world.claude_log(&scene.repo, "s1");
+    let start = claude::prompt(MINUTE, &scene.repo, "s1", "直して");
+    scene.world.append(&log, &[start], 0);
+    scene.world.run_claude(10, "s1", now() - 2 * MINUTE);
+    let off = Settings {
+        monitoring: false,
+        ..scene.service.settings()
+    };
+    scene.service.update_settings(off).unwrap();
+    assert_eq!(scene.status(), Status::Running);
+
+    let done = claude::reply(0, "終わりました。");
+    scene.world.append(&log, &[done], 0);
+    scene.service.step();
+    assert_eq!(scene.status(), Status::Running);
+
+    // 起動し直しても、一覧は一度だけ作る。
+    let restarted = scene.world.service("ja", Duration::ZERO, false);
+    restarted.step();
+    assert!(restarted.snapshot().ready);
+    let taken_at = restarted.snapshot().taken_at;
+    std::thread::sleep(Duration::from_millis(5));
+    restarted.step();
+    assert_eq!(restarted.snapshot().taken_at, taken_at);
+
+    let id = "claude-code:s1";
+    scene.service.set_excluded(&[id.into()], true).unwrap();
+    assert!(scene.service.snapshot().sessions[0].excluded);
+    scene.service.set_excluded(&[id.into()], false).unwrap();
+    scene.service.terminate(id, false).unwrap();
+    assert_eq!(scene.status(), Status::Stopped);
+    let process = &scene.service.snapshot().sessions[0].process;
+    assert_eq!(process.blocked, Some(TerminateBlock::Ended));
+    assert_eq!(scene.notified(), 0);
+}
+
+#[test]
+fn a_log_location_can_start_with_the_home_mark() {
+    let scene = scene();
+    let settings = Settings {
+        claude_home: Some("~/logs/claude".into()),
+        codex_home: Some("logs".into()),
+        ..scene.service.settings()
+    };
+    let saved = scene.service.update_settings(settings).unwrap();
+    let home = scene.world.root.join("work");
+    assert_eq!(saved.claude_home, Some(home.join("logs/claude")));
+    assert_eq!(saved.codex_home, None);
+}
+
 #[test]
 fn a_failed_stop_does_not_repeat_the_completion() {
     let scene = scene();

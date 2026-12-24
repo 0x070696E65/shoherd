@@ -95,18 +95,24 @@ impl Service {
         self.read_only
     }
 
-    /// 1回分の監視をし、知らせることがあれば返す。一時停止中は何もしない。
+    /// 1回分の監視をし、知らせることがあれば返す。
+    ///
+    /// 一時停止中は、`asked`（利用者が操作した）か、まだ一覧がないときだけ調べ、何も知らせない。
     #[must_use = "捨てると、起きたことが知らされないまま済んだことになる"]
-    pub fn tick(&self) -> Vec<Alert> {
+    pub(crate) fn tick(&self, asked: bool) -> Vec<Alert> {
         // 同時に呼ばれても、古い設定や結果で上書きしないよう、最後まで監視を占有する。
         let mut monitor = self.lock_monitor();
         let store = self.store();
-        if !store.settings().monitoring {
-            monitor.pause();
+        let is_paused = !store.settings().monitoring;
+        if is_paused && !asked && self.snapshot().ready {
             return Vec::new();
         }
         let (snapshot, alerts) = monitor.tick(&store, (self.ports.now)());
         *lock(&self.snapshot) = Arc::new(snapshot);
+        if is_paused {
+            monitor.pause();
+            return Vec::new();
+        }
         alerts
     }
 
@@ -118,15 +124,21 @@ impl Service {
         lock(&self.store).settings().clone()
     }
 
-    pub fn update_settings(&self, settings: Settings) -> Result<Settings, Error> {
+    pub fn update_settings(&self, mut settings: Settings) -> Result<Settings, Error> {
+        let homes = [&mut settings.claude_home, &mut settings.codex_home];
+        for path in homes.into_iter().flatten() {
+            if let (Ok(rest), Some(home)) = (path.strip_prefix("~"), &self.ports.home) {
+                *path = home.join(rest);
+            }
+        }
         lock(&self.store).update_settings(settings)?;
-        self.step();
+        self.reflect();
         Ok(self.settings())
     }
 
     pub fn set_excluded(&self, ids: &[String], excluded: bool) -> Result<(), Error> {
         lock(&self.store).set_excluded(ids, excluded)?;
-        self.step();
+        self.reflect();
         Ok(())
     }
 

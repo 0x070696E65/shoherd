@@ -27,7 +27,7 @@ pnpm install
 pnpm dev                      # デスクトップアプリを起動
 cargo run -- status           # CLI で保存先を確認（--json で JSON 出力）
 cargo run -- watch --once     # 監視の結果を1回だけ表示
-pnpm check                    # 型検査、整形、clippy、テスト、E2E（Google Chrome が必要）
+pnpm check                    # 型検査、整形、clippy、テスト、E2E（Google Chrome と `pnpm --filter desktop exec playwright install webkit` が必要）
 pnpm specs                    # 状態の移り変わりを TLA+ で検査（Java が必要）
 pnpm build --bundles app      # macOS の .app を作る
 ```
