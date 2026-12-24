@@ -36,7 +36,8 @@ pnpm check                               # Lint, type check, formatting, clippy,
 pnpm lint                                # Lint the UI code only (oxfmt, oxlint, fallow)
 pnpm format                              # Format the UI code with oxfmt
 pnpm specs                               # Check state transitions with TLA+ (requires Java)
-pnpm build --bundles app                 # Build the macOS .app
+pnpm app                                 # Quickly build a local .app and relaunch it (macOS)
+pnpm build --bundles app                 # Build the release macOS .app
 ```
 
 The E2E tests in `pnpm check` use Google Chrome and WebKit. Run `pnpm --filter desktop exec playwright install webkit` once before the first run.

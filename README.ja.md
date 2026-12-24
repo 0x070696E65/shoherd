@@ -36,7 +36,8 @@ pnpm check                               # lint、型検査、整形、clippy、
 pnpm lint                                # 画面のコードだけを検査（oxfmt、oxlint、fallow）
 pnpm format                              # 画面のコードを oxfmt で整形
 pnpm specs                               # 状態の移り変わりを TLA+ で検査（Java が必要）
-pnpm build --bundles app                 # macOS の .app を作る
+pnpm app                                 # 手元で確かめる .app を数秒で作り、入れ替えて起動（macOS）
+pnpm build --bundles app                 # 配布用と同じ macOS の .app を作る
 ```
 
 `pnpm check` の E2E には Google Chrome と WebKit を使います。初回だけ `pnpm --filter desktop exec playwright install webkit` を実行してください。

@@ -35,3 +35,11 @@ tiny-skia = { version = "0.12", default-features = false, features = ["std", "si
 codegen-units = 1
 lto = true
 strip = true
+
+# 手元で確かめるためのビルド。配布用と同じ最適化のまま、時間のかかる LTO を省き、変えた所だけ作り直す。
+[profile.quick]
+inherits = "release"
+codegen-units = 256
+lto = false
+incremental = true
+strip = false

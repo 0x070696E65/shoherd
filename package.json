@@ -4,6 +4,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "pnpm --filter desktop tauri dev",
+    "app": "scripts/app.sh",
     "build": "pnpm --filter desktop tauri build",
     "check": "pnpm lint && pnpm --filter desktop build && pnpm --filter desktop test && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && pnpm e2e",
     "e2e": "cargo build -p capataz-e2e && pnpm --filter desktop build && pnpm --filter desktop e2e",

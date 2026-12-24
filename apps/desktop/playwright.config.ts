@@ -13,6 +13,8 @@ export default defineConfig({
   testDir: "e2e",
   outputDir: "../../target/e2e",
   reporter: "list",
+  // どのテストも専用のサーバーを使うので、同じファイルの中も同時に動かせる。
+  fullyParallel: true,
   // 指定しないと CPU の数の半分になり、CI では1件ずつになって E2E だけで3分かかる。
   workers: process.env.CI ? 2 : undefined,
   use: { locale: "ja-JP" },
