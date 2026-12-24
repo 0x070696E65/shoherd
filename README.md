@@ -30,6 +30,6 @@ pnpm build --bundles app      # macOS の .app を作る
 | `crates/capataz-adapters` | 各ツールのローカルデータの読み取り |
 | `crates/capataz-cli` | `capataz` コマンド |
 | `apps/desktop` | デスクトップアプリ（Tauri v2 + React） |
-| `docs` | [企画](docs/README.md)、[要件](docs/REQUIREMENTS.md)、[技術構成](docs/TECH-STACK.md)、[進捗](docs/PROGRESS.md)、[画面のモック](docs/mock/index.html) |
+| `docs` | [企画](docs/README.md)、[要件](docs/REQUIREMENTS.md)、[アーキテクチャの図解](docs/ARCHITECTURE.md)、[設計](docs/DESIGN.md)、[技術構成](docs/TECH-STACK.md)、[進捗](docs/PROGRESS.md)、[画面のモック](docs/mock/index.html) |
 
 アイコンを変えるときは `apps/desktop/app-icon.svg` を編集し、`pnpm tauri icon` で `src-tauri/icons` の画像を作り直します。
