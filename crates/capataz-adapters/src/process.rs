@@ -201,7 +201,22 @@ impl ProcessSource for SystemProcesses {
     }
 }
 
-#[cfg(unix)]
+/// カーネルのスレッドや、コンテナの外で始まったグループでは 0 になる。
+/// `getpgid` の結果が 0 だと rustix が止まるため、Linux ではファイルから読む。
+#[cfg(target_os = "linux")]
+fn group_of(pid: u32) -> Option<u32> {
+    group_in(&std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)
+}
+
+/// `PID (名前) 状態 親 グループ …` からグループを取り出す。名前には空白や括弧も入る。
+#[cfg(any(target_os = "linux", test))]
+fn group_in(stat: &str) -> Option<u32> {
+    let (_, fields) = stat.rsplit_once(')')?;
+    let group = fields.split_whitespace().nth(2)?.parse().ok()?;
+    (group > 0).then_some(group)
+}
+
+#[cfg(all(unix, not(target_os = "linux")))]
 fn group_of(pid: u32) -> Option<u32> {
     let pid = rustix::process::Pid::from_raw(i32::try_from(pid).ok()?)?;
     let group = rustix::process::getpgid(Some(pid)).ok()?;
@@ -250,6 +265,13 @@ mod tests {
         let ancestors: Vec<_> = table.ancestors(12).iter().map(|p| p.pid).collect();
         assert_eq!(ancestors, [11, 10, 1]);
         assert_eq!(table.ancestors(20).len(), 1);
+    }
+
+    #[test]
+    fn a_group_of_zero_means_no_group() {
+        assert_eq!(group_in("10 (a) b (c) S 9 10 10 0 -1"), Some(10));
+        assert_eq!(group_in("2 (kthreadd) S 0 0 0 0 -1"), None);
+        assert_eq!(group_in(""), None);
     }
 
     #[test]
