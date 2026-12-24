@@ -27,7 +27,9 @@ export function MonitoringCards({ settings, info, change }: Props) {
           checked={settings.monitoring}
           onChange={(monitoring) => change({ monitoring })}
         />
-        <h3 className="setting-group">{t("settings.harness")}</h3>
+      </Card>
+
+      <Card title={t("settings.harness")}>
         <Toggle
           label={t("settings.claude")}
           note={<span className="mono">{pathOf("claude-code")}</span>}
@@ -60,7 +62,9 @@ export function MonitoringCards({ settings, info, change }: Props) {
           checked={settings.agy}
           onChange={(agy) => change({ agy })}
         />
-        <h3 className="setting-group">{t("tool.app")}</h3>
+      </Card>
+
+      <Card title={t("tool.app")}>
         <Toggle
           label="T3 Code"
           note={<span className="mono">~/.t3/</span>}

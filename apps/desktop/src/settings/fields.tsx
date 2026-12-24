@@ -1,10 +1,11 @@
 import { useId, type ReactNode } from "react";
 
+/** 見出しと、項目を1行ずつ並べた箱。 */
 export function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="card">
       <h2>{title}</h2>
-      {children}
+      <div className="card-rows">{children}</div>
     </div>
   );
 }
