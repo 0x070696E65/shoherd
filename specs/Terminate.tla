@@ -2,6 +2,7 @@
 (* 「プロセスを終了する」の仕様。実装は crates/capataz-service/src/terminate.rs *)
 (* 確認画面を開いている間も、プロセスは終わり、PID は使い回され、             *)
 (* 同じハーネスが `/clear` などで別のセッションに移る。                        *)
+(* 持ち主の決め方が正しいことは前提にする。Codex は CodexMatch で確かめる。   *)
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS

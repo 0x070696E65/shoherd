@@ -141,6 +141,7 @@
   "kill.confirm": "結束程序",
   "kill.working": "正在結束…",
   "kill.remaining": "仍有 {count} 個程序在執行。",
+  "kill.denied": "因權限不足，{count} 個程序無法結束。",
   "kill.forceNote": "強制結束會立即終止程序，不儲存也不清理。",
   "kill.force": "強制結束",
   "kill.done": "已結束 {title} 的程序",

@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use capataz_core::{Machine, Millis};
 use sysinfo::{ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System, UpdateKind};
@@ -129,6 +130,27 @@ impl Default for SystemProcesses {
     }
 }
 
+/// 起動の直後は、別のプログラムに切り替わって引数が変わることがある。
+const YOUNG_SECONDS: u64 = 10;
+
+impl SystemProcesses {
+    fn reread_young(&mut self) {
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |now| now.as_secs());
+        let processes = self.system.processes().values();
+        let young: Vec<_> = processes
+            .filter(|process| process.start_time() + YOUNG_SECONDS >= now)
+            .map(sysinfo::Process::pid)
+            .collect();
+        let kind = ProcessRefreshKind::nothing()
+            .without_tasks()
+            .with_cmd(UpdateKind::Always);
+        self.system
+            .refresh_processes_specifics(ProcessesToUpdate::Some(&young), false, kind);
+    }
+}
+
 impl ProcessSource for SystemProcesses {
     fn list(&mut self) -> Option<ProcessTable> {
         // Linux では、スレッドを除かないと1つのプロセスのメモリを何度も数えてしまう。
@@ -144,6 +166,7 @@ impl ProcessSource for SystemProcesses {
         if count == 0 {
             return None;
         }
+        self.reread_young();
 
         // 終わった後も、親が確認するまで一覧に残るプロセスは数えない。
         let alive = self.system.processes().values().filter(|process| {

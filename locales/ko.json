@@ -141,6 +141,7 @@
   "kill.confirm": "프로세스 종료",
   "kill.working": "종료하는 중…",
   "kill.remaining": "프로세스 {count}개가 아직 실행 중입니다.",
+  "kill.denied": "권한이 없어 종료하지 못한 프로세스: {count}개.",
   "kill.forceNote": "강제 종료하면 저장이나 정리 없이 즉시 끝납니다.",
   "kill.force": "강제 종료",
   "kill.done": "{title}의 프로세스를 종료했습니다",

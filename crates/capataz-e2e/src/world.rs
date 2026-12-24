@@ -194,7 +194,7 @@ pub mod codex {
             line(
                 at,
                 "session_meta",
-                &json!({"id": id, "cwd": cwd, "originator": originator,
+                &json!({"id": id, "cwd": cwd, "originator": originator, "timestamp": ago(at),
                 "source": "cli", "thread_source": "user"}),
             ),
             line(

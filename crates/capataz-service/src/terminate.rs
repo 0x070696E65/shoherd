@@ -55,7 +55,11 @@ pub enum TerminateResult {
     /// 対象がすべて終わった
     Ended,
     /// 残っているものがあり、強制終了を選べる
-    Remaining { targets: Vec<Target> },
+    Remaining {
+        targets: Vec<Target>,
+        /// 権限がなく、シグナルを送れなかった数
+        denied: usize,
+    },
     /// 別のセッションに移ったなどで、終わったことを確かめられない
     Unconfirmed,
 }
@@ -97,6 +101,7 @@ impl Service {
         };
         sent.extend(&owned.targets);
 
+        let mut denied = 0;
         for target in owned.targets {
             // 前のシグナルで状況が変わるので、1件ごとに自分のものかを確かめ直す。
             let is_mine = self
@@ -104,7 +109,10 @@ impl Service {
                 .is_some_and(|now| now.blocked.is_none() && now.targets.contains(&target));
             if is_mine {
                 // 直前に終わっていれば失敗するが、結果は後の確認で分かる。
-                let _ = self.ports.signals.send(target.pid, force);
+                let result = self.ports.signals.send(target.pid, force);
+                denied += usize::from(
+                    result.is_err_and(|error| error.kind() == io::ErrorKind::PermissionDenied),
+                );
             }
         }
 
@@ -113,20 +121,26 @@ impl Service {
             let left = self.owned(id);
             let is_gone = left.as_ref().is_some_and(|owned| owned.targets.is_empty());
             if is_gone || Instant::now() >= deadline {
-                return Ok(self.settle(id, sent, left));
+                return Ok(self.settle(id, sent, left, denied));
             }
             thread::sleep(POLL.min(self.ports.grace));
         }
     }
 
-    fn settle(&self, id: &str, sent: HashSet<ProcessId>, left: Option<Owned>) -> TerminateResult {
+    fn settle(
+        &self,
+        id: &str,
+        sent: HashSet<ProcessId>,
+        left: Option<Owned>,
+        denied: usize,
+    ) -> TerminateResult {
         let Some(owned) = left else {
             return TerminateResult::Unconfirmed;
         };
         if !owned.targets.is_empty() {
             let targets = targets(&owned);
             self.lock_sent().insert(id.to_owned(), sent);
-            return TerminateResult::Remaining { targets };
+            return TerminateResult::Remaining { targets, denied };
         }
         // ハーネスが別のセッションに移っても対象は空になるが、終わったわけではない。
         if sent

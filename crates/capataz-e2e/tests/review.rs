@@ -1,0 +1,310 @@
+//! レビューで見つかった不具合の再発を防ぐ。
+
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+use std::time::Duration;
+
+use capataz_core::{DiskLock, DiskView, InUse, ProcessState, Status, TerminateBlock};
+use capataz_e2e::world::{MINUTE, World, claude, codex, now};
+use capataz_service::{Error, Service, Settings, TerminateResult};
+use serde_json::json;
+
+const A: &str = "00000000-0000-0000-0000-00000000000a";
+const B: &str = "00000000-0000-0000-0000-00000000000b";
+
+struct Scene {
+    world: World,
+    service: Service,
+    repo: std::path::PathBuf,
+    _dir: tempfile::TempDir,
+}
+
+fn scene() -> Scene {
+    let dir = tempfile::tempdir().unwrap();
+    let world = World::new(dir.path()).unwrap();
+    let service = world.service("ja", Duration::from_millis(300), false);
+    Scene {
+        repo: world.repo("app"),
+        service,
+        world,
+        _dir: dir,
+    }
+}
+
+impl Scene {
+    fn start_codex(&self, pid: u32, ago: i64, args: &[&str]) {
+        self.world.fake.start(pid, 1, now() - ago, args);
+        let mut state = self.world.fake.state();
+        state.processes.get_mut(&pid).unwrap().cwd = Some(self.repo.clone());
+    }
+
+    fn finished_codex(&self, id: &str, created: i64, ended: i64, launcher: &str) {
+        let mut lines = codex::start(created, id, &self.repo, launcher, "直して");
+        lines.push(codex::complete(ended, "直しました。"));
+        self.world.append(&self.world.codex_log(id), &lines, ended);
+    }
+
+    fn pid(&self, id: &str) -> Option<u32> {
+        let snapshot = self.service.snapshot();
+        let found = snapshot
+            .sessions
+            .iter()
+            .find(|session| session.session_id == id);
+        found.unwrap().process.pid
+    }
+
+    fn status(&self) -> Status {
+        self.service.snapshot().sessions[0].status
+    }
+
+    fn notified(&self) -> usize {
+        self.world.fake.state().notified.len()
+    }
+
+    fn git(&self, args: &[&str]) {
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(&self.repo)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+    }
+}
+
+#[test]
+fn an_old_codex_conversation_is_not_a_way_to_stop_the_new_one() {
+    let scene = scene();
+    scene.start_codex(30, 10 * MINUTE, &["codex"]);
+    scene.finished_codex(A, 10 * MINUTE - 2000, 8 * MINUTE, "codex-tui");
+    scene.service.step();
+    assert_eq!(scene.pid(A), Some(30));
+
+    // `/new` で次の会話に移る。監視より前に作られた時刻なので、持ち主は決められない。
+    let lines = codex::start(MINUTE, B, &scene.repo, "codex-tui", "次");
+    scene.world.append(&scene.world.codex_log(B), &lines, 0);
+    scene.service.step();
+    assert_eq!((scene.pid(A), scene.pid(B)), (None, None));
+    assert_eq!(
+        scene.service.terminate(&format!("codex:{A}"), false),
+        Err(Error::Blocked(TerminateBlock::Unknown))
+    );
+    assert!(scene.world.fake.state().signals.is_empty());
+}
+
+#[test]
+fn a_finished_codex_exec_does_not_point_at_an_idle_screen_or_server() {
+    for args in [&["codex"][..], &["codex", "mcp-server"]] {
+        let scene = scene();
+        scene.start_codex(30, 10 * MINUTE, args);
+        scene.finished_codex(A, 10 * MINUTE - 2000, 8 * MINUTE, "codex_exec");
+        scene.service.step();
+        assert_eq!(scene.pid(A), None);
+        assert!(
+            scene
+                .service
+                .terminate(&format!("codex:{A}"), false)
+                .is_err()
+        );
+        assert!(scene.world.fake.state().signals.is_empty());
+    }
+}
+
+#[test]
+fn a_codex_conversation_resumed_elsewhere_is_not_interrupted() {
+    let scene = scene();
+    scene.start_codex(30, 10 * MINUTE, &["codex"]);
+    scene.finished_codex(A, 10 * MINUTE - 2000, 8 * MINUTE, "codex-tui");
+    scene.service.step();
+    scene.world.fake.state().exit(30);
+    scene.service.step();
+    std::thread::sleep(Duration::from_millis(5200));
+
+    for pid in [31, 32] {
+        scene.start_codex(pid, 1000, &["codex"]);
+    }
+    let lines = codex::start(0, A, &scene.repo, "codex-tui", "続き");
+    scene
+        .world
+        .append(&scene.world.codex_log(A), &lines[1..], 0);
+    scene.service.step();
+    assert_eq!(scene.status(), Status::Running);
+    assert_eq!(scene.notified(), 0);
+}
+
+#[test]
+fn a_codex_turn_longer_than_the_part_that_is_read_is_listed() {
+    let scene = scene();
+    let mut lines = codex::start(9 * MINUTE, A, &scene.repo, "codex-tui", "直して");
+    let output = "x".repeat(1 << 20);
+    for number in 0..18 {
+        for payload in [
+            json!({"type": "function_call", "name": "exec_command", "call_id": number.to_string(), "arguments": "{\"cmd\":\"ls\"}"}),
+            json!({"type": "function_call_output", "call_id": number.to_string(), "output": output}),
+        ] {
+            let at = capataz_e2e::world::ago(MINUTE);
+            lines.push(json!({"type": "response_item", "timestamp": at, "payload": payload}));
+        }
+    }
+    scene.world.append(&scene.world.codex_log(A), &lines, 0);
+    scene.start_codex(30, 10 * MINUTE, &["codex"]);
+    scene.service.step();
+    assert_eq!(scene.status(), Status::Running);
+}
+
+/// 前回の監視の後に終わった処理は、設定の変更が先に気付いても知らせる。
+#[test]
+fn a_completion_noticed_by_another_operation_is_still_reported() {
+    let scene = scene();
+    let log = scene.world.claude_log(&scene.repo, "s1");
+    let start = claude::prompt(MINUTE, &scene.repo, "s1", "直して");
+    scene.world.append(&log, &[start], 0);
+    scene.world.run_claude(10, "s1", now() - 2 * MINUTE);
+    scene.service.step();
+    scene
+        .world
+        .append(&log, &[claude::reply(0, "直しました。")], 0);
+    scene.service.set_excluded(&["other".into()], true).unwrap();
+    assert_eq!(scene.notified(), 1);
+    scene.service.step();
+    assert_eq!(scene.notified(), 1);
+
+    // 一時停止中に終わったものは、再開しても知らせない。
+    let start = claude::prompt(0, &scene.repo, "s1", "次");
+    scene.world.append(&log, &[start], 0);
+    scene.service.step();
+    let on = scene.service.settings();
+    let off = Settings {
+        monitoring: false,
+        ..on.clone()
+    };
+    scene.service.update_settings(off).unwrap();
+    let done = claude::reply(-1000, "終わりました。");
+    scene.world.append(&log, &[done], 0);
+    scene.service.update_settings(on).unwrap();
+    scene.service.step();
+    assert_eq!(scene.status(), Status::Completed);
+    assert_eq!(scene.notified(), 1);
+}
+
+#[test]
+fn a_failed_stop_does_not_repeat_the_completion() {
+    let scene = scene();
+    let log = scene.world.claude_log(&scene.repo, "s1");
+    let start = claude::prompt(MINUTE, &scene.repo, "s1", "直して");
+    scene.world.append(&log, &[start], 0);
+    scene.world.run_claude(10, "s1", now() - 2 * MINUTE);
+    scene.world.fake.state().protected.insert(10);
+    scene.service.step();
+    scene
+        .world
+        .append(&log, &[claude::reply(0, "直しました。")], 0);
+    scene.service.step();
+    let result = std::thread::scope(|scope| {
+        let stopping = scope.spawn(|| scene.service.terminate("claude-code:s1", false));
+        std::thread::sleep(Duration::from_millis(100));
+        scene.service.step();
+        stopping.join().unwrap()
+    });
+    let Ok(TerminateResult::Remaining { denied, .. }) = result else {
+        panic!("{result:?}");
+    };
+    assert_eq!(denied, 1);
+    scene.service.step();
+    assert_eq!(scene.notified(), 1);
+}
+
+#[test]
+fn servers_in_the_group_of_the_harness_are_not_left_behind() {
+    let scene = scene();
+    let start = now() - 2 * MINUTE;
+    let lines = [
+        claude::prompt(2 * MINUTE, &scene.repo, "s1", "直して"),
+        claude::interrupted(MINUTE),
+    ];
+    let log = scene.world.claude_log(&scene.repo, "s1");
+    scene.world.append(&log, &lines, 0);
+    scene.world.run_claude(10, "s1", start - 1000);
+    let fake = &scene.world.fake;
+    fake.start(11, 10, start + 1000, &["node", "mcp"]);
+    for pid in [10, 11] {
+        fake.state().processes.get_mut(&pid).unwrap().group = Some(5);
+    }
+    scene.service.step();
+    assert_eq!(scene.status(), Status::Stopped);
+}
+
+#[test]
+fn an_agent_lost_with_its_process_does_not_hold_the_completion() {
+    let scene = scene();
+    let launched = json!({"type": "user", "timestamp": capataz_e2e::world::ago(60 * MINUTE),
+        "toolUseResult": {"status": "async_launched", "agentId": "a1"},
+        "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t"}]}});
+    let lines = [
+        claude::prompt(61 * MINUTE, &scene.repo, "s1", "直して"),
+        launched,
+        claude::prompt(3 * MINUTE, &scene.repo, "s1", "続けて"),
+        claude::reply(MINUTE, "直しました。"),
+    ];
+    let log = scene.world.claude_log(&scene.repo, "s1");
+    scene.world.append(&log, &lines, 0);
+    scene.world.run_claude(10, "s1", now() - 5 * MINUTE);
+    scene.service.step();
+    assert_eq!(scene.status(), Status::Completed);
+}
+
+/// 濁点の表し方や大文字と小文字が Git の記録と違っても、管理しているファイルだと分かる。
+#[test]
+fn tracked_files_are_locked_whatever_their_names_look_like() {
+    let scene = scene();
+    fs::remove_dir_all(scene.repo.join(".git")).unwrap();
+    scene.git(&["init"]);
+    let folder = scene.repo.join("テ\u{3099}ザイン");
+    fs::create_dir_all(&folder).unwrap();
+    let files = [folder.join("a.md"), scene.repo.join("Readme.md")];
+    let start = claude::prompt(MINUTE, &scene.repo, "s1", "書いて");
+    let log = scene.world.claude_log(&scene.repo, "s1");
+    scene.world.append(&log, &[start], 0);
+    for file in &files {
+        fs::write(file, "a").unwrap();
+        let line = claude::change(0, file, "create");
+        scene.world.append(&log, &[line], 0);
+    }
+    let locks = || {
+        let entries = scene.service.measure(DiskView::Storage).entries;
+        let files = entries.into_iter().filter(|entry| {
+            let is_file = |path: &Path| path.is_file();
+            is_file(&entry.location)
+        });
+        files.map(|entry| entry.lock).collect::<Vec<_>>()
+    };
+    assert_eq!(locks(), [None, None]);
+    scene.git(&["add", "."]);
+    assert_eq!(locks(), [Some(DiskLock::Tracked); 2]);
+    scene.git(&["mv", "-f", "Readme.md", "README.md"]);
+    assert!(locks().iter().all(|lock| *lock == Some(DiskLock::Tracked)));
+}
+
+#[test]
+fn a_conversation_opened_again_but_not_written_is_in_use() {
+    for (args, expected) in [
+        (vec!["codex", "resume", A], InUse::Running),
+        (vec!["codex", "resume"], InUse::Unknown),
+    ] {
+        let scene = scene();
+        scene.finished_codex(A, 61 * MINUTE, 60 * MINUTE, "codex-tui");
+        scene.start_codex(30, 5 * MINUTE, &args);
+        scene.service.step();
+        let entries = scene.service.measure(DiskView::History).entries;
+        let plan = scene
+            .service
+            .plan_cleanup(DiskView::History, &entries[0].id)
+            .unwrap();
+        assert_eq!((plan.count, plan.in_use), (0, vec![(expected, 1)]));
+        assert_ne!(
+            scene.service.snapshot().sessions[0].process.state,
+            ProcessState::Alive
+        );
+    }
+}

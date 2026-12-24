@@ -97,8 +97,17 @@ impl LogTail {
             if has_start {
                 break;
             }
-            if let Some(turn) = &mut self.parser.facts_mut().turn {
-                turn.started_at = None;
+            let facts = self.parser.facts_mut();
+            match &mut facts.turn {
+                Some(turn) => turn.started_at = None,
+                // 開始がはるか前にあり、まだ終わっていない。
+                None if facts.last_io > 0 => {
+                    facts.turn = Some(Turn {
+                        started_at: None,
+                        ended: None,
+                    });
+                }
+                None => {}
             }
         }
         merge_head(self.parser.facts_mut(), head.facts());
@@ -113,6 +122,7 @@ fn merge_head(facts: &mut LogFacts, head: &LogFacts) {
     }
     facts.is_subagent |= head.is_subagent;
     facts.cwd = head.cwd.clone().or(facts.cwd.take());
+    facts.created_at = head.created_at.or(facts.created_at);
     facts.launcher = head.launcher.clone().or(facts.launcher.take());
     facts.first_prompt = head.first_prompt.clone().or(facts.first_prompt.take());
     facts.title = facts.title.take().or_else(|| head.title.clone());

@@ -1,6 +1,6 @@
 //! ログとプロセスから取り出した事実と、画面に渡すセッションの型。
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -94,6 +94,8 @@ pub struct LogFacts {
     pub title: Option<String>,
     pub first_prompt: Option<String>,
     pub cwd: Option<PathBuf>,
+    /// 会話を作った時刻。Codex のログにだけある
+    pub created_at: Option<Millis>,
     /// 起動元（Claude Code の `entrypoint`、Codex の `originator`）
     pub launcher: Option<String>,
     /// 他のセッションから作られ、一覧に出さないもの
@@ -107,8 +109,8 @@ pub struct LogFacts {
     pub last_io: Millis,
     pub context_tokens: Option<u64>,
     pub usage: Vec<UsageWindow>,
-    /// 終わったという通知がまだ来ていないバックグラウンドのエージェント
-    pub background_agents: BTreeSet<String>,
+    /// 終わったという通知がまだ来ていないバックグラウンドのエージェントと、その起動時刻
+    pub background_agents: BTreeMap<String, Millis>,
     /// バックグラウンドのコマンドを起動した時刻
     pub background_commands: Vec<Millis>,
     /// 今の処理で変更したファイル

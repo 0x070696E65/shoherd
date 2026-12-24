@@ -88,7 +88,8 @@ pub fn origin_app(session: &Session, table: Option<&ProcessTable>) -> Option<Des
 }
 
 fn is_plain_id(id: &str) -> bool {
-    id.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+    id.bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
 }
 
 /// `/Applications/A.app/Contents/MacOS/A` から `/Applications/A.app` を取り出す。
@@ -137,20 +138,25 @@ fn open_on_mac(destination: &Destination) -> io::Result<()> {
 }
 
 fn open_on_linux(destination: &Destination) -> io::Result<()> {
-    let open = || Command::new("xdg-open");
+    let open = |target: &std::ffi::OsStr| start(Command::new("xdg-open").arg(target));
     match destination {
-        Destination::Url(url) => run(open().arg(url)),
-        Destination::Reveal(path) => run(open().arg(path.parent().unwrap_or(path))),
-        Destination::Folder(path) => run(open().arg(path)),
-        Destination::Terminal(path) => Command::new("x-terminal-emulator")
-            .current_dir(path)
-            .spawn()
-            .map(drop),
-        Destination::Editor(path) => run(Command::new("code").arg(path)),
+        Destination::Url(url) => open(url.as_ref()),
+        Destination::Reveal(path) => open(path.parent().unwrap_or(path).as_ref()),
+        Destination::Folder(path) => open(path.as_ref()),
+        Destination::Terminal(path) => start(Command::new("x-terminal-emulator").current_dir(path)),
+        Destination::Editor(path) => start(Command::new("code").arg(path)),
         Destination::App(_) | Destination::AppAt(_) => {
             Err(io::Error::from(io::ErrorKind::Unsupported))
         }
     }
+}
+
+/// 開いたアプリが終わるまで戻らないコマンドがあるため、起動だけを確かめる。
+fn start(command: &mut Command) -> io::Result<()> {
+    let mut child = command.spawn()?;
+    // 待たないと、終わった後もプロセスの一覧に残る。
+    std::thread::spawn(move || child.wait());
+    Ok(())
 }
 
 fn run(command: &mut Command) -> io::Result<()> {

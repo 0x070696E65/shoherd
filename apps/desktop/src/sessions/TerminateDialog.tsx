@@ -19,6 +19,7 @@ export function TerminateDialog({ session, home, onClose, onDone }: Props) {
   const toast = useToast();
   const [targets, setTargets] = useState<Target[]>();
   const [phase, setPhase] = useState<"ask" | "working" | "remaining">("ask");
+  const [denied, setDenied] = useState(0);
   const title = session.title ?? t("session.untitled");
   const { id } = session;
 
@@ -48,6 +49,7 @@ export function TerminateDialog({ session, home, onClose, onDone }: Props) {
       const result = await api.terminate(id, force);
       if (result.kind === "remaining") {
         setTargets(result.targets);
+        setDenied(result.denied);
         setPhase("remaining");
         return;
       }
@@ -101,7 +103,8 @@ export function TerminateDialog({ session, home, onClose, onDone }: Props) {
       </dl>
       {phase === "remaining" ? (
         <p role="alert">
-          {t("kill.remaining", { count: targets?.length ?? 0 })} {t("kill.forceNote")}
+          {t("kill.remaining", { count: targets?.length ?? 0 })}{" "}
+          {denied > 0 && t("kill.denied", { count: denied })} {t("kill.forceNote")}
         </p>
       ) : (
         <p className="note">{t("kill.note")}</p>

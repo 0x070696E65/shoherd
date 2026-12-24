@@ -1,7 +1,8 @@
 //! 定期監視、設定の保存、操作。CLI とデスクトップアプリが使う。
 
 pub mod api;
-pub mod disk;
+pub mod codex_cli;
+mod disk;
 pub mod language;
 pub mod monitor;
 pub mod notify;

@@ -16,6 +16,8 @@ pub struct State {
     pub processes: HashMap<u32, ProcessInfo>,
     /// SIGTERM では終わらないプロセス
     pub stubborn: HashSet<u32>,
+    /// 権限がなく、シグナルを送れないプロセス
+    pub protected: HashSet<u32>,
     /// 送られたシグナル（PID と、SIGKILL か）
     pub signals: Vec<(u32, bool)>,
     /// シグナルが届いた直後に起きること
@@ -101,6 +103,9 @@ impl ProcessSource for Fake {
 impl Signals for Fake {
     fn send(&self, pid: u32, force: bool) -> io::Result<()> {
         let mut state = self.state();
+        if state.protected.contains(&pid) {
+            return Err(io::Error::from(io::ErrorKind::PermissionDenied));
+        }
         state.signals.push((pid, force));
         if force || !state.stubborn.contains(&pid) {
             state.exit(pid);

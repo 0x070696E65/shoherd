@@ -19,6 +19,8 @@ impl Default for Thresholds {
 
 /// 失敗の直後に自動で再開することがあるため、中断はこの時間だけ続いてから出す。
 const INTERRUPTED_GRACE: Millis = 5_000;
+/// ハーネスが入力を待っているのに処理の終わりが記録されていなければ、書き遅れを待ってから中断とする。
+const IDLE_GRACE: Millis = 30_000;
 /// 制限時間のあるツールは、時間切れの結果が返るまで少し待つ。
 const TIMEOUT_GRACE: Millis = 60_000;
 
@@ -105,6 +107,12 @@ pub fn judge(
         );
     }
 
+    // 処理の途中で終わった会話を、再開しただけで何も送っていないとき。
+    let quiet_for = now - log.last_io.max(awake_since);
+    if process.busy == Some(false) && quiet_for >= IDLE_GRACE {
+        return done(Status::Interrupted, interrupted(log));
+    }
+
     if log.compacting {
         return done(Status::Compacting, Summary::Compacting);
     }
@@ -115,7 +123,7 @@ pub fn judge(
         .filter_map(|tool| tool.timeout)
         .map(|timeout| timeout + TIMEOUT_GRACE)
         .fold(thresholds.stalled, Millis::max);
-    if now - log.last_io.max(awake_since) >= allowed {
+    if quiet_for >= allowed {
         return done(
             Status::Stalled,
             Summary::NoOutput {
@@ -328,9 +336,21 @@ mod tests {
     }
 
     #[test]
+    fn a_resumed_session_waiting_for_input_is_not_stalled() {
+        let mut log = log(None);
+        let mut process = alive();
+        process.busy = Some(false);
+        assert_eq!(status(&log, &process), Status::Running);
+        log.last_io = NOW - 60 * 60_000;
+        assert_eq!(status(&log, &process), Status::Interrupted);
+        process.busy = Some(true);
+        assert_eq!(status(&log, &process), Status::Stalled);
+    }
+
+    #[test]
     fn background_agents_keep_the_session_running_until_silent() {
         let mut log = log(Some((NOW - 60_000, TurnEnd::Normal)));
-        log.background_agents.insert("a1".into());
+        log.background_agents.insert("a1".into(), 0);
         assert_eq!(status(&log, &alive()), Status::Running);
         log.last_io = NOW - 10 * 60_000;
         assert_eq!(status(&log, &alive()), Status::Completed);

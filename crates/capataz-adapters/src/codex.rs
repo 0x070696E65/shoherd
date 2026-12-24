@@ -37,6 +37,7 @@ struct Tag {
 struct Meta {
     id: String,
     cwd: Option<PathBuf>,
+    timestamp: Option<String>,
     originator: Option<String>,
     source: Option<Value>,
     thread_source: Option<String>,
@@ -116,6 +117,7 @@ impl CodexParser {
         self.has_meta = true;
         self.facts.session_id = meta.id;
         self.facts.cwd = meta.cwd;
+        self.facts.created_at = meta.timestamp.as_deref().and_then(parse_time);
         self.facts.launcher = meta.originator;
         self.facts.is_subagent = meta.thread_source.as_deref() == Some("subagent")
             || meta

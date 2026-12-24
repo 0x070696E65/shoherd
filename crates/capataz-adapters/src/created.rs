@@ -211,11 +211,16 @@ fn real_file(path: &Path) -> Option<PathBuf> {
     Some(path.parent()?.canonicalize().ok()?.join(path.file_name()?))
 }
 
+/// ファイルの実体（デバイスと inode）。
+///
+/// macOS では、大文字と小文字や濁点の表し方が違う名前でも同じファイルを指すため、名前では比べない。
+type FileId = (u64, u64);
+
 /// 作業ツリーごとの、Git が管理しているファイル。
 #[derive(Default)]
 struct TrackedFiles {
     roots: HashMap<PathBuf, Option<PathBuf>>,
-    files: HashMap<PathBuf, Option<HashSet<PathBuf>>>,
+    files: HashMap<PathBuf, Option<HashSet<FileId>>>,
 }
 
 impl TrackedFiles {
@@ -233,13 +238,20 @@ impl TrackedFiles {
             .files
             .entry(root.clone())
             .or_insert_with(|| tracked_files(root).ok());
-        let relative = path.strip_prefix(&*root).ok()?;
-        Some(files.as_ref()?.contains(relative))
+        Some(files.as_ref()?.contains(&file_id(path).ok()?))
     }
 }
 
 #[cfg(unix)]
-fn tracked_files(root: &Path) -> io::Result<HashSet<PathBuf>> {
+fn file_id(path: &Path) -> io::Result<FileId> {
+    use std::os::unix::fs::MetadataExt;
+
+    let metadata = fs::symlink_metadata(path)?;
+    Ok((metadata.dev(), metadata.ino()))
+}
+
+#[cfg(unix)]
+fn tracked_files(root: &Path) -> io::Result<HashSet<FileId>> {
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt;
 
@@ -258,12 +270,18 @@ fn tracked_files(root: &Path) -> io::Result<HashSet<PathBuf>> {
     let names = output.stdout.split(|byte| *byte == 0);
     Ok(names
         .filter(|name| !name.is_empty())
-        .map(|name| PathBuf::from(OsStr::from_bytes(name)))
+        // 管理しているが、手元では消してあるものもある。
+        .filter_map(|name| file_id(&root.join(OsStr::from_bytes(name))).ok())
         .collect())
 }
 
 #[cfg(not(unix))]
-fn tracked_files(_: &Path) -> io::Result<HashSet<PathBuf>> {
+fn file_id(_: &Path) -> io::Result<FileId> {
+    Err(io::Error::from(io::ErrorKind::Unsupported))
+}
+
+#[cfg(not(unix))]
+fn tracked_files(_: &Path) -> io::Result<HashSet<FileId>> {
     Err(io::Error::from(io::ErrorKind::Unsupported))
 }
 

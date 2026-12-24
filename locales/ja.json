@@ -141,6 +141,7 @@
   "kill.confirm": "終了する",
   "kill.working": "終了しています…",
   "kill.remaining": "{count} 件のプロセスが終わっていません。",
+  "kill.denied": "権限がないため、{count} 件は終了できませんでした。",
   "kill.forceNote": "強制終了すると、保存や後片付けをせずにすぐ終わります。",
   "kill.force": "強制終了",
   "kill.done": "{title} のプロセスを終了しました",

@@ -47,6 +47,15 @@ const SECRET_NAMES: &[&str] = &[
     "authorization",
 ];
 
+/// `=` で値を渡すときだけ伏せる短い名前。
+const SHORT_NAMES: &[&str] = &["key", "sig", "code", "pass", "pwd"];
+
+/// 次の語か、続く文字がパスワードになる短いオプションと、それを使うコマンド。
+const PASSWORD_COMMANDS: &[&str] = &["mysql", "mysqldump", "mysqladmin", "mariadb", "sshpass"];
+
+/// この後ろのパスを知っているだけで投稿できる URL。
+const WEBHOOKS: &[&str] = &["hooks.slack.com/", "discord.com/api/webhooks/"];
+
 /// `Authorization: Basic …` のように、値の前に置く方式の名前。
 const AUTH_SCHEMES: &[&str] = &["bearer", "basic", "token", "digest", "negotiate"];
 
@@ -78,6 +87,8 @@ pub fn mask(text: &str) -> String {
 fn mask_line(out: &mut String, line: &str) {
     // 直前の語が `--token` や `Bearer` のとき、次の語を伏せる。
     let mut hide_next = false;
+    let mut previous = "";
+    let mut takes_password = false;
     let mut rest = line;
     loop {
         let blank = rest.len() - rest.trim_start().len();
@@ -86,7 +97,9 @@ fn mask_line(out: &mut String, line: &str) {
         if rest.is_empty() {
             break;
         }
-        let end = word_end(rest, hide_next);
+        // `password = 値` のように、名前と値の間に空白がある書き方。
+        let assigned = rest.starts_with(['=', ':']) && hides_value(trim_marks(previous), '=');
+        let end = word_end(rest, hide_next || assigned);
         let word = &rest[..end];
         rest = &rest[end..];
 
@@ -96,6 +109,33 @@ fn mask_line(out: &mut String, line: &str) {
             .rsplit(['"', '\'', '`', '=', ':'])
             .next()
             .unwrap_or(bare);
+        match word.find(|c| c != ':' && c != '=') {
+            None if assigned => {
+                out.push_str(word);
+                hide_next = true;
+                previous = word;
+                continue;
+            }
+            Some(at) if assigned => {
+                out.push_str(&word[..at]);
+                out.push_str(&word[at..].replacen(trim_marks(&word[at..]), MASK, 1));
+                previous = word;
+                continue;
+            }
+            _ => {}
+        }
+        takes_password = PASSWORD_COMMANDS.contains(&bare.rsplit('/').next().unwrap_or(bare))
+            || takes_password && !matches!(word, "|" | "||" | "&&" | ";");
+        let is_login = matches!(previous, "-u" | "--user" | "-U" | "--proxy-user");
+        if let Some(shown) = hidden_part(word, is_login, takes_password) {
+            out.push_str(shown);
+            out.push_str(MASK);
+            hide_next = false;
+            previous = word;
+            continue;
+        }
+        let names_secret = previous == "set" && is_secret_name(bare);
+        previous = word;
         if hide_next && !is_auth_scheme(bare) {
             out.push_str(&word.replacen(bare, MASK, 1));
             hide_next = false;
@@ -105,9 +145,25 @@ fn mask_line(out: &mut String, line: &str) {
         hide_next = hide_next
             || last.eq_ignore_ascii_case("bearer")
             || follows_name
-            || expects_secret(bare);
+            || expects_secret(bare)
+            || names_secret
+            || takes_password && word == "-p";
         out.push_str(&mask_word(word));
     }
+}
+
+/// `-u name:password` や `mysql -ppassword` のように、短いオプションで渡す値。残す部分を返す。
+fn hidden_part(word: &str, is_login: bool, takes_password: bool) -> Option<&str> {
+    if is_login && word.contains(':') {
+        return Some("");
+    }
+    let attached = word
+        .strip_prefix("-p")
+        .is_some_and(|value| !value.is_empty());
+    if takes_password && attached {
+        return Some("-p");
+    }
+    (word.starts_with("-u") && word.contains(':')).then_some("-u")
 }
 
 fn is_auth_scheme(word: &str) -> bool {
@@ -161,7 +217,7 @@ fn hides_value(text: &str, separator: char) -> bool {
         && name
             .chars()
             .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_');
-    separator == '=' && (is_env || matches!(name, "key" | "sig" | "code"))
+    separator == '=' && (is_env || SHORT_NAMES.contains(&name.trim_start_matches('-')))
 }
 
 fn trim_marks(word: &str) -> &str {
@@ -174,8 +230,11 @@ fn expects_secret(word: &str) -> bool {
     if let Some(name) = word.strip_suffix(':') {
         return hides_value(name, ':');
     }
+    if let Some(name) = word.strip_suffix('=') {
+        return is_secret_name(name);
+    }
     let last = word.rsplit(['"', '\'', '`', '=']).next().unwrap_or(word);
-    last.starts_with("--") && is_secret_name(last)
+    last.starts_with("--") && (is_secret_name(last) || last == "--pass")
 }
 
 fn is_secret_name(name: &str) -> bool {
@@ -194,9 +253,26 @@ fn mask_user_info(word: &str) -> String {
     while let Some(at) = rest.find("://") {
         let (before, after) = rest.split_at(at + 3);
         out.push_str(before);
-        let end = after
+        let mut end = after
             .find(['/', '?', '#', '"', '\''])
             .unwrap_or(after.len());
+        // 記号をそのまま含むパスワードでは、`/` より後ろに `@` がある。
+        let port = after[..end].split_once(':').map(|(_, port)| port);
+        let is_port = |text: &str| text.bytes().all(|byte| byte.is_ascii_digit());
+        if !after[..end].contains('@') && port.is_some_and(|port| !is_port(port)) {
+            end = after.rfind('@').map_or(end, |at| {
+                let host = &after[at..];
+                at + host.find(['/', '?', '#', '"', '\'']).unwrap_or(host.len())
+            });
+        }
+        if let Some(webhook) = WEBHOOKS.iter().find(|start| after.starts_with(**start)) {
+            out.push_str(webhook);
+            out.push_str(MASK);
+            rest = after
+                .find(['"', '\'', ')', '>'])
+                .map_or("", |at| &after[at..]);
+            continue;
+        }
         let (authority, tail) = after.split_at(end);
         match authority.rsplit_once('@') {
             Some((_, host)) => {
@@ -364,6 +440,39 @@ mod tests {
                 "git clone https://me:pw@example.com/a.git",
                 "git clone https://***@example.com/a.git",
             ),
+            ("password = hunter2", "password = ***"),
+            ("password= hunter2", "password= ***"),
+            ("password =hunter2", "password =***"),
+            ("password =\"a b\" c", "password =\"***\" c"),
+            ("api_key = \"a b\" # x", "api_key = \"***\" # x"),
+            ("const token = \"abc\";", "const token = \"***\";"),
+            ("secret := abc", "secret := ***"),
+            ("export A_TOKEN = x y", "export A_TOKEN = *** y"),
+            ("password : hunter2", "password : ***"),
+            (
+                "aws configure set aws_secret_access_key abc",
+                "aws configure set aws_secret_access_key ***",
+            ),
+            (
+                "curl -u me:pw https://a.example",
+                "curl -u *** https://a.example",
+            ),
+            (
+                "curl -ume:pw https://a.example",
+                "curl -u*** https://a.example",
+            ),
+            ("tool --pass pw -v", "tool --pass *** -v"),
+            ("tool --pass=pw -v", "tool --pass=*** -v"),
+            ("mysql -uroot -ppw db", "mysql -uroot -p*** db"),
+            ("sshpass -p pw ssh a", "sshpass -p *** ssh a"),
+            (
+                "open postgres://u:p/w@host/db",
+                "open postgres://***@host/db",
+            ),
+            (
+                "curl https://hooks.slack.com/services/T0/B0/abc -d x",
+                "curl https://hooks.slack.com/*** -d x",
+            ),
             (
                 "https://example.com/?q=1&api_key=abc",
                 "https://example.com/?q=1&api_key=***",
@@ -392,6 +501,13 @@ mod tests {
             "http://localhost:3000/a?page=2",
             "auth: 直しました",
             "it's fine",
+            "pass 12 / fail 0",
+            "pass: 12",
+            "token の扱いを直す = 完了",
+            "docker run -p 3000:3000 app",
+            "http://localhost:3000/@scope/a",
+            "git -u origin main",
+            "set x token",
         ] {
             assert_eq!(mask(text), text);
         }

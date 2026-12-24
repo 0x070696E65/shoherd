@@ -141,6 +141,7 @@
   "kill.confirm": "Termina processo",
   "kill.working": "Chiusura in corso…",
   "kill.remaining": "Processi ancora in esecuzione: {count}.",
+  "kill.denied": "Impossibile terminare per mancanza di permessi: {count}.",
   "kill.forceNote": "Forzando l’uscita vengono chiusi subito, senza salvare né ripulire.",
   "kill.force": "Uscita forzata",
   "kill.done": "Processo di {title} terminato",

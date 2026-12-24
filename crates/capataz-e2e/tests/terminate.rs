@@ -42,7 +42,7 @@ fn scene(read_only: bool) -> Scene {
         .fake
         .start(12, 11, started_at + MINUTE, &["node", "--token", "abc"]);
     let service = world.service("ja", Duration::from_millis(300), read_only);
-    service.tick();
+    service.step();
     Scene {
         world,
         service,
@@ -71,7 +71,7 @@ fn harness_is_stopped_before_its_children() {
     assert_eq!(signals[0], (10, false));
     assert_eq!(signals.len(), 3);
 
-    scene.service.tick();
+    scene.service.step();
     let snapshot = scene.service.snapshot();
     assert_eq!(snapshot.sessions[0].status, Status::Stopped);
     assert_eq!(snapshot.sessions[0].summary, Summary::StoppedByCapataz);
@@ -85,13 +85,13 @@ fn harness_is_stopped_before_its_children() {
 fn survivors_are_offered_for_a_forced_stop() {
     let scene = scene(false);
     scene.world.fake.state().stubborn.insert(12);
-    let Ok(TerminateResult::Remaining { targets }) = scene.service.terminate(ID, false) else {
+    let Ok(TerminateResult::Remaining { targets, .. }) = scene.service.terminate(ID, false) else {
         panic!("残っているはず");
     };
     assert_eq!(targets.len(), 1);
     assert_eq!(targets[0].pid, 12);
     // 強制終了するまで、終わったことにはしない。
-    scene.service.tick();
+    scene.service.step();
     assert_ne!(status(&scene.service), Status::Stopped);
 
     assert_eq!(
@@ -99,7 +99,7 @@ fn survivors_are_offered_for_a_forced_stop() {
         Ok(TerminateResult::Ended)
     );
     assert_eq!(scene.world.fake.state().signals.last(), Some(&(12, true)));
-    scene.service.tick();
+    scene.service.step();
     assert_eq!(status(&scene.service), Status::Stopped);
 }
 
@@ -150,7 +150,7 @@ fn a_move_during_the_stop_is_not_reported_as_ended() {
         Ok(TerminateResult::Unconfirmed)
     );
     assert_eq!(scene.world.fake.state().signals, [(10, false)]);
-    scene.service.tick();
+    scene.service.step();
     assert_ne!(status(&scene.service), Status::Stopped);
 }
 
@@ -164,7 +164,7 @@ fn children_started_during_the_stop_are_included() {
         state.processes.insert(13, late);
         state.stubborn.insert(12);
     }));
-    let Ok(TerminateResult::Remaining { targets }) = scene.service.terminate(ID, false) else {
+    let Ok(TerminateResult::Remaining { targets, .. }) = scene.service.terminate(ID, false) else {
         panic!("残っているはず");
     };
     let mut pids: Vec<_> = targets.iter().map(|target| target.pid).collect();
@@ -198,7 +198,7 @@ fn shared_servers_and_unknown_sessions_are_refused() {
         .world
         .fake
         .start(21, 20, scene.started_at, &["codex", "app-server"]);
-    scene.service.tick();
+    scene.service.step();
     assert_eq!(
         scene.service.terminate(&format!("codex:{CODEX}"), false),
         Err(Error::Blocked(TerminateBlock::Shared))

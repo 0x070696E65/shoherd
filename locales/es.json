@@ -141,6 +141,7 @@
   "kill.confirm": "Finalizar proceso",
   "kill.working": "Finalizando…",
   "kill.remaining": "Procesos aún en ejecución: {count}.",
+  "kill.denied": "No se pudieron finalizar por falta de permisos: {count}.",
   "kill.forceNote": "Si fuerzas la salida, terminan de inmediato, sin guardar ni limpiar.",
   "kill.force": "Forzar salida",
   "kill.done": "Se finalizó el proceso de {title}",

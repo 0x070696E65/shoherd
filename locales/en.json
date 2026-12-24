@@ -141,6 +141,7 @@
   "kill.confirm": "End process",
   "kill.working": "Ending…",
   "kill.remaining": "{count} processes are still running.",
+  "kill.denied": "{count} could not be stopped because permission was denied.",
   "kill.forceNote": "Forcing them to quit ends them at once, without saving or cleaning up.",
   "kill.force": "Force quit",
   "kill.done": "Ended the process of {title}",

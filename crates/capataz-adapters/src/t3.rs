@@ -76,9 +76,24 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     name.into()
 }
 
+/// 読むだけでも、SQLite は `-shm` に読み取り中の印を書く。それも書かせない開き方。
+fn read_only_uri(path: &Path) -> String {
+    let mut uri = String::from("file:");
+    for byte in path.as_os_str().as_encoded_bytes() {
+        if byte.is_ascii_alphanumeric() || b"/-_.~".contains(byte) {
+            uri.push(char::from(*byte));
+        } else {
+            uri.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    uri + "?mode=ro&readonly_shm=1"
+}
+
 fn read(path: &Path) -> rusqlite::Result<T3Data> {
-    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let db = Connection::open_with_flags(path, flags)?;
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY
+        | OpenFlags::SQLITE_OPEN_NO_MUTEX
+        | OpenFlags::SQLITE_OPEN_URI;
+    let db = Connection::open_with_flags(read_only_uri(path), flags)?;
     db.busy_timeout(Duration::from_millis(100))?;
     // 3つの問い合わせの間に書き込まれても、同じ時点の内容を読む。
     let db = db.unchecked_transaction()?;
@@ -191,6 +206,45 @@ mod tests {
         assert_eq!(files(), 1);
         assert!(reader.refresh(dir.path()).thread_of("n1").is_some());
         assert_eq!(files(), 1);
+    }
+
+    #[test]
+    fn no_file_of_t3_code_is_changed_by_reading() {
+        let dir = tempfile::tempdir().unwrap();
+        let original = dir.path().join("original");
+        let home = dir.path().join("空白 と?記号%");
+        fs::create_dir_all(home.join("userdata")).unwrap();
+        let db = database(&original);
+        let files = || {
+            let entries = fs::read_dir(home.join("userdata")).unwrap();
+            let mut files: Vec<_> = entries
+                .map(|entry| {
+                    let path = entry.unwrap().path();
+                    let modified = fs::metadata(&path).unwrap().modified().unwrap();
+                    (path.clone(), modified, fs::read(path).unwrap())
+                })
+                .collect();
+            files.sort();
+            files
+        };
+        let mut reader = T3Reader::default();
+        for title in ["一", "二"] {
+            db.execute(
+                "UPDATE orchestration_v2_projection_threads SET title = ? WHERE thread_id = 'new'",
+                [title],
+            )
+            .unwrap();
+            // 同じプロセスで開いていると書き込みの可否も共有されるため、写しを読む。
+            for entry in fs::read_dir(original.join("userdata")).unwrap() {
+                let entry = entry.unwrap();
+                fs::copy(entry.path(), home.join("userdata").join(entry.file_name())).unwrap();
+            }
+            let before = files();
+            assert_eq!(before.len(), 3);
+            let data = reader.refresh(&home);
+            assert_eq!(data.threads["new"].title.as_deref(), Some(title));
+            assert!(files() == before);
+        }
     }
 
     #[test]

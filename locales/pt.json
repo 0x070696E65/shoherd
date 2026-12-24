@@ -141,6 +141,7 @@
   "kill.confirm": "Encerrar processo",
   "kill.working": "Encerrando…",
   "kill.remaining": "Processos ainda em execução: {count}.",
+  "kill.denied": "Sem permissão para encerrar: {count}.",
   "kill.forceNote": "Forçar o encerramento finaliza os processos imediatamente, sem salvar nem limpar.",
   "kill.force": "Forçar encerramento",
   "kill.done": "Processo de {title} encerrado",

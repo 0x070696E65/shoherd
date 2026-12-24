@@ -141,6 +141,7 @@
   "kill.confirm": "Arrêter le processus",
   "kill.working": "Arrêt en cours…",
   "kill.remaining": "Processus encore en cours d’exécution : {count}.",
+  "kill.denied": "Arrêt impossible faute d’autorisation : {count}.",
   "kill.forceNote": "Forcer l’arrêt les interrompt immédiatement, sans enregistrement ni nettoyage.",
   "kill.force": "Forcer à quitter",
   "kill.done": "Processus de {title} arrêté",

@@ -414,6 +414,18 @@ impl Usage {
                 None => {}
             },
             Harness::Codex => {
+                let resumed: Vec<_> = table
+                    .iter()
+                    .filter(|process| is_codex(process))
+                    .filter(|process| process.args.iter().any(|arg| arg == "resume"))
+                    .collect();
+                // 再開しただけでは、会話は更新されない。
+                if resumed
+                    .iter()
+                    .any(|process| process.args.contains(&conversation.session_id))
+                {
+                    return Some(InUse::Running);
+                }
                 // どのスレッドを開いているかは分からないので、起動後に更新されたものを除く。
                 let oldest = table
                     .iter()
@@ -423,10 +435,24 @@ impl Usage {
                 if oldest.is_some_and(|started_at| modified_at >= started_at) {
                     return Some(InUse::Running);
                 }
+                // 一覧から選んで再開したときは、どの会話を開いたか分からない。
+                if resumed
+                    .iter()
+                    .any(|process| !process.args.iter().any(|arg| is_uuid(arg)))
+                {
+                    return Some(InUse::Unknown);
+                }
             }
         }
         (self.now - modified_at < RECENT).then_some(InUse::Recent)
     }
+}
+
+fn is_uuid(text: &str) -> bool {
+    text.len() == 36
+        && text
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
 }
 
 fn home_of(homes: &HarnessHomes, harness: Harness) -> PathBuf {

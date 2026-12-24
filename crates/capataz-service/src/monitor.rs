@@ -13,6 +13,7 @@ use capataz_core::{
     Snapshot, Status, Summary, TerminateBlock, ToolCall, TurnEnd, display_line, judge, mask,
 };
 
+use crate::codex_cli::CodexCli;
 use crate::processes::{ProcessId, ProcessTracker, Scan, origin_of};
 use crate::settings::Store;
 
@@ -49,6 +50,7 @@ pub struct Monitor {
     logs: HashMap<PathBuf, Watched>,
     names: ThreadNames,
     tracker: ProcessTracker,
+    codex_cli: CodexCli,
     alerts: AlertTracker,
     t3: T3Reader,
     terminating: HashSet<String>,
@@ -83,6 +85,7 @@ impl Monitor {
             logs: HashMap::new(),
             names: ThreadNames::default(),
             tracker: ProcessTracker::default(),
+            codex_cli: CodexCli::default(),
             alerts: AlertTracker::default(),
             t3: T3Reader::default(),
             terminating: HashSet::new(),
@@ -103,7 +106,7 @@ impl Monitor {
         let scan = self.scan(store, now);
         self.read_logs(&homes, settings.claude_code, settings.codex, &scan, now);
         self.names.refresh(&homes.codex);
-        let scan = scan.with_codex_cli(self.logs.values().map(|watched| watched.tail.facts()));
+        let scan = self.match_codex_cli(scan);
         let empty = T3Data::default();
         let t3 = if settings.t3_code {
             self.t3.refresh(&homes.t3)
@@ -135,6 +138,10 @@ impl Monitor {
                 origin => origin,
             };
             let attached = self.tracker.attach(&id, harness, origin, &log, &scan);
+            // 前のプロセスと一緒に終わったエージェントは、終わったという記録が残らない。
+            if let Some(started_at) = attached.started_at {
+                log.background_agents.retain(|_, at| *at >= started_at);
+            }
             let Some(judged) = judge(
                 &log,
                 &attached.facts,
@@ -207,12 +214,10 @@ impl Monitor {
         sessions.sort_by(|a, b| b.last_io.cmp(&a.last_io).then_with(|| a.id.cmp(&b.id)));
 
         // 終了の途中では、ハーネスが先に消えて一時的に「中断」になる。
-        let settled: Vec<_> = sessions
-            .iter()
-            .filter(|session| !self.terminating.contains(&session.id))
-            .cloned()
-            .collect();
-        let alerts = self.alerts.update(&settled, settings.repeat_after(), now);
+        let muted = |id: &str| self.terminating.contains(id);
+        let alerts = self
+            .alerts
+            .update(&sessions, muted, settings.repeat_after(), now);
         let snapshot = Snapshot {
             taken_at: now,
             ready: true,
@@ -220,6 +225,11 @@ impl Monitor {
             machine: self.source.machine(),
         };
         (snapshot, alerts)
+    }
+
+    /// 監視を一時停止する。止めている間に起きたことは、再開した後も知らせない。
+    pub fn pause(&mut self) {
+        self.alerts = AlertTracker::default();
     }
 
     /// 終了の途中の印を付ける。付いている間は通知せず、二重に終了させない。
@@ -243,9 +253,8 @@ impl Monitor {
             .values()
             .find(|watched| session_key(watched.tail.harness(), watched.tail.facts()) == id)
             .map(|watched| (watched.tail.harness(), facts(watched)))?;
-        let scan = self
-            .scan(store, now)
-            .with_codex_cli(self.logs.values().map(|watched| watched.tail.facts()));
+        let scan = self.scan(store, now);
+        let scan = self.match_codex_cli(scan);
         let attached = self
             .tracker
             .attach(id, harness, origin_of(&log), &log, &scan);
@@ -256,6 +265,14 @@ impl Monitor {
             targets,
             table,
         })
+    }
+
+    fn match_codex_cli(&mut self, mut scan: Scan) -> Scan {
+        if let Some(table) = &scan.table {
+            let logs = self.logs.values().map(|watched| watched.tail.facts());
+            scan.codex_cli = self.codex_cli.update(table, logs, scan.now);
+        }
+        scan
     }
 
     fn scan(&mut self, store: &Store, now: Millis) -> Scan {

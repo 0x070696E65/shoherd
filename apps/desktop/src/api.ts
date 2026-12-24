@@ -179,7 +179,7 @@ export interface Target {
 
 export type TerminateResult =
   | { kind: "ended" | "unconfirmed" }
-  | { kind: "remaining"; targets: Target[] };
+  | { kind: "remaining"; targets: Target[]; denied: number };
 
 export type OpenWith = "files" | "terminal" | "editor";
 

@@ -23,7 +23,7 @@ pub struct ProcessId {
 }
 
 impl ProcessId {
-    fn of(process: &ProcessInfo) -> Self {
+    pub fn of(process: &ProcessInfo) -> Self {
         Self {
             pid: process.pid,
             started_at: process.started_at,
@@ -50,18 +50,11 @@ pub struct Scan {
     pub now: Millis,
 }
 
-impl Scan {
-    pub fn with_codex_cli<'a>(mut self, logs: impl Iterator<Item = &'a LogFacts>) -> Self {
-        if let Some(table) = &self.table {
-            self.codex_cli = match_codex_cli(table, logs);
-        }
-        self
-    }
-}
-
 #[derive(Debug, Default)]
 struct Tracked {
     roots: Vec<ProcessId>,
+    /// ハーネスが属するプロセスグループ
+    groups: HashSet<u32>,
     children: HashSet<ProcessId>,
     ended_at: Option<Millis>,
 }
@@ -74,6 +67,8 @@ pub struct ProcessTracker {
 pub struct Attached {
     pub facts: ProcessFacts,
     pub view: ProcessView,
+    /// 動いているハーネスの起動時刻
+    pub started_at: Option<Millis>,
     /// 使用量に数えたプロセス。複数のセッションの合計で重複を除くために使う
     pub counted: Vec<u32>,
 }
@@ -142,11 +137,16 @@ impl ProcessTracker {
                     let roots = vec![ProcessId::of(process)];
                     return self.own_process(id, roots, None, log, table, scan);
                 }
-                // 同じ場所で2つ目が起動しても、一度対応させたプロセスは変えない。
                 if let Some(tracked) = self.sessions.get(id) {
-                    let still = |root: &ProcessId| root.find(table).is_some();
-                    let roots = tracked.roots.iter().copied().filter(still).collect();
-                    return self.own_process(id, roots, None, log, table, scan);
+                    if tracked.roots.iter().any(|root| root.find(table).is_some()) {
+                        // `/new` などで、同じプロセスが別の会話に移ったかもしれない。
+                        return unknown();
+                    }
+                    if tracked.ended_at.is_none_or(|at| log.last_io <= at) {
+                        return self.own_process(id, Vec::new(), None, log, table, scan);
+                    }
+                    // 終わった後に書かれていれば、別のプロセスで再開している。
+                    self.sessions.remove(id);
                 }
                 shared_codex(origin, log, table)
             }
@@ -173,6 +173,8 @@ impl ProcessTracker {
                     .children
                     .extend(children.into_iter().map(ProcessId::of));
             }
+            let groups = roots.iter().filter_map(|root| root.find(table)?.group);
+            tracked.groups = groups.collect();
             tracked.roots = roots;
             tracked.ended_at = None;
             Liveness::Alive
@@ -239,6 +241,11 @@ impl ProcessTracker {
                 memory: (!counted.is_empty()).then(|| counted.iter().map(|p| p.memory).sum()),
                 blocked,
             },
+            started_at: roots
+                .iter()
+                .map(|root| root.started_at)
+                .min()
+                .filter(|_| alive),
             counted: counted.iter().map(|process| process.pid).collect(),
         }
     }
@@ -297,13 +304,15 @@ fn leftovers(
     let (Some(turn_started), true) = (turn.started_at, interrupted || !alive) else {
         return Vec::new();
     };
-    let groups: HashSet<_> = tracked.roots.iter().map(|root| root.pid).collect();
-
     let mut leftovers: Vec<_> = family
         .iter()
         .filter(|process| process.started_at + 1000 > turn_started)
         // MCP サーバーなどはハーネスと同じグループにいる。
-        .filter(|process| process.group.is_none_or(|group| !groups.contains(&group)))
+        .filter(|process| {
+            process
+                .group
+                .is_none_or(|group| !tracked.groups.contains(&group))
+        })
         .filter(|process| !process.args.iter().any(|arg| arg.contains("fsmonitor")))
         .filter(|process| {
             let launched_in_background = log
@@ -343,32 +352,6 @@ pub fn origin_of(log: &LogFacts) -> Origin {
     }
 }
 
-/// Codex の CLI とセッションを、作業ディレクトリで対応させる。どちらかが2つ以上あれば諦める。
-fn match_codex_cli<'a>(
-    table: &ProcessTable,
-    sessions: impl Iterator<Item = &'a LogFacts>,
-) -> HashMap<String, u32> {
-    let sessions: Vec<_> = sessions
-        .filter(|log| origin_of(log) == Origin::CodexCli)
-        .collect();
-    let processes: Vec<_> = table
-        .iter()
-        .filter(|process| is_codex(process) && !is_server(process) && process.cwd.is_some())
-        .collect();
-
-    let mut matched = HashMap::new();
-    for process in &processes {
-        let same_place = processes.iter().filter(|other| other.cwd == process.cwd);
-        let mut candidates = sessions
-            .iter()
-            .filter(|log| log.cwd == process.cwd && log.last_io >= process.started_at);
-        if let (1, Some(log), None) = (same_place.count(), candidates.next(), candidates.next()) {
-            matched.insert(log.session_id.clone(), process.pid);
-        }
-    }
-    matched
-}
-
 fn shared_codex(origin: Origin, log: &LogFacts, table: &ProcessTable) -> Attached {
     let candidates: Vec<_> = table
         .iter()
@@ -401,6 +384,7 @@ fn shared_codex(origin: Origin, log: &LogFacts, table: &ProcessTable) -> Attache
             memory: Some(counted.iter().map(|process| process.memory).sum()),
             blocked: Some(TerminateBlock::Shared),
         },
+        started_at: None,
         counted: counted.iter().map(|process| process.pid).collect(),
     }
 }
@@ -436,6 +420,7 @@ fn unknown() -> Attached {
             memory: None,
             blocked: Some(TerminateBlock::Unknown),
         },
+        started_at: None,
         counted: Vec::new(),
     }
 }
@@ -679,30 +664,6 @@ mod tests {
     }
 
     #[test]
-    fn matched_codex_cli_is_kept_when_a_second_one_starts() {
-        let mut log = log(None);
-        log.launcher = Some("codex-tui".into());
-        let mut tracker = ProcessTracker::default();
-        let one = ProcessTable::new([process(30, 1, 30, 1_000, "codex")]);
-        let two = ProcessTable::new([
-            process(30, 1, 30, 1_000, "codex"),
-            process(31, 1, 31, 2_000, "codex"),
-        ]);
-        for table in [&one, &two] {
-            let scan = Scan {
-                table: Some(table.clone()),
-                claude: None,
-                codex_cli: HashMap::new(),
-                own_pid: 0,
-                now: NOW,
-            }
-            .with_codex_cli([&log].into_iter());
-            let attached = tracker.attach("codex:s", Harness::Codex, Origin::CodexCli, &log, &scan);
-            assert_eq!(attached.view.pid, Some(30));
-        }
-    }
-
-    #[test]
     fn targets_start_with_the_harness_and_skip_servers() {
         let table = ProcessTable::new([
             process(5, 10, 5, 55_000, "node test"),
@@ -743,29 +704,6 @@ mod tests {
             0,
         );
         assert_eq!(two.view.blocked, Some(TerminateBlock::Duplicated));
-    }
-
-    #[test]
-    fn codex_cli_is_matched_only_when_it_is_the_only_candidate() {
-        let table = ProcessTable::new([process(30, 1, 30, 1_000, "codex")]);
-        let mut first = log(None);
-        first.launcher = Some("codex-tui".into());
-        let mut second = first.clone();
-        second.session_id = "t".into();
-        let mut elsewhere = first.clone();
-        elsewhere.launcher = Some("t3-code".into());
-
-        let one = match_codex_cli(&table, [&first].into_iter());
-        assert_eq!(one.get("s"), Some(&30));
-        let both = [&first, &second];
-        assert!(match_codex_cli(&table, both.into_iter()).is_empty());
-        assert!(match_codex_cli(&table, [&elsewhere].into_iter()).is_empty());
-
-        let twins = ProcessTable::new([
-            process(30, 1, 30, 1_000, "codex"),
-            process(31, 1, 31, 1_000, "codex"),
-        ]);
-        assert!(match_codex_cli(&twins, [&first].into_iter()).is_empty());
     }
 
     #[test]

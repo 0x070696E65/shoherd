@@ -141,6 +141,7 @@
   "kill.confirm": "结束进程",
   "kill.working": "正在结束…",
   "kill.remaining": "仍有 {count} 个进程在运行。",
+  "kill.denied": "因权限不足，{count} 个进程无法结束。",
   "kill.forceNote": "强制退出会立即结束进程，不保存也不清理。",
   "kill.force": "强制退出",
   "kill.done": "已结束 {title} 的进程",

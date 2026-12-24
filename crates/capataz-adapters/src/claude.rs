@@ -210,7 +210,7 @@ impl ClaudeParser {
             if result.status.as_deref() == Some("async_launched")
                 && let Some(id) = result.agent_id
             {
-                self.facts.background_agents.insert(id);
+                self.facts.background_agents.insert(id, at);
             }
         }
 
@@ -662,7 +662,7 @@ mod tests {
                    "attachment": {"type": "queued_command", "prompt": note("a1")}}),
             assistant(6, "m1", Some("end_turn"), text("待っています。")),
         ]);
-        assert_eq!(facts.background_agents.iter().collect::<Vec<_>>(), ["a2"]);
+        assert_eq!(facts.background_agents.keys().collect::<Vec<_>>(), ["a2"]);
 
         let facts = parse(&[
             user(0, "並列で調べて"),

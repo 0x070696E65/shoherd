@@ -42,9 +42,12 @@ pub struct AlertTracker {
 
 impl AlertTracker {
     /// 前回から新しく起きたことだけを返す。最初の呼び出しは基準として覚え、何も返さない。
+    ///
+    /// `muted` のセッションは前回のまま扱い、何も知らせない。
     pub fn update(
         &mut self,
         sessions: &[Session],
+        muted: impl Fn(&str) -> bool,
         repeat_after: Millis,
         now: Millis,
     ) -> Vec<Alert> {
@@ -55,6 +58,12 @@ impl AlertTracker {
         for session in sessions {
             let id = &session.id;
             let known = self.finished.get(id).copied();
+            if muted(id) {
+                finished.insert(id.clone(), known.unwrap_or(session.finished_at));
+                let kept = self.active.iter().filter(|(owner, _)| owner == id);
+                active.extend(kept.cloned());
+                continue;
+            }
             finished.insert(id.clone(), session.finished_at.or(known.flatten()));
             if session.excluded {
                 continue;
@@ -161,16 +170,50 @@ mod tests {
     }
 
     #[test]
-    fn first_result_is_only_a_baseline() {
+    fn a_muted_session_keeps_what_was_already_reported() {
         let mut tracker = AlertTracker::default();
+        let mut stalled = session(Status::Stalled);
+        stalled.id = "claude-code:b".into();
+        let before = [session(Status::Running), stalled];
+        let after = [session(Status::Completed), before[1].clone()];
+        let _ = tracker.update(&[], |_| false, QUIET, 0);
+        assert_eq!(
+            kinds(tracker.update(&before, |_| false, QUIET, 10)),
+            [AlertKind::Stalled]
+        );
         assert!(
             tracker
-                .update(&[session(Status::Stalled)], QUIET, 0)
+                .update(&after, |_| true, QUIET, 20 + QUIET)
+                .is_empty()
+        );
+        // 終わったことだけを知らせ、続いている警告は繰り返さない。
+        assert_eq!(
+            kinds(tracker.update(&after, |_| false, QUIET, 30 + QUIET)),
+            [AlertKind::Completed]
+        );
+        assert!(
+            tracker
+                .update(&after, |_| true, QUIET, 40 + QUIET)
                 .is_empty()
         );
         assert!(
             tracker
-                .update(&[session(Status::Stalled)], QUIET, 1)
+                .update(&after, |_| false, QUIET, 50 + QUIET)
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn first_result_is_only_a_baseline() {
+        let mut tracker = AlertTracker::default();
+        assert!(
+            tracker
+                .update(&[session(Status::Stalled)], |_| false, QUIET, 0)
+                .is_empty()
+        );
+        assert!(
+            tracker
+                .update(&[session(Status::Stalled)], |_| false, QUIET, 1)
                 .is_empty()
         );
     }
@@ -178,20 +221,20 @@ mod tests {
     #[test]
     fn same_warning_is_not_repeated_within_the_interval() {
         let mut tracker = AlertTracker::default();
-        tracker.update(&[session(Status::Running)], QUIET, 0);
+        tracker.update(&[session(Status::Running)], |_| false, QUIET, 0);
         assert_eq!(
-            kinds(tracker.update(&[session(Status::Stalled)], QUIET, 1)),
+            kinds(tracker.update(&[session(Status::Stalled)], |_| false, QUIET, 1)),
             [AlertKind::Stalled]
         );
-        tracker.update(&[session(Status::Running)], QUIET, 2);
+        tracker.update(&[session(Status::Running)], |_| false, QUIET, 2);
         assert!(
             tracker
-                .update(&[session(Status::Stalled)], QUIET, 3)
+                .update(&[session(Status::Stalled)], |_| false, QUIET, 3)
                 .is_empty()
         );
-        tracker.update(&[session(Status::Running)], QUIET, 4);
+        tracker.update(&[session(Status::Running)], |_| false, QUIET, 4);
         assert_eq!(
-            kinds(tracker.update(&[session(Status::Stalled)], QUIET, QUIET + 1)),
+            kinds(tracker.update(&[session(Status::Stalled)], |_| false, QUIET, QUIET + 1)),
             [AlertKind::Stalled]
         );
     }
@@ -199,14 +242,14 @@ mod tests {
     #[test]
     fn completion_is_reported_once_per_turn() {
         let mut tracker = AlertTracker::default();
-        tracker.update(&[session(Status::Running)], QUIET, 0);
+        tracker.update(&[session(Status::Running)], |_| false, QUIET, 0);
         assert_eq!(
-            kinds(tracker.update(&[session(Status::Completed)], QUIET, 1)),
+            kinds(tracker.update(&[session(Status::Completed)], |_| false, QUIET, 1)),
             [AlertKind::Completed]
         );
         assert!(
             tracker
-                .update(&[session(Status::Completed)], QUIET, 2)
+                .update(&[session(Status::Completed)], |_| false, QUIET, 2)
                 .is_empty()
         );
     }
@@ -214,11 +257,11 @@ mod tests {
     #[test]
     fn waiting_in_the_middle_of_a_turn_is_not_a_completion() {
         let mut tracker = AlertTracker::default();
-        tracker.update(&[session(Status::Running)], QUIET, 0);
+        tracker.update(&[session(Status::Running)], |_| false, QUIET, 0);
         let waiting = session(Status::Waiting);
-        assert!(tracker.update(&[waiting], QUIET, 1).is_empty());
+        assert!(tracker.update(&[waiting], |_| false, QUIET, 1).is_empty());
         assert_eq!(
-            kinds(tracker.update(&[session(Status::Completed)], QUIET, 2)),
+            kinds(tracker.update(&[session(Status::Completed)], |_| false, QUIET, 2)),
             [AlertKind::Completed]
         );
     }
@@ -230,25 +273,25 @@ mod tests {
         let mut done = session(Status::Completed);
         assert!(
             tracker
-                .update(std::slice::from_ref(&done), QUIET, 10)
+                .update(std::slice::from_ref(&done), |_| false, QUIET, 10)
                 .is_empty()
         );
         done.finished_at = Some(11);
         assert_eq!(
-            kinds(tracker.update(std::slice::from_ref(&done), QUIET, 12)),
+            kinds(tracker.update(std::slice::from_ref(&done), |_| false, QUIET, 12)),
             [AlertKind::Completed]
         );
-        assert!(tracker.update(&[done], QUIET, 13).is_empty());
+        assert!(tracker.update(&[done], |_| false, QUIET, 13).is_empty());
     }
 
     #[test]
     fn a_question_at_the_end_is_reported_without_completion() {
         let mut tracker = AlertTracker::default();
-        tracker.update(&[session(Status::Running)], QUIET, 0);
+        tracker.update(&[session(Status::Running)], |_| false, QUIET, 0);
         let mut asked = session(Status::Waiting);
         asked.finished_at = Some(1);
         assert_eq!(
-            kinds(tracker.update(&[asked], QUIET, 2)),
+            kinds(tracker.update(&[asked], |_| false, QUIET, 2)),
             [AlertKind::Question]
         );
     }
@@ -257,11 +300,11 @@ mod tests {
     fn old_results_are_silent_when_they_come_into_view() {
         let now = 1_000_000;
         let mut tracker = AlertTracker::default();
-        tracker.update(&[], QUIET, now);
+        tracker.update(&[], |_| false, QUIET, now);
         // 監視元を有効にしたときに、昔の完了をまとめて通知しない。
         assert!(
             tracker
-                .update(&[session(Status::Completed)], QUIET, now + 1)
+                .update(&[session(Status::Completed)], |_| false, QUIET, now + 1)
                 .is_empty()
         );
 
@@ -269,7 +312,7 @@ mod tests {
         fresh.id = "codex:new".into();
         fresh.finished_at = Some(now - 3_000);
         assert_eq!(
-            kinds(tracker.update(&[fresh], QUIET, now + 2)),
+            kinds(tracker.update(&[fresh], |_| false, QUIET, now + 2)),
             [AlertKind::Completed]
         );
     }
@@ -277,41 +320,41 @@ mod tests {
     #[test]
     fn work_finished_while_excluded_stays_silent() {
         let mut tracker = AlertTracker::default();
-        tracker.update(&[session(Status::Running)], QUIET, 0);
+        tracker.update(&[session(Status::Running)], |_| false, QUIET, 0);
         let mut done = session(Status::Completed);
         done.excluded = true;
         assert!(
             tracker
-                .update(std::slice::from_ref(&done), QUIET, 1)
+                .update(std::slice::from_ref(&done), |_| false, QUIET, 1)
                 .is_empty()
         );
         done.excluded = false;
-        assert!(tracker.update(&[done], QUIET, 2).is_empty());
+        assert!(tracker.update(&[done], |_| false, QUIET, 2).is_empty());
     }
 
     #[test]
     fn stops_and_excluded_sessions_are_silent() {
         let mut tracker = AlertTracker::default();
-        tracker.update(&[session(Status::Running)], QUIET, 0);
+        tracker.update(&[session(Status::Running)], |_| false, QUIET, 0);
         assert!(
             tracker
-                .update(&[session(Status::Stopped)], QUIET, 1)
+                .update(&[session(Status::Stopped)], |_| false, QUIET, 1)
                 .is_empty()
         );
 
         let mut excluded = session(Status::Stalled);
         excluded.excluded = true;
-        assert!(tracker.update(&[excluded], QUIET, 2).is_empty());
+        assert!(tracker.update(&[excluded], |_| false, QUIET, 2).is_empty());
     }
 
     #[test]
     fn conflict_is_reported_alongside_the_status() {
         let mut tracker = AlertTracker::default();
-        tracker.update(&[session(Status::Running)], QUIET, 0);
+        tracker.update(&[session(Status::Running)], |_| false, QUIET, 0);
         let mut conflicted = session(Status::Stalled);
         conflicted.conflicts = vec!["codex:b".into()];
         assert_eq!(
-            kinds(tracker.update(&[conflicted], QUIET, 1)),
+            kinds(tracker.update(&[conflicted], |_| false, QUIET, 1)),
             [AlertKind::Stalled, AlertKind::Conflict]
         );
     }
