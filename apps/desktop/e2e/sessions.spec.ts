@@ -379,13 +379,9 @@ const band = (page: Page, id: string) =>
     return backgroundImage === "none" ? "" : backgroundImage.match(/rgb\([^)]*\)/)![0];
   });
 
-test("左端の丸から色を付けられ、起動し直しても残り、外せる", async ({ page, app }) => {
-  const mark = row(page, "run").locator(".session-mark");
-  await expect(mark).toHaveCSS("opacity", "0");
-  await row(page, "run").hover();
-  await expect(mark).toHaveCSS("opacity", "1");
-  await mark.click();
-  const colors = page.getByRole("dialog", { name: "色" });
+test("行のメニューから色を付けられ、起動し直しても残り、外せる", async ({ page, app }) => {
+  await openMenu(page, "run");
+  const colors = page.getByRole("group", { name: "色" });
   await expect(colors.getByRole("button")).toHaveCount(8);
   await expect(button(page, "なし")).toHaveAttribute("aria-pressed", "true");
   // 続けて別の色を試せる。
@@ -414,33 +410,13 @@ test("左端の丸から色を付けられ、起動し直しても残り、外�
 });
 
 test("キーボードだけで色を付けられる", async ({ page }) => {
-  const mark = row(page, "run").locator(".session-mark");
-  await mark.focus();
+  const more = row(page, "run").locator(".session-more");
+  await more.focus();
   await page.keyboard.press("Enter");
   await button(page, "青").press("Enter");
   await expect.poll(() => band(page, "run")).toBe("rgb(76, 141, 240)");
   await page.keyboard.press("Escape");
-  await expect(mark).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(button(page, "青")).toBeFocused();
-});
-
-test("色を選ぶ丸は、ワークスペース名やチェックボックスと重ならない", async ({ page }) => {
-  for (const [mode, width] of [
-    ["リスト表示", 1100],
-    ["グリッド表示", 1100],
-    ["リスト表示", 600],
-  ] as const) {
-    await page.setViewportSize({ width, height: 900 });
-    await button(page, mode).click();
-    await row(page, "run").hover();
-    const mark = (await row(page, "run").locator(".session-mark").boundingBox())!;
-    const text = (await row(page, "run").locator(".ws-tag svg").boundingBox())!;
-    expect(mark.x + mark.width, `${mode} ${width}`).toBeLessThanOrEqual(text.x);
-  }
-  await button(page, "選択").click();
-  await row(page, "run").hover();
-  await expect(row(page, "run").locator(".session-mark")).toBeHidden();
+  await expect(more).toBeFocused();
 });
 
 // 確定はしない。移す処理は、偽のゴミ箱を使う Rust のテストで確かめる。

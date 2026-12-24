@@ -12,7 +12,6 @@ export interface RowActions {
   open: (session: Session) => void;
   toggle: (id: string) => void;
   showMenu: (session: Session, event: MouseEvent, fromButton: boolean) => void;
-  showColors: (session: Session, button: HTMLElement) => void;
   showWorkspaceMenu: (session: Session, button: HTMLElement) => void;
 }
 
@@ -81,17 +80,6 @@ export function SessionRow(props: Props) {
             checked={selected}
           />
         )}
-        <button
-          type="button"
-          className="session-mark"
-          aria-label={t("row.color", { title })}
-          aria-haspopup="dialog"
-          title={t("color.choose")}
-          onClick={(event) => {
-            event.stopPropagation();
-            actions.showColors(session, event.currentTarget);
-          }}
-        />
         <button
           type="button"
           className="session-more"

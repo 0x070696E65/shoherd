@@ -11,11 +11,10 @@ import { api, type Info, type MarkColor, type Session, type Settings, type Snaps
 import { describeError } from "../common/errors";
 import { formatCpu, formatMemory } from "../common/format";
 import { useT } from "../common/i18n";
-import { Menu, type Anchor } from "../common/Menu";
+import type { Anchor } from "../common/Menu";
 import { isRecord, isStrings, oneOf, useStored } from "../common/stored";
 import { useToast } from "../common/toast";
 import { CleanupDialog } from "../disk/CleanupDialog";
-import { ColorPicker } from "./ColorPicker";
 import { SessionMenu, WorkspaceMenu } from "./SessionMenus";
 import { Metric, SessionRow, type RowActions } from "./SessionRow";
 import { TerminateDialog } from "./TerminateDialog";
@@ -59,7 +58,7 @@ interface Props {
 }
 
 type Open =
-  | { kind: "menu" | "workspace" | "colors"; id: string; anchor: Anchor }
+  | { kind: "menu" | "workspace"; id: string; anchor: Anchor }
   | { kind: "terminate" | "trash"; session: Session };
 
 export function SessionsPanel(props: Props) {
@@ -175,11 +174,6 @@ export function SessionsPanel(props: Props) {
         ? { x: rect.right, y: rect.bottom, top: rect.top, alignRight: true }
         : { x: event.clientX, y: event.clientY };
       setOpen({ kind: "menu", id: session.id, anchor });
-    },
-    showColors: (session, button) => {
-      const rect = button.getBoundingClientRect();
-      const anchor = { x: rect.left, y: rect.bottom + 4, top: rect.top - 4 };
-      setOpen({ kind: "colors", id: session.id, anchor });
     },
     showWorkspaceMenu: (session, button) => {
       const rect = button.getBoundingClientRect();
@@ -418,15 +412,6 @@ export function SessionsPanel(props: Props) {
           onTrash={() => setOpen({ kind: "trash", session: menuSession })}
           onColor={(color) => setColor(menuSession.id, color)}
         />
-      )}
-      {open?.kind === "colors" && menuSession && (
-        <Menu label={t("color.label")} anchor={open.anchor} onClose={closeMenu}>
-          <ColorPicker
-            focused
-            value={menuSession.color}
-            onSelect={(color) => setColor(menuSession.id, color)}
-          />
-        </Menu>
       )}
       {open?.kind === "workspace" && menuSession && (
         <WorkspaceMenu
