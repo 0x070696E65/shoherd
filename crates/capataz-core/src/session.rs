@@ -1,0 +1,286 @@
+//! ログとプロセスから取り出した事実と、画面に渡すセッションの型。
+
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+
+use crate::Harness;
+
+/// 1970年からのミリ秒。
+pub type Millis = i64;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Status {
+    Running,
+    Compacting,
+    Waiting,
+    Stalled,
+    Limited,
+    Orphan,
+    Interrupted,
+    Stopped,
+    Completed,
+}
+
+impl Status {
+    /// 処理が続いていて、経過時間が伸びる状態。
+    pub fn is_processing(self) -> bool {
+        matches!(self, Self::Running | Self::Compacting | Self::Stalled)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LimitKind {
+    /// プランの利用上限
+    Usage,
+    Rate,
+    Context,
+    /// 制限だと分かるが、種類までは記録されていない
+    Unknown,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TurnEnd {
+    Normal,
+    Interrupted,
+    Limited {
+        kind: LimitKind,
+        resets_at: Option<Millis>,
+    },
+    Failed,
+}
+
+/// 指示を受けてから応答を終えるまでの1回の処理。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Turn {
+    /// ログの末尾だけを読み、開始が見つからないときは `None`。
+    pub started_at: Option<Millis>,
+    pub ended: Option<(Millis, TurnEnd)>,
+}
+
+/// ツールの名前と、主な引数（コマンド、パス、URL など）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ToolCall {
+    pub name: String,
+    pub detail: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingTool {
+    pub id: String,
+    pub call: ToolCall,
+    pub started_at: Millis,
+    /// ツールに指定された制限時間（ミリ秒）
+    pub timeout: Option<Millis>,
+    /// 利用者の答えを待つツールの質問文
+    pub question: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UsageWindow {
+    pub minutes: Option<u64>,
+    pub used_percent: f64,
+    pub resets_at: Option<Millis>,
+}
+
+/// 1つの会話ログから取り出した事実。
+#[derive(Debug, Clone, Default)]
+pub struct LogFacts {
+    pub session_id: String,
+    pub title: Option<String>,
+    pub first_prompt: Option<String>,
+    pub cwd: Option<PathBuf>,
+    /// 起動元（Claude Code の `entrypoint`、Codex の `originator`）
+    pub launcher: Option<String>,
+    /// 他のセッションから作られ、一覧に出さないもの
+    pub is_subagent: bool,
+    /// まだ1度も処理が始まっていなければ `None`
+    pub turn: Option<Turn>,
+    pub compacting: bool,
+    pub pending: Vec<PendingTool>,
+    pub last_tool: Option<ToolCall>,
+    pub last_text: Option<String>,
+    pub last_io: Millis,
+    pub context_tokens: Option<u64>,
+    pub usage: Vec<UsageWindow>,
+    /// 終わったという通知がまだ来ていないバックグラウンドのエージェント
+    pub background_agents: BTreeSet<String>,
+    /// バックグラウンドのコマンドを起動した時刻
+    pub background_commands: Vec<Millis>,
+    /// 今の処理で変更したファイル
+    pub edited_files: BTreeSet<PathBuf>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Liveness {
+    Alive,
+    Ended {
+        since: Millis,
+    },
+    #[default]
+    Unknown,
+}
+
+/// 停止操作やハーネスの終了のあとに残った子プロセス。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Leftover {
+    pub pid: u32,
+    pub command: String,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ProcessFacts {
+    pub liveness: Liveness,
+    /// ハーネスが記録した「処理中か」。取れないときは `None`
+    pub busy: Option<bool>,
+    pub leftovers: Vec<Leftover>,
+}
+
+/// 2行目に出す文の材料。文の形は、画面と CLI がそれぞれの言語で組み立てる。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
+pub enum Summary {
+    /// 該当する情報がない
+    None,
+    Tool {
+        call: ToolCall,
+    },
+    Text {
+        text: String,
+    },
+    Question {
+        text: String,
+    },
+    Compacting,
+    BackgroundAgents {
+        count: usize,
+    },
+    NoOutput {
+        call: Option<ToolCall>,
+        since: Millis,
+    },
+    Limited {
+        limit: LimitKind,
+        resets_at: Option<Millis>,
+    },
+    Orphan {
+        leftovers: Vec<Leftover>,
+    },
+    Interrupted {
+        last: Option<ToolCall>,
+    },
+    StoppedByUser,
+    StoppedByCapataz,
+}
+
+/// セッションを始めたアプリ。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Origin {
+    ClaudeCli,
+    ClaudeDesktop,
+    CodexCli,
+    ChatGpt,
+    T3Code,
+    Orca,
+    VsCode,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ProcessState {
+    Alive,
+    /// 1つのプロセスを複数のセッションで使っている。使用量は全体の値
+    Shared,
+    Ended,
+    Unknown,
+}
+
+/// 「プロセスを終了する」を選べない理由。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TerminateBlock {
+    Ended,
+    Shared,
+    Unknown,
+    Duplicated,
+    /// Capataz 自身がそのセッションの中で動いている
+    OwnAncestor,
+    InProgress,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProcessView {
+    pub state: ProcessState,
+    pub pid: Option<u32>,
+    pub children: usize,
+    /// 1コアを100とした使用率
+    pub cpu: Option<f32>,
+    pub memory: Option<u64>,
+    pub blocked: Option<TerminateBlock>,
+}
+
+/// 委譲した作業の進み具合。
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Delegation {
+    pub parent_title: Option<String>,
+    pub children_done: usize,
+    pub children_total: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Session {
+    /// `<ハーネス>:<セッション ID>`
+    pub id: String,
+    pub harness: Harness,
+    pub session_id: String,
+    pub origin: Origin,
+    pub title: Option<String>,
+    pub status: Status,
+    pub summary: Summary,
+    pub last_io: Millis,
+    pub turn_started_at: Option<Millis>,
+    /// 終わった処理にかかった時間（ミリ秒）
+    pub last_duration: Option<Millis>,
+    pub context_tokens: Option<u64>,
+    pub usage: Vec<UsageWindow>,
+    pub cwd: Option<PathBuf>,
+    pub worktree: Option<PathBuf>,
+    /// リポジトリ名。別の作業ツリーでも同じ名前になる
+    pub project: String,
+    pub process: ProcessView,
+    /// 同じ作業ツリーを変更しているセッションの ID
+    pub conflicts: Vec<String>,
+    pub delegation: Option<Delegation>,
+    pub excluded: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Machine {
+    pub cores: usize,
+    pub memory: u64,
+}
+
+/// ある時点の一覧。画面と CLI は、これを表示するだけにする。
+#[derive(Debug, Clone, PartialEq, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Snapshot {
+    pub taken_at: Millis,
+    /// 最初の読み取りが終わるまで `false`
+    pub ready: bool,
+    pub sessions: Vec<Session>,
+    pub machine: Machine,
+}

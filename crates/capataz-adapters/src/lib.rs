@@ -1,6 +1,11 @@
 //! 各ハーネスのローカルデータを読み取り専用で調べる。
 //!
-//! ここではファイルの本文を開かず、書き込みもしない。
+//! 書き込みは一切しない。状態の判定は `capataz-core` に任せる。
+
+mod claude;
+mod codex;
+mod lines;
+mod log;
 
 use std::env;
 use std::ffi::OsString;
@@ -9,6 +14,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use capataz_core::{Harness, LogSource, SourceState};
+
+pub use log::{LogTail, codex_thread_names};
 
 /// 各ハーネスのデータを置くディレクトリ。
 #[derive(Debug, Clone, PartialEq, Eq)]

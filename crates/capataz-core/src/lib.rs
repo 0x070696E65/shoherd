@@ -1,10 +1,24 @@
-//! CLI とデスクトップアプリで共有する型。
+//! CLI とデスクトップアプリで共有する型と、状態の判定。
+//!
+//! ここではファイルやプロセスに触らない。
+
+mod alerts;
+mod judge;
+mod mask;
+mod session;
+mod text;
+
+pub use alerts::{Alert, AlertKind, AlertTracker};
+pub use judge::{Judged, Thresholds, judge};
+pub use mask::mask;
+pub use session::*;
+pub use text::{display_line, plain_text};
 
 use std::path::PathBuf;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Harness {
     ClaudeCode,
@@ -12,6 +26,14 @@ pub enum Harness {
 }
 
 impl Harness {
+    /// セッション ID の前に付ける名前。
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::ClaudeCode => "claude-code",
+            Self::Codex => "codex",
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::ClaudeCode => "Claude Code",

@@ -15,7 +15,8 @@ capataz-core = { path = "crates/capataz-core" }
 capataz-adapters = { path = "crates/capataz-adapters" }
 clap = { version = "4.6", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+jiff = "1"
+serde_json = { version = "1", features = ["raw_value"] }
 tempfile = "3"
 
 [profile.release]

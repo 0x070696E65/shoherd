@@ -1,0 +1,140 @@
+//! ログの文から、一覧に出す1行を作る。
+
+/// Markdown の記号とコードブロックを除く。改行は残す。
+pub fn plain_text(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut in_code = false;
+    for line in text.lines() {
+        let line = line.trim();
+        if line.starts_with("```") || line.starts_with("~~~") {
+            in_code = !in_code;
+            continue;
+        }
+        // 表の行は1文だけ抜き出しても意味が通らない。
+        if in_code || line.starts_with('|') {
+            continue;
+        }
+        let line = line
+            .trim_start_matches(['#', '>'])
+            .trim_start()
+            .trim_start_matches("- ")
+            .trim_start_matches("* ");
+        push_inline(&mut out, line);
+        out.push('\n');
+    }
+    out
+}
+
+/// 強調、コード、リンクの記号を外し、リンクは文字だけを残す。
+fn push_inline(out: &mut String, line: &str) {
+    let mut rest = line;
+    while let Some(ch) = rest.chars().next() {
+        if let Some((label, after)) = link(rest) {
+            push_inline(out, label);
+            rest = after;
+            continue;
+        }
+        if rest.starts_with("**") || rest.starts_with("__") {
+            rest = &rest[2..];
+            continue;
+        }
+        if ch != '`' {
+            out.push(ch);
+        }
+        rest = &rest[ch.len_utf8()..];
+    }
+}
+
+fn link(text: &str) -> Option<(&str, &str)> {
+    let body = text.strip_prefix('[')?;
+    let (label, rest) = body.split_once("](")?;
+    if label.contains(['[', ']']) {
+        return None;
+    }
+    let (_, after) = rest.split_once(')')?;
+    Some((label, after))
+}
+
+/// 最初の1文。文字のない行だけなら `None`。
+pub fn display_line(text: &str) -> Option<String> {
+    let plain = plain_text(text);
+    let line = plain
+        .lines()
+        .map(str::trim)
+        .find(|line| line.chars().any(char::is_alphanumeric))?;
+    Some(first_sentence(line).to_owned())
+}
+
+fn first_sentence(line: &str) -> &str {
+    sentence_end(line).map_or(line, |end| line[..end].trim())
+}
+
+pub(crate) fn last_sentence(line: &str) -> &str {
+    let mut rest = line;
+    while let Some(end) = sentence_end(rest) {
+        if rest[end..].trim().is_empty() {
+            break;
+        }
+        rest = &rest[end..];
+    }
+    rest.trim()
+}
+
+/// 文の終わりの位置。`3.5` や `main.rs` で切らないよう、半角の記号は空白が続くときだけ数える。
+fn sentence_end(line: &str) -> Option<usize> {
+    let mut chars = line.char_indices().peekable();
+    while let Some((at, ch)) = chars.next() {
+        let end = at + ch.len_utf8();
+        let next = chars.peek().map(|(_, ch)| *ch);
+        let closes = match ch {
+            '。' | '？' | '！' => !matches!(next, Some('」' | '』' | '）' | '？' | '！')),
+            '.' | '?' | '!' => next.is_some_and(char::is_whitespace),
+            _ => false,
+        };
+        if closes {
+            return Some(end);
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn markdown_is_reduced_to_the_first_sentence() {
+        let text = "## **テスト**は [18件](https://example.com) 通りました。次は `main.rs` です。";
+        assert_eq!(
+            display_line(text).as_deref(),
+            Some("テストは 18件 通りました。")
+        );
+    }
+
+    #[test]
+    fn code_blocks_and_tables_are_skipped() {
+        let text = "```sh\npnpm test\n```\n| a | b |\n---\n完了しました";
+        assert_eq!(display_line(text).as_deref(), Some("完了しました"));
+        assert_eq!(display_line("```\nx\n```"), None);
+    }
+
+    #[test]
+    fn periods_inside_words_do_not_end_a_sentence() {
+        assert_eq!(
+            first_sentence("Fixed main.rs in v1.2. Done."),
+            "Fixed main.rs in v1.2."
+        );
+        assert_eq!(
+            last_sentence("Updated a.ts. Shall I go on?"),
+            "Shall I go on?"
+        );
+    }
+
+    #[test]
+    fn unmatched_brackets_are_kept() {
+        assert_eq!(
+            display_line("配列は [1, 2] です").as_deref(),
+            Some("配列は [1, 2] です")
+        );
+    }
+}
