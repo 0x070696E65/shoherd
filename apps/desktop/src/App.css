@@ -1,4 +1,4 @@
-/* 配色と配置は docs/mock/index.html に合わせる。プライマリーはモノクロ、色は状態の表示と、利用者が行に付ける印にだけ使う。 */
+/* 配色と配置は docs/mock/index.html に合わせる。プライマリーはモノクロ、色は状態の表示、オンのスイッチ、利用者が行に付ける印にだけ使う。 */
 :root {
   color-scheme: dark;
   --fg: #e8ecf2;
@@ -10,6 +10,7 @@
   --sub: #a6a6af;
   --primary: #e8ecf2;
   --primary-fg: #121215;
+  --switch-on: #2f6bff;
   --running: #6baaf0;
   --done: #4cc491;
   --warn: #ebaf53;
@@ -1505,7 +1506,7 @@ select.field {
   transition: transform 0.15s;
 }
 .switch:checked {
-  background: var(--primary);
+  background: var(--switch-on);
 }
 .switch:checked::before {
   transform: translateX(14px);
