@@ -44,16 +44,6 @@ fn style(load: MemoryLoad) -> Style {
     }
 }
 
-/// 1秒に描く回数。速いほど増やし、1回に動く幅を小さく保つ。
-pub fn frame_rate(load: MemoryLoad) -> f64 {
-    match load {
-        MemoryLoad::Calm | MemoryLoad::Light => 15.0,
-        MemoryLoad::Moderate => 24.0,
-        MemoryLoad::Heavy => 30.0,
-        MemoryLoad::Extreme => 40.0,
-    }
-}
-
 pub struct Wave {
     style: Style,
     /// 次の脈の位置までの、進んだ割合（0〜1）

@@ -24,7 +24,6 @@ use objc2_foundation::{NSRunLoop, NSRunLoopCommonModes, NSTimer};
 use objc2_quartz_core::{CALayer, CATransaction};
 
 use crate::tray_art::{Art, CustomArt, Scene, WaveArt};
-use crate::wave::frame_rate;
 
 /// スリープの後などに、1回で大きく進めない
 const LONGEST_STEP: Duration = Duration::from_millis(100);
@@ -61,6 +60,16 @@ struct Animation {
 
 thread_local! {
     static ANIMATION: RefCell<Option<Animation>> = const { RefCell::new(None) };
+}
+
+/// 1秒に描く回数。速いほど増やし、1回に動く幅を小さく保つ。
+fn frame_rate(load: MemoryLoad) -> f64 {
+    match load {
+        MemoryLoad::Calm | MemoryLoad::Light => 15.0,
+        MemoryLoad::Moderate => 24.0,
+        MemoryLoad::Heavy => 30.0,
+        MemoryLoad::Extreme => 40.0,
+    }
 }
 
 /// 止まったアイコンを出した後に、メインスレッドで呼ぶ。`None` なら止める。

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::thread;
 
-use capataz_core::{Badge, IconArt, MemoryLoad, Status, painted};
+use capataz_core::{Badge, IconArt, Status, painted};
 use capataz_service::{Desktop, Tray, TraySession, TrayState};
 use tauri::image::Image;
 use tauri::menu::{IconMenuItem, Menu, MenuItem, PredefinedMenuItem};
@@ -137,6 +137,7 @@ impl TrayMenu {
         self.show_count(tray.unnoticed)?;
         #[cfg(target_os = "macos")]
         {
+            use capataz_core::MemoryLoad;
             let is_moving = tray.state != TrayState::Paused && tray.load != MemoryLoad::Calm;
             let show = is_moving.then(|| crate::tray_overlay::Show {
                 load: tray.load,
