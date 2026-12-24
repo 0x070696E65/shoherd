@@ -76,13 +76,21 @@ pub enum Request {
         enabled: bool,
     },
     PreviewSound,
-    SoundMakers,
+    /// 効果音とアイコンを頼めるツール
+    Designers,
     CreateSound {
         harness: Harness,
         request: String,
     },
     PreviewCreatedSound,
     AdoptSound,
+    CreateIcon {
+        harness: Harness,
+        request: String,
+        refine: bool,
+    },
+    CustomIcon,
+    AdoptIcon,
 }
 
 /// 画面が起動時に必要とする、設定以外の情報。
@@ -144,12 +152,19 @@ impl Service {
             Request::Autostart => json(&self.ports.desktop.autostart()?),
             Request::SetAutostart { enabled } => json(&self.ports.desktop.set_autostart(enabled)?),
             Request::PreviewSound => json(&self.play_completion_sound()?),
-            Request::SoundMakers => json(&self.sound_makers()),
+            Request::Designers => json(&self.designers()),
             Request::CreateSound { harness, request } => {
                 json(&self.create_sound(harness, &request)?)
             }
             Request::PreviewCreatedSound => json(&self.preview_created_sound()?),
             Request::AdoptSound => json(&self.adopt_sound()?),
+            Request::CreateIcon {
+                harness,
+                request,
+                refine,
+            } => json(&self.create_icon(harness, &request, refine)?),
+            Request::CustomIcon => json(&self.custom_icon_preview()),
+            Request::AdoptIcon => json(&self.adopt_icon()?),
         }
     }
 

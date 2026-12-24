@@ -7,6 +7,8 @@ const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
 /** 起きたことの記録。シグナルとゴミ箱は偽物で、本物には何もしない。 */
 interface Happened {
+  /** メニューバーに出している、作ったアイコンの名前 */
+  trayIcon: string | null;
   signals: [number, boolean][];
   trashed: string[];
   opened: string[];

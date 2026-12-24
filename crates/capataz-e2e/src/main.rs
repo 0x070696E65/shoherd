@@ -250,6 +250,7 @@ impl App {
             "soundFile": state.sound_file.as_ref().and_then(|file| file.file_name()?.to_str().map(str::to_owned)),
             "asked": state.asked,
             "root": world.root,
+            "trayIcon": state.tray.as_ref().and_then(|tray| tray.icon.as_ref().map(|icon| icon.title())),
             "tray": state.tray.as_ref().map(|tray| format!("{:?} {}", tray.state, tray.summary)),
         })
     }

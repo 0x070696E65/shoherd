@@ -8,6 +8,7 @@ use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -98,7 +99,11 @@ impl Folder {
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |now| now.as_nanos());
-        let path = env::temp_dir().join(format!("capataz-{}-{nanos}", std::process::id()));
+        // 効果音とアイコンを同時に頼むと、時刻だけでは名前が重なることがある。
+        static COUNT: AtomicU32 = AtomicU32::new(0);
+        let count = COUNT.fetch_add(1, Ordering::Relaxed);
+        let name = format!("capataz-{}-{nanos}-{count}", std::process::id());
+        let path = env::temp_dir().join(name);
         fs::create_dir(&path)?;
         Ok(Self(path))
     }
@@ -218,6 +223,13 @@ mod tests {
         let result = run(shell("exec sleep 30"), "", Duration::from_millis(200));
         assert_eq!(result, Err(AskError::Timeout));
         assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn working_folders_made_at_the_same_time_are_separate() {
+        let make = || thread::spawn(|| (0..50).map(|_| Folder::new().unwrap()).collect::<Vec<_>>());
+        let made = [make(), make(), make()].map(|one| one.join().unwrap());
+        assert!(made.iter().flatten().all(|folder| folder.0.is_dir()));
     }
 
     #[test]

@@ -12,7 +12,8 @@ export function describeError(error: unknown, t: Translator): string {
     case "blocked":
       return t(`block.${error.detail}`);
     case "sound":
-      return t(`sound.error.${error.detail}`);
+    case "icon":
+      return t(`${error.kind}.error.${error.detail}`);
     case "failed":
       return error.detail;
   }

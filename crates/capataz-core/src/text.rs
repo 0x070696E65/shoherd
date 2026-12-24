@@ -98,6 +98,16 @@ fn sentence_end(line: &str) -> Option<usize> {
     None
 }
 
+/// AI が付けた名前の長さの上限（文字数）
+const MAX_NAME: usize = 40;
+
+/// AI が付けた名前を、画面に出せる短い1行にする。
+pub(crate) fn short_name(name: &str) -> String {
+    let line = name.lines().next().unwrap_or_default().trim();
+    let visible = line.chars().filter(|letter| !letter.is_control());
+    visible.take(MAX_NAME).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -118,6 +118,9 @@ export interface Settings {
   language: string;
   showInDock: boolean;
   trayAnimation: boolean;
+  useCustomIcon: boolean;
+  /** 作ったアイコンの名前 */
+  customIcon: string | null;
   welcomed: boolean;
 }
 
@@ -204,12 +207,23 @@ type TerminateResult =
   | { kind: "ended" | "unconfirmed" }
   | { kind: "remaining"; targets: Target[]; denied: number };
 
+/** アイコンの見本（`data:` の URL）。黒い線で、背景は透明 */
+export interface IconPreview {
+  moving: string;
+  still: string;
+}
+
+interface CreatedIcon {
+  name: string;
+  preview: IconPreview;
+}
+
 export type OpenWith = "files" | "terminal" | "editor";
 
 type ApiError =
   | { kind: "read-only" | "not-found" }
   | { kind: "blocked"; detail: TerminateBlock }
-  | { kind: "sound"; detail: "busy" | "timeout" | "refused" | "unusable" }
+  | { kind: "sound" | "icon"; detail: "busy" | "timeout" | "refused" | "unusable" }
   | { kind: "failed"; detail: string };
 
 const call = <T>(type: string, args: object = {}) =>
@@ -238,11 +252,15 @@ export const api = {
   autostart: () => call<boolean>("autostart"),
   setAutostart: (enabled: boolean) => call<null>("set-autostart", { enabled }),
   previewSound: () => call<null>("preview-sound"),
-  soundMakers: () => call<Harness[]>("sound-makers"),
+  designers: () => call<Harness[]>("designers"),
   createSound: (harness: Harness, request: string) =>
     call<{ name: string }>("create-sound", { harness, request }),
   previewCreatedSound: () => call<null>("preview-created-sound"),
   adoptSound: () => call<null>("adopt-sound"),
+  createIcon: (harness: Harness, request: string, refine: boolean) =>
+    call<CreatedIcon>("create-icon", { harness, request, refine }),
+  customIcon: () => call<IconPreview | null>("custom-icon"),
+  adoptIcon: () => call<null>("adopt-icon"),
 };
 
 export const isApiError = (error: unknown): error is ApiError =>

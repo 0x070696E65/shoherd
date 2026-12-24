@@ -6,11 +6,12 @@ use std::f64::consts::TAU;
 
 use serde::Deserialize;
 
+use crate::text::short_name;
+
 const RATE: u32 = 44_100;
 /// 効果音の長さの上限（秒）
 const MAX_SECONDS: f64 = 3.0;
 const MAX_NOTES: usize = 24;
-const MAX_NAME: usize = 40;
 /// 大きすぎる音を避けるため、どの設計図でも最大の音量をここに揃える。
 const PEAK: f64 = 0.5;
 
@@ -69,9 +70,7 @@ pub fn recipe_schema() -> serde_json::Value {
 impl Recipe {
     /// 画面に出す、短い名前。
     pub fn title(&self) -> String {
-        let line = self.name.lines().next().unwrap_or_default().trim();
-        let visible = line.chars().filter(|letter| !letter.is_control());
-        visible.take(MAX_NAME).collect()
+        short_name(&self.name)
     }
 
     /// WAV（モノラル、16ビット）。音が鳴らない設計図なら `None`

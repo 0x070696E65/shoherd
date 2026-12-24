@@ -1367,34 +1367,70 @@ button.disk-icon:hover:not(:disabled) {
   color: var(--fg);
   font-size: 12px;
 }
-.sound-creator {
+.creator {
   display: grid;
   gap: 8px;
   padding-top: 4px;
 }
-.sound-creator textarea {
+.creator textarea {
   width: 100%;
   font-family: inherit;
   line-height: 1.5;
   resize: vertical;
 }
-.sound-actions,
-.sound-created {
+.creator-actions,
+.creator-result {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
 }
-.sound-created {
+.creator-result {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
   font-size: 12px;
 }
-.sound-created > span {
+.creator-result > span:first-child {
   flex: 1;
   min-width: 160px;
+}
+.icon-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.icon-preview > span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  border-radius: 6px;
+}
+.icon-preview img {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+.icon-preview .light,
+.icon-preview .large {
+  background: #e9e9ee;
+}
+.icon-preview .dark {
+  background: #26262c;
+}
+.icon-preview .dark img {
+  filter: invert(1);
+}
+.icon-preview .large {
+  width: 72px;
+  height: 72px;
+  margin-right: 4px;
+}
+.icon-preview .large img {
+  width: 56px;
+  height: 56px;
 }
 .field.number {
   width: 84px;

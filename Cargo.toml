@@ -21,6 +21,7 @@ serde = { version = "1", features = ["derive"] }
 jiff = "1"
 serde_json = { version = "1", features = ["raw_value"] }
 memchr = "2"
+png = "0.18"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSFileManager", "NSString", "NSURL"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 libc = "0.2"
@@ -28,6 +29,7 @@ rustix = { version = "1", features = ["fs", "process"] }
 ruzstd = { version = "0.9", default-features = false, features = ["std"] }
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 tempfile = "3"
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
 
 [profile.release]
 codegen-units = 1

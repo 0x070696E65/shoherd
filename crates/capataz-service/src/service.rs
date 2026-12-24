@@ -7,18 +7,19 @@ use std::time::Duration;
 
 use capataz_adapters::{HarnessHomes, ProcessSource, detect_log_sources, environment_id};
 use capataz_core::{
-    Alert, Attention, DiskView, LogSource, MarkColor, Millis, Origin, Session, Snapshot,
-    TerminateBlock,
+    Alert, Attention, DiskView, IconDesign, LogSource, MarkColor, Millis, Origin, Session,
+    Snapshot, TerminateBlock,
 };
 use serde::Serialize;
 
 use crate::agent::Agent;
+use crate::design::DesignError;
 use crate::disk::Disk;
+use crate::icon;
 use crate::monitor::Monitor;
 use crate::notify::Tray;
 use crate::open::{Destination, OpenWith, Opener, link, origin_app};
 use crate::settings::{Settings, Store};
-use crate::sound::SoundError;
 use crate::terminate::{Sent, Signals};
 use crate::trash::Trash;
 
@@ -59,7 +60,8 @@ pub enum Error {
     /// 対象が見つからない。一覧を開いた後に消えたか、変わっている
     NotFound,
     Blocked(TerminateBlock),
-    Sound(SoundError),
+    Sound(DesignError),
+    Icon(DesignError),
     Failed(String),
 }
 
@@ -76,9 +78,12 @@ pub struct Service {
     store: Mutex<Store>,
     snapshot: Mutex<Arc<Snapshot>>,
     sent: Mutex<Sent>,
-    /// 設定と、作った効果音を置くフォルダ
+    /// 設定と、作った効果音とアイコンを置くフォルダ
     pub(crate) config: PathBuf,
     pub(crate) creating_sound: Mutex<()>,
+    pub(crate) creating_icon: Mutex<()>,
+    /// 作って使うことに決めたアイコン
+    pub(crate) icon: Mutex<Option<Arc<IconDesign>>>,
     pub(crate) attention: Mutex<Attention>,
     pub(crate) drawing_tray: Mutex<()>,
     read_only: bool,
@@ -104,6 +109,8 @@ impl Service {
             sent: Mutex::default(),
             config: config.to_owned(),
             creating_sound: Mutex::default(),
+            creating_icon: Mutex::default(),
+            icon: Mutex::new(icon::load(config)),
             attention: Mutex::default(),
             drawing_tray: Mutex::default(),
             disk: Disk::default(),

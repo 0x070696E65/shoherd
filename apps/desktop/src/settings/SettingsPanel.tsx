@@ -6,6 +6,7 @@ import { shortenHome } from "../common/format";
 import { LANGUAGES, useT } from "../common/i18n";
 import { useToast } from "../common/toast";
 import { Card, Row, Toggle } from "./fields";
+import { IconCard } from "./IconCard";
 import { SoundCard } from "./SoundCard";
 
 interface Props {
@@ -163,20 +164,12 @@ export function SettingsPanel({ settings, info, change }: Props) {
           onChange={(notifyCompletion) => change({ notifyCompletion })}
         />
         {info.platform === "macos" && (
-          <>
-            <Toggle
-              label={t("settings.trayOnly")}
-              note={t("settings.trayOnlyNote")}
-              checked={!settings.showInDock}
-              onChange={(trayOnly) => change({ showInDock: !trayOnly })}
-            />
-            <Toggle
-              label={t("settings.trayAnimation")}
-              note={t("settings.trayAnimationNote")}
-              checked={settings.trayAnimation}
-              onChange={(trayAnimation) => change({ trayAnimation })}
-            />
-          </>
+          <Toggle
+            label={t("settings.trayOnly")}
+            note={t("settings.trayOnlyNote")}
+            checked={!settings.showInDock}
+            onChange={(trayOnly) => change({ showInDock: !trayOnly })}
+          />
         )}
         {autostart !== undefined && (
           <Toggle
@@ -187,6 +180,7 @@ export function SettingsPanel({ settings, info, change }: Props) {
           />
         )}
       </Card>
+      <IconCard {...{ settings, change }} platform={info.platform} />
       <SoundCard {...{ settings, change }} />
       <small>{t("settings.version", { version: info.version })}</small>
     </section>

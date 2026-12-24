@@ -6,9 +6,11 @@ use std::process::Command;
 use std::time::Duration;
 
 use capataz_adapters::ProcessInfo;
-use capataz_core::{DiskView, InUse, MemoryLoad, Origin, ProcessState, Status, TerminateBlock};
+use capataz_core::{
+    DiskView, Harness, InUse, MemoryLoad, Origin, ProcessState, Status, TerminateBlock,
+};
 use capataz_e2e::world::{MINUTE, World, ago, claude, codex, now};
-use capataz_service::{Destination, Error, Service, Settings, TerminateResult};
+use capataz_service::{DesignError, Destination, Error, Service, Settings, TerminateResult};
 use serde_json::json;
 
 const A: &str = "00000000-0000-0000-0000-00000000000a";
@@ -387,10 +389,10 @@ fn a_conversation_opened_again_but_not_written_is_in_use() {
 }
 
 #[test]
-fn the_tray_wave_follows_memory_and_can_be_turned_off() {
+fn the_tray_animation_follows_memory_and_can_be_turned_off() {
     let scene = scene();
-    let wave = |scene: &Scene| scene.world.fake.state().tray.as_ref().unwrap().wave;
-    for (gib, load) in [
+    let load = |scene: &Scene| scene.world.fake.state().tray.as_ref().unwrap().load;
+    for (gib, expected) in [
         (8, MemoryLoad::Calm),
         (12, MemoryLoad::Light),
         (31, MemoryLoad::Extreme),
@@ -398,7 +400,7 @@ fn the_tray_wave_follows_memory_and_can_be_turned_off() {
     ] {
         scene.world.fake.state().used_memory = gib << 30;
         scene.service.step();
-        assert_eq!(wave(&scene), load, "{gib} GiB");
+        assert_eq!(load(&scene), expected, "{gib} GiB");
     }
 
     // 切り替えは、次の監視を待たずに反映する。
@@ -410,9 +412,64 @@ fn the_tray_wave_follows_memory_and_can_be_turned_off() {
         scene.service.update_settings(settings).unwrap();
     };
     change(false);
-    assert_eq!(wave(&scene), MemoryLoad::Calm);
+    assert_eq!(load(&scene), MemoryLoad::Calm);
     change(true);
-    assert_eq!(wave(&scene), MemoryLoad::Moderate);
+    assert_eq!(load(&scene), MemoryLoad::Moderate);
+}
+
+#[test]
+fn an_icon_is_shown_only_after_it_is_adopted() {
+    let scene = scene();
+    let design = |name: &str, x: f64| {
+        let points = json!([{"x": 4, "y": 4}, {"x": x, "y": 6}, {"x": 9, "y": 20}]);
+        json!({"name": name, "parts": [
+            {"shape": "polygon", "ink": "fill", "width": 2, "points": points, "motions": []},
+        ]})
+    };
+    let create = |answer, refine| {
+        scene.world.fake.state().answer = answer;
+        let service = &scene.service;
+        service.create_icon(Harness::ClaudeCode, "走る猫", refine)
+    };
+    let shown = |scene: &Scene| scene.service.tray().icon.map(|icon| icon.title());
+    let asked = || scene.world.fake.state().asked.last().unwrap().clone();
+    let choose = |use_custom_icon| {
+        let settings = Settings {
+            use_custom_icon,
+            custom_icon: Some("猫".into()),
+            ..scene.service.settings()
+        };
+        scene.service.update_settings(settings).unwrap();
+    };
+
+    // 作っただけでは変わらない。作れなかったときは、前の案が残る。
+    assert_eq!(create(Some(design("猫", 20.0)), false).unwrap().name, "猫");
+    assert!(!asked().contains("The current icon is below"));
+    choose(true);
+    assert_eq!(shown(&scene), None);
+    let empty = json!({"name": "空", "parts": []});
+    let failed = |error| Err(Error::Icon(error));
+    assert_eq!(create(Some(empty), false), failed(DesignError::Unusable));
+    assert_eq!(
+        create(Some(json!("猫")), false),
+        failed(DesignError::Unusable)
+    );
+    assert_eq!(create(None, false), failed(DesignError::Refused));
+    assert_eq!(scene.service.custom_icon_preview(), None);
+
+    scene.service.adopt_icon().unwrap();
+    choose(true);
+    assert_eq!(shown(&scene).as_deref(), Some("猫"));
+    let preview = scene.service.custom_icon_preview().unwrap();
+    assert!(preview.moving.starts_with("data:image/png;base64,"));
+
+    // 直すときは、今の案を添えて頼む。使うと決めるまでは、前のアイコンのまま。
+    create(Some(design("子猫", 21.0)), false).unwrap();
+    create(Some(design("太い猫", 22.0)), true).unwrap();
+    assert!(asked().contains("子猫"));
+    assert_eq!(shown(&scene).as_deref(), Some("猫"));
+    choose(false);
+    assert_eq!(shown(&scene), None);
 }
 
 /// 新しく終わったセッションの数と、メニューに印が付いたセッション。

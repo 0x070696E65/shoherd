@@ -12,7 +12,9 @@ mod notification;
 #[cfg(target_os = "macos")]
 mod pointer;
 #[cfg(target_os = "macos")]
-mod tray_wave;
+mod tray_art;
+#[cfg(target_os = "macos")]
+mod tray_overlay;
 #[cfg(any(target_os = "macos", test))]
 mod wave;
 

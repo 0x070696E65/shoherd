@@ -145,6 +145,54 @@ test("効果音を言葉で頼んで作り、使う音を選べる", async ({ pa
   expect(state.sounds).toBe(sounds);
 });
 
+test("アイコンを言葉で頼んで描いてもらい、直してから使える", async ({ page, app }) => {
+  const icon = (name: string) => ({
+    name,
+    parts: [
+      {
+        shape: "ellipse",
+        ink: "fill",
+        width: 2,
+        points: [
+          { x: 4, y: 4 },
+          { x: 20, y: 18 },
+        ],
+        motions: [{ kind: "move", x: 0, y: 3, amount: 0, cycles: 1, phase: 0 }],
+      },
+    ],
+  });
+  await button(page, "設定").click();
+  const request = page.getByLabel("AI に描いてもらう");
+  await request.fill("跳ねるボール");
+  await app.control("answer", { answer: { name: "空", parts: [] } });
+  await button(page, "描いてもらう").click();
+  await expect(page.locator(".toast")).toContainText("アイコンを描けませんでした");
+  await expect(button(page, "今の案を直す")).toHaveCount(0);
+
+  await app.control("answer", { answer: icon("ボール") });
+  await button(page, "描いてもらう").click();
+  await expect(page.getByText("「ボール」ができました。")).toBeVisible();
+  const picture = page.getByRole("img", { name: "ボール" });
+  await expect(picture).toBeVisible();
+  expect(await picture.evaluate((one: HTMLImageElement) => one.naturalWidth)).toBe(96);
+  expect((await app.control("state")).trayIcon).toBe(null);
+
+  await request.fill("もっと大きく");
+  await app.control("answer", { answer: icon("大きなボール") });
+  await button(page, "今の案を直す").click();
+  await expect(page.getByText("「大きなボール」ができました。")).toBeVisible();
+  expect((await app.control("state")).asked.at(-1)).toContain('"name":"ボール"');
+
+  await saveSettings(page, () => button(page, "このアイコンを使う").click());
+  await expect(page.getByLabel("表示するアイコン")).toHaveValue("custom");
+  await app.control("restart");
+  await page.reload();
+  await expect(page.getByRole("img", { name: "大きなボール" })).toBeVisible();
+  expect((await app.control("state")).trayIcon).toBe("大きなボール");
+  await saveSettings(page, () => page.getByLabel("表示するアイコン").selectOption("standard"));
+  expect((await app.control("state")).trayIcon).toBe(null);
+});
+
 test("横に並ぶボタンと選択欄は、高さが揃う", async ({ page }) => {
   const heights = (scope: string) =>
     page

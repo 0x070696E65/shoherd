@@ -3,8 +3,10 @@
 mod agent;
 pub mod api;
 pub mod codex_cli;
+mod design;
 mod disk;
 mod herdr;
+pub mod icon;
 pub mod language;
 pub mod monitor;
 pub mod notify;
@@ -18,6 +20,7 @@ pub mod trash;
 
 pub use agent::{Agent, AskError, SystemAgent};
 pub use api::{Info, Request};
+pub use design::DesignError;
 pub use monitor::Monitor;
 pub use notify::{Tray, TraySession, TrayState};
 pub use open::{Destination, OpenWith, Opener, SystemOpener};

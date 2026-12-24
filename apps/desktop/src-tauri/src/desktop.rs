@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::thread;
 
-use capataz_core::Status;
+use capataz_core::{Badge, IconArt, MemoryLoad, Status, painted};
 use capataz_service::{Desktop, Tray, TraySession, TrayState};
 use tauri::image::Image;
 use tauri::menu::{IconMenuItem, Menu, MenuItem, PredefinedMenuItem};
@@ -128,7 +128,7 @@ impl TrayMenu {
         self.quit.set_text(&tray.quit)?;
         // 平常時はメニューバーの明暗に合わせ、異常があるときだけ色を付ける。
         let is_template = matches!(tray.state, TrayState::Normal | TrayState::Paused);
-        let image = Some(icon(tray.state));
+        let image = Some(custom_icon(tray).unwrap_or_else(|| icon(tray.state)));
         if is_template {
             self.icon.set_icon_templated(image)?;
         } else {
@@ -137,10 +137,15 @@ impl TrayMenu {
         self.show_count(tray.unnoticed)?;
         #[cfg(target_os = "macos")]
         {
-            let (state, load) = (tray.state, tray.wave);
+            let is_moving = tray.state != TrayState::Paused && tray.load != MemoryLoad::Calm;
+            let show = is_moving.then(|| crate::tray_overlay::Show {
+                load: tray.load,
+                badge: badge(tray.state),
+                icon: tray.icon.clone(),
+            });
             self.icon.with_inner_tray_icon(move |icon| {
                 if let Some(item) = icon.ns_status_item() {
-                    crate::tray_wave::show(&item, state, load);
+                    crate::tray_overlay::show(&item, show);
                 }
             })?;
         }
@@ -246,6 +251,35 @@ fn icon(state: TrayState) -> Image<'static> {
         TrayState::Warning => include_image!("icons/tray/warning.png"),
         TrayState::Conflict => include_image!("icons/tray/conflict.png"),
     }
+}
+
+fn badge(state: TrayState) -> Option<Badge> {
+    match state {
+        TrayState::Normal | TrayState::Paused => None,
+        TrayState::Warning => Some(Badge::Warning),
+        TrayState::Conflict => Some(Badge::Conflict),
+    }
+}
+
+/// AI に作ってもらったアイコンの、止まった絵。
+fn custom_icon(tray: &Tray) -> Option<Image<'static>> {
+    const SIDE: u16 = 44;
+    /// 標準のアイコンと同じ色。明るい背景でも暗い背景でも見える
+    const PLAIN: [u8; 3] = [160; 3];
+    let badge = badge(tray.state);
+    let mut alpha = IconArt::new(tray.icon.as_deref()?)?.alpha(0.0, SIDE, badge);
+    if tray.state == TrayState::Paused {
+        // 標準のアイコンと同じく、止めている間は薄くする。
+        for one in &mut alpha {
+            *one = (u16::from(*one) * 115 / 255) as u8;
+        }
+    }
+    let color = badge.map_or(PLAIN, Badge::color);
+    Some(Image::new_owned(
+        painted(&alpha, color),
+        SIDE.into(),
+        SIDE.into(),
+    ))
 }
 
 /// Linux では、トレイを表示する仕組みがデスクトップにないことがある。

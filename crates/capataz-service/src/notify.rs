@@ -1,9 +1,11 @@
 //! 通知、効果音、トレイの表示。文は画面と同じ翻訳から取る。
 
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
-use capataz_core::{Alert, AlertKind, Look, MemoryLoad, Millis, Origin, Session, Snapshot, Status};
+use capataz_core::{
+    Alert, AlertKind, IconDesign, Look, MemoryLoad, Millis, Origin, Session, Snapshot, Status,
+};
 use serde_json::Value;
 
 use crate::language::resolve;
@@ -12,11 +14,13 @@ use crate::service::{Service, lock};
 use crate::settings::APP_ID;
 
 /// トレイのアイコンとメニューに出す内容。
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Tray {
     pub state: TrayState,
-    /// アイコンの波の激しさ。`Calm` なら動かさない
-    pub wave: MemoryLoad,
+    /// アイコンの動きの激しさ。`Calm` なら動かさない
+    pub load: MemoryLoad,
+    /// 作ったアイコン。標準の波なら `None`
+    pub icon: Option<Arc<IconDesign>>,
     pub summary: String,
     /// 監視中のうち、直近に動いたもの
     pub sessions: Vec<TraySession>,
@@ -195,11 +199,12 @@ impl Service {
         };
         Tray {
             state,
-            wave: if settings.tray_animation {
+            load: if settings.tray_animation {
                 MemoryLoad::of(snapshot.machine.used_memory, snapshot.machine.memory)
             } else {
                 MemoryLoad::Calm
             },
+            icon: self.tray_icon(),
             summary,
             sessions: self.tray_sessions(&snapshot),
             unnoticed: {

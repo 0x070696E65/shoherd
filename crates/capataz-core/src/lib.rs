@@ -4,7 +4,9 @@
 
 mod alerts;
 mod attention;
+mod badge;
 mod disk;
+mod icon;
 mod judge;
 mod mask;
 mod memory;
@@ -14,7 +16,9 @@ mod tone;
 
 pub use alerts::{Alert, AlertKind, AlertTracker};
 pub use attention::{Attention, Look};
+pub use badge::Badge;
 pub use disk::*;
+pub use icon::{IconArt, IconDesign, icon_png, icon_schema, painted};
 pub use judge::{Judged, Thresholds, judge};
 pub use mask::mask;
 pub use memory::MemoryLoad;

@@ -46,6 +46,10 @@ pub struct Settings {
     pub show_in_dock: bool,
     /// PC のメモリの使用量に合わせて、メニューバーのアイコンを動かす
     pub tray_animation: bool,
+    /// 標準の波の代わりに、作ったアイコンを出す
+    pub use_custom_icon: bool,
+    /// 作ったアイコンの名前。まだなければ `None`
+    pub custom_icon: Option<String>,
     pub welcomed: bool,
 }
 
@@ -73,6 +77,8 @@ impl Default for Settings {
             language: "auto".into(),
             show_in_dock: false,
             tray_animation: true,
+            use_custom_icon: false,
+            custom_icon: None,
             welcomed: false,
         }
     }
