@@ -7,11 +7,15 @@ use std::cell::RefCell;
 use std::ffi::{CStr, c_int, c_void};
 use std::ptr::NonNull;
 use std::rc::Rc;
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use block2::RcBlock;
-use objc2::MainThreadMarker;
+use objc2::ffi::method_getTypeEncoding;
 use objc2::rc::Retained;
+use objc2::runtime::{AnyClass, Bool, Imp, Sel};
+use objc2::{MainThreadMarker, sel};
 use objc2_app_kit::{NSEvent, NSScreen, NSWindow, NSWorkspace};
 use objc2_core_foundation::CGAffineTransform;
 use objc2_foundation::{NSRunLoop, NSRunLoopCommonModes, NSTimer};
@@ -55,6 +59,7 @@ impl MenuMotion {
         if !is_menu || !std::mem::take(&mut self.0.borrow_mut().waiting) {
             return;
         }
+        fade_on_every_close(window.class());
         if let Some(stage) = Stage::new(window) {
             self.play(stage, true);
         }
@@ -64,12 +69,14 @@ impl MenuMotion {
     pub fn close(&self) {
         let stage = self.0.borrow_mut().stage.take();
         if let Some(stage) = stage {
+            IS_CLOSING.store(true, Ordering::Relaxed);
             self.play(stage, false);
         }
     }
 
     /// メニューが閉じ終わった。同じ窓はほかのメニューにも使われるので、元の大きさに戻す。
     pub fn finish(&self) {
+        IS_CLOSING.store(false, Ordering::Relaxed);
         self.stop_timer();
         let stage = self.0.borrow_mut().stage.take();
         if let Some(mut stage) = stage {
@@ -121,6 +128,52 @@ impl MenuMotion {
             timer.invalidate();
         }
     }
+}
+
+/// 縮めている途中か。この間に閉じる窓は、いつも薄れて消えるようにする。
+static IS_CLOSING: AtomicBool = AtomicBool::new(false);
+
+/// 標準のメニューは、Esc などでは薄れて消えるが、外側を押すとすぐに消える。どちらでも同じ動きにする。
+fn fade_on_every_close(class: &AnyClass) {
+    type Close = unsafe extern "C-unwind" fn(&NSWindow, Sel, Bool, *const c_void);
+    static ORIGINAL: OnceLock<Close> = OnceLock::new();
+    unsafe extern "C-unwind" fn close(
+        window: &NSWindow,
+        selector: Sel,
+        animated: Bool,
+        completion: *const c_void,
+    ) {
+        let animated = animated.as_bool() || IS_CLOSING.load(Ordering::Relaxed);
+        if let Some(original) = ORIGINAL.get() {
+            // SAFETY: 受け取った引数を、そのまま元のメソッドに渡す。
+            unsafe { original(window, selector, Bool::new(animated), completion) };
+        }
+    }
+
+    // 公開されていないメソッドなので、形が変わっていたら触らない。外側を押すとすぐ消えるだけで済む。
+    let name = sel!(closeAnimated:completion:);
+    let Some(method) = class.instance_method(name) else {
+        return;
+    };
+    // SAFETY: メソッドの型の表記は、NUL で終わる文字列。
+    let types = unsafe { CStr::from_ptr(method_getTypeEncoding(method)) };
+    if ORIGINAL.get().is_some() || !is_close(types) {
+        return;
+    }
+    // SAFETY: 引数と戻り値の形は、上で確かめた。
+    unsafe {
+        let original = std::mem::transmute::<Imp, Close>(method.implementation());
+        if ORIGINAL.set(original).is_ok() {
+            method.set_implementation(std::mem::transmute::<Close, Imp>(close));
+        }
+    }
+}
+
+/// 真偽値とブロックを受け取り、何も返さないメソッドか。数字は引数の位置なので見ない。
+fn is_close(types: &CStr) -> bool {
+    let is_kind = |byte: &u8| !byte.is_ascii_digit();
+    let kinds: Vec<_> = types.to_bytes().iter().copied().filter(is_kind).collect();
+    [&b"v@:B@?"[..], b"v@:c@?"].contains(&&kinds[..])
 }
 
 /// 動かすメニューの窓と、広がる起点。座標は、最初の画面の左上から数える。
