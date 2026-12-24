@@ -185,6 +185,13 @@ impl Service {
         }
         // セッションを指せなければ、せめてアプリを前に出す。
         let table = self.lock_monitor().list_processes();
+        if session.origin == Origin::Herdr
+            && let Some((pid, table)) = session.process.pid.zip(table.as_ref())
+        {
+            // 切り替えられなくても、ターミナルは前に出す。
+            let shells = table.ancestors(pid).iter().map(|one| one.pid).collect();
+            let _ = self.ports.opener.open(&Destination::HerdrPane(shells));
+        }
         let destination = origin_app(&session, table.as_ref()).ok_or(Error::NotFound)?;
         Ok(self.ports.opener.open(&destination)?)
     }

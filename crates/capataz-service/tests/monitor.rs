@@ -446,3 +446,47 @@ fn sessions_in_cmux_are_told_from_other_terminals() {
     world.store.update_settings(off).unwrap();
     assert_eq!(origins(&mut world), [cli; 4]);
 }
+
+/// Herdr の端末は、常駐するサーバーの子孫として動く。
+#[test]
+fn sessions_in_herdr_are_told_from_the_terminal_around_it() {
+    let mut world = World::new();
+    let repo = world.repo("web");
+    for (id, pid) in [("pane", 101), ("other", 102)] {
+        world.claude(id, pid, &repo, &[]);
+    }
+    let shell = |pid, parent, name: &str, program: &str| ProcessInfo {
+        pid,
+        parent: Some(parent),
+        name: name.into(),
+        args: vec![program.into()],
+        ..ProcessInfo::default()
+    };
+    {
+        let mut processes = world.processes.0.lock().unwrap();
+        for process in processes.iter_mut() {
+            process.parent = Some(if process.pid == 101 { 50 } else { 60 });
+        }
+        processes.push(shell(50, 40, "zsh", "-zsh"));
+        processes.push(shell(40, 30, "herdr", "herdr"));
+        // Herdr を cmux の中で開いている。
+        processes.push(shell(
+            30,
+            1,
+            "cmux",
+            "/Applications/cmux.app/Contents/MacOS/cmux",
+        ));
+        processes.push(shell(60, 1, "zsh", "-zsh"));
+    }
+    let mut origins: Vec<_> = world
+        .sessions(0)
+        .into_iter()
+        .map(|session| (session.session_id, session.origin))
+        .collect();
+    origins.sort_by(|a, b| a.0.cmp(&b.0));
+    let expected = [("other", Origin::ClaudeCli), ("pane", Origin::Herdr)];
+    assert_eq!(
+        origins,
+        expected.map(|(id, origin)| (id.to_owned(), origin))
+    );
+}

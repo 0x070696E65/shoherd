@@ -16,7 +16,17 @@ export const STATE_TABS = [
 ] as const;
 export type StateTab = (typeof STATE_TABS)[number];
 
-export const TOOLS = ["all", "claude", "codex", "chatgpt", "t3", "orca", "cmux"] as const;
+export const TOOLS = [
+  "all",
+  "claude",
+  "codex",
+  "claude-app",
+  "chatgpt",
+  "t3",
+  "orca",
+  "cmux",
+  "herdr",
+] as const;
 export type Tool = (typeof TOOLS)[number];
 
 export const SORTS = ["recent", "project", "status", "cpu", "memory", "manual"] as const;
@@ -28,19 +38,21 @@ export const isFinished = (s: Session) => s.status === "completed" || s.status =
 export const isWarning = (s: Session) =>
   s.status === "orphan" || s.status === "stalled" || s.status === "interrupted";
 
+/** セッションを動かしているアプリ。ほかの値は、作業するハーネスを表す */
 const TOOL_ORIGINS: Partial<Record<Tool, Origin>> = {
+  "claude-app": "claude-desktop",
   chatgpt: "chat-gpt",
   t3: "t3-code",
   orca: "orca",
   cmux: "cmux",
+  herdr: "herdr",
 };
 
 export function matchesTool(session: Session, tool: Tool): boolean {
   if (tool === "all") return true;
   const origin = TOOL_ORIGINS[tool];
   if (origin) return session.origin === origin;
-  if (tool === "claude") return session.harness === "claude-code";
-  return session.harness === "codex" && session.origin !== "chat-gpt";
+  return session.harness === (tool === "claude" ? "claude-code" : "codex");
 }
 
 export function matchesState(session: Session, tab: StateTab): boolean {

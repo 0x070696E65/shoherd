@@ -201,6 +201,8 @@ pub enum Origin {
     Orca,
     /// cmux のターミナルで動く Claude Code か Codex
     Cmux,
+    /// Herdr の端末で動く Claude Code か Codex
+    Herdr,
     VsCode,
     Unknown,
 }

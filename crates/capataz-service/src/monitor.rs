@@ -5,8 +5,9 @@ use std::path::{Path, PathBuf};
 
 use capataz_adapters::git::{name_of, worktree_of};
 use capataz_adapters::{
-    ClaudeProcess, CmuxReader, CmuxSurface, HarnessHomes, LogFile, LogTail, ProcessSource,
-    ProcessTable, T3Data, T3Reader, claude_processes, codex_thread_names, recent_logs,
+    ClaudeProcess, CmuxReader, CmuxSurface, HarnessHomes, LogFile, LogTail, ProcessInfo,
+    ProcessSource, ProcessTable, T3Data, T3Reader, claude_processes, codex_thread_names,
+    recent_logs,
 };
 use capataz_core::{
     Alert, AlertKind, AlertTracker, Delegation, Harness, Liveness, LogFacts, Millis, Origin,
@@ -15,6 +16,7 @@ use capataz_core::{
 };
 
 use crate::codex_cli::CodexCli;
+use crate::herdr::is_herdr;
 use crate::open::app_of;
 use crate::processes::{ProcessId, ProcessTracker, REUSED, Scan, origin_of};
 use crate::settings::Store;
@@ -56,8 +58,8 @@ pub struct Monitor {
     alerts: AlertTracker,
     t3: T3Reader,
     cmux: CmuxReader,
-    /// 最後に動いているのを見たとき、cmux の中にいたか
-    in_cmux: HashMap<String, bool>,
+    /// 最後に動いているのを見たときの端末。cmux でも Herdr でもなければ `None`
+    terminals: HashMap<String, Option<Origin>>,
     terminating: HashSet<String>,
     last_tick: Option<Millis>,
     awake_since: Millis,
@@ -94,7 +96,7 @@ impl Monitor {
             alerts: AlertTracker::default(),
             t3: T3Reader::default(),
             cmux: CmuxReader::default(),
-            in_cmux: HashMap::new(),
+            terminals: HashMap::new(),
             terminating: HashSet::new(),
             last_tick: None,
             awake_since: 0,
@@ -156,15 +158,14 @@ impl Monitor {
             };
             let attached = self.tracker.attach(&id, harness, origin, &log, &scan);
             let surface = surfaces.get(&log.session_id);
-            if let Some(found) = is_in_cmux(attached.view.pid, surface, scan.table.as_ref()) {
-                self.in_cmux.insert(id.clone(), found);
+            if let Some(found) = terminal_of(attached.view.pid, surface, scan.table.as_ref()) {
+                self.terminals.insert(id.clone(), found);
             }
             let is_cli = matches!(origin, Origin::ClaudeCli | Origin::CodexCli);
-            let known = self.in_cmux.get(&id).copied();
-            let origin = if settings.cmux && is_cli && known.unwrap_or(surface.is_some()) {
-                Origin::Cmux
-            } else {
-                origin
+            let recorded = surface.map(|_| Origin::Cmux);
+            let origin = match self.terminals.get(&id).copied().unwrap_or(recorded) {
+                Some(terminal) if is_cli && (terminal != Origin::Cmux || settings.cmux) => terminal,
+                _ => origin,
             };
             // 前のプロセスと一緒に終わったエージェントは、終わったという記録が残らない。
             if let Some(started_at) = attached.started_at {
@@ -252,7 +253,7 @@ impl Monitor {
 
         let listed: HashSet<_> = sessions.iter().map(|session| session.id.clone()).collect();
         self.tracker.retain(|id| listed.contains(id));
-        self.in_cmux.retain(|id, _| listed.contains(id));
+        self.terminals.retain(|id, _| listed.contains(id));
         add_conflicts(&mut sessions, &edited);
         sessions.sort_by(|a, b| b.last_io.cmp(&a.last_io).then_with(|| a.id.cmp(&b.id)));
 
@@ -438,12 +439,12 @@ impl Monitor {
     }
 }
 
-/// 動いているプロセスが cmux のターミナルの中にいるか。プロセスが分からなければ `None`
-fn is_in_cmux(
+/// 動いているプロセスがどの端末の中にいるか。プロセスが分からなければ、外側が `None`
+fn terminal_of(
     pid: Option<u32>,
     surface: Option<&CmuxSurface>,
     table: Option<&ProcessTable>,
-) -> Option<bool> {
+) -> Option<Option<Origin>> {
     let table = table?;
     let process = table.get(pid?)?;
     // tmux の中などでは、親をたどっても cmux に着かない。
@@ -452,12 +453,20 @@ fn is_in_cmux(
         surface.pid == Some(process.pid)
             && started_at.is_none_or(|at| (process.started_at - at).abs() <= REUSED)
     });
-    let mut apps = table.ancestors(process.pid).into_iter().filter_map(app_of);
-    let has_cmux = apps.any(|app| {
-        let name = app.file_name().unwrap_or_default().to_string_lossy();
-        name.starts_with("cmux")
+    let is_cmux = |process: &ProcessInfo| {
+        app_of(process).is_some_and(|app| {
+            let name = app.file_name().unwrap_or_default().to_string_lossy();
+            name.starts_with("cmux")
+        })
+    };
+    // cmux の中で Herdr を開いたときなど、重なっていれば内側のものにする。
+    let nearest = table.ancestors(process.pid).into_iter().find_map(|one| {
+        if is_herdr(one) {
+            return Some(Origin::Herdr);
+        }
+        is_cmux(one).then_some(Origin::Cmux)
     });
-    Some(is_recorded || has_cmux)
+    Some(nearest.or(is_recorded.then_some(Origin::Cmux)))
 }
 
 fn session_key(harness: Harness, log: &LogFacts) -> String {

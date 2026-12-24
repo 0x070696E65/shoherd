@@ -4,6 +4,7 @@ mod agent;
 pub mod api;
 pub mod codex_cli;
 mod disk;
+mod herdr;
 pub mod language;
 pub mod monitor;
 pub mod notify;

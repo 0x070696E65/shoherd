@@ -249,12 +249,14 @@ export function SessionsPanel(props: Props) {
             <optgroup label={t("tool.harness")}>
               <option value="claude">Claude Code</option>
               <option value="codex">Codex</option>
-              <option value="chatgpt">ChatGPT</option>
             </optgroup>
-            <optgroup label={t("tool.orchestrator")}>
+            <optgroup label={t("tool.app")}>
+              <option value="claude-app">Claude</option>
+              <option value="chatgpt">ChatGPT</option>
               {settings.t3Code && <option value="t3">T3 Code</option>}
               <option value="orca">Orca</option>
               {usesCmux && <option value="cmux">cmux</option>}
+              <option value="herdr">Herdr</option>
             </optgroup>
           </select>
         </label>

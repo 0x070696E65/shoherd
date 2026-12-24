@@ -65,7 +65,7 @@ export function SettingsPanel({ settings, info, change }: Props) {
           value={settings.codexHome}
           onChange={(codexHome) => change({ codexHome })}
         />
-        <h3 className="setting-group">{t("settings.orchestrator")}</h3>
+        <h3 className="setting-group">{t("tool.app")}</h3>
         <Toggle
           label="T3 Code"
           note={<span className="mono">~/.t3/</span>}

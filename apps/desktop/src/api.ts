@@ -11,6 +11,7 @@ export type Origin =
   | "t3-code"
   | "orca"
   | "cmux"
+  | "herdr"
   | "vs-code"
   | "unknown";
 export type Status =

@@ -5,7 +5,8 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
-use capataz_core::{DiskView, InUse, ProcessState, Status, TerminateBlock};
+use capataz_adapters::ProcessInfo;
+use capataz_core::{DiskView, InUse, Origin, ProcessState, Status, TerminateBlock};
 use capataz_e2e::world::{MINUTE, World, claude, codex, now};
 use capataz_service::{Destination, Error, Service, Settings, TerminateResult};
 use serde_json::json;
@@ -597,4 +598,45 @@ fn a_session_in_cmux_opens_its_surface() {
     scene.service.open_session("claude-code:s1").unwrap();
     let url = Destination::Url("cmux://workspace/W-1/surface/S%2F1".into());
     assert_eq!(scene.world.fake.state().opened, [url]);
+}
+
+/// Herdr では画面を切り替えたうえで、それを表示しているターミナルを前に出す。
+#[test]
+fn a_session_in_herdr_opens_its_pane_and_the_terminal() {
+    let scene = scene();
+    let pid = 100 + u32::from(b'1');
+    scene.begin("s1", "cli");
+    {
+        let mut state = scene.world.fake.state();
+        state.processes.get_mut(&pid).unwrap().parent = Some(50);
+        let mut add = |pid, parent, name: &str, args: &[&str]| {
+            let process = ProcessInfo {
+                pid,
+                parent: Some(parent),
+                name: name.into(),
+                args: args.iter().map(|arg| (*arg).to_owned()).collect(),
+                ..ProcessInfo::default()
+            };
+            state.processes.insert(pid, process);
+        };
+        add(50, 40, "zsh", &["-zsh"]);
+        // つなぎ直した後は、サーバーの親がターミナルではなくなる。
+        add(40, 1, "herdr", &["herdr", "server"]);
+        add(70, 60, "herdr", &["herdr"]);
+        add(
+            60,
+            1,
+            "ghostty",
+            &["/Applications/Ghostty.app/Contents/MacOS/ghostty"],
+        );
+    }
+    scene.service.step();
+    assert_eq!(scene.service.snapshot().sessions[0].origin, Origin::Herdr);
+
+    scene.service.open_session("claude-code:s1").unwrap();
+    let opened = [
+        Destination::HerdrPane(vec![50, 40]),
+        Destination::AppAt("/Applications/Ghostty.app".into()),
+    ];
+    assert_eq!(scene.world.fake.state().opened, opened);
 }

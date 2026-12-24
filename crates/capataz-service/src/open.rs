@@ -8,9 +8,13 @@ use capataz_adapters::{ProcessInfo, ProcessTable};
 use capataz_core::{Origin, Session};
 use serde::Deserialize;
 
+use crate::herdr;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Destination {
     Url(String),
+    /// Herdr の画面のうち、このどれかのプロセスが動いているもの
+    HerdrPane(Vec<u32>),
     /// macOS のバンドル ID
     App(&'static str),
     /// `.app` の場所
@@ -68,7 +72,7 @@ pub fn bundle_id(origin: Origin) -> Option<&'static str> {
         Origin::Cmux => Some("com.cmuxterm.app"),
         Origin::VsCode => Some("com.microsoft.VSCode"),
         Origin::ChatGpt => Some("com.openai.codex"),
-        Origin::ClaudeCli | Origin::CodexCli | Origin::Unknown => None,
+        Origin::ClaudeCli | Origin::CodexCli | Origin::Herdr | Origin::Unknown => None,
     }
 }
 
@@ -79,7 +83,11 @@ pub fn origin_app(session: &Session, table: Option<&ProcessTable>) -> Option<Des
         .process
         .pid
         .zip(table)
-        .and_then(|(pid, table)| table.ancestors(pid).into_iter().find_map(app_of));
+        .and_then(|(pid, table)| table.ancestors(pid).into_iter().find_map(app_of))
+        .or_else(|| {
+            let table = table.filter(|_| session.origin == Origin::Herdr)?;
+            herdr::terminal(table)
+        });
     running
         .map(Destination::AppAt)
         .or(bundle_id(session.origin).map(Destination::App))
@@ -116,7 +124,9 @@ pub struct SystemOpener;
 
 impl Opener for SystemOpener {
     fn open(&self, destination: &Destination) -> io::Result<()> {
-        if cfg!(target_os = "macos") {
+        if let Destination::HerdrPane(pids) = destination {
+            herdr::focus(pids)
+        } else if cfg!(target_os = "macos") {
             open_on_mac(destination)
         } else {
             open_on_linux(destination)
@@ -135,6 +145,7 @@ fn open_on_mac(destination: &Destination) -> io::Result<()> {
     match destination {
         Destination::Url(url) => run(open().arg(url)),
         Destination::App(bundle) => run(open().args(["-b", bundle])),
+        Destination::HerdrPane(_) => Err(io::Error::from(io::ErrorKind::Unsupported)),
         Destination::AppAt(path) => run(open().arg("-a").arg(path)),
         Destination::Reveal(path) => run(open().arg("-R").arg(path)),
         Destination::Folder(path) => run(open().args(["-a", "Finder"]).arg(path)),
@@ -168,7 +179,7 @@ fn open_on_linux(destination: &Destination) -> io::Result<()> {
         Destination::Folder(path) => open(path.as_ref()),
         Destination::Terminal(path) => start(Command::new("x-terminal-emulator").current_dir(path)),
         Destination::Editor(path) => start(Command::new("code").arg(path)),
-        Destination::App(_) | Destination::AppAt(_) => {
+        Destination::App(_) | Destination::AppAt(_) | Destination::HerdrPane(_) => {
             Err(io::Error::from(io::ErrorKind::Unsupported))
         }
     }

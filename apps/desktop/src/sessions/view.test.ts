@@ -9,6 +9,7 @@ import {
   moveNextTo,
   totalUsage,
   type Sort,
+  type Tool,
 } from "./view";
 
 type Changes = Partial<Omit<Session, "process">> & { process?: Partial<Session["process"]> };
@@ -105,11 +106,18 @@ test("行を動かす先は、相手の前か後ろ", () => {
   expect(moveNextTo(ids, "a", "a", true)).toBe(ids);
 });
 
-test("ChatGPT の会話は、Codex とは別のツールとして絞り込む", () => {
+test("ハーネスで絞ると、どのアプリから動かしたものも入る", () => {
   const app = session("app", { harness: "codex", origin: "chat-gpt" });
-  const cli = session("cli", { harness: "codex" });
-  expect([app, cli].map((one) => matchesTool(one, "codex"))).toEqual([false, true]);
-  expect([app, cli].map((one) => matchesTool(one, "chatgpt"))).toEqual([true, false]);
+  const cli = session("cli", { harness: "codex", origin: "codex-cli" });
+  const herdr = session("herdr", { origin: "herdr" });
+  const claude = session("claude", { origin: "claude-desktop" });
+  const shown = (tool: Tool) =>
+    [app, cli, herdr, claude].filter((one) => matchesTool(one, tool)).map((one) => one.id);
+  expect(shown("codex")).toEqual(["app", "cli"]);
+  expect(shown("claude")).toEqual(["herdr", "claude"]);
+  expect(shown("chatgpt")).toEqual(["app"]);
+  expect(shown("herdr")).toEqual(["herdr"]);
+  expect(shown("claude-app")).toEqual(["claude"]);
 });
 
 test("停止は「完了」に、終わっていないものはすべて「稼働中」に入る", () => {

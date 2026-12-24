@@ -60,4 +60,4 @@ pnpm build --bundles app                 # macOS の .app を作る
 
 ## ライセンス
 
-[MIT](LICENSE) です。Capataz は非公式のプロジェクトで、Anthropic、OpenAI、T3 Tools、cmux、Orca とは提携しておらず、承認も受けていません。製品名は各社のものです。各社のロゴはこのリポジトリに含めず、macOS では PC に入っているアプリのアイコンを表示します。
+[MIT](LICENSE) です。Capataz は非公式のプロジェクトで、Anthropic、OpenAI、T3 Tools、cmux、Herdr、Orca とは提携しておらず、承認も受けていません。製品名は各社のものです。各社のロゴはこのリポジトリに含めず、macOS では PC に入っているアプリのアイコンを表示します。
