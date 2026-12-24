@@ -5,7 +5,7 @@ use std::process::{Command, Stdio};
 use std::sync::Mutex;
 use std::thread;
 
-use capataz_service::{Desktop, Tray, TrayState};
+use capataz_service::{Desktop, Tray, TraySession, TrayState};
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
@@ -19,8 +19,12 @@ pub struct SystemDesktop {
 }
 
 struct TrayMenu {
+    app: AppHandle,
     icon: TrayIcon,
+    menu: Menu<Wry>,
     summary: MenuItem<Wry>,
+    /// 件数の下に並ぶセッション
+    sessions: Mutex<Vec<(String, MenuItem<Wry>)>>,
     open: MenuItem<Wry>,
     settings: MenuItem<Wry>,
     quit: MenuItem<Wry>,
@@ -40,7 +44,7 @@ impl SystemDesktop {
 impl TrayMenu {
     fn new(app: &AppHandle) -> tauri::Result<Self> {
         let summary = MenuItem::new(app, "Capataz", false, None::<&str>)?;
-        let open = MenuItem::with_id(app, "open", "Capataz", true, None::<&str>)?;
+        let open = MenuItem::with_id(app, "open", "Open", true, None::<&str>)?;
         let settings = MenuItem::with_id(app, "settings", "Settings", true, Some("CmdOrCtrl+,"))?;
         let quit = MenuItem::with_id(app, "quit", "Quit", true, Some("CmdOrCtrl+Q"))?;
         let line = || PredefinedMenuItem::separator(app);
@@ -53,8 +57,11 @@ impl TrayMenu {
             .menu(&menu)
             .build(app)?;
         Ok(Self {
+            app: app.clone(),
             icon,
+            menu,
             summary,
+            sessions: Mutex::default(),
             open,
             settings,
             quit,
@@ -64,6 +71,7 @@ impl TrayMenu {
 
     fn show(&self, tray: &Tray) -> tauri::Result<()> {
         self.summary.set_text(&tray.summary)?;
+        self.show_sessions(&tray.sessions)?;
         self.open.set_text(&tray.open)?;
         self.settings.set_text(&tray.settings)?;
         self.quit.set_text(&tray.quit)?;
@@ -77,7 +85,39 @@ impl TrayMenu {
         }
         self.icon.set_tooltip(Some(&tray.summary))
     }
+
+    fn show_sessions(&self, sessions: &[TraySession]) -> tauri::Result<()> {
+        // 1つだけの `&` は、メニューでは記号として扱われて消える。
+        let text = |session: &TraySession| session.label.replace('&', "&&");
+        let mut items = self
+            .sessions
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let is_same = items
+            .iter()
+            .map(|(id, _)| id)
+            .eq(sessions.iter().map(|session| &session.id));
+        if is_same {
+            for ((_, item), session) in items.iter().zip(sessions) {
+                item.set_text(text(session))?;
+            }
+            return Ok(());
+        }
+        for (_, item) in items.drain(..) {
+            self.menu.remove(&item)?;
+        }
+        for (index, session) in sessions.iter().enumerate() {
+            let id = format!("{SESSION_ITEM}{}", session.id);
+            let item = MenuItem::with_id(&self.app, id, text(session), true, None::<&str>)?;
+            self.menu.insert(&item, 1 + index)?;
+            items.push((session.id.clone(), item));
+        }
+        Ok(())
+    }
 }
+
+/// メニューの項目の ID のうち、セッションを表すもの。後ろにセッションの ID が続く。
+pub const SESSION_ITEM: &str = "session:";
 
 /// アプリのメニューの「About」の下に「Settings…」を加える。ほかの項目と同じく英語にする。
 #[cfg(target_os = "macos")]

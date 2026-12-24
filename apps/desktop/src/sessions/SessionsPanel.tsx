@@ -7,10 +7,9 @@ import {
   SquareCheck,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { api, isApiError, type Info, type Session, type Settings, type Snapshot } from "../api";
-import { Dialog } from "../common/Dialog";
+import { api, type Info, type Session, type Settings, type Snapshot } from "../api";
 import { describeError } from "../common/errors";
-import { formatCpu, formatMemory, shortenHome } from "../common/format";
+import { formatCpu, formatMemory } from "../common/format";
 import { useT } from "../common/i18n";
 import type { Anchor } from "../common/Menu";
 import { isRecord, isStrings, oneOf, useStored } from "../common/stored";
@@ -50,15 +49,19 @@ interface Props {
   snapshot: Snapshot;
   settings: Settings;
   info: Info;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<unknown>;
+  /** 確認済みの完了の時刻 */
+  seen: Record<string, number>;
+  /** 元のツールを開く */
+  openSource: (session: Session) => void;
 }
 
 type Open =
   | { kind: "menu" | "workspace"; id: string; anchor: Anchor }
-  | { kind: "terminate"; session: Session }
-  | { kind: "unopened"; session: Session; isUnknown: boolean };
+  | { kind: "terminate"; session: Session };
 
-export function SessionsPanel({ snapshot, settings, info, refresh }: Props) {
+export function SessionsPanel(props: Props) {
+  const { snapshot, settings, info, refresh, seen, openSource } = props;
   const t = useT();
   const toast = useToast();
   const list = useRef<HTMLDivElement>(null);
@@ -69,7 +72,6 @@ export function SessionsPanel({ snapshot, settings, info, refresh }: Props) {
   const [collapsed, setCollapsed] = useStored<string[]>("collapsed", ["excluded"], isStrings);
   const [mode, setMode] = useStored<"list" | "grid">("view", "list", oneOf(["list", "grid"]));
   const [columns, setColumns] = useStored("columns", DEFAULT_COLUMNS, isColumns);
-  const [seen, setSeen] = useStored<Record<string, number>>("seen", {}, isRecord);
   const since = useUnreadSince();
   const screen = useScreen();
   const [selecting, setSelecting] = useState(false);
@@ -146,24 +148,6 @@ export function SessionsPanel({ snapshot, settings, info, refresh }: Props) {
     const key = exclude ? "exclude.done" : "exclude.undone";
     const text = ids.length > 1 ? t(`${key}Many`, { count: ids.length }) : t(key);
     toast(text, exclude ? () => setExcluded(ids, false) : undefined);
-  };
-
-  const openSource = async (session: Session) => {
-    try {
-      await api.openSession(session.id);
-    } catch (error) {
-      // 元のツールへ移れない行も、案内を見たら確認済みにする。ほかに印を消す方法がない。
-      const isUnknown = isApiError(error) && error.kind === "not-found";
-      setOpen({ kind: "unopened", session, isUnknown });
-    }
-    const { id, finishedAt } = session;
-    if (finishedAt !== null) {
-      // 一覧から消えたセッションの印は、ため込まない。
-      setSeen((last) => {
-        const kept = Object.entries(last).filter(([one]) => byId.has(one));
-        return { ...Object.fromEntries(kept), [id]: finishedAt };
-      });
-    }
   };
 
   const actions: RowActions = {
@@ -441,29 +425,6 @@ export function SessionsPanel({ snapshot, settings, info, refresh }: Props) {
           onClose={() => setOpen(undefined)}
           onDone={refresh}
         />
-      )}
-      {open?.kind === "unopened" && (
-        <Dialog
-          title={t(open.isUnknown ? "open.unknownTitle" : "open.failedTitle")}
-          onClose={() => setOpen(undefined)}
-        >
-          <p>{t("open.unknownNote")}</p>
-          <dl>
-            <dt>{t("kill.path")}</dt>
-            <dd className="mono">
-              {open.session.cwd
-                ? shortenHome(open.session.cwd, info.home)
-                : t("row.noWorkspace")}
-            </dd>
-            <dt>{t("open.sessionId")}</dt>
-            <dd className="mono">{open.session.sessionId}</dd>
-          </dl>
-          <div className="dialog-actions">
-            <button type="button" className="btn" autoFocus onClick={() => setOpen(undefined)}>
-              {t("common.close")}
-            </button>
-          </div>
-        </Dialog>
       )}
     </section>
   );

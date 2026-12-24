@@ -263,6 +263,6 @@
   "settings.failed": "Impossible d’enregistrer le réglage : {reason}",
   "settings.version": "Version {version}",
   "tray.summary": "Actives : {active} · alertes : {warnings}",
-  "tray.open": "Ouvrir Capataz",
-  "tray.quit": "Quitter Capataz"
+  "tray.open": "Ouvrir",
+  "tray.quit": "Quitter"
 }

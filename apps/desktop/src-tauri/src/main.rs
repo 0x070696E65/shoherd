@@ -12,10 +12,10 @@ use capataz_adapters::{HarnessHomes, SystemProcesses};
 use capataz_service::{
     Error, Ports, Request, Service, SystemOpener, SystemSignals, SystemTrash, config_dir,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, State, WebviewWindowBuilder, WindowEvent};
 
-use crate::desktop::{SystemDesktop, tray_available};
+use crate::desktop::{SESSION_ITEM, SystemDesktop, tray_available};
 
 /// 画面が見えている間と、隠れている間の監視の間隔。
 const SHOWN: Duration = Duration::from_secs(2);
@@ -58,7 +58,11 @@ fn main() {
             "open" => show(app),
             "settings" => show_settings(app),
             "quit" => app.exit(0),
-            _ => {}
+            id => {
+                if let Some(id) = id.strip_prefix(SESSION_ITEM) {
+                    open_session(app, id.to_owned());
+                }
+            }
         })
         .setup(setup)
         .on_window_event(|window, event| match event {
@@ -162,6 +166,24 @@ fn show_settings(app: &AppHandle) {
     if let Some(webview) = app.get_webview_window("main") {
         let _ = webview.eval("dispatchEvent(new Event('open-settings'))");
     }
+}
+
+/// 元のツールを開く。開けなければ画面を出し、案内を React に出させる。
+fn open_session(app: &AppHandle, id: String) {
+    let app = app.clone();
+    // アプリを開き終わるまで、メニューの操作を止めない。
+    thread::spawn(move || {
+        let error = app.state::<App>().service.open_session(&id).err();
+        if error.is_some() {
+            show(&app);
+        }
+        if let Some(webview) = app.get_webview_window("main") {
+            let detail = json!({"id": id, "error": error});
+            let _ = webview.eval(format!(
+                "dispatchEvent(new CustomEvent('session-opened', {{ detail: {detail} }}))"
+            ));
+        }
+    });
 }
 
 #[cfg_attr(not(target_os = "macos"), expect(unused_variables))]

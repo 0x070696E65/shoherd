@@ -229,6 +229,27 @@ fn a_paused_list_changes_only_when_the_user_acts() {
 }
 
 #[test]
+fn the_tray_lists_recent_sessions_that_are_watched() {
+    let scene = scene();
+    for (number, ago) in [(1, 7), (2, 6), (3, 5), (4, 4), (5, 3), (6, 2), (7, 1)] {
+        let id = format!("s{number}");
+        let log = scene.world.claude_log(&scene.repo, &id);
+        let prompt = claude::prompt(ago * MINUTE, &scene.repo, &id, &"長".repeat(40));
+        let reply = claude::reply(ago * MINUTE - 1000, "直しました。");
+        scene.world.append(&log, &[prompt, reply], ago * MINUTE);
+    }
+    let hidden = "claude-code:s6".to_owned();
+    scene.service.set_excluded(&[hidden], true).unwrap();
+    let sessions = scene.service.tray().sessions;
+    let ids: Vec<_> = sessions.iter().map(|one| one.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        ["s7", "s5", "s4", "s3", "s2"].map(|id| format!("claude-code:{id}"))
+    );
+    assert_eq!(sessions[0].label, format!("完了 · {}…", "長".repeat(30)));
+}
+
+#[test]
 fn a_log_location_can_start_with_the_home_mark() {
     let scene = scene();
     let settings = Settings {

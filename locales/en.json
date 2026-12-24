@@ -263,6 +263,6 @@
   "settings.failed": "Could not save the setting: {reason}",
   "settings.version": "Version {version}",
   "tray.summary": "{active} active · {warnings} warnings",
-  "tray.open": "Open Capataz",
-  "tray.quit": "Quit Capataz"
+  "tray.open": "Open",
+  "tray.quit": "Quit"
 }

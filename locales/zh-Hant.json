@@ -263,6 +263,6 @@
   "settings.failed": "無法儲存設定：{reason}",
   "settings.version": "版本 {version}",
   "tray.summary": "{active} 個活動中 · {warnings} 個警告",
-  "tray.open": "打開 Capataz",
-  "tray.quit": "結束 Capataz"
+  "tray.open": "開啟",
+  "tray.quit": "結束"
 }

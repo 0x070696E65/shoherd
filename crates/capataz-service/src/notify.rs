@@ -14,10 +14,23 @@ use crate::service::Service;
 pub struct Tray {
     pub state: TrayState,
     pub summary: String,
+    /// 監視中のうち、直近に動いたもの
+    pub sessions: Vec<TraySession>,
     pub open: String,
     pub settings: String,
     pub quit: String,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TraySession {
+    pub id: String,
+    /// 状態と作業名
+    pub label: String,
+}
+
+/// トレイのメニューに並べるセッションの数と、作業名の長さの上限（文字数）
+const TRAY_SESSIONS: usize = 5;
+const TRAY_TITLE: usize = 30;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayState {
@@ -97,15 +110,54 @@ impl Service {
         Tray {
             state,
             summary,
+            sessions: self.tray_sessions(&snapshot),
             open: self.message("tray.open"),
             settings: self.message("nav.settings"),
             quit: self.message("tray.quit"),
         }
     }
 
+    fn tray_sessions(&self, snapshot: &Snapshot) -> Vec<TraySession> {
+        let watched = snapshot.sessions.iter().filter(|session| !session.excluded);
+        watched
+            .take(TRAY_SESSIONS)
+            .map(|session| {
+                let status = if session.conflicts.is_empty() {
+                    self.message(status_key(session.status))
+                } else {
+                    self.message("status.conflict")
+                };
+                let untitled = || self.message("session.untitled");
+                let title = session.title.clone().unwrap_or_else(untitled);
+                let mut short: String = title.chars().take(TRAY_TITLE).collect();
+                if short.len() < title.len() {
+                    short.push('…');
+                }
+                TraySession {
+                    id: session.id.clone(),
+                    label: format!("{status} · {short}"),
+                }
+            })
+            .collect()
+    }
+
     pub fn message(&self, key: &str) -> String {
         let language = resolve(&self.settings().language, &self.ports.system_language);
         message(language, key)
+    }
+}
+
+fn status_key(status: Status) -> &'static str {
+    match status {
+        Status::Running => "status.running",
+        Status::Compacting => "status.compacting",
+        Status::Waiting => "status.waiting",
+        Status::Stalled => "status.stalled",
+        Status::Limited => "status.limited",
+        Status::Orphan => "status.orphan",
+        Status::Interrupted => "status.interrupted",
+        Status::Stopped => "status.stopped",
+        Status::Completed => "status.completed",
     }
 }
 
@@ -171,6 +223,10 @@ mod tests {
                 "status.conflict",
                 "status.completed",
                 "status.waiting",
+                "status.running",
+                "status.compacting",
+                "status.limited",
+                "status.stopped",
                 "tray.summary",
                 "tray.open",
                 "nav.settings",

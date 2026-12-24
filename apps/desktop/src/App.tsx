@@ -8,6 +8,7 @@ import { oneOf, useStored } from "./common/stored";
 import { ToastProvider, useToast } from "./common/toast";
 import { DiskPanel } from "./disk/DiskPanel";
 import { SessionsPanel } from "./sessions/SessionsPanel";
+import { useOpenSession } from "./sessions/useOpenSession";
 import { SettingsPanel } from "./settings/SettingsPanel";
 
 const TABS = ["sessions", "storage", "memory", "history"] as const;
@@ -74,6 +75,7 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
   const toast = useToast();
   const [screen, setScreen] = useStored<Screen>("screen", "sessions", oneOf(SCREENS));
   const { snapshot, failure, refresh } = useSnapshot(screen === "sessions");
+  const { seen, open: openSource, guide } = useOpenSession(snapshot, refresh, info.home);
   useEffect(() => {
     scrollTo(0, 0);
   }, [screen]);
@@ -157,12 +159,13 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
           </p>
         )}
         {screen === "sessions" && snapshot && (
-          <SessionsPanel {...{ snapshot, settings, info, refresh }} />
+          <SessionsPanel {...{ snapshot, settings, info, refresh, seen, openSource }} />
         )}
         {(screen === "storage" || screen === "memory" || screen === "history") && (
           <DiskPanel key={screen} view={screen} info={info} />
         )}
         {screen === "settings" && <SettingsPanel {...{ settings, info, change }} />}
+        {guide}
       </main>
     </>
   );
@@ -182,12 +185,14 @@ function useSnapshot(shown: boolean) {
     const order = ++asked.current;
     try {
       const next = await api.snapshot();
-      if (order < shownOrder.current) return;
+      if (order < shownOrder.current) return next;
       shownOrder.current = order;
       setSnapshot(next);
       setFailure(undefined);
+      return next;
     } catch (error) {
       setFailure(error);
+      return undefined;
     }
   }, []);
 

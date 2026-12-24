@@ -15,7 +15,7 @@ pub mod trash;
 
 pub use api::{Info, Request};
 pub use monitor::Monitor;
-pub use notify::{Tray, TrayState};
+pub use notify::{Tray, TraySession, TrayState};
 pub use open::{Destination, OpenWith, Opener, SystemOpener};
 pub use service::{Desktop, Error, Ports, Service};
 pub use settings::{Settings, Store, config_dir};

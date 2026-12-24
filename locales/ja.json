@@ -263,6 +263,6 @@
   "settings.failed": "設定を保存できませんでした: {reason}",
   "settings.version": "バージョン {version}",
   "tray.summary": "稼働中 {active} · 警告 {warnings}",
-  "tray.open": "Capataz を開く",
-  "tray.quit": "Capataz を終了"
+  "tray.open": "開く",
+  "tray.quit": "終了"
 }

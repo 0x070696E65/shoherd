@@ -227,6 +227,30 @@ test("アプリを開けない環境では、案内を出して確認済みに�
   await expect(dialog).toContainText("セッション ID");
 });
 
+test("トレイから開いた結果を、どの画面でも受け取る", async ({ page, app }) => {
+  await row(page, "run").waitFor();
+  await app.control("complete", { session: "run" });
+  const completed = page.locator(".state-tab", { hasText: "完了" });
+  await expect(completed).toContainText("未確認 1");
+  await button(page, "ストレージ").click();
+  const opened = (error: object | null) =>
+    page.evaluate((detail) => dispatchEvent(new CustomEvent("session-opened", { detail })), {
+      id: "claude-code:run",
+      error,
+    });
+  await opened(null);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await button(page, "セッション").click();
+  await expect(completed).not.toContainText("未確認");
+
+  await button(page, "設定").click();
+  await opened({ kind: "not-found" });
+  const guide = page.getByRole("dialog", { name: "元のツールを特定できません" });
+  await expect(guide).toContainText("web-ui");
+  await button(page, "閉じる").click();
+  await expect(guide).toHaveCount(0);
+});
+
 test("続けて確認しても、未確認の印が戻らない", async ({ page, app }) => {
   await row(page, "run").waitFor();
   await app.control("complete", { session: "run" });

@@ -263,6 +263,6 @@
   "settings.failed": "Não foi possível salvar o ajuste: {reason}",
   "settings.version": "Versão {version}",
   "tray.summary": "Ativas: {active} · alertas: {warnings}",
-  "tray.open": "Abrir Capataz",
-  "tray.quit": "Encerrar Capataz"
+  "tray.open": "Abrir",
+  "tray.quit": "Sair"
 }
