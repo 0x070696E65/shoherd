@@ -13,10 +13,13 @@ publish = false
 [workspace.dependencies]
 capataz-core = { path = "crates/capataz-core" }
 capataz-adapters = { path = "crates/capataz-adapters" }
+capataz-service = { path = "crates/capataz-service" }
 clap = { version = "4.6", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 jiff = "1"
 serde_json = { version = "1", features = ["raw_value"] }
+rustix = { version = "1", features = ["process"] }
+sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 tempfile = "3"
 
 [profile.release]

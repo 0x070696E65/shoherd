@@ -11,6 +11,10 @@ capataz-core.workspace = true
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sysinfo.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

@@ -1,6 +1,7 @@
 //! Claude Code の会話ログ。
 
 use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 use capataz_core::{LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd};
 use serde::Deserialize;
@@ -8,6 +9,49 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 
 use crate::log::{Parser, parse_time, relative_to, start_turn};
+
+/// Claude Code が動いている間だけ残す `sessions/<pid>.json` の記録。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClaudeProcess {
+    pub pid: u32,
+    pub session_id: String,
+    pub started_at: Millis,
+    /// `status` が `busy` か。書かれていなければ `None`
+    pub busy: Option<bool>,
+}
+
+/// 実行中の Claude Code の一覧。フォルダを読めなければエラーを返す。
+pub fn claude_processes(claude_home: &Path) -> io::Result<Vec<ClaudeProcess>> {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Record {
+        pid: u32,
+        session_id: String,
+        started_at: Millis,
+        status: Option<String>,
+    }
+
+    let mut processes = Vec::new();
+    for entry in fs::read_dir(claude_home.join("sessions"))? {
+        let path = entry?.path();
+        if path.extension().is_none_or(|extension| extension != "json") {
+            continue;
+        }
+        // 書き換えの途中や、一覧をとった後に消えた記録は飛ばす。
+        let record = fs::read(&path)
+            .ok()
+            .and_then(|text| serde_json::from_slice::<Record>(&text).ok());
+        if let Some(record) = record {
+            processes.push(ClaudeProcess {
+                pid: record.pid,
+                session_id: record.session_id,
+                started_at: record.started_at,
+                busy: record.status.map(|status| status == "busy"),
+            });
+        }
+    }
+    Ok(processes)
+}
 
 #[derive(Debug, Default)]
 pub struct ClaudeParser {
@@ -679,6 +723,31 @@ mod tests {
         assert_eq!(
             facts.pending[1].question.as_deref(),
             Some("どちらにしますか？")
+        );
+    }
+
+    #[test]
+    fn running_processes_are_read_from_the_session_files() {
+        let home = tempfile::tempdir().unwrap();
+        assert!(claude_processes(home.path()).is_err());
+
+        let dir = home.path().join("sessions");
+        fs::create_dir(&dir).unwrap();
+        fs::write(
+            dir.join("10.json"),
+            r#"{"pid":10,"sessionId":"a","startedAt":5,"status":"idle"}"#,
+        )
+        .unwrap();
+        fs::write(dir.join("11.json"), r#"{"pid":11,"#).unwrap();
+        fs::write(dir.join("note.txt"), "x").unwrap();
+        assert_eq!(
+            claude_processes(home.path()).unwrap(),
+            [ClaudeProcess {
+                pid: 10,
+                session_id: "a".into(),
+                started_at: 5,
+                busy: Some(false)
+            }]
         );
     }
 

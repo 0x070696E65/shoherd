@@ -4,8 +4,11 @@
 
 mod claude;
 mod codex;
+mod discover;
+pub mod git;
 mod lines;
 mod log;
+mod process;
 
 use std::env;
 use std::ffi::OsString;
@@ -15,7 +18,10 @@ use std::path::{Path, PathBuf};
 
 use capataz_core::{Harness, LogSource, SourceState};
 
+pub use claude::{ClaudeProcess, claude_processes};
+pub use discover::{LogFile, recent_logs};
 pub use log::{LogTail, codex_thread_names};
+pub use process::{ProcessInfo, ProcessSource, ProcessTable, SystemProcesses};
 
 /// 各ハーネスのデータを置くディレクトリ。
 #[derive(Debug, Clone, PartialEq, Eq)]

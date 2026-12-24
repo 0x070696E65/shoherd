@@ -1,0 +1,222 @@
+//! 動いているプロセスの一覧。
+
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+
+use capataz_core::{Machine, Millis};
+use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ProcessInfo {
+    pub pid: u32,
+    pub parent: Option<u32>,
+    pub group: Option<u32>,
+    /// 秒単位で切り捨てられている
+    pub started_at: Millis,
+    pub name: String,
+    pub args: Vec<String>,
+    pub cwd: Option<PathBuf>,
+    pub cpu: f32,
+    pub memory: u64,
+}
+
+impl ProcessInfo {
+    pub fn command(&self) -> String {
+        if self.args.is_empty() {
+            self.name.clone()
+        } else {
+            self.args.join(" ")
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ProcessTable {
+    processes: HashMap<u32, ProcessInfo>,
+    children: HashMap<u32, Vec<u32>>,
+}
+
+impl ProcessTable {
+    pub fn new(processes: impl IntoIterator<Item = ProcessInfo>) -> Self {
+        let mut table = Self::default();
+        for process in processes {
+            if let Some(parent) = process.parent {
+                table.children.entry(parent).or_default().push(process.pid);
+            }
+            table.processes.insert(process.pid, process);
+        }
+        table
+    }
+
+    pub fn get(&self, pid: u32) -> Option<&ProcessInfo> {
+        self.processes.get(&pid)
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &ProcessInfo> {
+        self.processes.values()
+    }
+
+    /// `pid` の子孫。`skip` に当てはまるものは、その子孫も含めて除く。
+    pub fn descendants(&self, pid: u32, skip: impl Fn(&ProcessInfo) -> bool) -> Vec<&ProcessInfo> {
+        let mut found = Vec::new();
+        let mut visited = HashSet::from([pid]);
+        let mut pending = vec![pid];
+        while let Some(parent) = pending.pop() {
+            for child in self.children.get(&parent).into_iter().flatten() {
+                let Some(process) = self.get(*child).filter(|process| !skip(process)) else {
+                    continue;
+                };
+                if visited.insert(*child) {
+                    found.push(process);
+                    pending.push(*child);
+                }
+            }
+        }
+        found
+    }
+
+    /// `pid` の親、その親、と順にたどる。
+    pub fn ancestors(&self, pid: u32) -> Vec<&ProcessInfo> {
+        let mut found: Vec<&ProcessInfo> = Vec::new();
+        let mut current = self.get(pid).and_then(|process| process.parent);
+        while let Some(process) = current.and_then(|pid| self.get(pid)) {
+            if found.iter().any(|known| known.pid == process.pid) {
+                break;
+            }
+            found.push(process);
+            current = process.parent;
+        }
+        found
+    }
+}
+
+/// プロセスの一覧の取り出し方。テストでは固定の一覧に差し替える。
+pub trait ProcessSource: Send {
+    /// 取れなかったときは `None`
+    fn list(&mut self) -> Option<ProcessTable>;
+    fn machine(&self) -> Machine;
+}
+
+pub struct SystemProcesses {
+    system: System,
+    machine: Machine,
+}
+
+impl Default for SystemProcesses {
+    fn default() -> Self {
+        let mut system = System::new();
+        system.refresh_memory();
+        let machine = Machine {
+            cores: std::thread::available_parallelism().map_or(1, usize::from),
+            memory: system.total_memory(),
+        };
+        Self { system, machine }
+    }
+}
+
+impl ProcessSource for SystemProcesses {
+    fn list(&mut self) -> Option<ProcessTable> {
+        // Linux では、スレッドを除かないと1つのプロセスのメモリを何度も数えてしまう。
+        let kind = ProcessRefreshKind::nothing()
+            .without_tasks()
+            .with_cpu()
+            .with_memory()
+            .with_cmd(UpdateKind::OnlyIfNotSet)
+            .with_cwd(UpdateKind::OnlyIfNotSet);
+        let count = self
+            .system
+            .refresh_processes_specifics(ProcessesToUpdate::All, true, kind);
+        if count == 0 {
+            return None;
+        }
+
+        let processes = self.system.processes().values().map(|process| {
+            let pid = process.pid().as_u32();
+            ProcessInfo {
+                pid,
+                parent: process.parent().map(sysinfo::Pid::as_u32),
+                group: group_of(pid),
+                started_at: Millis::try_from(process.start_time()).unwrap_or_default() * 1000,
+                name: process.name().to_string_lossy().into_owned(),
+                args: process
+                    .cmd()
+                    .iter()
+                    .map(|arg| arg.to_string_lossy().into_owned())
+                    .collect(),
+                cwd: process.cwd().map(Path::to_owned),
+                cpu: process.cpu_usage(),
+                memory: process.memory(),
+            }
+        });
+        Some(ProcessTable::new(processes))
+    }
+
+    fn machine(&self) -> Machine {
+        self.machine.clone()
+    }
+}
+
+#[cfg(unix)]
+fn group_of(pid: u32) -> Option<u32> {
+    let pid = rustix::process::Pid::from_raw(i32::try_from(pid).ok()?)?;
+    let group = rustix::process::getpgid(Some(pid)).ok()?;
+    u32::try_from(group.as_raw_nonzero().get()).ok()
+}
+
+#[cfg(not(unix))]
+fn group_of(_: u32) -> Option<u32> {
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn process(pid: u32, parent: u32, name: &str) -> ProcessInfo {
+        ProcessInfo {
+            pid,
+            parent: Some(parent),
+            name: name.into(),
+            ..ProcessInfo::default()
+        }
+    }
+
+    #[test]
+    fn descendants_skip_whole_branches_and_survive_loops() {
+        let table = ProcessTable::new([
+            process(1, 0, "init"),
+            process(10, 1, "claude"),
+            process(11, 10, "zsh"),
+            process(12, 11, "node"),
+            process(13, 10, "server"),
+            process(14, 13, "worker"),
+            // 自分自身を親に持つ壊れた記録
+            process(20, 20, "loop"),
+        ]);
+        let mut pids: Vec<_> = table
+            .descendants(10, |process| process.name == "server")
+            .iter()
+            .map(|process| process.pid)
+            .collect();
+        pids.sort_unstable();
+        assert_eq!(pids, [11, 12]);
+        assert!(table.descendants(20, |_| false).is_empty());
+
+        let ancestors: Vec<_> = table.ancestors(12).iter().map(|p| p.pid).collect();
+        assert_eq!(ancestors, [11, 10, 1]);
+        assert_eq!(table.ancestors(20).len(), 1);
+    }
+
+    #[test]
+    fn the_running_test_is_listed_with_its_details() {
+        let mut source = SystemProcesses::default();
+        let table = source.list().unwrap();
+        let own = table.get(std::process::id()).unwrap();
+        assert!(own.memory > 0 && own.started_at > 0 && !own.args.is_empty());
+        assert_eq!(
+            own.cwd.as_deref(),
+            Some(std::env::current_dir().unwrap().as_path())
+        );
+        assert!(source.machine().cores > 0 && source.machine().memory > 0);
+    }
+}

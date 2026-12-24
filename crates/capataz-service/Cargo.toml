@@ -1,0 +1,16 @@
+[package]
+name = "capataz-service"
+description = "定期監視、設定の保存、操作。CLI とデスクトップアプリが使う"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+capataz-adapters.workspace = true
+capataz-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -47,6 +47,9 @@ const SECRET_NAMES: &[&str] = &[
     "authorization",
 ];
 
+/// `Authorization: Basic …` のように、値の前に置く方式の名前。
+const AUTH_SCHEMES: &[&str] = &["bearer", "basic", "token", "digest", "negotiate"];
+
 pub fn mask(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut in_private_key = false;
@@ -76,59 +79,58 @@ fn mask_line(out: &mut String, line: &str) {
     // 直前の語が `--token` や `Bearer` のとき、次の語を伏せる。
     let mut hide_next = false;
     let mut rest = line;
-    while !rest.is_empty() {
+    loop {
         let blank = rest.len() - rest.trim_start().len();
         out.push_str(&rest[..blank]);
         rest = &rest[blank..];
-        let end = word_end(rest);
-        let word = &rest[..end];
-        rest = &rest[end..];
-        if word.is_empty() {
+        if rest.is_empty() {
             break;
         }
+        let end = word_end(rest, hide_next);
+        let word = &rest[..end];
+        rest = &rest[end..];
 
-        let bare = trim_quotes(word);
-        if hide_next && !matches!(bare.to_ascii_lowercase().as_str(), "bearer" | "basic") {
-            out.push_str(&word.replace(bare, MASK));
+        let bare = trim_marks(word);
+        let is_scheme = AUTH_SCHEMES.contains(&bare.to_ascii_lowercase().as_str());
+        if hide_next && !is_scheme {
+            out.push_str(&word.replacen(bare, MASK, 1));
             hide_next = false;
             continue;
         }
-        hide_next = expects_secret(bare);
+        hide_next = hide_next || bare.eq_ignore_ascii_case("bearer") || expects_secret(bare);
         out.push_str(&mask_word(word));
     }
 }
 
-/// 空白までを1語とする。`KEY="a b"` のように、引用符の中の空白では切らない。
-fn word_end(text: &str) -> usize {
+/// 空白までを1語とする。値を囲む引用符の中の空白では切らない。
+fn word_end(text: &str, is_value: bool) -> usize {
     let mut quote = None;
     for (at, ch) in text.char_indices() {
         match quote {
             Some(open) if ch == open => quote = None,
             Some(_) => {}
             None if ch.is_whitespace() => return at,
-            None if matches!(ch, '"' | '\'') && text[..at].ends_with('=') => quote = Some(ch),
+            None if matches!(ch, '"' | '\'')
+                && (text[..at].ends_with(['=', ':']) || (is_value && at == 0)) =>
+            {
+                quote = Some(ch);
+            }
             None => {}
         }
     }
-    // 引用符が閉じていなければ、普通に空白で区切る。
-    if quote.is_some() {
-        return text.find(char::is_whitespace).unwrap_or(text.len());
-    }
+    // 引用符が閉じていなければ、値の続きがどこまでか分からない。行の終わりまでを1語とする。
     text.len()
 }
 
-fn trim_quotes(word: &str) -> &str {
-    let trimmed = word.trim_matches(['"', '\'', '`', ',', ';', '(', ')']);
+fn trim_marks(word: &str) -> &str {
+    let trimmed = word.trim_matches(['"', '\'', '`', ',', ';', '(', ')', '{', '}']);
     if trimmed.is_empty() { word } else { trimmed }
 }
 
+/// `--password` や `Authorization:` のように、次の語が値になる書き方。
 fn expects_secret(word: &str) -> bool {
-    let lower = word.to_ascii_lowercase();
-    if lower == "bearer" {
-        return true;
-    }
-    let name = lower.trim_end_matches(':');
-    (lower.starts_with("--") || lower.ends_with(':')) && is_secret_name(name)
+    let is_option = word.starts_with("--") && !word.contains('=');
+    (is_option || word.ends_with(':')) && is_secret_name(word)
 }
 
 fn is_secret_name(name: &str) -> bool {
@@ -137,24 +139,80 @@ fn is_secret_name(name: &str) -> bool {
 }
 
 fn mask_word(word: &str) -> String {
-    // `NAME=値`。環境変数の書き方（大文字と `_`）なら、名前にかかわらず値を伏せる。
-    if let Some((name, value)) = word.split_once('=')
-        && !name.contains("://")
-    {
-        let bare = trim_quotes(name);
-        let is_env = bare.starts_with(|c: char| c.is_ascii_uppercase() || c == '_')
-            && bare
+    mask_tokens(&mask_pairs(&mask_user_info(word)))
+}
+
+/// `https://user:pass@host` の認証情報。
+fn mask_user_info(word: &str) -> String {
+    let mut out = String::with_capacity(word.len());
+    let mut rest = word;
+    while let Some(at) = rest.find("://") {
+        let (before, after) = rest.split_at(at + 3);
+        out.push_str(before);
+        let end = after
+            .find(['/', '?', '#', '"', '\''])
+            .unwrap_or(after.len());
+        let (authority, tail) = after.split_at(end);
+        match authority.rsplit_once('@') {
+            Some((_, host)) => {
+                out.push_str(MASK);
+                out.push('@');
+                out.push_str(host);
+            }
+            None => out.push_str(authority),
+        }
+        rest = tail;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// `NAME=値`、`"name":"値"`、`?name=値&…` の値。
+fn mask_pairs(word: &str) -> String {
+    let mut out = String::with_capacity(word.len());
+    let mut rest = word;
+    while let Some(at) = rest.find(['=', ':']) {
+        let (before, after) = rest.split_at(at + 1);
+        out.push_str(before);
+        rest = after;
+
+        let name = before[..at].trim_end_matches(['"', '\'']);
+        let is_name = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-');
+        let name = &name[name.rfind(|c| !is_name(c)).map_or(0, |at| {
+            at + name[at..].chars().next().map_or(1, char::len_utf8)
+        })..];
+        // 環境変数の書き方（大文字と `_`）なら、名前にかかわらず値を伏せる。
+        let is_env = before.ends_with('=')
+            && name.starts_with(|c: char| c.is_ascii_uppercase() || c == '_')
+            && name
                 .chars()
                 .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_');
-        if !value.is_empty() && (is_env || is_secret_name(bare)) {
-            return format!("{name}={MASK}");
+        let is_query_key = before.ends_with('=') && matches!(name, "key" | "sig" | "code");
+        if after.is_empty() || !(is_env || is_query_key || is_secret_name(name)) {
+            continue;
         }
-    }
 
-    if let Some(masked) = mask_url_credentials(word) {
-        return masked;
+        let quote = after.chars().next().filter(|c| matches!(c, '"' | '\''));
+        let (open, value) = after.split_at(quote.map_or(0, char::len_utf8));
+        let end = match quote {
+            Some(quote) => value.find(quote),
+            // 環境変数の値には `&` や `,` も入る。
+            None if is_env => value.find(['"', '\'']),
+            None => value.find(['&', ',', '}', '"', '\'', ')', '#']),
+        }
+        .unwrap_or(value.len());
+        out.push_str(open);
+        if end > 0 {
+            out.push_str(MASK);
+        }
+        rest = &value[end..];
     }
+    out.push_str(rest);
+    out
+}
 
+/// 決まった文字列で始まるトークン。
+fn mask_tokens(word: &str) -> String {
     let mut out = String::with_capacity(word.len());
     let mut rest = word;
     while !rest.is_empty() {
@@ -173,33 +231,6 @@ fn mask_word(word: &str) -> String {
     out
 }
 
-/// `https://user:pass@host` の認証情報と、クエリの値を伏せる。
-fn mask_url_credentials(word: &str) -> Option<String> {
-    let (scheme, rest) = word.split_once("://")?;
-    let host_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    let (authority, tail) = rest.split_at(host_end);
-    let authority = match authority.rsplit_once('@') {
-        Some((_, host)) => format!("{MASK}@{host}"),
-        None => authority.to_owned(),
-    };
-    let tail = match tail.split_once('?') {
-        Some((path, query)) => {
-            let query: Vec<_> = query
-                .split('&')
-                .map(|pair| match pair.split_once('=') {
-                    Some((name, _)) if is_secret_name(name) || name == "key" || name == "sig" => {
-                        format!("{name}={MASK}")
-                    }
-                    _ => pair.to_owned(),
-                })
-                .collect();
-            format!("{path}?{}", query.join("&"))
-        }
-        None => tail.to_owned(),
-    };
-    Some(format!("{scheme}://{authority}{tail}"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -214,10 +245,32 @@ mod tests {
             ("use sk-proj-0123456789 now", "use *** now"),
             ("(ghp_0123456789abcdef)", "(***)"),
             ("API_URL=http://localhost pnpm dev", "API_URL=*** pnpm dev"),
-            ("DB=\"a b\" run", "DB=*** run"),
+            ("DB=\"a b\" run", "DB=\"***\" run"),
             ("tool --password hunter2 -v", "tool --password *** -v"),
             ("tool --token=abc", "tool --token=***"),
             ("password: hunter2", "password: ***"),
+            (
+                "Authorization: Basic dXNlcjpwYXNz",
+                "Authorization: Basic ***",
+            ),
+            ("Authorization: token abc123", "Authorization: token ***"),
+            ("Authorization:abc123", "Authorization:***"),
+            ("tool --password \"a b\" -v", "tool --password \"***\" -v"),
+            ("tool --password \"a b", "tool --password \"***"),
+            (
+                "{\"password\":\"a b\",\"n\":1}",
+                "{\"password\":\"***\",\"n\":1}",
+            ),
+            ("{\"api_key\": \"abc\"}", "{\"api_key\": \"***\"}"),
+            (
+                "https://example.com/cb#access_token=abc&n=1",
+                "https://example.com/cb#access_token=***&n=1",
+            ),
+            (
+                "https://example.com/sk-proj-0123456789",
+                "https://example.com/***",
+            ),
+            ("DATABASE_URL=postgres://u:p@db/app?a=1", "DATABASE_URL=***"),
             (
                 "git clone https://me:pw@example.com/a.git",
                 "git clone https://***@example.com/a.git",
@@ -246,6 +299,9 @@ mod tests {
             "Edit: src/auth/token.ts",
             "a = b",
             "sk-1",
+            "src/main.rs:12:3",
+            "http://localhost:3000/a?page=2",
+            "auth: 直しました",
             "it's fine",
         ] {
             assert_eq!(mask(text), text);
