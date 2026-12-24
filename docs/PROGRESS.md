@@ -58,6 +58,7 @@
 
 ### 4. 実装着手準備
 - [x] リポジトリの作成とワークスペースのリポジトリ一覧への登録
+- [x] 設計（[`DESIGN.md`](DESIGN.md)）
 - [x] 初期スキャフォールド（Cargo workspace + Tauri v2）
 - [ ] CI（Linux / macOS）
 
