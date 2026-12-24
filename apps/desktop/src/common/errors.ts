@@ -11,6 +11,8 @@ export function describeError(error: unknown, t: Translator): string {
       return t("open.notFound");
     case "blocked":
       return t(`block.${error.detail}`);
+    case "sound":
+      return t(`sound.error.${error.detail}`);
     case "failed":
       return error.detail;
   }

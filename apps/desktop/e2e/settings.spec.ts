@@ -91,3 +91,45 @@ for (const [system, sessions] of [
     });
   });
 }
+
+test("効果音を言葉で頼んで作り、使う音を選べる", async ({ page, app }) => {
+  const note = { wave: "sine", frequency: 880, endFrequency: 880, start: 0 };
+  const answer = { name: "ころりん", notes: [{ ...note, duration: 0.2, attack: 0.01, volume: 1 }] };
+  await button(page, "設定").click();
+  const request = page.getByLabel("AI に作ってもらう");
+  await expect(button(page, "作る")).toBeDisabled();
+  await request.fill("木琴のような音");
+
+  // 頼んだ先が失敗しても、今の音は変わらない。
+  await button(page, "作る").click();
+  await expect(page.locator(".toast")).toContainText("ログインの状態と利用枠を確認");
+  await app.control("answer", { answer: { name: "無音", notes: [] } });
+  await button(page, "作る").click();
+  await expect(page.locator(".toast")).toContainText("書き方を変えて");
+
+  await app.control("answer", { answer });
+  await button(page, "作る").click();
+  await expect(page.getByText("「ころりん」ができました。")).toBeVisible();
+  let state = await app.control("state");
+  expect(state.asked.at(-1)).toContain("木琴のような音");
+  expect(state.soundFile).toBe("candidate.wav");
+  await button(page, "試聴").click();
+  await expect.poll(async () => (await app.control("state")).soundFile).toBe(null);
+
+  await button(page, "この音を使う").click();
+  await expect(page.getByLabel("鳴らす音")).toHaveValue("custom");
+  await page.waitForTimeout(300);
+  await app.control("restart");
+  await page.reload();
+  await expect(page.getByLabel("鳴らす音")).toHaveValue("custom");
+  state = await app.control("complete", { session: "run" });
+  expect(state.soundFile).toBe("completed.wav");
+
+  // オフにすると、完了しても鳴らない。
+  const { sounds } = state;
+  await page.getByLabel("完了時の効果音").click();
+  await page.waitForTimeout(300);
+  await app.control("prompt", { session: "run" });
+  state = await app.control("complete", { session: "run" });
+  expect(state.sounds).toBe(sounds);
+});

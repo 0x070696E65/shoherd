@@ -103,6 +103,9 @@ export interface Settings {
   notifyWarnings: boolean;
   notifyCompletion: boolean;
   completionSound: boolean;
+  useCustomSound: boolean;
+  /** 作った効果音の名前 */
+  customSound: string | null;
   language: string;
   showInDock: boolean;
   welcomed: boolean;
@@ -188,6 +191,7 @@ export type OpenWith = "files" | "terminal" | "editor";
 export type ApiError =
   | { kind: "read-only" | "not-found" }
   | { kind: "blocked"; detail: TerminateBlock }
+  | { kind: "sound"; detail: "busy" | "timeout" | "refused" | "unusable" }
   | { kind: "failed"; detail: string };
 
 const call = <T>(type: string, args: object = {}) =>
@@ -214,6 +218,11 @@ export const api = {
   autostart: () => call<boolean>("autostart"),
   setAutostart: (enabled: boolean) => call<null>("set-autostart", { enabled }),
   previewSound: () => call<null>("preview-sound"),
+  soundMakers: () => call<Harness[]>("sound-makers"),
+  createSound: (harness: Harness, request: string) =>
+    call<{ name: string }>("create-sound", { harness, request }),
+  previewCreatedSound: () => call<null>("preview-created-sound"),
+  adoptSound: () => call<null>("adopt-sound"),
 };
 
 export const isApiError = (error: unknown): error is ApiError =>

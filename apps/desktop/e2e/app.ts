@@ -12,6 +12,10 @@ interface Happened {
   opened: string[];
   notified: [string, string][];
   sounds: number;
+  /** 最後に鳴らしたファイル。標準の音なら `null` */
+  soundFile: string | null;
+  /** AI に頼んだ文 */
+  asked: string[];
   tray: string;
   /** 匿名のデータを置いた一時フォルダ */
   root: string;

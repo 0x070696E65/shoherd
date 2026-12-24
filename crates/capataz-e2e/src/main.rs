@@ -221,6 +221,7 @@ impl App {
                 let pid = u32::try_from(body["pid"].as_u64().unwrap_or(0)).unwrap_or(0);
                 world.fake.state().stubborn.insert(pid);
             }
+            "answer" => world.fake.state().answer = Some(body["answer"].clone()),
             "cannot-open" => world.fake.state().cannot_open = true,
             // 設定と監視対象外が、起動し直しても残ることを確かめる。
             "restart" => {
@@ -238,6 +239,8 @@ impl App {
             "opened": state.opened.iter().map(|one| format!("{one:?}")).collect::<Vec<_>>(),
             "notified": state.notified,
             "sounds": state.sounds,
+            "soundFile": state.sound_file.as_ref().and_then(|file| file.file_name()?.to_str().map(str::to_owned)),
+            "asked": state.asked,
             "root": world.root,
             "tray": state.tray.as_ref().map(|tray| format!("{:?} {}", tray.state, tray.summary)),
         })

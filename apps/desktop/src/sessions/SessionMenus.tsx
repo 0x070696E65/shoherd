@@ -15,15 +15,16 @@ interface SessionMenuProps {
 
 export function SessionMenu(props: SessionMenuProps) {
   const t = useT();
-  const { blocked } = props.session.process;
-  const reason = blocked ? t(`block.${blocked}`) : props.readOnly ? t("app.readOnlyNote") : undefined;
+  const canTerminate = !props.session.process.blocked && !props.readOnly;
   return (
     <Menu label={t("menu.label")} anchor={props.anchor} onClose={props.onClose}>
       <MenuItem onSelect={props.onOpen}>{t("menu.open")}</MenuItem>
       <hr />
-      <MenuItem danger blocked={reason} onSelect={props.onTerminate}>
-        {t("menu.terminate")}
-      </MenuItem>
+      {canTerminate && (
+        <MenuItem danger onSelect={props.onTerminate}>
+          {t("menu.terminate")}
+        </MenuItem>
+      )}
       <MenuItem danger onSelect={props.onExclude}>
         {t("menu.exclude")}
       </MenuItem>

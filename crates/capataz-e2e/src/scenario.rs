@@ -186,6 +186,7 @@ fn t3(world: &World) -> Connection {
 
     let dir = world.root.join("t3/userdata");
     std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("environment-id"), "env-1\n").unwrap();
     let db = Connection::open(dir.join("statev2.sqlite")).unwrap();
     db.execute_batch(
         "PRAGMA journal_mode = WAL;

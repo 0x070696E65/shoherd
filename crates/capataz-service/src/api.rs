@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
-use capataz_core::{DiskView, LogSource, Origin};
+use capataz_core::{DiskView, Harness, LogSource, Origin};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -68,6 +68,13 @@ pub enum Request {
         enabled: bool,
     },
     PreviewSound,
+    SoundMakers,
+    CreateSound {
+        harness: Harness,
+        request: String,
+    },
+    PreviewCreatedSound,
+    AdoptSound,
 }
 
 /// 画面が起動時に必要とする、設定以外の情報。
@@ -125,7 +132,13 @@ impl Service {
             } => json(&self.open_disk(view, &entry_id, with)?),
             Request::Autostart => json(&self.ports.desktop.autostart()?),
             Request::SetAutostart { enabled } => json(&self.ports.desktop.set_autostart(enabled)?),
-            Request::PreviewSound => json(&self.ports.desktop.play_sound()?),
+            Request::PreviewSound => json(&self.play_completion_sound()?),
+            Request::SoundMakers => json(&self.sound_makers()),
+            Request::CreateSound { harness, request } => {
+                json(&self.create_sound(harness, &request)?)
+            }
+            Request::PreviewCreatedSound => json(&self.preview_created_sound()?),
+            Request::AdoptSound => json(&self.adopt_sound()?),
         }
     }
 

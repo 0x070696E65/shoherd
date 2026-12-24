@@ -1,9 +1,11 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { api, type Harness, type Info, type Settings } from "../api";
 import { describeError } from "../common/errors";
 import { shortenHome } from "../common/format";
 import { LANGUAGES, useT } from "../common/i18n";
 import { useToast } from "../common/toast";
+import { Card, Row, Toggle } from "./fields";
+import { SoundCard } from "./SoundCard";
 
 interface Props {
   settings: Settings;
@@ -145,16 +147,6 @@ export function SettingsPanel({ settings, info, change }: Props) {
           checked={settings.notifyCompletion}
           onChange={(notifyCompletion) => change({ notifyCompletion })}
         />
-        <Toggle
-          label={t("settings.sound")}
-          note={t("settings.soundNote")}
-          checked={settings.completionSound}
-          onChange={(completionSound) => change({ completionSound })}
-        >
-          <button type="button" className="btn" onClick={() => api.previewSound().catch(fail)}>
-            {t("settings.preview")}
-          </button>
-        </Toggle>
         {info.platform === "macos" && (
           <Toggle
             label={t("settings.trayOnly")}
@@ -172,66 +164,9 @@ export function SettingsPanel({ settings, info, change }: Props) {
           />
         )}
       </Card>
+      <SoundCard {...{ settings, change }} />
       <small>{t("settings.version", { version: info.version })}</small>
     </section>
-  );
-}
-
-function Card({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="card">
-      <h2>{title}</h2>
-      {children}
-    </div>
-  );
-}
-
-interface RowProps {
-  label: string;
-  note?: ReactNode;
-  children: (id: string) => ReactNode;
-}
-
-function Row({ label, note, children }: RowProps) {
-  const id = useId();
-  return (
-    <div className="setting-row">
-      <div>
-        <label className="setting-label" htmlFor={id}>
-          {label}
-        </label>
-        {note && <div className="setting-note">{note}</div>}
-      </div>
-      <div className="setting-control">{children(id)}</div>
-    </div>
-  );
-}
-
-interface ToggleProps {
-  label: string;
-  note?: ReactNode;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  children?: ReactNode;
-}
-
-function Toggle({ label, note, checked, onChange, children }: ToggleProps) {
-  return (
-    <Row label={label} note={note}>
-      {(id) => (
-        <>
-          {children}
-          <input
-            id={id}
-            className="switch"
-            type="checkbox"
-            role="switch"
-            checked={checked}
-            onChange={(event) => onChange(event.target.checked)}
-          />
-        </>
-      )}
-    </Row>
   );
 }
 

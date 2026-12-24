@@ -97,6 +97,11 @@ p.group { padding: 11px var(--inset); }
 .group-toggle > span { margin-left: 4px; color: var(--sub); font-weight: 400; font-variant-numeric: tabular-nums; }
 .group-toggle > .group-usage { display: inline-flex; align-items: center; margin-left: auto; font-size: 11px; }
 .group-usage .metric { margin-left: 9px; }
+/* 見出しの合計を、下の行の列に揃える。行の右には「⋯」の場所がある。 */
+.session-list:not(.grid) .metric > span { text-align: right; }
+.session-list:not(.grid) .metric.cpu > span { min-width: 34px; }
+.session-list:not(.grid) .metric.memory > span { min-width: 48px; }
+@media (hover: hover) and (pointer: fine) { .session-list:not(.grid) .group-usage { padding-right: calc(38px - var(--inset)); } }
 .live-state { position: sticky; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 12px var(--inset); border-top: 1px solid var(--border); background: var(--bg); color: var(--sub); font-size: 11px; }
 .live-state .sources { margin-left: auto; }
 .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--done); }
@@ -285,13 +290,21 @@ body:has(.select-bar) .toast { bottom: 74px; }
 .disk-categories { display: flex; flex-wrap: wrap; gap: 6px; }
 .disk-categories button { padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; color: var(--sub); font-size: 12px; }
 .disk-categories button[aria-pressed="true"] { background: var(--primary); color: var(--primary-fg); }
+.disk-about { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--sub); font-size: 12px; }
+.disk-about :is(p, dl, dd) { margin: 0; }
+.disk-about dl { display: grid; gap: 4px; }
+.disk-about dl > div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px; }
+.disk-about dt { color: var(--fg); }
+.disk-about svg { vertical-align: -1px; }
+@media (max-width: 640px) { .disk-about dl > div { grid-template-columns: 1fr; gap: 0; } }
 .disk-progress { margin: 0; color: var(--sub); font-size: 12px; font-variant-numeric: tabular-nums; }
 .disk-row { display: flex; align-items: center; gap: 10px; margin-inline: calc(-1 * var(--inset)); padding: 12px var(--inset); border-top: 1px solid var(--border); cursor: pointer; }
 .disk-row:hover:not(:has(.disk-lock:hover)) { background: var(--hover); }
 .disk-icon { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 6px; color: #b8bec8; }
 .disk-lock { cursor: default; }
+.disk-row button.disk-lock:hover { background: none; }
 button.disk-icon:hover:not(:disabled) { background: var(--border); }
-button.disk-icon:disabled { opacity: .4; background: none; }
+.disk-row button.disk-icon[aria-disabled="true"] { opacity: .4; background: none; }
 .cleanup:hover:not(:disabled) { color: var(--alert); }
 .disk-body { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px 10px; min-width: 0; }
 .disk-body :is(code, small) { overflow-wrap: anywhere; }
@@ -317,6 +330,11 @@ button.disk-icon:disabled { opacity: .4; background: none; }
 .setting-note { margin-top: 2px; color: var(--sub); font-size: 11px; }
 .setting-control { display: flex; align-items: center; gap: 8px; font-size: 12px; white-space: nowrap; }
 .field { padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--hover); color: var(--fg); font-size: 12px; }
+.sound-creator { display: grid; gap: 8px; padding-top: 4px; }
+.sound-creator textarea { width: 100%; font-family: inherit; line-height: 1.5; resize: vertical; }
+.sound-actions, .sound-created { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.sound-created { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; }
+.sound-created > span { flex: 1; min-width: 160px; }
 .field.number { width: 84px; font-family: var(--mono); text-align: right; }
 .field.path { width: 260px; }
 .switch { position: relative; flex: none; width: 38px; height: 22px; margin: 0; appearance: none; border: 1px solid var(--border); border-radius: 999px; background: var(--hover); cursor: pointer; transition: background .15s; }

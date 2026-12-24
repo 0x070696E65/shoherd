@@ -59,6 +59,7 @@ impl World {
             trash: Box::new(self.fake.clone()),
             opener: Box::new(self.fake.clone()),
             desktop: Box::new(self.fake.clone()),
+            agent: Box::new(self.fake.clone()),
             now: Box::new(now),
             grace,
             home: Some(self.root.join("work")),

@@ -16,6 +16,36 @@ test("ストレージは種類で絞り込め、200件まで並べる", async ({
   await expect(page.getByLabel(/^Git の作業ツリーのため/)).toBeVisible();
 });
 
+test("画面を開いている間は5分ごとに調べ直し、その間も一覧を消さない", async ({ page }) => {
+  await page.clock.install();
+  await button(page, "会話履歴").click();
+  await expect(button(page, "再計測")).toBeEnabled();
+  const rows = await page.locator(".disk-row").count();
+  expect(rows).toBeGreaterThan(0);
+
+  // 計測の返事を止めておき、その間の一覧を見る。
+  let measured = 0;
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/call", async (route) => {
+    if (route.request().postDataJSON().type === "measure") {
+      measured++;
+      await held;
+    }
+    await route.continue();
+  });
+  await page.clock.runFor("04:30");
+  expect(measured).toBe(0);
+  await page.clock.runFor("00:45");
+  await expect(page.getByRole("button", { name: "計測中…" })).toBeDisabled();
+  expect(measured).toBe(1);
+  await expect(page.locator(".disk-row")).toHaveCount(rows);
+  answer();
+  await page.clock.resume();
+  await expect(button(page, "再計測")).toBeEnabled();
+  await expect(page.locator(".disk-row")).toHaveCount(rows);
+});
+
 test("行を押すと Finder、アイコンからターミナルで開ける", async ({ page, app }) => {
   await button(page, "ストレージ").click();
   await page.locator(entry("~/notes/229.md")).locator(".disk-path").click();
@@ -95,9 +125,12 @@ test.describe("読み取り専用", () => {
   test("ゴミ箱と終了を選べない", async ({ page }) => {
     await page.locator('[data-id="claude-code:run"]').hover();
     await page.locator('[data-id="claude-code:run"] .session-more').click();
-    await expect(page.getByRole("button", { name: "プロセスを終了する" })).toBeDisabled();
+    await expect(button(page, "プロセスを終了する")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await button(page, "会話履歴").click();
-    await expect(page.getByLabel("~/web-ui をゴミ箱に移す")).toBeDisabled();
+    // 押せない理由を、押したときに伝える。
+    await page.getByLabel("~/web-ui をゴミ箱に移す").click({ force: true });
+    await expect(page.locator(".toast")).toContainText("読み取り専用");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 });

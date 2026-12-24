@@ -10,13 +10,13 @@ import {
   type OpenWith,
 } from "../api";
 import { describeError } from "../common/errors";
-import { formatSize, shortenHome } from "../common/format";
+import { formatSize, formatTime, shortenHome } from "../common/format";
 import { useT, type Key } from "../common/i18n";
 import { Menu, MenuItem, type Anchor } from "../common/Menu";
 import { useToast } from "../common/toast";
 import { CleanupDialog } from "./CleanupDialog";
 import { entryName, entryNote, isFile, SOURCE_NAMES } from "./text";
-import { useDiskReport } from "./useDiskReport";
+import { REFRESH_MINUTES, useDiskReport } from "./useDiskReport";
 
 /** 一度に並べる行数。作成したファイルは数百件になることがある。 */
 const MAX_ROWS = 200;
@@ -57,11 +57,6 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
   const openWith = (entry: DiskEntry, target: OpenWith) =>
     api.openDisk(view, entry.id, target).catch(showError);
 
-  const notes = [t(`disk.${view}Note`)];
-  if (report?.free != null && report.total !== null) {
-    const space = { free: formatSize(report.free), total: formatSize(report.total) };
-    notes.unshift(t("disk.space", space));
-  }
   const unit = view === "storage" ? "disk.items" : "disk.directories";
 
   return (
@@ -92,6 +87,15 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
           <strong className="disk-total">{formatSize(total)}</strong>{" "}
           <small>
             {t(unit, { count: entries.length })} · {t("disk.order")}
+            {report.free !== null && report.total !== null && (
+              <>
+                {" · "}
+                {t("disk.space", {
+                  free: formatSize(report.free),
+                  total: formatSize(report.total),
+                })}
+              </>
+            )}
           </small>
         </div>
       )}
@@ -112,17 +116,39 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
           })}
         </div>
       )}
-      <small>{notes.join(" · ")}</small>
-      {measuring && (
-        <p className="disk-progress" role="status">
-          {report?.scanning?.total
+      <p className="disk-progress" role="status">
+        {measuring
+          ? report?.scanning?.total
             ? t("disk.measuringLogs", {
                 done: report.scanning.done,
                 total: report.scanning.total,
               })
-            : t("disk.measuring")}
-        </p>
-      )}
+            : t("disk.measuring")
+          : t("disk.measuredAt", {
+              time: formatTime(now, Date.now(), t.language),
+              minutes: REFRESH_MINUTES,
+            })}
+      </p>
+      <div className="disk-about">
+        <p>{t(`disk.${view}Note`)}</p>
+        {view === "storage" && (
+          <>
+            <dl>
+              {kinds
+                .filter((value) => !chosenKind || value === chosenKind)
+                .map((value) => (
+                  <div key={value}>
+                    <dt>{t(`disk.kind.${value}`)}</dt>
+                    <dd>{t(`disk.about.${value as "sqlite"}`)}</dd>
+                  </div>
+                ))}
+            </dl>
+            <p>
+              <Lock size={12} strokeWidth={1.8} aria-hidden /> {t("disk.lockNote")}
+            </p>
+          </>
+        )}
+      </div>
 
       <div className="disk-rows">
         {report?.measuredAt != null && entries.length === 0 && <p>{t("disk.empty")}</p>}
@@ -141,7 +167,8 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
               const anchor = { x: rect.left, y: rect.bottom + 4, top: rect.top - 4 };
               setOpen({ entry, anchor });
             }}
-            onCleanup={() => setOpen({ entry })}
+            onCleanup={() => (info.readOnly ? toast(t("app.readOnlyNote")) : setOpen({ entry }))}
+            onLock={(reason) => toast(reason)}
           />
         ))}
         {entries.length > MAX_ROWS && (
@@ -190,6 +217,7 @@ interface RowProps {
   onOpen: () => void;
   onMenu: (button: HTMLElement) => void;
   onCleanup: () => void;
+  onLock: (reason: string) => void;
 }
 
 function DiskRow(props: RowProps) {
@@ -227,21 +255,22 @@ function DiskRow(props: RowProps) {
         {entry.parts.length > 0 && <Details entry={entry} location={props.location} />}
       </div>
       {entry.lock ? (
-        <span
+        <button
+          type="button"
           className="disk-icon disk-lock"
-          role="img"
           aria-label={t(`disk.lock.${entry.lock}`)}
           title={t(`disk.lock.${entry.lock}`)}
+          onClick={() => props.onLock(t(`disk.lock.${entry.lock!}`))}
         >
           <Lock size={16} strokeWidth={1.7} aria-hidden />
-        </span>
+        </button>
       ) : (
         <button
           type="button"
           className="disk-icon cleanup"
           aria-label={t("disk.cleanupLabel", { path: name })}
           title={t(readOnly ? "app.readOnlyNote" : "cleanup.confirm")}
-          disabled={readOnly}
+          aria-disabled={readOnly}
           onClick={props.onCleanup}
         >
           <Trash2 size={17} strokeWidth={1.8} aria-hidden />

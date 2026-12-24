@@ -303,6 +303,12 @@ impl Monitor {
         self.source.list()
     }
 
+    /// ハーネスのセッションに対応する、T3 Code のスレッド ID。
+    pub fn t3_thread(&mut self, homes: &HarnessHomes, session_id: &str) -> Option<String> {
+        let (id, _) = self.t3.refresh(&homes.t3).thread_of(session_id)?;
+        Some(id.to_owned())
+    }
+
     /// T3 Code が作り、今も残っている作業ツリーと、そのスレッド名。
     pub fn t3_worktrees(&mut self, homes: &HarnessHomes) -> Vec<(PathBuf, Option<String>)> {
         let inside = homes.t3.join("worktrees");

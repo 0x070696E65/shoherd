@@ -5,15 +5,19 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use capataz_adapters::{HarnessHomes, ProcessSource, detect_log_sources};
-use capataz_core::{Alert, DiskView, LogSource, Millis, Session, Snapshot, TerminateBlock};
+use capataz_adapters::{
+    HarnessHomes, ProcessSource, desktop_session, detect_log_sources, environment_id,
+};
+use capataz_core::{Alert, DiskView, LogSource, Millis, Origin, Session, Snapshot, TerminateBlock};
 use serde::Serialize;
 
+use crate::agent::Agent;
 use crate::disk::Disk;
 use crate::monitor::Monitor;
 use crate::notify::Tray;
-use crate::open::{OpenWith, Opener, origin_app};
+use crate::open::{Destination, OpenWith, Opener, link, origin_app};
 use crate::settings::{Settings, Store};
+use crate::sound::SoundError;
 use crate::terminate::{Sent, Signals};
 use crate::trash::Trash;
 
@@ -21,7 +25,8 @@ use crate::trash::Trash;
 pub trait Desktop: Send + Sync {
     fn autostart(&self) -> io::Result<bool>;
     fn set_autostart(&self, enabled: bool) -> io::Result<()>;
-    fn play_sound(&self) -> io::Result<()>;
+    /// 音のファイル。`None` なら標準の音
+    fn play_sound(&self, file: Option<&Path>) -> io::Result<()>;
     fn notify(&self, title: &str, body: &str) -> io::Result<()>;
     fn show_tray(&self, tray: &Tray) -> io::Result<()>;
     /// この PC に入っているアプリのアイコン（PNG）。なければ `None`
@@ -34,6 +39,7 @@ pub struct Ports {
     pub trash: Box<dyn Trash>,
     pub opener: Box<dyn Opener>,
     pub desktop: Box<dyn Desktop>,
+    pub agent: Box<dyn Agent>,
     pub now: Box<dyn Fn() -> Millis + Send + Sync>,
     /// SIGTERM の後、終わるのを待つ時間
     pub grace: Duration,
@@ -50,6 +56,7 @@ pub enum Error {
     /// 対象が見つからない。一覧を開いた後に消えたか、変わっている
     NotFound,
     Blocked(TerminateBlock),
+    Sound(SoundError),
     Failed(String),
 }
 
@@ -66,6 +73,9 @@ pub struct Service {
     store: Mutex<Store>,
     snapshot: Mutex<Arc<Snapshot>>,
     sent: Mutex<Sent>,
+    /// 設定と、作った効果音を置くフォルダ
+    pub(crate) config: PathBuf,
+    pub(crate) creating_sound: Mutex<()>,
     read_only: bool,
 }
 
@@ -87,6 +97,8 @@ impl Service {
             store: Mutex::new(Store::open(config)),
             snapshot: Mutex::default(),
             sent: Mutex::default(),
+            config: config.to_owned(),
+            creating_sound: Mutex::default(),
             disk: Disk::default(),
             ports,
             read_only,
@@ -151,9 +163,34 @@ impl Service {
     /// 元のツールを開く。どのツールか分からなければ `NotFound`
     pub fn open_session(&self, id: &str) -> Result<(), Error> {
         let session = self.session(id)?;
+        if let Some(url) = self.session_link(&session)
+            && self.ports.opener.open(&Destination::Url(url)).is_ok()
+        {
+            return Ok(());
+        }
+        // セッションを指せなければ、せめてアプリを前に出す。
         let table = self.lock_monitor().list_processes();
         let destination = origin_app(&session, table.as_ref()).ok_or(Error::NotFound)?;
         Ok(self.ports.opener.open(&destination)?)
+    }
+
+    /// 元のツールの中で、そのセッションを開くリンク。
+    fn session_link(&self, session: &Session) -> Option<String> {
+        let id = session.session_id.as_str();
+        match session.origin {
+            Origin::ChatGpt => Some(link("codex://threads", &[id])),
+            Origin::T3Code => {
+                let homes = self.homes();
+                let environment = environment_id(&homes.t3)?;
+                let thread = self.lock_monitor().t3_thread(&homes, id)?;
+                Some(link("t3code://threads", &[&environment, &thread]))
+            }
+            Origin::ClaudeDesktop => {
+                let inside = desktop_session(self.ports.home.as_deref()?, id)?;
+                Some(link("claude://claude.ai/claude-code-desktop", &[&inside]))
+            }
+            _ => None,
+        }
     }
 
     /// セッションの作業フォルダを開く。

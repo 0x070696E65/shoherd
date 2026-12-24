@@ -1,6 +1,7 @@
 //! 通知、効果音、トレイ、ログイン時の起動。
 
 use std::io;
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -227,14 +228,17 @@ impl Desktop for SystemDesktop {
         result.map_err(io::Error::other)
     }
 
-    fn play_sound(&self) -> io::Result<()> {
+    fn play_sound(&self, file: Option<&Path>) -> io::Result<()> {
         let mut command = if cfg!(target_os = "macos") {
             let mut command = Command::new("/usr/bin/afplay");
-            command.arg("/System/Library/Sounds/Glass.aiff");
+            command.arg(file.unwrap_or(Path::new("/System/Library/Sounds/Glass.aiff")));
             command
         } else {
             let mut command = Command::new("canberra-gtk-play");
-            command.args(["--id", "complete"]);
+            match file {
+                Some(file) => command.arg("--file").arg(file),
+                None => command.args(["--id", "complete"]),
+            };
             command
         };
         let mut child = command

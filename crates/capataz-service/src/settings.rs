@@ -33,6 +33,10 @@ pub struct Settings {
     pub notify_warnings: bool,
     pub notify_completion: bool,
     pub completion_sound: bool,
+    /// 標準の音の代わりに、作った音を鳴らす
+    pub use_custom_sound: bool,
+    /// 作った音の名前。まだなければ `None`
+    pub custom_sound: Option<String>,
     /// `auto` か、画面の言語のコード
     pub language: String,
     pub show_in_dock: bool,
@@ -56,6 +60,8 @@ impl Default for Settings {
             notify_warnings: true,
             notify_completion: true,
             completion_sound: true,
+            use_custom_sound: false,
+            custom_sound: None,
             language: "auto".into(),
             show_in_dock: false,
             welcomed: false,

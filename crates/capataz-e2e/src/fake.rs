@@ -7,8 +7,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use capataz_adapters::{ProcessInfo, ProcessSource, ProcessTable};
-use capataz_core::{Machine, Millis};
-use capataz_service::{Desktop, Destination, Opener, Signals, Trash, Tray};
+use capataz_core::{Harness, Machine, Millis};
+use capataz_service::{Agent, AskError, Desktop, Destination, Opener, Signals, Trash, Tray};
+use serde_json::Value;
 
 /// 起きたことの記録と、次に起こすこと。
 #[derive(Default)]
@@ -31,6 +32,11 @@ pub struct State {
     pub cannot_open: bool,
     pub notified: Vec<(String, String)>,
     pub sounds: usize,
+    /// 最後に鳴らしたファイル。標準の音なら `None`
+    pub sound_file: Option<PathBuf>,
+    /// AI に頼んだ文と、次に返す答え（なければ失敗する）
+    pub asked: Vec<String>,
+    pub answer: Option<Value>,
     pub autostart: bool,
     pub tray: Option<Tray>,
 }
@@ -149,6 +155,18 @@ impl Opener for Fake {
     }
 }
 
+impl Agent for Fake {
+    fn is_available(&self, harness: Harness) -> bool {
+        harness == Harness::ClaudeCode
+    }
+
+    fn ask(&self, _: Harness, prompt: &str, _: &Value) -> Result<Value, AskError> {
+        let mut state = self.state();
+        state.asked.push(prompt.into());
+        state.answer.clone().ok_or(AskError::Failed)
+    }
+}
+
 impl Desktop for Fake {
     fn autostart(&self) -> io::Result<bool> {
         Ok(self.state().autostart)
@@ -159,8 +177,10 @@ impl Desktop for Fake {
         Ok(())
     }
 
-    fn play_sound(&self) -> io::Result<()> {
-        self.state().sounds += 1;
+    fn play_sound(&self, file: Option<&Path>) -> io::Result<()> {
+        let mut state = self.state();
+        state.sounds += 1;
+        state.sound_file = file.map(Path::to_owned);
         Ok(())
     }
 

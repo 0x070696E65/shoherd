@@ -3,6 +3,7 @@
 //! 書き込みは一切しない。状態の判定は `capataz-core` に任せる。
 
 mod claude;
+mod claude_desktop;
 mod codex;
 mod created;
 mod discover;
@@ -22,6 +23,7 @@ use std::path::{Path, PathBuf};
 use capataz_core::{Harness, LogSource, SourceState};
 
 pub use claude::{ClaudeProcess, claude_processes};
+pub use claude_desktop::desktop_session;
 pub use created::{Created, RecordStore};
 pub use discover::{LogFile, recent_logs};
 pub use disk::{
@@ -30,7 +32,7 @@ pub use disk::{
 };
 pub use log::{LogTail, codex_thread_names};
 pub use process::{ProcessInfo, ProcessSource, ProcessTable, SystemProcesses};
-pub use t3::{T3Child, T3Data, T3Reader, T3Thread};
+pub use t3::{T3Child, T3Data, T3Reader, T3Thread, environment_id};
 
 /// 各ハーネスのデータを置くディレクトリ。
 #[derive(Debug, Clone, PartialEq, Eq)]

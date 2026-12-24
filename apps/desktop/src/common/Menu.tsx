@@ -64,21 +64,17 @@ export function Menu({ label, anchor, onClose, children }: Props) {
 interface ItemProps {
   onSelect: () => void;
   danger?: boolean;
-  /** 選べない理由。あれば選べないようにする */
-  blocked?: string;
   children: ReactNode;
 }
 
-export function MenuItem({ onSelect, danger, blocked, children }: ItemProps) {
+export function MenuItem({ onSelect, danger, children }: ItemProps) {
   return (
     <button
       type="button"
       className={danger ? "menu-item danger" : "menu-item"}
-      disabled={blocked !== undefined}
       onClick={onSelect}
     >
       {children}
-      {blocked && <small>{blocked}</small>}
     </button>
   );
 }

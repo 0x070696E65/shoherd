@@ -93,7 +93,7 @@ impl Service {
         }
         // 同時に複数が終わっても、音は1回だけ鳴らす。
         if completed && settings.completion_sound {
-            let _ = self.ports.desktop.play_sound();
+            let _ = self.play_completion_sound();
         }
     }
 

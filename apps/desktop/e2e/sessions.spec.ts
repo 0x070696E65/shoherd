@@ -153,9 +153,12 @@ test("キーボードだけで開け、閉じるとフォーカスが元の場�
   await expect(more).toBeFocused();
 });
 
-test("すぐ離すと並べ替えず、元のツールを開く", async ({ page, app }) => {
+test("すぐ離すと並べ替えず、元のツールのセッションを開く", async ({ page, app }) => {
   await row(page, "t3").locator(".session-title").click();
-  await expect.poll(async () => (await app.control("state")).opened.length).toBe(1);
+  // アプリを前に出すだけでなく、そのスレッドを開く。
+  await expect
+    .poll(async () => (await app.control("state")).opened)
+    .toEqual(['Url("t3code://threads/env-1/t")']);
   await expect(page.getByLabel("並び替え")).toHaveValue("recent");
 });
 
@@ -329,13 +332,27 @@ test("「終了する」を続けて押しても、強制終了にはならな�
   expect((await app.control("state")).signals.some(([, force]) => force)).toBe(false);
 });
 
-test("アプリと共有するプロセスは終了できない", async ({ page }) => {
+test("終了できないセッションのメニューには、終了を出さない", async ({ page }) => {
   const shared = page.locator(".session-item", { hasText: "検索の結果を絞り込む" });
   await shared.hover();
   await shared.locator(".session-more").click();
-  const item = page.getByRole("button", { name: "プロセスを終了する" });
-  await expect(item).toBeDisabled();
-  await expect(item).toContainText("元のアプリで停止してください");
+  await expect(button(page, "監視対象から外す")).toBeVisible();
+  await expect(button(page, "プロセスを終了する")).toHaveCount(0);
+});
+
+test("CPU とメモリは、見出しの合計と行で縦に揃う", async ({ page }) => {
+  const edges = (scope: string) =>
+    page.locator(`${scope} .metric`).evaluateAll((items) =>
+      items.map((item) => {
+        const icon = item.querySelector("svg")!.getBoundingClientRect();
+        return [Math.round(icon.left), Math.round(item.getBoundingClientRect().right)];
+      }),
+    );
+  await row(page, "run").waitFor();
+  const [cpu, memory] = await edges(".group-usage");
+  const rows = await edges(".session-item");
+  expect(rows.length).toBeGreaterThan(4);
+  rows.forEach((edge, index) => expect(edge).toEqual(index % 2 ? memory : cpu));
 });
 
 test("作業フォルダをターミナルで開ける", async ({ page, app }) => {

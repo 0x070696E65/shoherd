@@ -243,9 +243,9 @@ export function Metric({ kind, value }: { kind: "cpu" | "memory"; value: string 
   const t = useT();
   const Icon = kind === "cpu" ? Cpu : MemoryStick;
   return (
-    <span className="metric" role="img" aria-label={`${t(`usage.${kind}`)} ${value}`}>
+    <span className={`metric ${kind}`} role="img" aria-label={`${t(`usage.${kind}`)} ${value}`}>
       <Icon size={12} aria-hidden />
-      {value}
+      <span>{value}</span>
     </span>
   );
 }

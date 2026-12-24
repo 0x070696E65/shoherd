@@ -16,7 +16,8 @@ use std::time::Duration;
 
 use capataz_adapters::{HarnessHomes, SystemProcesses};
 use capataz_service::{
-    Error, Ports, Request, Service, SystemOpener, SystemSignals, SystemTrash, config_dir,
+    Error, Ports, Request, Service, SystemAgent, SystemOpener, SystemSignals, SystemTrash,
+    config_dir,
 };
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, State, WebviewWindowBuilder, WindowEvent};
@@ -107,6 +108,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn StdError>> {
             trash: Box::new(SystemTrash),
             opener: Box::new(SystemOpener),
             desktop: Box::new(desktop),
+            agent: Box::new(SystemAgent),
             now: Box::new(|| jiff::Timestamp::now().as_millisecond()),
             grace: GRACE,
             home: std::env::home_dir(),

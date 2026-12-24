@@ -8,6 +8,7 @@ mod judge;
 mod mask;
 mod session;
 mod text;
+mod tone;
 
 pub use alerts::{Alert, AlertKind, AlertTracker};
 pub use disk::*;
@@ -15,6 +16,7 @@ pub use judge::{Judged, Thresholds, judge};
 pub use mask::mask;
 pub use session::*;
 pub use text::{display_line, plain_text};
+pub use tone::{Recipe, recipe_schema};
 
 use std::path::PathBuf;
 

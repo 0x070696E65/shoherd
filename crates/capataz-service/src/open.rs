@@ -73,13 +73,6 @@ pub fn bundle_id(origin: Origin) -> Option<&'static str> {
 
 /// セッションを始めたツール。分からなければ `None`
 pub fn origin_app(session: &Session, table: Option<&ProcessTable>) -> Option<Destination> {
-    // ID はログから読んだ文字列なので、リンクの別の部分に化けない形だけを使う。
-    if session.origin == Origin::ChatGpt && is_plain_id(&session.session_id) {
-        return Some(Destination::Url(format!(
-            "codex://threads/{}",
-            session.session_id
-        )));
-    }
     // 動いていれば、実際に起動しているアプリを使う。ベータ版などはバンドル ID が違う。
     let running = session
         .process
@@ -91,9 +84,22 @@ pub fn origin_app(session: &Session, table: Option<&ProcessTable>) -> Option<Des
         .or(bundle_id(session.origin).map(Destination::App))
 }
 
-fn is_plain_id(id: &str) -> bool {
-    id.bytes()
-        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+/// `base` に、値を1つずつつないだ URL。
+///
+/// 値はログやほかのツールのデータから読むので、リンクの別の部分に化けないようにする。
+pub fn link(base: &str, values: &[&str]) -> String {
+    let mut url = base.to_owned();
+    for value in values {
+        url.push('/');
+        for byte in value.bytes() {
+            if byte.is_ascii_alphanumeric() || b"-_".contains(&byte) {
+                url.push(char::from(byte));
+            } else {
+                url.push_str(&format!("%{byte:02X}"));
+            }
+        }
+    }
+    url
 }
 
 /// `/Applications/A.app/Contents/MacOS/A` から `/Applications/A.app` を取り出す。
@@ -206,6 +212,18 @@ mod tests {
         );
         assert_eq!(app("-zsh"), None);
         assert_eq!(app("x.app/Contents/MacOS/x"), None);
+    }
+
+    #[test]
+    fn values_cannot_escape_from_a_link() {
+        assert_eq!(
+            link("t3code://threads", &["env-1", "thread:subagent:a"]),
+            "t3code://threads/env-1/thread%3Asubagent%3Aa"
+        );
+        assert_eq!(
+            link("codex://threads", &["../a?b#c"]),
+            "codex://threads/%2E%2E%2Fa%3Fb%23c"
+        );
     }
 
     #[test]

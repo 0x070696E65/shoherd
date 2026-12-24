@@ -41,6 +41,13 @@ impl T3Data {
     }
 }
 
+/// この PC の T3 Code の環境を表す ID。スレッドへのリンクに使う。
+pub fn environment_id(home: &Path) -> Option<String> {
+    let id = fs::read_to_string(home.join("userdata/environment-id")).ok()?;
+    let id = id.trim();
+    (!id.is_empty()).then(|| id.to_owned())
+}
+
 type Stamp = [Option<SystemTime>; 2];
 
 /// DB が変わったときだけ読み直す。読めない間は、最後に読めた内容を使う。

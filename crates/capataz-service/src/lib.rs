@@ -1,5 +1,6 @@
 //! 定期監視、設定の保存、操作。CLI とデスクトップアプリが使う。
 
+mod agent;
 pub mod api;
 pub mod codex_cli;
 mod disk;
@@ -10,9 +11,11 @@ pub mod open;
 pub mod processes;
 pub mod service;
 pub mod settings;
+pub mod sound;
 pub mod terminate;
 pub mod trash;
 
+pub use agent::{Agent, AskError, SystemAgent};
 pub use api::{Info, Request};
 pub use monitor::Monitor;
 pub use notify::{Tray, TraySession, TrayState};
