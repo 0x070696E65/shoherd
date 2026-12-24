@@ -113,6 +113,11 @@ fn render_session(session: &Session, now: Millis) -> String {
             session.conflicts.join("、")
         ));
     }
+    // 題やコマンドに含まれる制御文字で、端末を操作されないようにする。
+    let lines: Vec<_> = lines
+        .iter()
+        .map(|line| line.replace(char::is_control, " "))
+        .collect();
     lines.join("\n") + "\n"
 }
 
@@ -200,5 +205,49 @@ fn size(bytes: u64) -> String {
         format!("{}.{} GB", mb / 1024, mb % 1024 * 10 / 1024)
     } else {
         format!("{mb} MB")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use capataz_core::{Harness, Origin, ProcessState, ProcessView};
+
+    #[test]
+    fn control_characters_never_reach_the_terminal() {
+        let session = Session {
+            id: "codex:a".into(),
+            harness: Harness::Codex,
+            session_id: "a".into(),
+            origin: Origin::CodexCli,
+            title: Some("題\u{1b}]52;c;AAAA\u{7}".into()),
+            status: Status::Running,
+            summary: Summary::Text {
+                text: "a\u{9b}2Jb\r".into(),
+            },
+            last_io: 0,
+            turn_started_at: None,
+            finished_at: None,
+            last_duration: None,
+            context_tokens: None,
+            usage: Vec::new(),
+            cwd: None,
+            worktree: Some("/w\n\u{1b}[2J".into()),
+            project: "p".into(),
+            process: ProcessView {
+                state: ProcessState::Unknown,
+                pid: None,
+                children: 0,
+                cpu: None,
+                memory: None,
+                blocked: None,
+            },
+            conflicts: vec!["codex:b".into()],
+            delegation: None,
+            excluded: false,
+        };
+        let text = render_session(&session, 0);
+        assert_eq!(text.lines().count(), 4);
+        assert!(!text.replace('\n', "").contains(char::is_control));
     }
 }

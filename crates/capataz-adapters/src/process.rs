@@ -243,6 +243,18 @@ mod tests {
             command(&["curl", "-H", "Authorization: Basic abc"]),
             "curl -H \"Authorization: Basic ***\""
         );
+        for (body, masked) in [
+            (
+                r#"{"password": "abc"}"#,
+                r#"curl -d "{\"password\": \"***\"}""#,
+            ),
+            (
+                r#"{"password": "a \" b", "n": 1}"#,
+                r#"curl -d "{\"password\": \"***\", \"n\": 1}""#,
+            ),
+        ] {
+            assert_eq!(command(&["curl", "-d", body]), masked);
+        }
     }
 
     #[test]

@@ -119,30 +119,32 @@ fn is_auth_scheme(word: &str) -> bool {
 /// 空白までを1語とする。伏せる値を囲む引用符の中の空白では切らない。
 fn word_end(text: &str, is_value: bool) -> usize {
     let mut in_value = is_value;
-    let mut quote = None;
-    let mut chars = text.char_indices();
-    while let Some((at, ch)) = chars.next() {
-        match quote {
-            Some(open) if ch == open => quote = None,
-            Some('"') if ch == '\\' => {
-                chars.next();
-            }
-            Some(_) => {}
-            None if ch.is_whitespace() => return at,
-            None if matches!(ch, '"' | '\'') && in_value => quote = Some(ch),
-            None if matches!(ch, '=' | ':') => {
-                in_value = in_value || hides_value(&text[..at], ch);
-            }
-            None => {}
+    let mut at = 0;
+    while let Some(ch) = text[at..].chars().next() {
+        if in_value && let Some(quote) = opening_quote(&text[at..]) {
+            at += quote.len();
+            // 引用符が閉じていなければ、値の続きがどこまでか分からない。行の終わりまでを1語とする。
+            let Some(end) = closing_quote(&text[at..], quote) else {
+                return text.len();
+            };
+            at += end;
+            at += text[at..].find(['"', '\'']).map_or(0, |mark| mark + 1);
+            continue;
         }
+        if ch.is_whitespace() {
+            return at;
+        }
+        if matches!(ch, '=' | ':') {
+            in_value = in_value || hides_value(&text[..at], ch);
+        }
+        at += ch.len_utf8();
     }
-    // 引用符が閉じていなければ、値の続きがどこまでか分からない。行の終わりまでを1語とする。
     text.len()
 }
 
 /// `text` の末尾の名前に続く値を伏せるか。
 fn hides_value(text: &str, separator: char) -> bool {
-    let text = text.trim_end_matches(['"', '\'']);
+    let text = text.trim_end_matches(['"', '\'', '\\']);
     let is_name = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-');
     let start = text
         .char_indices()
@@ -163,7 +165,7 @@ fn hides_value(text: &str, separator: char) -> bool {
 }
 
 fn trim_marks(word: &str) -> &str {
-    let trimmed = word.trim_matches(['"', '\'', '`', ',', ';', '(', ')', '{', '}']);
+    let trimmed = word.trim_matches(['"', '\'', '`', '\\', ',', ';', '(', ')', '{', '}']);
     if trimmed.is_empty() { word } else { trimmed }
 }
 
@@ -233,16 +235,16 @@ fn mask_pairs(word: &str) -> String {
         }
 
         let before = &word[..at];
-        let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''));
+        let quote = opening_quote(value);
         let end = match quote {
-            Some(quote) => closing_quote(value, quote),
+            Some(quote) => closing_quote(&value[quote.len()..], quote).map(|at| quote.len() + at),
             None if before.contains(['?', '#']) => value.find(['&', '#']),
             None if before.contains('{') => value.find([',', '}']),
             None => None,
         }
         .unwrap_or(value.len());
         if let Some(quote) = quote {
-            out.push(quote);
+            out.push_str(quote);
         }
         out.push_str(MASK);
         done += end;
@@ -251,18 +253,26 @@ fn mask_pairs(word: &str) -> String {
     out
 }
 
-/// 値の先頭の引用符を閉じる位置。
-fn closing_quote(value: &str, quote: char) -> Option<usize> {
-    let mut chars = value.char_indices().skip(1);
-    while let Some((at, ch)) = chars.next() {
-        if ch == quote {
-            return Some(at);
+/// 値を囲む引用符。`"{\"name\":\"値\"}"` のように、文字列の中でエスケープした形も含む。
+fn opening_quote(text: &str) -> Option<&'static str> {
+    ["\"", "'", "\\\""]
+        .into_iter()
+        .find(|quote| text.starts_with(quote))
+}
+
+/// `value`（始めの引用符より後）で、引用符を閉じる位置。
+fn closing_quote(value: &str, quote: &str) -> Option<usize> {
+    let mark = if quote == "'" { '\'' } else { '"' };
+    value.match_indices(mark).find_map(|(at, _)| {
+        let slashes = at - value[..at].trim_end_matches('\\').len();
+        match quote {
+            "'" => Some(at),
+            "\"" => (slashes % 2 == 0).then_some(at),
+            // 値の中の引用符は `\\\"` になる。`\"` は値の終わり、`"` は外側の文字列の終わり。
+            _ if slashes % 2 == 0 => Some(at),
+            _ => (slashes % 4 == 1).then_some(at - 1),
         }
-        if ch == '\\' && quote == '"' {
-            chars.next();
-        }
-    }
-    None
+    })
 }
 
 /// 決まった文字列で始まるトークン。
@@ -337,6 +347,18 @@ mod tests {
                 "tool --password=\"***\" -v",
             ),
             ("KEY=ab\"c d\" run", "KEY=*** run"),
+            (
+                r#"curl -d "{\"password\":\"abc\",\"n\":1}" x"#,
+                r#"curl -d "{\"password\":\"***\",\"n\":1}" x"#,
+            ),
+            (
+                r#"curl -d "{\"password\": \"a \\\" b\", \"n\": 1}" x"#,
+                r#"curl -d "{\"password\": \"***\", \"n\": 1}" x"#,
+            ),
+            (
+                r#"sh -c "tool --password \"a b\" -v""#,
+                r#"sh -c "tool --password \"***\" -v""#,
+            ),
             ("DATABASE_URL=postgres://u:p@db/app?a=1", "DATABASE_URL=***"),
             (
                 "git clone https://me:pw@example.com/a.git",
