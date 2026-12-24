@@ -55,3 +55,7 @@ The E2E tests in `pnpm check` use Google Chrome and WebKit. Run `pnpm --filter d
 When trying the app against real data, set `CAPATAZ_READ_ONLY=1` and start the executable directly. This disables moving items to the Trash and ending processes.
 
 To change the icon, edit `apps/desktop/app-icon.svg` and regenerate the images in `src-tauri/icons` with `pnpm --filter desktop tauri icon app-icon.svg`.
+
+## License
+
+[MIT](LICENSE). Capataz is an unofficial project and is not affiliated with or endorsed by Anthropic, OpenAI, T3 Tools, or Orca. Product names belong to their owners. Their logos are not included in this repository: on macOS the app shows the icons of the tools installed on your computer.

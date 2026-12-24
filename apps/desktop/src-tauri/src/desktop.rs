@@ -275,4 +275,14 @@ impl Desktop for SystemDesktop {
         }
         menu.show(tray).map_err(io::Error::other)
     }
+
+    #[cfg(target_os = "macos")]
+    fn app_icon(&self, bundle_id: &str) -> Option<Vec<u8>> {
+        crate::app_icon::png(bundle_id)
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn app_icon(&self, _bundle_id: &str) -> Option<Vec<u8>> {
+        None
+    }
 }

@@ -1,12 +1,15 @@
 //! 画面からの依頼。アプリと E2E 用のサーバーが、同じ入口を使う。
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 
-use capataz_core::{DiskView, LogSource};
+use base64::Engine;
+use base64::prelude::BASE64_STANDARD;
+use capataz_core::{DiskView, LogSource, Origin};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::open::OpenWith;
+use crate::open::{OpenWith, bundle_id};
 use crate::service::{Error, Service};
 use crate::settings::Settings;
 
@@ -79,7 +82,17 @@ pub struct Info {
     /// 「自動」のときに使う言語
     pub system_language: &'static str,
     pub sources: Vec<LogSource>,
+    /// ツールのアイコン（`data:` の URL）。各社のロゴは配布物に含めず、入っているアプリから読む
+    pub app_icons: HashMap<Origin, String>,
 }
+
+/// 一覧にアイコンで示すツール。ほかは名前を出す。
+const WITH_ICON: [Origin; 4] = [
+    Origin::T3Code,
+    Origin::ClaudeDesktop,
+    Origin::ChatGpt,
+    Origin::Orca,
+];
 
 impl Service {
     pub fn handle(&self, request: Request) -> Result<Value, Error> {
@@ -92,6 +105,7 @@ impl Service {
                 read_only: self.is_read_only(),
                 system_language: crate::language::supported(&self.ports.system_language),
                 sources: self.log_sources(),
+                app_icons: self.app_icons(),
             }),
             Request::Settings => json(&self.settings()),
             Request::UpdateSettings { settings } => json(&self.update_settings(settings)?),
@@ -113,6 +127,15 @@ impl Service {
             Request::SetAutostart { enabled } => json(&self.ports.desktop.set_autostart(enabled)?),
             Request::PreviewSound => json(&self.ports.desktop.play_sound()?),
         }
+    }
+
+    fn app_icons(&self) -> HashMap<Origin, String> {
+        let icon = |origin| {
+            let png = self.ports.desktop.app_icon(bundle_id(origin)?)?;
+            let url = format!("data:image/png;base64,{}", BASE64_STANDARD.encode(png));
+            Some((origin, url))
+        };
+        WITH_ICON.into_iter().filter_map(icon).collect()
     }
 }
 

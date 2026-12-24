@@ -3,20 +3,9 @@ import { useEffect, useState, type MouseEvent } from "react";
 import type { Session } from "../api";
 import { formatCpu, formatDuration, formatMemory, formatTime } from "../common/format";
 import { useT } from "../common/i18n";
-import chatgpt from "../icons/chatgpt.png";
-import claude from "../icons/claude.png";
-import orca from "../icons/orca.png";
-import t3 from "../icons/t3.png";
 import { StatusIcon } from "./StatusIcon";
 import { limitTitle, rowSummary, sourceName } from "./text";
 import { isProcessing, isWarning } from "./view";
-
-const ICONS: Partial<Record<Session["origin"], string>> = {
-  "t3-code": t3,
-  "claude-desktop": claude,
-  "chat-gpt": chatgpt,
-  orca,
-};
 
 export interface RowActions {
   open: (session: Session) => void;
@@ -28,6 +17,8 @@ export interface RowActions {
 interface Props {
   session: Session;
   takenAt: number;
+  /** ツールのアイコン。なければ名前を出す */
+  icon: string | undefined;
   /** 衝突している相手の作業名 */
   peers: string[];
   selecting: boolean;
@@ -46,12 +37,11 @@ function stateClass(session: Session): string {
 }
 
 export function SessionRow(props: Props) {
-  const { session, takenAt, peers, selecting, selected, unread, lifted, actions } = props;
+  const { session, takenAt, icon, peers, selecting, selected, unread, lifted, actions } = props;
   const t = useT();
   const title = session.title ?? t("session.untitled");
   const source = sourceName(session);
   const summary = rowSummary(session, takenAt, t);
-  const icon = ICONS[session.origin];
   const classes = ["session-item", stateClass(session)];
   if (selected) classes.push("selected");
   if (lifted) classes.push("lifted");

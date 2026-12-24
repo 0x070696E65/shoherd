@@ -24,6 +24,8 @@ pub trait Desktop: Send + Sync {
     fn play_sound(&self) -> io::Result<()>;
     fn notify(&self, title: &str, body: &str) -> io::Result<()>;
     fn show_tray(&self, tray: &Tray) -> io::Result<()>;
+    /// この PC に入っているアプリのアイコン（PNG）。なければ `None`
+    fn app_icon(&self, bundle_id: &str) -> Option<Vec<u8>>;
 }
 
 /// 外に影響する処理と時刻。テストではすべて差し替える。

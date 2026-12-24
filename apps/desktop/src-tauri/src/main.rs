@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(target_os = "macos")]
+mod app_icon;
 mod desktop;
 #[cfg(target_os = "macos")]
 mod menu_icons;

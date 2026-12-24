@@ -34,6 +34,7 @@
   - **対象 OS**: macOS（Apple Silicon / Intel）と Linux（x86_64 / arm64）
   - **対象ハーネス（CLI＋純正アプリ）**: **Claude（Claude Code CLI / 純正アプリ）**、**Codex（CLI / 純正アプリ）**、**Antigravity（CLI / 純正アプリ）**、**Grok Build（CLI / 純正アプリ）**
     - ※ Codex の純正アプリは、macOS では「ChatGPT」アプリ（バンドル ID `com.openai.codex`）として配布されている。一覧ではアプリ名「ChatGPT」とそのアイコンで表示し、Codex の純正アプリとして扱う。
+    - ※ ツールのアイコンは配布物に含めず、PC に入っているアプリから実行時に読む（各社の商標の条件のため）。アプリがないときと Linux では、ツール名を文字で出す。
     - ※ Grok Build CLI は `~/.grok/sessions/<URL エンコードした作業ディレクトリ>/<セッション ID>/` に保存する `summary.json`（タイトル、モデル、更新時刻）、`updates.jsonl`（会話とツール呼び出し）、`signals.json`（ターン数、トークン使用量）を読み取り専用で読む。Grok Build の純正デスクトップアプリ（旧 Cursor。2026年11月30日に改称）のログ保存先は、実装前に実環境で確認する。
     - ※ 各純正アプリのローカルログ・状態ファイルの保存先は、実装着手前に実環境で read-only 確認し、取得できた項目から順次対応する（CLI ログを先行し、純正アプリ側で非公開構造がある場合はグレースフル・デグレード）。
   - **対象オーケストレーター（任意・非競合）**: **T3 Code** / **Orca** / **Herdr**
@@ -474,8 +475,8 @@
 - MVP の対象ハーネスは **Claude Code + Codex** の2つとし、Antigravity と Grok Build は v0.2 で追加する
 - 残留プロセスは MVP では「通知とコマンド提示」にとどめ、強制 kill ボタンは誤爆防止のため入れない
 - フック出力形式の最初は Claude Code の `hooks` 仕様を優先し、汎用ルールは CI/スクリプトとしても出力可能にする
+- OSS ライセンスは MIT とする
 
 ### 利用者の判断が必要な未決事項
 1. **プロダクト名・バイナリ名**（`curl | sh` のドメインやリポジトリ名に直結）
-2. **OSS ライセンス**（MIT / Apache-2.0 等）
-3. **macOS の配布署名**（初期から Apple Developer 署名・公証まで含めるか、まずは未署名リリース / Homebrew / ビルド手順にするか）
+2. **macOS の配布署名**（初期から Apple Developer 署名・公証まで含めるか、まずは未署名リリース / Homebrew / ビルド手順にするか）

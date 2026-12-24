@@ -173,4 +173,10 @@ impl Desktop for Fake {
         self.state().tray = Some(tray.clone());
         Ok(())
     }
+
+    /// ChatGPT だけが入っている PC のふりをする。
+    fn app_icon(&self, bundle_id: &str) -> Option<Vec<u8>> {
+        let png = include_bytes!("../../../apps/desktop/src-tauri/icons/32x32.png");
+        (bundle_id == "com.openai.codex").then(|| png.to_vec())
+    }
 }

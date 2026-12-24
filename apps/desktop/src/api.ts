@@ -125,6 +125,8 @@ export interface Info {
   readOnly: boolean;
   systemLanguage: string;
   sources: LogSource[];
+  /** ツールのアイコン。この PC に入っているアプリの分だけある */
+  appIcons: Partial<Record<Origin, string>>;
 }
 
 export type DiskView = "storage" | "memory" | "history";

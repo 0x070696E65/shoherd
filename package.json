@@ -1,6 +1,7 @@
 {
   "name": "capataz-workspace",
   "private": true,
+  "license": "MIT",
   "packageManager": "pnpm@12.8.1",
   "scripts": {
     "dev": "pnpm --filter desktop tauri dev",

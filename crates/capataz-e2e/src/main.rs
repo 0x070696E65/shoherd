@@ -16,7 +16,7 @@ use capataz_service::{Request, Service};
 use serde_json::{Value, json};
 
 /// アプリの CSP（tauri.conf.json）と同じ制限で動かす。
-const CSP: &str = "default-src 'self'; style-src 'self' 'unsafe-inline'";
+const CSP: &str = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'";
 
 struct App {
     world: World,

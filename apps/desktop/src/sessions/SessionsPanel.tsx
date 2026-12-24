@@ -180,6 +180,7 @@ export function SessionsPanel(props: Props) {
           key={session.id}
           session={session}
           takenAt={snapshot.takenAt}
+          icon={info.appIcons[session.origin]}
           peers={session.conflicts.map((id) => titleOf(byId.get(id)))}
           selecting={selecting}
           selected={chosen.includes(session.id)}

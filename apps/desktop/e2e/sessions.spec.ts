@@ -10,6 +10,15 @@ test("一覧に状態と概要が出て、秘密情報は伏せられる", async
   await expect(page.locator("body")).not.toContainText("abc123");
 });
 
+test("ツールは、入っているアプリのアイコンで示し、なければ名前を出す", async ({ page }) => {
+  const icon = page.locator(".source").getByAltText("ChatGPT");
+  await expect(icon).toBeVisible();
+  // CSP に止められると、枠だけになる。
+  expect(await icon.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(32);
+  await expect(row(page, "t3").locator(".source")).toContainText("T3 Code");
+  await expect(row(page, "t3").locator(".source img")).toHaveCount(0);
+});
+
 test("状態とツールで絞り込める", async ({ page }) => {
   await page.locator(".state-tab", { hasText: "衝突警告" }).click();
   expect((await titles(page)).sort()).toEqual(["テストを追加", "型定義を整理"]);

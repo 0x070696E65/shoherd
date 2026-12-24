@@ -59,23 +59,27 @@ pub trait Opener: Send + Sync {
     fn open(&self, destination: &Destination) -> io::Result<()>;
 }
 
-/// セッションを始めたツール。分からなければ `None`
-pub fn origin_app(session: &Session, table: Option<&ProcessTable>) -> Option<Destination> {
-    let bundle = match session.origin {
-        // ID はログから読んだ文字列なので、リンクの別の部分に化けない形だけを使う。
-        Origin::ChatGpt if is_plain_id(&session.session_id) => {
-            return Some(Destination::Url(format!(
-                "codex://threads/{}",
-                session.session_id
-            )));
-        }
+/// ツールのデスクトップアプリの、macOS のバンドル ID。
+pub fn bundle_id(origin: Origin) -> Option<&'static str> {
+    match origin {
         Origin::T3Code => Some("com.t3tools.t3code"),
         Origin::ClaudeDesktop => Some("com.anthropic.claudefordesktop"),
         Origin::Orca => Some("com.stablyai.orca"),
         Origin::VsCode => Some("com.microsoft.VSCode"),
         Origin::ChatGpt => Some("com.openai.codex"),
         Origin::ClaudeCli | Origin::CodexCli | Origin::Unknown => None,
-    };
+    }
+}
+
+/// セッションを始めたツール。分からなければ `None`
+pub fn origin_app(session: &Session, table: Option<&ProcessTable>) -> Option<Destination> {
+    // ID はログから読んだ文字列なので、リンクの別の部分に化けない形だけを使う。
+    if session.origin == Origin::ChatGpt && is_plain_id(&session.session_id) {
+        return Some(Destination::Url(format!(
+            "codex://threads/{}",
+            session.session_id
+        )));
+    }
     // 動いていれば、実際に起動しているアプリを使う。ベータ版などはバンドル ID が違う。
     let running = session
         .process
@@ -84,7 +88,7 @@ pub fn origin_app(session: &Session, table: Option<&ProcessTable>) -> Option<Des
         .and_then(|(pid, table)| table.ancestors(pid).into_iter().find_map(app_of));
     running
         .map(Destination::AppAt)
-        .or(bundle.map(Destination::App))
+        .or(bundle_id(session.origin).map(Destination::App))
 }
 
 fn is_plain_id(id: &str) -> bool {

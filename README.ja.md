@@ -55,3 +55,7 @@ pnpm build --bundles app                 # macOS の .app を作る
 実データで動作を確かめるときは、`CAPATAZ_READ_ONLY=1` を付けて実行ファイルを直接起動します。ゴミ箱への移動とプロセスの終了ができなくなります。
 
 アイコンを変えるときは `apps/desktop/app-icon.svg` を編集し、`pnpm --filter desktop tauri icon app-icon.svg` で `src-tauri/icons` の画像を作り直します。
+
+## ライセンス
+
+[MIT](LICENSE) です。Capataz は非公式のプロジェクトで、Anthropic、OpenAI、T3 Tools、Orca とは提携しておらず、承認も受けていません。製品名は各社のものです。各社のロゴはこのリポジトリに含めず、macOS では PC に入っているアプリのアイコンを表示します。
