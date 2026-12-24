@@ -267,9 +267,9 @@ fn closing_quote(value: &str, quote: &str) -> Option<usize> {
         let slashes = at - value[..at].trim_end_matches('\\').len();
         match quote {
             "'" => Some(at),
-            "\"" => (slashes % 2 == 0).then_some(at),
+            "\"" => slashes.is_multiple_of(2).then_some(at),
             // 値の中の引用符は `\\\"` になる。`\"` は値の終わり、`"` は外側の文字列の終わり。
-            _ if slashes % 2 == 0 => Some(at),
+            _ if slashes.is_multiple_of(2) => Some(at),
             _ => (slashes % 4 == 1).then_some(at - 1),
         }
     })

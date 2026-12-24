@@ -39,15 +39,24 @@ impl ProcessId {
 }
 
 /// 1回の監視で、全セッションに共通する材料。
-pub struct Scan<'a> {
+pub struct Scan {
     /// プロセスの一覧を取れなければ `None`
-    pub table: Option<&'a ProcessTable>,
+    pub table: Option<ProcessTable>,
     /// `sessions/` を読めなければ `None`
-    pub claude: Option<&'a [ClaudeProcess]>,
+    pub claude: Option<Vec<ClaudeProcess>>,
     /// Codex の CLI と対応するプロセス。キーはセッション ID
-    pub codex_cli: &'a HashMap<String, u32>,
+    pub codex_cli: HashMap<String, u32>,
     pub own_pid: u32,
     pub now: Millis,
+}
+
+impl Scan {
+    pub fn with_codex_cli<'a>(mut self, logs: impl Iterator<Item = &'a LogFacts>) -> Self {
+        if let Some(table) = &self.table {
+            self.codex_cli = match_codex_cli(table, logs);
+        }
+        self
+    }
 }
 
 #[derive(Debug, Default)]
@@ -101,21 +110,19 @@ impl ProcessTracker {
         log: &LogFacts,
         scan: &Scan,
     ) -> Attached {
-        let Some(table) = scan.table else {
+        let Some(table) = &scan.table else {
             return unknown();
         };
         match harness {
             Harness::ClaudeCode => {
-                let Some(records) = scan.claude else {
+                let Some(records) = &scan.claude else {
                     return unknown();
                 };
                 let records: Vec<_> = records
                     .iter()
                     .filter(|record| record.session_id == log.session_id)
                     .filter_map(|record| {
-                        let process = table.get(record.pid)?;
-                        let same = (process.started_at - record.started_at).abs() <= REUSED;
-                        same.then_some((record, ProcessId::of(process)))
+                        Some((record, ProcessId::of(recorded_process(record, table)?)))
                     })
                     .collect();
                 // 状態が食い違うときは、どちらかが処理中なら処理中とする。
@@ -237,6 +244,16 @@ impl ProcessTracker {
     }
 }
 
+/// 記録が指すプロセス。もう動いていないか、PID が使い回されていれば `None`
+pub fn recorded_process<'a>(
+    record: &ClaudeProcess,
+    table: &'a ProcessTable,
+) -> Option<&'a ProcessInfo> {
+    table
+        .get(record.pid)
+        .filter(|process| (process.started_at - record.started_at).abs() <= REUSED)
+}
+
 /// ハーネスの今の子孫と、親が先に終わって残っているもの。
 fn family<'a>(tracked: &Tracked, table: &'a ProcessTable) -> Vec<&'a ProcessInfo> {
     let mut found: Vec<&ProcessInfo> = Vec::new();
@@ -313,14 +330,26 @@ pub fn is_server(process: &ProcessInfo) -> bool {
     process.args.iter().any(|arg| arg == "app-server")
 }
 
+pub fn origin_of(log: &LogFacts) -> Origin {
+    match log.launcher.as_deref().unwrap_or_default() {
+        "cli" | "sdk-cli" => Origin::ClaudeCli,
+        "claude-desktop" => Origin::ClaudeDesktop,
+        "claude-vscode" | "codex_vscode" => Origin::VsCode,
+        "codex-tui" | "codex_exec" | "codex_cli_rs" => Origin::CodexCli,
+        "Codex Desktop" => Origin::ChatGpt,
+        "t3-code" | "T3 Code" => Origin::T3Code,
+        "orca" | "orca_desktop" => Origin::Orca,
+        _ => Origin::Unknown,
+    }
+}
+
 /// Codex の CLI とセッションを、作業ディレクトリで対応させる。どちらかが2つ以上あれば諦める。
-pub fn match_codex_cli<'a>(
+fn match_codex_cli<'a>(
     table: &ProcessTable,
-    sessions: impl Iterator<Item = (Origin, &'a LogFacts)>,
+    sessions: impl Iterator<Item = &'a LogFacts>,
 ) -> HashMap<String, u32> {
     let sessions: Vec<_> = sessions
-        .filter(|(origin, _)| *origin == Origin::CodexCli)
-        .map(|(_, log)| log)
+        .filter(|log| origin_of(log) == Origin::CodexCli)
         .collect();
     let processes: Vec<_> = table
         .iter()
@@ -473,9 +502,9 @@ mod tests {
         own_pid: u32,
     ) -> Attached {
         let scan = Scan {
-            table: Some(table),
-            claude: Some(records),
-            codex_cli: &HashMap::new(),
+            table: Some(table.clone()),
+            claude: Some(records.to_vec()),
+            codex_cli: HashMap::new(),
             own_pid,
             now: NOW,
         };
@@ -553,11 +582,11 @@ mod tests {
     #[test]
     fn unreadable_sources_are_unknown() {
         let table = ProcessTable::new([harness()]);
-        for (table, claude) in [(None, Some(&[][..])), (Some(&table), None)] {
+        for (table, claude) in [(None, Some(Vec::new())), (Some(table), None)] {
             let scan = Scan {
                 table,
                 claude,
-                codex_cli: &HashMap::new(),
+                codex_cli: HashMap::new(),
                 own_pid: 0,
                 now: NOW,
             };
@@ -651,7 +680,8 @@ mod tests {
 
     #[test]
     fn matched_codex_cli_is_kept_when_a_second_one_starts() {
-        let log = log(None);
+        let mut log = log(None);
+        log.launcher = Some("codex-tui".into());
         let mut tracker = ProcessTracker::default();
         let one = ProcessTable::new([process(30, 1, 30, 1_000, "codex")]);
         let two = ProcessTable::new([
@@ -659,14 +689,14 @@ mod tests {
             process(31, 1, 31, 2_000, "codex"),
         ]);
         for table in [&one, &two] {
-            let matched = match_codex_cli(table, [(Origin::CodexCli, &log)].into_iter());
             let scan = Scan {
-                table: Some(table),
+                table: Some(table.clone()),
                 claude: None,
-                codex_cli: &matched,
+                codex_cli: HashMap::new(),
                 own_pid: 0,
                 now: NOW,
-            };
+            }
+            .with_codex_cli([&log].into_iter());
             let attached = tracker.attach("codex:s", Harness::Codex, Origin::CodexCli, &log, &scan);
             assert_eq!(attached.view.pid, Some(30));
         }
@@ -718,21 +748,24 @@ mod tests {
     #[test]
     fn codex_cli_is_matched_only_when_it_is_the_only_candidate() {
         let table = ProcessTable::new([process(30, 1, 30, 1_000, "codex")]);
-        let first = log(None);
-        let mut second = log(None);
+        let mut first = log(None);
+        first.launcher = Some("codex-tui".into());
+        let mut second = first.clone();
         second.session_id = "t".into();
+        let mut elsewhere = first.clone();
+        elsewhere.launcher = Some("t3-code".into());
 
-        let one = match_codex_cli(&table, [(Origin::CodexCli, &first)].into_iter());
+        let one = match_codex_cli(&table, [&first].into_iter());
         assert_eq!(one.get("s"), Some(&30));
-        let both = [(Origin::CodexCli, &first), (Origin::CodexCli, &second)];
+        let both = [&first, &second];
         assert!(match_codex_cli(&table, both.into_iter()).is_empty());
-        assert!(match_codex_cli(&table, [(Origin::T3Code, &first)].into_iter()).is_empty());
+        assert!(match_codex_cli(&table, [&elsewhere].into_iter()).is_empty());
 
         let twins = ProcessTable::new([
             process(30, 1, 30, 1_000, "codex"),
             process(31, 1, 31, 1_000, "codex"),
         ]);
-        assert!(match_codex_cli(&twins, [(Origin::CodexCli, &first)].into_iter()).is_empty());
+        assert!(match_codex_cli(&twins, [&first].into_iter()).is_empty());
     }
 
     #[test]

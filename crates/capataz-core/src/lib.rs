@@ -3,12 +3,14 @@
 //! ここではファイルやプロセスに触らない。
 
 mod alerts;
+mod disk;
 mod judge;
 mod mask;
 mod session;
 mod text;
 
 pub use alerts::{Alert, AlertKind, AlertTracker};
+pub use disk::*;
 pub use judge::{Judged, Thresholds, judge};
 pub use mask::mask;
 pub use session::*;

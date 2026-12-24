@@ -1,0 +1,165 @@
+//! 本物のプロセス、ゴミ箱、アプリに触れない実行部品。
+
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use capataz_adapters::{ProcessInfo, ProcessSource, ProcessTable};
+use capataz_core::{Machine, Millis};
+use capataz_service::{Desktop, Destination, Opener, Signals, Trash, Tray};
+
+/// 起きたことの記録と、次に起こすこと。
+#[derive(Default)]
+pub struct State {
+    pub processes: HashMap<u32, ProcessInfo>,
+    /// SIGTERM では終わらないプロセス
+    pub stubborn: HashSet<u32>,
+    /// 送られたシグナル（PID と、SIGKILL か）
+    pub signals: Vec<(u32, bool)>,
+    /// シグナルが届いた直後に起きること
+    pub after_signal: Option<Hook>,
+    pub trashed: Vec<PathBuf>,
+    /// ゴミ箱に移せないもの
+    pub untrashable: HashSet<PathBuf>,
+    pub after_trash: Option<Hook>,
+    pub opened: Vec<Destination>,
+    pub notified: Vec<(String, String)>,
+    pub sounds: usize,
+    pub autostart: bool,
+    pub tray: Option<Tray>,
+}
+
+type Hook = Box<dyn FnOnce(&mut State) + Send>;
+
+/// `root` の中だけで動く偽物。
+#[derive(Clone)]
+pub struct Fake {
+    root: PathBuf,
+    state: Arc<Mutex<State>>,
+}
+
+impl Fake {
+    pub fn new(root: &Path) -> io::Result<Self> {
+        let root = root.canonicalize()?;
+        // 一時フォルダの外を指していたら、本物のデータかもしれないので動かさない。
+        if !root.starts_with(std::env::temp_dir().canonicalize()?) {
+            return Err(io::Error::other("一時フォルダの中ではありません"));
+        }
+        Ok(Self {
+            root,
+            state: Arc::default(),
+        })
+    }
+
+    pub fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap()
+    }
+
+    pub fn start(&self, pid: u32, parent: u32, started_at: Millis, command: &[&str]) {
+        let process = ProcessInfo {
+            pid,
+            parent: Some(parent),
+            group: Some(pid),
+            started_at,
+            name: command[0].rsplit('/').next().unwrap_or_default().into(),
+            args: command.iter().map(|arg| (*arg).to_owned()).collect(),
+            cwd: None,
+            cpu: 4.0,
+            memory: 200 << 20,
+        };
+        self.state().processes.insert(pid, process);
+    }
+}
+
+impl State {
+    /// 終わったプロセスの子は、本物と同じく PID 1 の子になる。
+    pub fn exit(&mut self, pid: u32) {
+        self.processes.remove(&pid);
+        for process in self.processes.values_mut() {
+            if process.parent == Some(pid) {
+                process.parent = Some(1);
+            }
+        }
+    }
+}
+
+impl ProcessSource for Fake {
+    fn list(&mut self) -> Option<ProcessTable> {
+        Some(ProcessTable::new(self.state().processes.values().cloned()))
+    }
+
+    fn machine(&self) -> Machine {
+        Machine {
+            cores: 10,
+            memory: 32 << 30,
+        }
+    }
+}
+
+impl Signals for Fake {
+    fn send(&self, pid: u32, force: bool) -> io::Result<()> {
+        let mut state = self.state();
+        state.signals.push((pid, force));
+        if force || !state.stubborn.contains(&pid) {
+            state.exit(pid);
+        }
+        if let Some(hook) = state.after_signal.take() {
+            hook(&mut state);
+        }
+        Ok(())
+    }
+}
+
+impl Trash for Fake {
+    /// 一時フォルダの中の `trash/` に移すだけで、何も消さない。
+    fn trash(&self, path: &Path) -> io::Result<()> {
+        let mut state = self.state();
+        assert!(path.starts_with(&self.root), "{}", path.display());
+        if state.untrashable.contains(path) {
+            return Err(io::Error::from(io::ErrorKind::PermissionDenied));
+        }
+        let trash = self.root.join("trash");
+        fs::create_dir_all(&trash)?;
+        fs::rename(path, trash.join(state.trashed.len().to_string()))?;
+        state.trashed.push(path.to_owned());
+        if let Some(hook) = state.after_trash.take() {
+            hook(&mut state);
+        }
+        Ok(())
+    }
+}
+
+impl Opener for Fake {
+    fn open(&self, destination: &Destination) -> io::Result<()> {
+        self.state().opened.push(destination.clone());
+        Ok(())
+    }
+}
+
+impl Desktop for Fake {
+    fn autostart(&self) -> io::Result<bool> {
+        Ok(self.state().autostart)
+    }
+
+    fn set_autostart(&self, enabled: bool) -> io::Result<()> {
+        self.state().autostart = enabled;
+        Ok(())
+    }
+
+    fn play_sound(&self) -> io::Result<()> {
+        self.state().sounds += 1;
+        Ok(())
+    }
+
+    fn notify(&self, title: &str, body: &str) -> io::Result<()> {
+        self.state().notified.push((title.into(), body.into()));
+        Ok(())
+    }
+
+    fn show_tray(&self, tray: &Tray) -> io::Result<()> {
+        self.state().tray = Some(tray.clone());
+        Ok(())
+    }
+}

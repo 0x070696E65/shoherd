@@ -80,7 +80,7 @@ pub fn recent_logs(
 }
 
 /// 直下のフォルダかファイルと、その更新時刻。シンボリックリンクは含めない。
-fn entries(dir: &Path, folders: bool) -> impl Iterator<Item = (PathBuf, Millis)> {
+pub(crate) fn entries(dir: &Path, folders: bool) -> impl Iterator<Item = (PathBuf, Millis)> {
     fs::read_dir(dir)
         .into_iter()
         .flatten()
@@ -123,6 +123,7 @@ mod tests {
         let homes = HarnessHomes {
             claude: dir.path().join("claude"),
             codex: dir.path().join("codex"),
+            t3: dir.path().join("t3"),
         };
         let project = homes.claude.join("projects/-w-app");
         write(project.join("s1.jsonl"));

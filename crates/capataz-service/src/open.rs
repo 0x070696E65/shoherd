@@ -1,0 +1,194 @@
+//! 元のツール、フォルダ、ターミナルを開く。
+
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use capataz_adapters::{ProcessInfo, ProcessTable};
+use capataz_core::{Origin, Session};
+use serde::Deserialize;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Destination {
+    Url(String),
+    /// macOS のバンドル ID
+    App(&'static str),
+    /// `.app` の場所
+    AppAt(PathBuf),
+    /// ファイルマネージャーで、選んだ状態にする
+    Reveal(PathBuf),
+    Folder(PathBuf),
+    Terminal(PathBuf),
+    Editor(PathBuf),
+}
+
+/// 画面から選べる開き方。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OpenWith {
+    Files,
+    Terminal,
+    Editor,
+}
+
+impl OpenWith {
+    pub fn destination(self, path: &Path) -> Destination {
+        let folder = if path.is_dir() {
+            path
+        } else {
+            path.parent().unwrap_or(path)
+        };
+        match self {
+            Self::Files if path.is_dir() => Destination::Folder(path.to_owned()),
+            Self::Files => Destination::Reveal(path.to_owned()),
+            Self::Terminal => Destination::Terminal(folder.to_owned()),
+            Self::Editor => Destination::Editor(path.to_owned()),
+        }
+    }
+}
+
+/// アプリを開く処理。テストでは記録するだけのものに差し替える。
+pub trait Opener: Send + Sync {
+    fn open(&self, destination: &Destination) -> io::Result<()>;
+}
+
+/// セッションを始めたツール。分からなければ `None`
+pub fn origin_app(session: &Session, table: Option<&ProcessTable>) -> Option<Destination> {
+    let bundle = match session.origin {
+        Origin::ChatGpt => {
+            return Some(Destination::Url(format!(
+                "codex://threads/{}",
+                session.session_id
+            )));
+        }
+        Origin::T3Code => Some("com.t3tools.t3code"),
+        Origin::ClaudeDesktop => Some("com.anthropic.claudefordesktop"),
+        Origin::Orca => Some("com.stablyai.orca"),
+        Origin::VsCode => Some("com.microsoft.VSCode"),
+        Origin::ClaudeCli | Origin::CodexCli | Origin::Unknown => None,
+    };
+    // 動いていれば、実際に起動しているアプリを使う。ベータ版などはバンドル ID が違う。
+    let running = session
+        .process
+        .pid
+        .zip(table)
+        .and_then(|(pid, table)| table.ancestors(pid).into_iter().find_map(app_of));
+    running
+        .map(Destination::AppAt)
+        .or(bundle.map(Destination::App))
+}
+
+/// `/Applications/A.app/Contents/MacOS/A` から `/Applications/A.app` を取り出す。
+fn app_of(process: &ProcessInfo) -> Option<PathBuf> {
+    let program = process.args.first()?;
+    // 補助プロセスは、それを含む外側のアプリのものとして扱う。
+    let end = program.find(".app/Contents/")? + ".app".len();
+    let app = &program[..end];
+    app.starts_with('/').then(|| PathBuf::from(app))
+}
+
+pub struct SystemOpener;
+
+impl Opener for SystemOpener {
+    fn open(&self, destination: &Destination) -> io::Result<()> {
+        if cfg!(target_os = "macos") {
+            open_on_mac(destination)
+        } else {
+            open_on_linux(destination)
+        }
+    }
+}
+
+const EDITORS: [&str; 3] = [
+    "com.microsoft.VSCode",
+    "com.todesktop.230313mzl4w4u92", // Cursor
+    "dev.zed.Zed",
+];
+
+fn open_on_mac(destination: &Destination) -> io::Result<()> {
+    let open = || Command::new("/usr/bin/open");
+    match destination {
+        Destination::Url(url) => run(open().arg(url)),
+        Destination::App(bundle) => run(open().args(["-b", bundle])),
+        Destination::AppAt(path) => run(open().arg("-a").arg(path)),
+        Destination::Reveal(path) => run(open().arg("-R").arg(path)),
+        Destination::Folder(path) => run(open().arg(path)),
+        Destination::Terminal(path) => run(open().args(["-a", "Terminal"]).arg(path)),
+        // 入っているものが見つかるまで順に試す。
+        Destination::Editor(path) => EDITORS
+            .iter()
+            .map(|bundle| run(open().args(["-b", bundle]).arg(path)))
+            .reduce(io::Result::or)
+            .unwrap_or_else(|| Err(io::Error::from(io::ErrorKind::NotFound))),
+    }
+}
+
+fn open_on_linux(destination: &Destination) -> io::Result<()> {
+    let open = || Command::new("xdg-open");
+    match destination {
+        Destination::Url(url) => run(open().arg(url)),
+        Destination::Reveal(path) => run(open().arg(path.parent().unwrap_or(path))),
+        Destination::Folder(path) => run(open().arg(path)),
+        Destination::Terminal(path) => Command::new("x-terminal-emulator")
+            .current_dir(path)
+            .spawn()
+            .map(drop),
+        Destination::Editor(path) => run(Command::new("code").arg(path)),
+        Destination::App(_) | Destination::AppAt(_) => {
+            Err(io::Error::from(io::ErrorKind::Unsupported))
+        }
+    }
+}
+
+fn run(command: &mut Command) -> io::Result<()> {
+    let output = command.output()?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let reason = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+    Err(io::Error::other(reason))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn app_is_taken_from_the_program_path() {
+        let app = |program: &str| {
+            app_of(&ProcessInfo {
+                args: vec![program.into()],
+                ..ProcessInfo::default()
+            })
+        };
+        assert_eq!(
+            app("/Applications/A B.app/Contents/MacOS/A"),
+            Some("/Applications/A B.app".into())
+        );
+        assert_eq!(
+            app("/Applications/A.app/Contents/Frameworks/H.app/Contents/MacOS/H"),
+            Some("/Applications/A.app".into())
+        );
+        assert_eq!(app("-zsh"), None);
+        assert_eq!(app("x.app/Contents/MacOS/x"), None);
+    }
+
+    #[test]
+    fn files_are_revealed_and_folders_are_opened() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a");
+        std::fs::write(&file, "").unwrap();
+        assert_eq!(
+            OpenWith::Files.destination(&file),
+            Destination::Reveal(file.clone())
+        );
+        assert_eq!(
+            OpenWith::Terminal.destination(&file),
+            Destination::Terminal(dir.path().into())
+        );
+        assert_eq!(
+            OpenWith::Files.destination(dir.path()),
+            Destination::Folder(dir.path().into())
+        );
+    }
+}

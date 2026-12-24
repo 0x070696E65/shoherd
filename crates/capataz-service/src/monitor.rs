@@ -5,15 +5,15 @@ use std::path::{Path, PathBuf};
 
 use capataz_adapters::git::{name_of, worktree_of};
 use capataz_adapters::{
-    HarnessHomes, LogFile, LogTail, ProcessSource, ProcessTable, claude_processes,
-    codex_thread_names, recent_logs,
+    ClaudeProcess, HarnessHomes, LogFile, LogTail, ProcessSource, ProcessTable, T3Data, T3Reader,
+    claude_processes, codex_thread_names, recent_logs,
 };
 use capataz_core::{
-    Alert, AlertTracker, Harness, Liveness, LogFacts, Millis, Origin, Session, Snapshot, Status,
-    Summary, TerminateBlock, ToolCall, TurnEnd, display_line, judge, mask,
+    Alert, AlertTracker, Delegation, Harness, Liveness, LogFacts, Millis, Origin, Session,
+    Snapshot, Status, Summary, TerminateBlock, ToolCall, TurnEnd, display_line, judge, mask,
 };
 
-use crate::processes::{ProcessId, ProcessTracker, Scan, match_codex_cli};
+use crate::processes::{ProcessId, ProcessTracker, Scan, origin_of};
 use crate::settings::Store;
 
 /// 一覧に出すのは、この期間に更新があったか、プロセスが動いているセッション。
@@ -28,6 +28,20 @@ struct Watched {
     subagent_at: Option<Millis>,
 }
 
+/// あるセッションのものだと、今確かめられたプロセス。
+pub struct Owned {
+    /// ハーネスを先頭に、子プロセスが続く
+    pub targets: Vec<ProcessId>,
+    pub blocked: Option<TerminateBlock>,
+    pub table: ProcessTable,
+}
+
+/// 会話が使用中かを確かめる材料。取れなかったものは `None`
+pub struct Running {
+    pub table: Option<ProcessTable>,
+    pub claude: Option<Vec<ClaudeProcess>>,
+}
+
 pub struct Monitor {
     detected: HarnessHomes,
     source: Box<dyn ProcessSource>,
@@ -36,7 +50,7 @@ pub struct Monitor {
     names: ThreadNames,
     tracker: ProcessTracker,
     alerts: AlertTracker,
-    table: Option<ProcessTable>,
+    t3: T3Reader,
     terminating: HashSet<String>,
     last_tick: Option<Millis>,
     awake_since: Millis,
@@ -70,7 +84,7 @@ impl Monitor {
             names: ThreadNames::default(),
             tracker: ProcessTracker::default(),
             alerts: AlertTracker::default(),
-            table: None,
+            t3: T3Reader::default(),
             terminating: HashSet::new(),
             last_tick: None,
             awake_since: 0,
@@ -86,29 +100,15 @@ impl Monitor {
         self.last_tick = Some(now);
 
         let homes = settings.homes(&self.detected);
-        let claude = settings
-            .claude_code
-            .then(|| claude_processes(&homes.claude).ok())
-            .flatten();
-        let running: HashSet<_> = claude
-            .iter()
-            .flatten()
-            .map(|process| process.session_id.clone())
-            .collect();
-        self.read_logs(&homes, settings.claude_code, settings.codex, &running, now);
+        let scan = self.scan(store, now);
+        self.read_logs(&homes, settings.claude_code, settings.codex, &scan, now);
         self.names.refresh(&homes.codex);
-        self.table = self.source.list();
-
-        let codex_cli = self.table.as_ref().map_or_else(HashMap::new, |table| {
-            let logs = self.logs.values().map(|watched| watched.tail.facts());
-            match_codex_cli(table, logs.map(|log| (origin_of(log), log)))
-        });
-        let scan = Scan {
-            table: self.table.as_ref(),
-            claude: claude.as_deref(),
-            codex_cli: &codex_cli,
-            own_pid: self.own_pid,
-            now,
+        let scan = scan.with_codex_cli(self.logs.values().map(|watched| watched.tail.facts()));
+        let empty = T3Data::default();
+        let t3 = if settings.t3_code {
+            self.t3.refresh(&homes.t3)
+        } else {
+            &empty
         };
 
         let mut sessions = Vec::new();
@@ -119,6 +119,7 @@ impl Monitor {
             if log.is_subagent || log.session_id.is_empty() {
                 continue;
             }
+            let thread = t3.thread_of(&log.session_id);
             // 親が待っている間も、サブエージェントが書いていれば進んでいる。
             let is_open = log.turn.as_ref().is_some_and(|turn| turn.ended.is_none())
                 || !log.background_agents.is_empty();
@@ -126,12 +127,13 @@ impl Monitor {
                 log.last_io = log.last_io.max(at);
             }
 
-            let id = format!("{}:{}", harness.key(), log.session_id);
+            let id = session_key(harness, &log);
             let excluded = store.excluded().contains(&id);
-            let mut origin = origin_of(&log);
-            if origin == Origin::T3Code && !settings.t3_code {
-                origin = Origin::Unknown;
-            }
+            let origin = match origin_of(&log) {
+                Origin::T3Code if !settings.t3_code => Origin::Unknown,
+                _ if thread.is_some() => Origin::T3Code,
+                origin => origin,
+            };
             let attached = self.tracker.attach(&id, harness, origin, &log, &scan);
             let Some(judged) = judge(
                 &log,
@@ -175,7 +177,10 @@ impl Monitor {
             sessions.push(Session {
                 harness,
                 origin,
-                title: self.title(harness, &log),
+                title: thread
+                    .and_then(|(_, thread)| thread.title.as_deref())
+                    .and_then(|title| Some(shorten(&mask(&first_line(title)?))))
+                    .or_else(|| title(harness, &log, &self.names.names)),
                 status,
                 summary: clean(summary),
                 last_io: log.last_io,
@@ -189,7 +194,7 @@ impl Monitor {
                 project,
                 process,
                 conflicts: Vec::new(),
-                delegation: None,
+                delegation: thread.and_then(|(id, _)| delegation(t3, id, started_at)),
                 excluded,
                 session_id: log.session_id,
                 id,
@@ -217,25 +222,87 @@ impl Monitor {
         (snapshot, alerts)
     }
 
-    /// 終了の途中の印。付いている間は通知せず、二重に終了させない。
-    pub fn set_terminating(&mut self, id: &str, terminating: bool) {
-        if terminating {
-            self.terminating.insert(id.to_owned());
-        } else {
-            self.terminating.remove(id);
+    /// 終了の途中の印を付ける。付いている間は通知せず、二重に終了させない。
+    ///
+    /// すでに付いていれば `false` を返す。
+    pub fn begin_terminating(&mut self, id: &str) -> bool {
+        self.terminating.insert(id.to_owned())
+    }
+
+    pub fn end_terminating(&mut self, id: &str) {
+        self.terminating.remove(id);
+    }
+
+    /// そのセッションのプロセスを、今の一覧と記録から決め直す。
+    ///
+    /// 同じプロセスが `/clear` などで別のセッションに移ることがあるので、前回の結果は使わない。
+    pub fn owned(&mut self, store: &Store, id: &str, now: Millis) -> Option<Owned> {
+        let facts = |watched: &Watched| watched.tail.facts().clone();
+        let (harness, log) = self
+            .logs
+            .values()
+            .find(|watched| session_key(watched.tail.harness(), watched.tail.facts()) == id)
+            .map(|watched| (watched.tail.harness(), facts(watched)))?;
+        let scan = self
+            .scan(store, now)
+            .with_codex_cli(self.logs.values().map(|watched| watched.tail.facts()));
+        let attached = self
+            .tracker
+            .attach(id, harness, origin_of(&log), &log, &scan);
+        let table = scan.table?;
+        let targets = self.tracker.targets(id, &table);
+        Some(Owned {
+            blocked: attached.view.blocked,
+            targets,
+            table,
+        })
+    }
+
+    fn scan(&mut self, store: &Store, now: Millis) -> Scan {
+        let settings = store.settings();
+        let homes = settings.homes(&self.detected);
+        let claude = settings
+            .claude_code
+            .then(|| claude_processes(&homes.claude).ok())
+            .flatten();
+        Scan {
+            claude,
+            table: self.source.list(),
+            codex_cli: HashMap::new(),
+            own_pid: self.own_pid,
+            now,
         }
     }
 
-    /// 終了の対象を、今のプロセスの一覧から決め直す。
-    pub fn terminate_targets(&mut self, id: &str) -> Vec<ProcessId> {
-        self.table = self.source.list();
-        self.table
-            .as_ref()
-            .map_or_else(Vec::new, |table| self.tracker.targets(id, table))
+    /// 会話が使用中かを確かめる材料。監視をオフにしたハーネスも調べる。
+    pub fn running(&mut self, homes: &HarnessHomes) -> Running {
+        Running {
+            table: self.source.list(),
+            claude: claude_processes(&homes.claude).ok(),
+        }
     }
 
-    pub fn processes(&self) -> Option<&ProcessTable> {
-        self.table.as_ref()
+    pub fn list_processes(&mut self) -> Option<ProcessTable> {
+        self.source.list()
+    }
+
+    /// T3 Code が作り、今も残っている作業ツリーと、そのスレッド名。
+    pub fn t3_worktrees(&mut self, homes: &HarnessHomes) -> Vec<(PathBuf, Option<String>)> {
+        let inside = homes.t3.join("worktrees");
+        let mut found: HashMap<PathBuf, Option<String>> = HashMap::new();
+        for thread in self.t3.refresh(&homes.t3).threads.values() {
+            if let Some(path) = &thread.worktree
+                && path.starts_with(&inside)
+                && path.is_dir()
+            {
+                found.insert(path.clone(), thread.title.clone());
+            }
+        }
+        found.into_iter().collect()
+    }
+
+    pub fn detected_homes(&self) -> &HarnessHomes {
+        &self.detected
     }
 
     fn read_logs(
@@ -243,9 +310,15 @@ impl Monitor {
         homes: &HarnessHomes,
         claude: bool,
         codex: bool,
-        running: &HashSet<String>,
+        scan: &Scan,
         now: Millis,
     ) {
+        let running: HashSet<_> = scan
+            .claude
+            .iter()
+            .flatten()
+            .map(|process| process.session_id.as_str())
+            .collect();
         let keep = |log: &LogFile| {
             let newest = log.modified_at.max(log.subagent_at.unwrap_or(0));
             now - newest < LISTED_FOR || running.contains(log.stem())
@@ -274,29 +347,47 @@ impl Monitor {
             let _ = watched.tail.update();
         }
     }
-
-    fn title(&self, harness: Harness, log: &LogFacts) -> Option<String> {
-        let named = match harness {
-            Harness::ClaudeCode => log.title.clone(),
-            Harness::Codex => self.names.names.get(&log.session_id).cloned(),
-        };
-        named
-            .or_else(|| log.first_prompt.as_deref().and_then(first_line))
-            .map(|title| shorten(&mask(&title)))
-    }
 }
 
-fn origin_of(log: &LogFacts) -> Origin {
-    match log.launcher.as_deref().unwrap_or_default() {
-        "cli" | "sdk-cli" => Origin::ClaudeCli,
-        "claude-desktop" => Origin::ClaudeDesktop,
-        "claude-vscode" | "codex_vscode" => Origin::VsCode,
-        "codex-tui" | "codex_exec" | "codex_cli_rs" => Origin::CodexCli,
-        "Codex Desktop" => Origin::ChatGpt,
-        "t3-code" | "T3 Code" => Origin::T3Code,
-        "orca" | "orca_desktop" => Origin::Orca,
-        _ => Origin::Unknown,
+fn session_key(harness: Harness, log: &LogFacts) -> String {
+    format!("{}:{}", harness.key(), log.session_id)
+}
+
+fn title(harness: Harness, log: &LogFacts, names: &HashMap<String, String>) -> Option<String> {
+    let named = match harness {
+        Harness::ClaudeCode => log.title.clone(),
+        Harness::Codex => names.get(&log.session_id).cloned(),
+    };
+    named
+        .or_else(|| log.first_prompt.as_deref().and_then(first_line))
+        .map(|title| shorten(&mask(&title)))
+}
+
+/// 今の処理で委譲した作業の進み具合と、委譲した側の作業名。
+fn delegation(t3: &T3Data, thread: &str, started_at: Option<Millis>) -> Option<Delegation> {
+    let children: Vec<_> = t3
+        .children
+        .get(thread)
+        .into_iter()
+        .flatten()
+        .filter(|child| match (child.started_at, started_at) {
+            (Some(child), Some(turn)) => child >= turn,
+            _ => !child.done,
+        })
+        .collect();
+    let parent = t3.threads.get(thread)?.parent.as_ref();
+    let parent_title = parent
+        .and_then(|parent| t3.threads.get(parent)?.title.as_deref())
+        .and_then(first_line)
+        .map(|title| shorten(&mask(&title)));
+    if children.is_empty() && parent_title.is_none() {
+        return None;
     }
+    Some(Delegation {
+        parent_title,
+        children_done: children.iter().filter(|child| child.done).count(),
+        children_total: children.len(),
+    })
 }
 
 /// 終わった処理にかかった時間。処理の途中で答えを待っている間は `None`

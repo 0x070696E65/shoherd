@@ -95,6 +95,7 @@ impl Settings {
         HarnessHomes {
             claude: self.claude_home.clone().unwrap_or(detected.claude.clone()),
             codex: self.codex_home.clone().unwrap_or(detected.codex.clone()),
+            t3: detected.t3.clone(),
         }
     }
 }
@@ -115,7 +116,7 @@ struct Stored {
 }
 
 /// 設定の読み書き。CLI は読むだけにするため、`open_read_only` を使う。
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Store {
     path: PathBuf,
     stored: Stored,

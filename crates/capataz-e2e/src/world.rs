@@ -1,0 +1,228 @@
+//! 一時フォルダに置く匿名のデータ。
+
+use std::fs::{self, File, FileTimes, OpenOptions};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+use capataz_adapters::HarnessHomes;
+use capataz_core::Millis;
+use capataz_service::{Ports, Service};
+use serde_json::{Value, json};
+
+use crate::fake::Fake;
+
+pub const MINUTE: Millis = 60_000;
+
+pub struct World {
+    pub root: PathBuf,
+    pub fake: Fake,
+}
+
+pub fn now() -> Millis {
+    jiff::Timestamp::now().as_millisecond()
+}
+
+/// ログに書く時刻。`ago` はミリ秒
+pub fn ago(ago: Millis) -> String {
+    jiff::Timestamp::from_millisecond(now() - ago)
+        .unwrap()
+        .to_string()
+}
+
+impl World {
+    pub fn new(root: &Path) -> io::Result<Self> {
+        let fake = Fake::new(root)?;
+        let root = root.canonicalize()?;
+        for dir in [
+            "claude/projects",
+            "claude/sessions",
+            "codex/sessions",
+            "work",
+        ] {
+            fs::create_dir_all(root.join(dir))?;
+        }
+        Ok(Self { root, fake })
+    }
+
+    pub fn homes(&self) -> HarnessHomes {
+        HarnessHomes {
+            claude: self.root.join("claude"),
+            codex: self.root.join("codex"),
+            t3: self.root.join("t3"),
+        }
+    }
+
+    pub fn service(&self, language: &str, grace: Duration, read_only: bool) -> Service {
+        let ports = Ports {
+            signals: Box::new(self.fake.clone()),
+            trash: Box::new(self.fake.clone()),
+            opener: Box::new(self.fake.clone()),
+            desktop: Box::new(self.fake.clone()),
+            now: Box::new(now),
+            grace,
+            home: Some(self.root.join("work")),
+            system_language: language.into(),
+        };
+        Service::new(
+            self.homes(),
+            &self.root.join("config"),
+            Box::new(self.fake.clone()),
+            ports,
+            read_only,
+        )
+    }
+
+    /// Git のリポジトリに見えるフォルダ。
+    pub fn repo(&self, name: &str) -> PathBuf {
+        let path = self.root.join("work").join(name);
+        fs::create_dir_all(path.join(".git")).unwrap();
+        path
+    }
+
+    pub fn write(&self, path: &Path, text: &str, ago: Millis) {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+        touch(path, ago);
+    }
+
+    pub fn append(&self, path: &Path, lines: &[Value], ago: Millis) {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let mut file = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .unwrap();
+        for line in lines {
+            writeln!(file, "{line}").unwrap();
+        }
+        touch(path, ago);
+    }
+
+    /// Claude Code の会話ログの場所。
+    pub fn claude_log(&self, cwd: &Path, id: &str) -> PathBuf {
+        let folder = cwd.to_str().unwrap().replace(['/', '.', '_'], "-");
+        self.root
+            .join("claude/projects")
+            .join(folder)
+            .join(format!("{id}.jsonl"))
+    }
+
+    pub fn codex_log(&self, id: &str) -> PathBuf {
+        let name = format!("codex/sessions/2026/12/24/rollout-2026-12-24T00-00-00-{id}.jsonl");
+        self.root.join(name)
+    }
+
+    /// 実行中の Claude Code。プロセスと、その記録を置く。
+    pub fn run_claude(&self, pid: u32, id: &str, started_at: Millis) {
+        self.fake.start(pid, 1, started_at, &["claude"]);
+        self.record_claude(pid, id, started_at);
+    }
+
+    pub fn record_claude(&self, pid: u32, id: &str, started_at: Millis) {
+        let record =
+            json!({"pid": pid, "sessionId": id, "startedAt": started_at, "status": "busy"});
+        let path = self.root.join(format!("claude/sessions/{pid}.json"));
+        fs::write(path, record.to_string()).unwrap();
+    }
+}
+
+pub fn touch(path: &Path, ago: Millis) {
+    let time = SystemTime::now() - Duration::from_millis(ago.unsigned_abs());
+    let times = FileTimes::new().set_modified(time);
+    File::options()
+        .append(true)
+        .open(path)
+        .unwrap()
+        .set_times(times)
+        .unwrap();
+}
+
+/// Claude Code のログの行。
+pub mod claude {
+    use super::{Millis, Path, Value, ago, json};
+
+    pub fn prompt(at: Millis, cwd: &Path, id: &str, text: &str) -> Value {
+        json!({"type": "user", "timestamp": ago(at), "cwd": cwd, "sessionId": id, "entrypoint": "cli",
+               "message": {"role": "user", "content": text}})
+    }
+
+    pub fn title(text: &str) -> Value {
+        json!({"type": "ai-title", "aiTitle": text})
+    }
+
+    pub fn call(at: Millis, tool: &str, input: &Value) -> Value {
+        json!({"type": "assistant", "timestamp": ago(at), "message": {"id": "call", "stop_reason": "tool_use",
+               "usage": {"input_tokens": 1000, "cache_read_input_tokens": 41_000},
+               "content": [{"type": "tool_use", "id": "t", "name": tool, "input": input}]}})
+    }
+
+    pub fn reply(at: Millis, text: &str) -> Value {
+        json!({"type": "assistant", "timestamp": ago(at), "message": {"id": format!("end{at}"), "stop_reason": "end_turn",
+               "usage": {"input_tokens": 1000, "cache_read_input_tokens": 41_000},
+               "content": [{"type": "text", "text": text}]}})
+    }
+
+    pub fn interrupted(at: Millis) -> Value {
+        json!({"type": "user", "timestamp": ago(at), "message": {"role": "user",
+               "content": [{"type": "text", "text": "[Request interrupted by user]"}]}})
+    }
+
+    pub fn limited(at: Millis, text: &str) -> Value {
+        json!({"type": "assistant", "timestamp": ago(at), "isApiErrorMessage": true, "error": "rate_limit",
+               "message": {"id": "limit", "model": "<synthetic>", "stop_reason": "stop_sequence",
+               "content": [{"type": "text", "text": text}]}})
+    }
+
+    /// `kind` は `create` か `update`
+    pub fn change(at: Millis, path: &Path, kind: &str) -> Value {
+        json!({"type": "user", "timestamp": ago(at), "toolUseResult": {"type": kind, "filePath": path},
+               "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t"}]}})
+    }
+}
+
+/// Codex のログの行。
+pub mod codex {
+    use super::{Millis, Path, Value, ago, json};
+
+    fn line(at: Millis, kind: &str, payload: &Value) -> Value {
+        json!({"type": kind, "timestamp": ago(at), "payload": payload})
+    }
+
+    pub fn start(at: Millis, id: &str, cwd: &Path, originator: &str, text: &str) -> Vec<Value> {
+        vec![
+            line(
+                at,
+                "session_meta",
+                &json!({"id": id, "cwd": cwd, "originator": originator,
+                "source": "cli", "thread_source": "user"}),
+            ),
+            line(
+                at,
+                "event_msg",
+                &json!({"type": "task_started", "turn_id": "t"}),
+            ),
+            line(
+                at,
+                "event_msg",
+                &json!({"type": "user_message", "message": text}),
+            ),
+        ]
+    }
+
+    pub fn usage(at: Millis, tokens: u64) -> Value {
+        line(
+            at,
+            "event_msg",
+            &json!({"type": "token_count", "info": {"last_token_usage": {"total_tokens": tokens}}}),
+        )
+    }
+
+    pub fn complete(at: Millis, text: &str) -> Value {
+        line(
+            at,
+            "event_msg",
+            &json!({"type": "task_complete", "last_agent_message": text}),
+        )
+    }
+}

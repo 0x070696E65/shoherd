@@ -12,13 +12,17 @@ pub fn read_lines<R: Read + Seek>(
     file: R,
     start: u64,
     end: u64,
-    mut each: impl FnMut(&[u8]),
+    each: impl FnMut(&[u8]),
 ) -> io::Result<u64> {
     let mut reader = BufReader::with_capacity(256 * 1024, file);
     reader.seek(SeekFrom::Start(start))?;
-    let mut reader = reader.take(end.saturating_sub(start));
+    let read = each_line(reader.take(end.saturating_sub(start)), each)?;
+    Ok(start + read)
+}
 
-    let mut position = start;
+/// 先頭から順にしか読めないもの（展開しながら読む zstd など）の行を渡し、読んだ長さを返す。
+pub fn each_line(mut reader: impl BufRead, mut each: impl FnMut(&[u8])) -> io::Result<u64> {
+    let mut position = 0;
     let mut line = Vec::new();
     let mut skipped = 0;
     loop {

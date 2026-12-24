@@ -46,6 +46,7 @@ impl World {
         let homes = HarnessHomes {
             claude: dir.path().join("claude"),
             codex: dir.path().join("codex"),
+            t3: dir.path().join("t3"),
         };
         fs::create_dir_all(homes.claude.join("sessions")).unwrap();
         let processes = FakeProcesses::default();
@@ -264,14 +265,15 @@ fn a_session_ended_by_capataz_is_stopped_until_it_moves_again() {
     let log = world.claude("s1", 10, &repo, &[call(0, "ls")]);
     world.tick(0);
 
-    world.monitor.set_terminating("claude-code:s1", true);
+    assert!(world.monitor.begin_terminating("claude-code:s1"));
+    assert!(!world.monitor.begin_terminating("claude-code:s1"));
     world.processes.0.lock().unwrap().clear();
     assert!(world.tick(1).1.is_empty());
     world
         .store
         .mark_terminated("claude-code:s1", START + MINUTE)
         .unwrap();
-    world.monitor.set_terminating("claude-code:s1", false);
+    world.monitor.end_terminating("claude-code:s1");
     let (snapshot, alerts) = world.tick(1);
     assert_eq!(snapshot.sessions[0].summary, Summary::StoppedByCapataz);
     assert!(alerts.is_empty());

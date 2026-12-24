@@ -1,0 +1,207 @@
+//! T3 Code のスレッド名、委譲、作業ツリー。
+
+use std::collections::HashMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+use capataz_core::Millis;
+use rusqlite::{Connection, OpenFlags};
+
+use crate::log::parse_time;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct T3Thread {
+    pub title: Option<String>,
+    /// 委譲した側のスレッド
+    pub parent: Option<String>,
+    pub worktree: Option<PathBuf>,
+}
+
+/// 委譲した作業の1件。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct T3Child {
+    pub started_at: Option<Millis>,
+    pub done: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct T3Data {
+    /// ハーネスのセッション ID から、T3 Code のスレッド ID を引く
+    pub natives: HashMap<String, String>,
+    pub threads: HashMap<String, T3Thread>,
+    pub children: HashMap<String, Vec<T3Child>>,
+}
+
+impl T3Data {
+    /// ハーネスのセッションに対応するスレッドの ID と内容。
+    pub fn thread_of(&self, session_id: &str) -> Option<(&str, &T3Thread)> {
+        let id = self.natives.get(session_id)?;
+        Some((id, self.threads.get(id)?))
+    }
+}
+
+type Stamp = [Option<SystemTime>; 2];
+
+/// DB が変わったときだけ読み直す。読めない間は、最後に読めた内容を使う。
+#[derive(Debug, Default)]
+pub struct T3Reader {
+    stamp: Option<(PathBuf, Stamp)>,
+    data: T3Data,
+}
+
+impl T3Reader {
+    pub fn refresh(&mut self, home: &Path) -> &T3Data {
+        let path = home.join("userdata/statev2.sqlite");
+        let wal = with_suffix(&path, "-wal");
+        // この2つがないと、読み取り専用で開いても SQLite が T3 Code のフォルダに作ってしまう。
+        if !wal.exists() || !with_suffix(&path, "-shm").exists() {
+            return &self.data;
+        }
+        let modified = |path| fs::metadata(path).and_then(|file| file.modified()).ok();
+        let stamp = (path.clone(), [modified(&path), modified(&wal)]);
+        if self.stamp.as_ref() != Some(&stamp)
+            && let Ok(data) = read(&path)
+        {
+            self.data = data;
+            self.stamp = Some(stamp);
+        }
+        &self.data
+    }
+}
+
+fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(suffix);
+    name.into()
+}
+
+fn read(path: &Path) -> rusqlite::Result<T3Data> {
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let db = Connection::open_with_flags(path, flags)?;
+    db.busy_timeout(Duration::from_millis(100))?;
+    // 3つの問い合わせの間に書き込まれても、同じ時点の内容を読む。
+    let db = db.unchecked_transaction()?;
+    let mut data = T3Data::default();
+
+    // 同じセッションに複数の記録があれば、新しいほうを使う。
+    let mut query = db.prepare(
+        "SELECT json_extract(payload_json, '$.nativeThreadRef.nativeId'), thread_id
+         FROM orchestration_v2_projection_provider_threads ORDER BY updated_at",
+    )?;
+    for row in query.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))? {
+        if let (Some(native), Some(thread)) = row? {
+            data.natives.insert(native, thread);
+        }
+    }
+
+    let mut query = db.prepare(
+        "SELECT thread_id, title, json_extract(payload_json, '$.worktreePath'),
+                CASE json_extract(payload_json, '$.lineage.relationshipToParent')
+                  WHEN 'subagent' THEN json_extract(payload_json, '$.lineage.parentThreadId') END
+         FROM orchestration_v2_projection_threads",
+    )?;
+    let threads = query.query_map([], |row| {
+        let worktree: Option<String> = row.get(2)?;
+        let thread = T3Thread {
+            title: row.get(1)?,
+            parent: row.get(3)?,
+            worktree: worktree.map(PathBuf::from),
+        };
+        Ok((row.get::<_, String>(0)?, thread))
+    })?;
+    data.threads = threads.collect::<rusqlite::Result<_>>()?;
+
+    let mut query = db.prepare(
+        "SELECT thread_id, status, started_at FROM orchestration_v2_projection_subagents",
+    )?;
+    let children = query.query_map([], |row| {
+        let status: Option<String> = row.get(1)?;
+        let started_at: Option<String> = row.get(2)?;
+        let child = T3Child {
+            started_at: started_at.as_deref().and_then(parse_time),
+            done: matches!(
+                status.as_deref(),
+                Some("completed" | "failed" | "interrupted" | "cancelled" | "idle")
+            ),
+        };
+        Ok((row.get::<_, String>(0)?, child))
+    })?;
+    for child in children {
+        let (thread, child) = child?;
+        data.children.entry(thread).or_default().push(child);
+    }
+    Ok(data)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn database(home: &Path) -> Connection {
+        let dir = home.join("userdata");
+        fs::create_dir_all(&dir).unwrap();
+        let db = Connection::open(dir.join("statev2.sqlite")).unwrap();
+        db.execute_batch(
+            r#"PRAGMA journal_mode = WAL;
+            CREATE TABLE orchestration_v2_projection_provider_threads (thread_id, updated_at, payload_json);
+            CREATE TABLE orchestration_v2_projection_threads (thread_id, title, payload_json);
+            CREATE TABLE orchestration_v2_projection_subagents (thread_id, status, started_at, payload_json);
+            INSERT INTO orchestration_v2_projection_provider_threads VALUES
+              ('new', '2', '{"nativeThreadRef":{"nativeId":"n1"}}'),
+              ('old', '1', '{"nativeThreadRef":{"nativeId":"n1"}}'),
+              ('kid', '1', '{"nativeThreadRef":{"nativeId":"n2"}}'),
+              ('x', '1', '{}');
+            INSERT INTO orchestration_v2_projection_threads VALUES
+              ('new', '親の作業', '{"worktreePath":"/w/a","lineage":{"parentThreadId":null}}'),
+              ('kid', '子の作業', '{"lineage":{"parentThreadId":"new","relationshipToParent":"subagent"}}'),
+              ('fork', '分岐', '{"lineage":{"parentThreadId":"new","relationshipToParent":"fork"}}');
+            INSERT INTO orchestration_v2_projection_subagents VALUES
+              ('new', 'completed', '2026-12-24T00:00:00.000Z', '{}'),
+              ('new', 'running', '2026-12-24T00:00:01.000Z', '{}');"#,
+        )
+        .unwrap();
+        db
+    }
+
+    #[test]
+    fn threads_are_found_by_the_session_id_of_the_harness() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = database(dir.path());
+        let mut reader = T3Reader::default();
+        let data = reader.refresh(dir.path());
+
+        let (id, thread) = data.thread_of("n1").unwrap();
+        assert_eq!((id, thread.title.as_deref()), ("new", Some("親の作業")));
+        assert_eq!(thread.worktree.as_deref(), Some(Path::new("/w/a")));
+        assert_eq!(
+            data.thread_of("n2").unwrap().1.parent.as_deref(),
+            Some("new")
+        );
+        assert_eq!(data.threads["fork"].parent, None);
+        let done: Vec<_> = data.children["new"]
+            .iter()
+            .map(|child| child.done)
+            .collect();
+        assert_eq!(done, [true, false]);
+
+        // 終了して -wal が消えた後も、最後の内容を使い、新しいファイルを作らない。
+        drop(db);
+        let files = || fs::read_dir(dir.path().join("userdata")).unwrap().count();
+        assert_eq!(files(), 1);
+        assert!(reader.refresh(dir.path()).thread_of("n1").is_some());
+        assert_eq!(files(), 1);
+    }
+
+    #[test]
+    fn unknown_schema_keeps_the_last_data() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = database(dir.path());
+        let mut reader = T3Reader::default();
+        reader.refresh(dir.path());
+        db.execute_batch("DROP TABLE orchestration_v2_projection_subagents")
+            .unwrap();
+        assert!(reader.refresh(dir.path()).thread_of("n1").is_some());
+        assert_eq!(T3Reader::default().refresh(dir.path()), &T3Data::default());
+    }
+}

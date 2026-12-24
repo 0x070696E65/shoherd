@@ -9,6 +9,9 @@ publish.workspace = true
 [dependencies]
 capataz-core.workspace = true
 jiff.workspace = true
+memchr.workspace = true
+rusqlite.workspace = true
+ruzstd.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sysinfo.workspace = true

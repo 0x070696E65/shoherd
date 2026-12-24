@@ -1,8 +1,22 @@
 //! 定期監視、設定の保存、操作。CLI とデスクトップアプリが使う。
 
+pub mod api;
+pub mod disk;
+pub mod language;
 pub mod monitor;
+pub mod notify;
+pub mod open;
 pub mod processes;
+pub mod service;
 pub mod settings;
+pub mod terminate;
+pub mod trash;
 
+pub use api::{Info, Request};
 pub use monitor::Monitor;
+pub use notify::{Tray, TrayState};
+pub use open::{Destination, OpenWith, Opener, SystemOpener};
+pub use service::{Desktop, Error, Ports, Service};
 pub use settings::{Settings, Store, config_dir};
+pub use terminate::{Signals, SystemSignals, Target, TerminateResult};
+pub use trash::{SystemTrash, Trash};

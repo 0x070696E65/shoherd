@@ -1,0 +1,17 @@
+{
+  "session.untitled": "（題なし）",
+  "status.running": "進行中",
+  "status.compacting": "コンテキスト圧縮",
+  "status.waiting": "入力待ち",
+  "status.stalled": "応答なし",
+  "status.limited": "制限中",
+  "status.orphan": "プロセス残留",
+  "status.interrupted": "中断",
+  "status.stopped": "停止",
+  "status.completed": "完了",
+  "status.conflict": "衝突警告",
+  "monitor.paused": "常時監視 一時停止中",
+  "tray.summary": "稼働中 {active} · 警告 {warnings}",
+  "tray.open": "Capataz を開く",
+  "tray.quit": "終了"
+}

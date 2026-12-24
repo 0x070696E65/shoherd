@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use capataz_core::{Machine, Millis};
-use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+use sysinfo::{ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System, UpdateKind};
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ProcessInfo {
@@ -145,7 +145,14 @@ impl ProcessSource for SystemProcesses {
             return None;
         }
 
-        let processes = self.system.processes().values().map(|process| {
+        // 終わった後も、親が確認するまで一覧に残るプロセスは数えない。
+        let alive = self.system.processes().values().filter(|process| {
+            !matches!(
+                process.status(),
+                ProcessStatus::Zombie | ProcessStatus::Dead
+            )
+        });
+        let processes = alive.map(|process| {
             let pid = process.pid().as_u32();
             ProcessInfo {
                 pid,

@@ -1,0 +1,194 @@
+//! CLI とアプリの入口。監視、設定、操作をまとめて持つ。
+
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use capataz_adapters::{HarnessHomes, ProcessSource, detect_log_sources};
+use capataz_core::{Alert, DiskView, LogSource, Millis, Session, Snapshot, TerminateBlock};
+use serde::Serialize;
+
+use crate::disk::Disk;
+use crate::monitor::Monitor;
+use crate::notify::Tray;
+use crate::open::{OpenWith, Opener, origin_app};
+use crate::settings::{Settings, Store};
+use crate::terminate::{Sent, Signals};
+use crate::trash::Trash;
+
+/// デスクトップアプリだけが持つ機能。
+pub trait Desktop: Send + Sync {
+    fn autostart(&self) -> io::Result<bool>;
+    fn set_autostart(&self, enabled: bool) -> io::Result<()>;
+    fn play_sound(&self) -> io::Result<()>;
+    fn notify(&self, title: &str, body: &str) -> io::Result<()>;
+    fn show_tray(&self, tray: &Tray) -> io::Result<()>;
+}
+
+/// 外に影響する処理と時刻。テストではすべて差し替える。
+pub struct Ports {
+    pub signals: Box<dyn Signals>,
+    pub trash: Box<dyn Trash>,
+    pub opener: Box<dyn Opener>,
+    pub desktop: Box<dyn Desktop>,
+    pub now: Box<dyn Fn() -> Millis + Send + Sync>,
+    /// SIGTERM の後、終わるのを待つ時間
+    pub grace: Duration,
+    pub home: Option<PathBuf>,
+    /// OS の言語（`ja-JP` など）
+    pub system_language: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", content = "detail", rename_all = "kebab-case")]
+pub enum Error {
+    /// `CAPATAZ_READ_ONLY` が付いているため、削除と終了をしない
+    ReadOnly,
+    /// 対象が見つからない。一覧を開いた後に消えたか、変わっている
+    NotFound,
+    Blocked(TerminateBlock),
+    Failed(String),
+}
+
+impl From<io::Error> for Error {
+    fn from(error: io::Error) -> Self {
+        Self::Failed(error.to_string())
+    }
+}
+
+pub struct Service {
+    pub(crate) ports: Ports,
+    pub(crate) disk: Disk,
+    monitor: Mutex<Monitor>,
+    store: Mutex<Store>,
+    snapshot: Mutex<Arc<Snapshot>>,
+    sent: Mutex<Sent>,
+    read_only: bool,
+}
+
+/// ほかのスレッドが途中で止まっていても、監視は続ける。
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Service {
+    pub fn new(
+        homes: HarnessHomes,
+        config: &Path,
+        processes: Box<dyn ProcessSource>,
+        ports: Ports,
+        read_only: bool,
+    ) -> Self {
+        Self {
+            monitor: Mutex::new(Monitor::new(homes, processes, std::process::id())),
+            store: Mutex::new(Store::open(config)),
+            snapshot: Mutex::default(),
+            sent: Mutex::default(),
+            disk: Disk::default(),
+            ports,
+            read_only,
+        }
+    }
+
+    pub fn is_read_only(&self) -> bool {
+        self.read_only
+    }
+
+    /// 1回分の監視をし、知らせることがあれば返す。一時停止中は何もしない。
+    pub fn tick(&self) -> Vec<Alert> {
+        let store = self.store();
+        if !store.settings().monitoring {
+            return Vec::new();
+        }
+        let (snapshot, alerts) = self.lock_monitor().tick(&store, (self.ports.now)());
+        *lock(&self.snapshot) = Arc::new(snapshot);
+        alerts
+    }
+
+    pub fn snapshot(&self) -> Arc<Snapshot> {
+        lock(&self.snapshot).clone()
+    }
+
+    pub fn settings(&self) -> Settings {
+        lock(&self.store).settings().clone()
+    }
+
+    pub fn update_settings(&self, settings: Settings) -> Result<Settings, Error> {
+        lock(&self.store).update_settings(settings)?;
+        self.tick();
+        Ok(self.settings())
+    }
+
+    pub fn set_excluded(&self, ids: &[String], excluded: bool) -> Result<(), Error> {
+        lock(&self.store).set_excluded(ids, excluded)?;
+        self.tick();
+        Ok(())
+    }
+
+    pub fn log_sources(&self) -> Vec<LogSource> {
+        detect_log_sources(&self.homes())
+    }
+
+    /// 元のツールを開く。どのツールか分からなければ `NotFound`
+    pub fn open_session(&self, id: &str) -> Result<(), Error> {
+        let session = self.session(id)?;
+        let table = self.lock_monitor().list_processes();
+        let destination = origin_app(&session, table.as_ref()).ok_or(Error::NotFound)?;
+        Ok(self.ports.opener.open(&destination)?)
+    }
+
+    /// セッションの作業フォルダを開く。
+    pub fn open_workspace(&self, id: &str, with: OpenWith) -> Result<(), Error> {
+        let path = self.session(id)?.cwd.ok_or(Error::NotFound)?;
+        self.open_path(&path, with)
+    }
+
+    /// 容量の画面の行が指す場所を開く。
+    pub fn open_disk(&self, view: DiskView, entry: &str, with: OpenWith) -> Result<(), Error> {
+        let path = self.disk_location(view, entry).ok_or(Error::NotFound)?;
+        self.open_path(&path, with)
+    }
+
+    fn open_path(&self, path: &Path, with: OpenWith) -> Result<(), Error> {
+        if !path.exists() {
+            return Err(Error::NotFound);
+        }
+        Ok(self.ports.opener.open(&with.destination(path))?)
+    }
+
+    fn session(&self, id: &str) -> Result<Session, Error> {
+        let snapshot = self.snapshot();
+        let found = snapshot.sessions.iter().find(|session| session.id == id);
+        found.cloned().ok_or(Error::NotFound)
+    }
+
+    pub(crate) fn homes(&self) -> HarnessHomes {
+        let settings = self.settings();
+        settings.homes(self.lock_monitor().detected_homes())
+    }
+
+    /// 監視中にほかの操作を待たせないよう、設定は写しを使う。
+    pub(crate) fn store(&self) -> Store {
+        self.lock_store().clone()
+    }
+
+    pub(crate) fn lock_store(&self) -> MutexGuard<'_, Store> {
+        lock(&self.store)
+    }
+
+    pub(crate) fn lock_monitor(&self) -> MutexGuard<'_, Monitor> {
+        lock(&self.monitor)
+    }
+
+    pub(crate) fn lock_sent(&self) -> MutexGuard<'_, Sent> {
+        lock(&self.sent)
+    }
+
+    pub(crate) fn refuse_if_read_only(&self) -> Result<(), Error> {
+        if self.read_only {
+            return Err(Error::ReadOnly);
+        }
+        Ok(())
+    }
+}

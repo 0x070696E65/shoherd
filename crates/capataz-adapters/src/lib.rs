@@ -4,11 +4,14 @@
 
 mod claude;
 mod codex;
+mod created;
 mod discover;
+mod disk;
 pub mod git;
 mod lines;
 mod log;
 mod process;
+mod t3;
 
 use std::env;
 use std::ffi::OsString;
@@ -19,15 +22,22 @@ use std::path::{Path, PathBuf};
 use capataz_core::{Harness, LogSource, SourceState};
 
 pub use claude::{ClaudeProcess, claude_processes};
+pub use created::{Created, RecordStore};
 pub use discover::{LogFile, recent_logs};
+pub use disk::{
+    Conversation, ConversationGroup, DiskScanner, FileStamp, Memory, Size, Stamps, free_space,
+    size_of, stamps_of,
+};
 pub use log::{LogTail, codex_thread_names};
 pub use process::{ProcessInfo, ProcessSource, ProcessTable, SystemProcesses};
+pub use t3::{T3Child, T3Data, T3Reader, T3Thread};
 
 /// 各ハーネスのデータを置くディレクトリ。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HarnessHomes {
     pub claude: PathBuf,
     pub codex: PathBuf,
+    pub t3: PathBuf,
 }
 
 impl HarnessHomes {
@@ -54,6 +64,7 @@ impl HarnessHomes {
         Self {
             claude: pick(claude, ".claude"),
             codex: pick(codex, ".codex"),
+            t3: home.join(".t3"),
         }
     }
 }
