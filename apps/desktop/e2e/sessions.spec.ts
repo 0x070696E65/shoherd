@@ -241,8 +241,14 @@ test("並べ替えの間、画面の端で止めていてもスクロールす�
   await expect(page.locator(".lifted")).toHaveCount(1);
   await page.mouse.move(from.x + 5, 410, { steps: 5 });
   await expect.poll(() => scrolled(page)).toBeGreaterThanOrEqual(limit - 1);
-  await page.waitForTimeout(300);
-  expect(await scrolled(page)).toBeLessThanOrEqual(limit);
+  // 終わりの先へは行かない。行ってもすぐに戻るため、しばらく見て、いちばん先の位置で確かめる。
+  const furthest = await page.locator(".session-list").evaluate(async (list) => {
+    let top = list.scrollTop;
+    list.addEventListener("scroll", () => (top = Math.max(top, list.scrollTop)));
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    return top;
+  });
+  expect(furthest).toBeLessThanOrEqual(limit);
   // 上へは、固定した操作の列の近くで戻る。
   const head = (await page.locator(".session-head").boundingBox())!;
   await page.mouse.move(from.x + 5, head.y + head.height + 10, { steps: 5 });

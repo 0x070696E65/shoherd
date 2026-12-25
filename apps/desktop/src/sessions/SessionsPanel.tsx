@@ -324,31 +324,33 @@ export function SessionsPanel(props: Props) {
       </div>
 
       <div className={`session-list ${listClass}`} style={listStyle} {...dragging}>
-        {tab !== "all" && rows.length > 0 && grid}
-        {tab === "all" && rows.length > 0 && (
-          <Group
-            label={t("group.watching")}
-            count={rows.length}
-            open={!collapsed.includes("watching")}
-            onToggle={() => toggleGroup("watching")}
-            aside={<WholeUsage sessions={rows} machine={snapshot.machine} />}
-          >
-            {grid}
-          </Group>
-        )}
-        {tab === "all" && excluded.length > 0 && (
-          <Group
-            label={t("group.excluded")}
-            count={excluded.length}
-            open={!collapsed.includes("excluded")}
-            onToggle={() => toggleGroup("excluded")}
-          >
-            {excludedRows}
-          </Group>
-        )}
-        {rows.length === 0 && (tab !== "all" || excluded.length === 0) && (
-          <p className="group">{t(snapshot.ready ? "group.empty" : "monitor.starting")}</p>
-        )}
+        <div className="session-content">
+          {tab !== "all" && rows.length > 0 && grid}
+          {tab === "all" && rows.length > 0 && (
+            <Group
+              label={t("group.watching")}
+              count={rows.length}
+              open={!collapsed.includes("watching")}
+              onToggle={() => toggleGroup("watching")}
+              aside={<WholeUsage sessions={rows} machine={snapshot.machine} />}
+            >
+              {grid}
+            </Group>
+          )}
+          {tab === "all" && excluded.length > 0 && (
+            <Group
+              label={t("group.excluded")}
+              count={excluded.length}
+              open={!collapsed.includes("excluded")}
+              onToggle={() => toggleGroup("excluded")}
+            >
+              {excludedRows}
+            </Group>
+          )}
+          {rows.length === 0 && (tab !== "all" || excluded.length === 0) && (
+            <p className="group">{t(snapshot.ready ? "group.empty" : "monitor.starting")}</p>
+          )}
+        </div>
       </div>
 
       {selecting && (

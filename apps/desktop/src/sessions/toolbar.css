@@ -7,6 +7,11 @@
   min-height: 0;
   overflow-y: auto;
 }
+/* 持ち上げた行が下にはみ出しても、一覧を伸ばさない。伸びると、WebKit が終わりの先までスクロールする。 */
+.session-content {
+  min-height: 100%;
+  overflow: clip;
+}
 /* 行の位置の基準。一覧と一緒にスクロールするので、行の位置をそのまま測れる。 */
 .session-grid {
   position: relative;

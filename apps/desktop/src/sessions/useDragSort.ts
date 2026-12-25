@@ -152,8 +152,6 @@ export function useDragSort(options: Options) {
   const scroll = () => {
     const area = list.current;
     if (!area) return;
-    // 持ち上げた行が下にはみ出すと一覧が伸びるので、元の高さまでで止める。
-    const limit = area.scrollHeight - area.clientHeight;
     let last = performance.now();
     const step = (now: number) => {
       const moving = drag.current;
@@ -161,8 +159,7 @@ export function useDragSort(options: Options) {
       const { top, bottom } = area.getBoundingClientRect();
       const direction = moving.y < top + EDGE ? -1 : moving.y > bottom - EDGE ? 1 : 0;
       if (moving.moved && direction) {
-        const distance = (direction * SCROLL_SPEED * Math.min(now - last, 50)) / 1000;
-        area.scrollTop = Math.min(area.scrollTop + distance, limit);
+        area.scrollTop += (direction * SCROLL_SPEED * Math.min(now - last, 50)) / 1000;
         place();
       }
       last = now;
