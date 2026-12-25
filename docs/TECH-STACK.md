@@ -78,7 +78,7 @@
 
 ### 2. デスクトップアプリ（Tauri v2）
 - **macOS**: `.dmg` / `.app`（Homebrew Cask 対応も視野）。
-  - 配布時は Apple Developer 署名と Notarization（公証）が必要。名義は個人にする（2026-12-25 決定）。証明書は Developer ID Application を使い、証明書と公証用の鍵はリポジトリに入れない。
+  - 配布時は Apple Developer 署名と Notarization（公証）が必要。手順と自動アップデートの計画は [`RELEASE.md`](RELEASE.md)。
   - メニューバーアイコンは `iconIsTemplate: true` でライト/ダーク自動追従。
   - 初期はドック非表示・装飾なしポップオーバーを基本にし、詳細画面（C の振り返り）は通常ウィンドウまたはタブ切替にする。
 - **Linux**: AppImage / `.deb` / `.rpm` を対象に検討。

@@ -109,7 +109,7 @@ PC のメニューバーに Capataz のアイコンを常に置き、画面を�
 - [ ] 検知ロジック設計（A: 無進捗判定、PID 生存/親子追跡、worktree 衝突判定）
 - [ ] 集計・フック生成設計（C: 重複除去キー、パターンルール定義、テンプレート差し込み方式）
 - [ ] CLI コマンド設計（`watch` / `retro` / `hooks` / `status` など）と Tauri IPC コマンド一覧
-- [ ] インストール・配布設計（`install.sh`、GitHub Releases ターゲット、macOS 署名/公証、Linux パッケージ依存）
+- [ ] インストール・配布設計（`install.sh`、GitHub Releases ターゲット、macOS 署名/公証、自動アップデート、Linux パッケージ依存）。計画は [`RELEASE.md`](RELEASE.md)
 - [ ] テスト設計（匿名化 fixture JSONL、OS 差分、CI マトリクス）
 
 ### 4. 実装着手準備
