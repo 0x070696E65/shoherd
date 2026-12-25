@@ -33,7 +33,7 @@ pub use created::{Created, RecordStore};
 pub use discover::{LogFile, recent_logs};
 pub use disk::{
     Conversation, ConversationGroup, DiskScanner, FileStamp, Memory, Size, Stamps, conversation_at,
-    free_space, size_of, stamps_of,
+    free_space, open_log, size_of, stamps_of,
 };
 pub use grok::{GrokConversation, GrokReader, is_grok};
 pub use log::{LogTail, codex_thread_names};

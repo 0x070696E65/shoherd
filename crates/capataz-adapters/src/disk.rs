@@ -523,7 +523,7 @@ fn codex_cwd(log: &Path) -> Option<PathBuf> {
 }
 
 /// 会話ログを先頭から読む。`.zst` は展開しながら読む。
-pub(crate) fn open_log(path: &Path) -> io::Result<Box<dyn BufRead>> {
+pub fn open_log(path: &Path) -> io::Result<Box<dyn BufRead>> {
     let file = BufReader::with_capacity(256 * 1024, File::open(path)?);
     if path.extension().is_none_or(|kind| kind != "zst") {
         return Ok(Box::new(file));
