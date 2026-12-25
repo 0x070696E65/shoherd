@@ -12,6 +12,7 @@ pub mod monitor;
 pub mod notify;
 pub mod open;
 pub mod processes;
+mod resume;
 mod row;
 pub mod service;
 pub mod settings;

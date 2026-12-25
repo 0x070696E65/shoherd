@@ -773,6 +773,72 @@ fn a_session_in_cmux_opens_its_surface() {
     assert_eq!(scene.world.fake.state().opened, [url]);
 }
 
+/// 動いている間は、続きから開かない。同じ会話を2つの CLI が書くことになる。
+#[test]
+fn an_ended_cli_session_is_resumed_in_a_terminal_once() {
+    let scene = scene();
+    let id = "claude-code:s1";
+    let pid = 100 + u32::from(b'1');
+    scene.begin("s1", "cli");
+    scene.end("s1");
+    // tmux の中などで、動いているがターミナルは分からない。
+    assert_eq!(scene.service.open_session(id), Err(Error::NotFound));
+
+    scene.world.fake.state().processes.remove(&pid);
+    scene.service.step();
+    scene.service.open_session(id).unwrap();
+    scene.service.open_session(id).unwrap();
+    let data = scene.world.homes().claude;
+    let data = format!("CLAUDE_CONFIG_DIR={}", data.display());
+    let command = ["env", &data, "claude", "--resume", "s1"].map(str::to_owned);
+    let resumed = Destination::Run {
+        folder: scene.repo.clone(),
+        command: command.into(),
+    };
+    assert_eq!(scene.world.fake.state().opened, [resumed]);
+}
+
+/// 開いた CLI は、次に書くまで会話と結び付かない。それでも、もう1つ開かずにその端末を前に出す。
+#[test]
+fn a_resumed_codex_session_brings_its_terminal_to_the_front() {
+    let scene = scene();
+    // サーバーが常駐していると、終わっていても「不明」になる。
+    scene.start_codex(50, 60 * MINUTE, &["codex", "app-server"]);
+    scene.finished_codex("c1", 30 * MINUTE, 20 * MINUTE, "codex-tui");
+    scene.service.step();
+    let session = scene.service.snapshot().sessions[0].clone();
+    assert_eq!(session.process.state, ProcessState::Unknown);
+
+    // ほかの会話を動かしている CLI なら、この会話も開いているかもしれない。
+    scene.start_codex(60, 40 * MINUTE, &["codex"]);
+    let opened = scene.service.open_session(&session.id);
+    assert_eq!(opened, Err(Error::NotFound));
+    scene.world.fake.state().processes.remove(&60);
+
+    scene.service.open_session(&session.id).unwrap();
+    assert!(matches!(
+        &scene.world.fake.state().opened[..],
+        [Destination::Run { folder, command }]
+            if *folder == scene.repo && command.ends_with(&["codex", "resume", "c1"].map(str::to_owned))
+    ));
+
+    scene.start_codex(70, 0, &["codex", "resume", "c1"]);
+    let terminal = "/System/Applications/Utilities/Terminal.app";
+    let program = format!("{terminal}/Contents/MacOS/Terminal");
+    scene.world.fake.start(80, 1, now(), &[&program]);
+    scene
+        .world
+        .fake
+        .state()
+        .processes
+        .get_mut(&70)
+        .unwrap()
+        .parent = Some(80);
+    scene.service.open_session(&session.id).unwrap();
+    let opened = scene.world.fake.state().opened.clone();
+    assert_eq!(opened[1..], [Destination::AppAt(terminal.into())]);
+}
+
 /// Herdr では画面を切り替えたうえで、それを表示しているターミナルを前に出す。
 #[test]
 fn a_session_in_herdr_opens_its_pane_and_the_terminal() {

@@ -8,7 +8,7 @@ use capataz_adapters::{ProcessInfo, ProcessTable};
 use capataz_core::{Origin, Session};
 use serde::Deserialize;
 
-use crate::herdr;
+use crate::{herdr, resume};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Destination {
@@ -23,6 +23,11 @@ pub enum Destination {
     Reveal(PathBuf),
     Folder(PathBuf),
     Terminal(PathBuf),
+    /// ターミナルを開き、そのフォルダでコマンドを動かす
+    Run {
+        folder: PathBuf,
+        command: Vec<String>,
+    },
     Editor(PathBuf),
 }
 
@@ -81,18 +86,24 @@ pub fn bundle_id(origin: Origin) -> Option<&'static str> {
 /// セッションを始めたツール。分からなければ `None`
 pub fn origin_app(session: &Session, table: Option<&ProcessTable>) -> Option<Destination> {
     // 動いていれば、実際に起動しているアプリを使う。ベータ版などはバンドル ID が違う。
-    let running = session
-        .process
-        .pid
-        .zip(table)
-        .and_then(|(pid, table)| table.ancestors(pid).into_iter().find_map(app_of))
-        .or_else(|| {
-            let table = table.filter(|_| session.origin == Origin::Herdr)?;
-            herdr::terminal(table)
-        });
+    let running = table.and_then(|table| {
+        // 続きから開いただけの Codex は、次に書くまで会話と結び付かない。
+        let pid = (session.process.pid).or_else(|| opened_with(&session.session_id, table));
+        pid.and_then(|pid| table.ancestors(pid).into_iter().find_map(app_of))
+            .or_else(|| {
+                let is_herdr = session.origin == Origin::Herdr;
+                is_herdr.then(|| herdr::terminal(table)).flatten()
+            })
+    });
     running
         .map(Destination::AppAt)
         .or(bundle_id(session.origin).map(Destination::App))
+}
+
+/// 引数で会話を指定して起動したプロセス。
+pub fn opened_with(session_id: &str, table: &ProcessTable) -> Option<u32> {
+    let has = |process: &&ProcessInfo| process.args.iter().any(|arg| arg == session_id);
+    table.iter().find(has).map(|process| process.pid)
 }
 
 /// `base` に、値を1つずつつないだ URL。
@@ -152,6 +163,7 @@ fn open_on_mac(destination: &Destination) -> io::Result<()> {
         Destination::Reveal(path) => run(open().arg("-R").arg(path)),
         Destination::Folder(path) => run(open().args(["-a", "Finder"]).arg(path)),
         Destination::Terminal(path) => run(open().args(["-a", "Terminal"]).arg(path)),
+        Destination::Run { folder, command } => run_on_mac(folder, command),
         // 入っているものが見つかるまで順に試す。
         Destination::Editor(path) => first_success(
             EDITORS
@@ -159,6 +171,20 @@ fn open_on_mac(destination: &Destination) -> io::Result<()> {
                 .map(|bundle| run(open().args(["-b", bundle]).arg(path))),
         ),
     }
+}
+
+#[cfg(target_os = "macos")]
+fn run_on_mac(folder: &Path, command: &[String]) -> io::Result<()> {
+    resume::with_script(folder, command, |script| {
+        run(Command::new("/usr/bin/open")
+            .args(["-a", "Terminal"])
+            .arg(script))
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn run_on_mac(_: &Path, _: &[String]) -> io::Result<()> {
+    Err(io::Error::from(io::ErrorKind::Unsupported))
 }
 
 /// 成功したところで止める。すべて失敗すれば最後の理由を返す。
@@ -180,6 +206,16 @@ fn open_on_linux(destination: &Destination) -> io::Result<()> {
         Destination::Reveal(path) => open(path.parent().unwrap_or(path).as_ref()),
         Destination::Folder(path) => open(path.as_ref()),
         Destination::Terminal(path) => start(Command::new("x-terminal-emulator").current_dir(path)),
+        Destination::Run { folder, command } => {
+            let shell = std::env::var_os("SHELL").unwrap_or_else(|| "/bin/sh".into());
+            start(
+                Command::new("x-terminal-emulator")
+                    .current_dir(folder)
+                    .arg("-e")
+                    .arg(shell)
+                    .args(["-l", "-i", "-c", &resume::shell_line(command)]),
+            )
+        }
         Destination::Editor(path) => start(Command::new("code").arg(path)),
         Destination::App(_) | Destination::AppAt(_) | Destination::HerdrPane(_) => {
             Err(io::Error::from(io::ErrorKind::Unsupported))

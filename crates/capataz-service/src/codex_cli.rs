@@ -171,6 +171,10 @@ fn cli_kind(process: &ProcessInfo) -> Option<bool> {
     (is_codex(process) && !has(&SERVERS)).then(|| has(&["exec", "e"]))
 }
 
+pub fn is_cli(process: &ProcessInfo) -> bool {
+    cli_kind(process).is_some()
+}
+
 fn is_exec(log: &LogFacts) -> bool {
     log.launcher.as_deref() == Some("codex_exec")
 }

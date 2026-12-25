@@ -12,7 +12,7 @@ It targets macOS and Linux. Monitoring only reads each tool's data. It never mod
 
 v0.1 is under development and has not been released yet. The macOS app and the CLI can do the following.
 
-- **Sessions:** Lists running sessions and those active in the last 24 hours, with their status, a summary of the work, and CPU and memory use. It notifies you about sessions that stop responding, leftover processes, interruptions, and sessions changing the same working tree at the same time. From a row you can open the original tool or end the session's processes.
+- **Sessions:** Lists running sessions and those active in the last 24 hours, with their status, a summary of the work, and CPU and memory use. It notifies you about sessions that stop responding, leftover processes, interruptions, and sessions changing the same working tree at the same time. From a row you can open the original tool or end the session's processes. CLI sessions that have already ended resume in a terminal.
 - **Storage:** Shows the size of files, folders, and databases created by agents.
 - **Memory and History:** Totals disk usage per directory.
 - **Cleanup:** Moves files, conversation memory, and conversation history you no longer need to the system Trash. It never deletes anything permanently.

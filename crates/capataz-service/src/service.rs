@@ -3,9 +3,11 @@
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use capataz_adapters::{HarnessHomes, ProcessSource, detect_log_sources, environment_id};
+use capataz_adapters::{
+    HarnessHomes, ProcessSource, ProcessTable, detect_log_sources, environment_id,
+};
 use capataz_core::{
     Alert, Attention, DiskView, Harness, IconDesign, LogSource, MarkColor, Millis, Origin, Session,
     Snapshot, TerminateBlock,
@@ -18,7 +20,8 @@ use crate::disk::Disk;
 use crate::icon;
 use crate::monitor::Monitor;
 use crate::notify::Tray;
-use crate::open::{Destination, OpenWith, Opener, link, origin_app};
+use crate::open::{Destination, OpenWith, Opener, link, opened_with, origin_app};
+use crate::resume::{self, Resumed};
 use crate::settings::{Settings, Store};
 use crate::terminate::{Sent, Signals};
 use crate::trash::Trash;
@@ -99,6 +102,7 @@ pub struct Service {
     pub(crate) attention: Mutex<Attention>,
     pub(crate) fronts: Mutex<Fronts>,
     pub(crate) drawing_tray: Mutex<()>,
+    resumed: Mutex<Resumed>,
     read_only: bool,
 }
 
@@ -127,6 +131,7 @@ impl Service {
             attention: Mutex::default(),
             fronts: Mutex::default(),
             drawing_tray: Mutex::default(),
+            resumed: Mutex::default(),
             disk: Disk::default(),
             ports,
             read_only,
@@ -242,8 +247,32 @@ impl Service {
             let shells = table.ancestors(pid).iter().map(|one| one.pid).collect();
             let _ = self.ports.opener.open(&Destination::HerdrPane(shells));
         }
-        let destination = origin_app(session, table.as_ref()).ok_or(Error::NotFound)?;
-        Ok(self.ports.opener.open(&destination)?)
+        match origin_app(session, table.as_ref()) {
+            Some(destination) => Ok(self.ports.opener.open(&destination)?),
+            None => self.resume(session, &table.ok_or(Error::NotFound)?),
+        }
+    }
+
+    /// 終わった CLI のセッションを、ターミナルで続きから開く。
+    fn resume(&self, session: &Session, table: &ProcessTable) -> Result<(), Error> {
+        // 動いているが、tmux の中などでターミナルが分からないもの。
+        if opened_with(&session.session_id, table).is_some() {
+            return Err(Error::NotFound);
+        }
+        let home = self.ports.home.as_deref();
+        let command = resume::command(session, table, &self.homes(), home);
+        let folder = session.cwd.clone().filter(|folder| folder.is_dir());
+        let (Some(command), Some(folder)) = (command, folder) else {
+            return Err(Error::NotFound);
+        };
+        if !lock(&self.resumed).begin(&session.id, Instant::now()) {
+            return Ok(());
+        }
+        let opened = (self.ports.opener).open(&Destination::Run { folder, command });
+        if opened.is_err() {
+            lock(&self.resumed).cancel(&session.id);
+        }
+        Ok(opened?)
     }
 
     /// 元のツールの中で、そのセッションを開くリンク。

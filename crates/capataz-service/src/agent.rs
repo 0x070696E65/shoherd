@@ -96,14 +96,7 @@ struct Folder(PathBuf);
 
 impl Folder {
     fn new() -> io::Result<Self> {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |now| now.as_nanos());
-        // 効果音とアイコンを同時に頼むと、時刻だけでは名前が重なることがある。
-        static COUNT: AtomicU32 = AtomicU32::new(0);
-        let count = COUNT.fetch_add(1, Ordering::Relaxed);
-        let name = format!("capataz-{}-{nanos}-{count}", std::process::id());
-        let path = env::temp_dir().join(name);
+        let path = env::temp_dir().join(temporary_name());
         fs::create_dir(&path)?;
         Ok(Self(path))
     }
@@ -117,6 +110,17 @@ impl Drop for Folder {
         }
         let _ = fs::remove_dir(&self.0);
     }
+}
+
+/// ほかと重ならない、一時ファイルの名前。
+pub fn temporary_name() -> String {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |now| now.as_nanos());
+    // 効果音とアイコンを同時に頼むと、時刻だけでは名前が重なることがある。
+    static COUNT: AtomicU32 = AtomicU32::new(0);
+    let count = COUNT.fetch_add(1, Ordering::Relaxed);
+    format!("capataz-{}-{nanos}-{count}", std::process::id())
 }
 
 fn program(harness: Harness) -> Option<PathBuf> {
