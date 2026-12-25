@@ -228,6 +228,8 @@
   "disk.partsMore": "ほか {count} 件",
   "disk.codexMemoryHelp": "Codex のメモリはすべてのディレクトリで共有されます。",
   "disk.openLabel": "{path} の開き方を選択",
+  "disk.edit": "エディタで開く",
+  "disk.editLabel": "{path} をエディタで開く",
   "disk.cleanupLabel": "{path} をゴミ箱に移す",
   "disk.lock.database": "データベースのため、この画面からは移動できません",
   "disk.lock.worktree": "Git の作業ツリーのため、T3 Code か Git で削除してください",

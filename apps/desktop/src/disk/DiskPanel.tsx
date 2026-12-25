@@ -1,4 +1,4 @@
-import { File, Folder, Lock, Trash2 } from "lucide-react";
+import { File, Folder, Lock, SquareArrowOutUpRight, Trash2 } from "lucide-react";
 import { useCallback, useId, useState, type ReactNode } from "react";
 import {
   api,
@@ -87,7 +87,7 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
         now={now}
         shorten={shorten}
         readOnly={info.readOnly}
-        onOpen={(place) => openWith(entry, "files", place)}
+        onOpen={(place, target = "files") => openWith(entry, target, place)}
         onMenu={(button) => {
           const rect = button.getBoundingClientRect();
           const anchor = { x: rect.left, y: rect.bottom + 4, top: rect.top - 4 };
@@ -325,7 +325,7 @@ interface RowProps {
   now: number;
   shorten: (path: string) => string;
   readOnly: boolean;
-  onOpen: (place: DiskPlace) => void;
+  onOpen: (place: DiskPlace, target?: OpenWith) => void;
   onMenu: (button: HTMLElement) => void;
   /** `part` があれば、その会話だけを移す */
   onCleanup: (part?: DiskPart) => void;
@@ -334,7 +334,7 @@ interface RowProps {
 
 function DiskRow(props: RowProps) {
   const t = useT();
-  const { entry, name, note, share, readOnly } = props;
+  const { entry, name, note, share, readOnly, onOpen } = props;
   const [isOpen, setIsOpen] = useState(false);
   const detailsId = useId();
   const hasDetails = entry.parts.length > 0 || entry.kind === "created-folder";
@@ -348,7 +348,7 @@ function DiskRow(props: RowProps) {
         if (target.closest(".disk-icon, .disk-details") || isSelecting()) return;
         // パスは開き、ほかの場所は内訳を開閉する。
         if (hasDetails && !target.closest(".disk-path")) setIsOpen(!isOpen);
-        else props.onOpen("shown");
+        else onOpen("shown");
       }}
     >
       <button
@@ -361,9 +361,12 @@ function DiskRow(props: RowProps) {
         <Icon size={18} strokeWidth={1.7} aria-hidden />
       </button>
       <div className="disk-body">
-        <button type="button" className="disk-path">
-          {isToolData(entry) ? <strong>{name}</strong> : <code>{name}</code>}
-        </button>
+        <div className="disk-name">
+          <button type="button" className="disk-path">
+            {isToolData(entry) ? <strong>{name}</strong> : <code>{name}</code>}
+          </button>
+          {entry.editable && <EditButton path={name} onOpen={() => onOpen("shown", "editor")} />}
+        </div>
         <b>{formatSize(entry.bytes)}</b>
         <small>{note}</small>
         <span>{share < 0.1 ? t("disk.tiny") : `${share.toFixed(1)}%`}</span>
@@ -408,6 +411,21 @@ function DiskRow(props: RowProps) {
   );
 }
 
+function EditButton({ path, onOpen }: { path: string; onOpen: () => void }) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      className="disk-icon disk-edit"
+      aria-label={t("disk.editLabel", { path })}
+      title={t("disk.edit")}
+      onClick={onOpen}
+    >
+      <SquareArrowOutUpRight size={13} strokeWidth={1.8} aria-hidden />
+    </button>
+  );
+}
+
 /** 文字を選択し終えて離したときは、押したことにしない。 */
 const isSelecting = () => Boolean(getSelection()?.toString());
 
@@ -428,13 +446,21 @@ function Details({ id, ...props }: DetailsProps & { id: string }) {
       <ul>
         {entry.parts.map((part) => (
           <li key={part.name}>
-            <button
-              type="button"
-              className="disk-path"
-              onClick={() => !isSelecting() && onOpen({ part: part.name })}
-            >
-              {shorten(part.name)}
-            </button>
+            <div className="disk-name">
+              <button
+                type="button"
+                className="disk-path"
+                onClick={() => !isSelecting() && onOpen({ part: part.name })}
+              >
+                {shorten(part.name)}
+              </button>
+              {part.editable && (
+                <EditButton
+                  path={shorten(part.name)}
+                  onOpen={() => onOpen({ part: part.name }, "editor")}
+                />
+              )}
+            </div>
             {part.modifiedAt !== null && (
               <time>{formatTime(part.modifiedAt, now, t.language)}</time>
             )}

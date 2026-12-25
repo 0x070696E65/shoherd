@@ -29,6 +29,16 @@ const UNSURE: Millis = 24 * 60 * 60_000;
 /// 使用中かを調べた結果を使い回してよい時間。
 const FRESH: Duration = Duration::from_millis(500);
 
+/// テキストエディタで開いても読めない、よくある拡張子。
+#[rustfmt::skip]
+const BINARY: [&str; 54] = [
+    "7z", "avi", "bin", "blend", "bmp", "class", "db", "dll", "dmg", "doc", "docx", "dylib", "exe",
+    "fbx", "flac", "gif", "glb", "gz", "heic", "icns", "ico", "jar", "jpeg", "jpg", "m4a", "mov",
+    "mp3", "mp4", "o", "ogg", "otf", "parquet", "pb", "pck", "pdf", "pkg", "png", "ppt", "pptx",
+    "psd", "pyc", "so", "sqlite", "tar", "tgz", "ttf", "wasm", "wav", "webm", "webp", "woff2",
+    "xlsx", "zip", "zst",
+];
+
 /// 1行分の、ゴミ箱に移せるもの。
 #[derive(Clone)]
 enum Target {
@@ -592,6 +602,12 @@ fn is_inside(path: &Path, root: Option<&Path>) -> bool {
     check().unwrap_or(false)
 }
 
+/// 中身は読まず、名前で決める。書類のフォルダなどでは、読むだけで OS が許可を求める。
+fn is_text_file(path: &Path) -> bool {
+    let extension = path.extension().unwrap_or_default().to_string_lossy();
+    path.is_file() && !BINARY.contains(&extension.to_lowercase().as_str())
+}
+
 fn parts(mut parts: Vec<DiskPart>) -> (Vec<DiskPart>, usize) {
     let count = parts.len();
     parts.sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| a.name.cmp(&b.name)));
@@ -607,6 +623,7 @@ fn memory_entry(memory: Memory) -> (DiskEntry, Option<Target>) {
         name: name.clone(),
         bytes: size.bytes,
         modified_at: None,
+        editable: is_text_file(&memory.location.join(name)),
     });
     let (parts, count) = parts(list.collect());
     let entry = DiskEntry {
@@ -618,6 +635,7 @@ fn memory_entry(memory: Memory) -> (DiskEntry, Option<Target>) {
         title: None,
         bytes,
         modified_at,
+        editable: false,
         parts,
         count,
         lock: None,
@@ -631,6 +649,7 @@ fn history_entry(group: ConversationGroup) -> (DiskEntry, Option<Target>) {
         name: one.name.clone(),
         bytes: one.size.bytes,
         modified_at: Some(one.size.modified_at),
+        editable: one.paths.first().is_some_and(|path| is_text_file(path)),
     });
     let (bytes, modified_at) = (
         sizes.clone().map(|size| size.bytes).sum(),
@@ -646,6 +665,7 @@ fn history_entry(group: ConversationGroup) -> (DiskEntry, Option<Target>) {
         title: None,
         bytes,
         modified_at,
+        editable: false,
         parts,
         count,
         lock: None,
@@ -655,6 +675,7 @@ fn history_entry(group: ConversationGroup) -> (DiskEntry, Option<Target>) {
 
 fn created_entry(file: Created) -> DiskEntry {
     DiskEntry {
+        editable: is_text_file(&file.path),
         id: format!("file:{}", file.path.display()),
         source: file.harness.into(),
         kind: DiskKind::CreatedFile,
@@ -688,6 +709,7 @@ fn worktree_entry((path, title): (PathBuf, Option<String>)) -> Option<DiskEntry>
             .map(|title| mask(&title)),
         bytes: size.bytes,
         modified_at: Some(size.modified_at),
+        editable: false,
         parts: Vec::new(),
         count: 0,
         lock: Some(DiskLock::Worktree),
@@ -704,6 +726,8 @@ fn tool_entry(data: ToolData) -> DiskEntry {
                 name: path.display().to_string(),
                 bytes,
                 modified_at: None,
+                // ツールが使っている途中のデータなので、書き換えさせない。
+                editable: false,
             })
             .collect(),
     );
@@ -716,6 +740,7 @@ fn tool_entry(data: ToolData) -> DiskEntry {
         title: None,
         bytes: data.bytes,
         modified_at: Some(data.modified_at),
+        editable: false,
         parts: list,
         count,
         lock: Some(if is_database {

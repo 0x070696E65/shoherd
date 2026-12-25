@@ -28,7 +28,10 @@ pub enum Destination {
         folder: PathBuf,
         command: Vec<String>,
     },
+    /// 開発用のエディタで、フォルダを開く
     Editor(PathBuf),
+    /// 既定のテキストエディタで、ファイルを開く
+    Text(PathBuf),
 }
 
 /// 画面から選べる開き方。
@@ -65,6 +68,7 @@ impl OpenWith {
             }
             Self::Files => Destination::Reveal(path.to_owned()),
             Self::Terminal => Destination::Terminal(folder.to_owned()),
+            Self::Editor if path.is_file() => Destination::Text(path.to_owned()),
             Self::Editor => Destination::Editor(path.to_owned()),
         }
     }
@@ -179,6 +183,8 @@ fn open_on_mac(destination: &Destination) -> io::Result<()> {
         Destination::Folder(path) => run(open().args(["-a", "Finder"]).arg(path)),
         Destination::Terminal(path) => run(open().args(["-a", "Terminal"]).arg(path)),
         Destination::Run { folder, command } => run_on_mac(folder, command),
+        // 種類ごとの既定のアプリでは、`.command` などが実行されてしまう。
+        Destination::Text(path) => run(open().arg("-t").arg(path)),
         // 入っているものが見つかるまで順に試す。
         Destination::Editor(path) => first_success(
             EDITORS
@@ -232,6 +238,15 @@ fn open_on_linux(destination: &Destination) -> io::Result<()> {
             )
         }
         Destination::Editor(path) => start(Command::new("code").arg(path)),
+        Destination::Text(path) => {
+            let mut query = Command::new("xdg-mime");
+            let app = query.args(["query", "default", "text/plain"]).output()?;
+            let app = String::from_utf8_lossy(&app.stdout).trim().to_owned();
+            if app.is_empty() {
+                return Err(io::Error::from(io::ErrorKind::NotFound));
+            }
+            start(Command::new("gtk-launch").arg(app).arg(path))
+        }
         Destination::App(_) | Destination::AppAt(_) | Destination::HerdrPane(_) => {
             Err(io::Error::from(io::ErrorKind::Unsupported))
         }
@@ -322,6 +337,11 @@ mod tests {
         assert_eq!(
             OpenWith::Files.destination(dir.path()),
             Destination::Folder(dir.path().into())
+        );
+        assert_eq!(OpenWith::Editor.destination(&file), Destination::Text(file));
+        assert_eq!(
+            OpenWith::Editor.destination(dir.path()),
+            Destination::Editor(dir.path().into())
         );
         // フォルダに見せかけたアプリを起動しない。
         for package in ["a.app", "b/Contents"] {

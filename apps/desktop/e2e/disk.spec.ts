@@ -202,6 +202,14 @@ test("行を押すと内訳を開閉し、内訳のファイルを押すと Find
   await details.locator(".disk-path").first().click();
   const file = /^Reveal\(".*\/codex\/sessions\/.*\/rollout-[^/]+\.jsonl"\)$/;
   await expect.poll(opened).toEqual([expect.stringMatching(file)]);
+  // 名前の右のアイコンは、同じファイルをエディタで開く。
+  await details
+    .getByRole("button", { name: /\.jsonl をエディタで開く$/ })
+    .first()
+    .click();
+  await expect
+    .poll(async () => (await opened()).at(-1))
+    .toMatch(/^Text\(".*\/rollout-[^/]+\.jsonl"\)$/);
   // 内訳の中の、ほかの場所を押しても閉じない。
   await details.locator("time").first().click();
   await expect(details).toBeVisible();
@@ -210,6 +218,10 @@ test("行を押すと内訳を開閉し、内訳のファイルを押すと Find
   await button(page, "ストレージ").click();
   await page.locator(entry("~/notes/229.md")).locator(".disk-body > small").click();
   await expect.poll(async () => (await opened()).at(-1)).toMatch(/^Reveal\(".*229\.md"\)$/);
+  const count = (await opened()).length;
+  await page.getByLabel("~/notes/229.md をエディタで開く").click();
+  await expect.poll(opened).toHaveLength(count + 1);
+  expect((await opened()).at(-1)).toMatch(/^Text\(".*229\.md"\)$/);
 });
 
 // ゴミ箱へ移す操作は、偽の実行部品でも確定しない。
@@ -255,7 +267,12 @@ test("会話履歴は、agy と Grok の会話も出し、まだ会話がない�
   const agy = page.locator(entry("~/search-api"));
   await expect(agy).toContainText("Antigravity (agy) · 会話 2 件");
   await agy.getByText("会話ファイル", { exact: true }).click();
-  await expect(agy.locator("li")).toContainText(["conversations/", "conversations/"]);
+  await expect(agy.locator("li")).toContainText([
+    /conversations\/\S+\.db/,
+    /conversations\/\S+\.db/,
+  ]);
+  // データベースなので、エディタでは開かない。
+  await expect(agy.locator(".disk-edit")).toHaveCount(0);
   await expect(agy).toContainText("gemini/antigravity-cli/");
   await page.getByLabel("~/search-api をゴミ箱に移す").click();
   const dialog = page.getByRole("dialog", { name: "ゴミ箱に移しますか？" });

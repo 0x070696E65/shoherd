@@ -228,6 +228,8 @@
   "disk.partsMore": "Mais {count}",
   "disk.codexMemoryHelp": "O Codex compartilha a memória entre todas as pastas.",
   "disk.openLabel": "Escolher como abrir {path}",
+  "disk.edit": "Abrir no editor de texto",
+  "disk.editLabel": "Abrir {path} no editor de texto",
   "disk.cleanupLabel": "Mover {path} para a Lixeira",
   "disk.lock.database": "É um banco de dados. Não pode ser movido por aqui",
   "disk.lock.worktree": "É uma worktree do Git. Remova-a com o T3 Code ou o Git",

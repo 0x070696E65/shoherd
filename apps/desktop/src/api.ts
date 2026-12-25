@@ -174,6 +174,8 @@ export interface DiskPart {
   bytes: number;
   /** 会話だけが持つ */
   modifiedAt: number | null;
+  /** テキストエディタで開けるファイルか */
+  editable: boolean;
 }
 
 export interface DiskEntry {
@@ -185,6 +187,8 @@ export interface DiskEntry {
   title: string | null;
   bytes: number;
   modifiedAt: number | null;
+  /** `path` が、テキストエディタで開けるファイルか */
+  editable: boolean;
   parts: DiskPart[];
   count: number;
   lock: DiskLock | null;

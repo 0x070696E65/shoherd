@@ -228,6 +228,8 @@
   "disk.partsMore": "另有 {count} 项",
   "disk.codexMemoryHelp": "Codex 的记忆在所有文件夹之间共享。",
   "disk.openLabel": "选择 {path} 的打开方式",
+  "disk.edit": "在文本编辑器中打开",
+  "disk.editLabel": "在文本编辑器中打开 {path}",
   "disk.cleanupLabel": "将 {path} 移到废纸篓",
   "disk.lock.database": "这是数据库，无法从此处移动",
   "disk.lock.worktree": "这是 Git 工作树，请用 T3 Code 或 Git 删除",

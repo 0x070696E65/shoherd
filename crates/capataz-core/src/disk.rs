@@ -80,6 +80,8 @@ pub struct DiskPart {
     pub bytes: u64,
     /// 会話だけが持つ
     pub modified_at: Option<Millis>,
+    /// テキストエディタで開けるファイルか
+    pub editable: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -96,6 +98,8 @@ pub struct DiskEntry {
     pub title: Option<String>,
     pub bytes: u64,
     pub modified_at: Option<Millis>,
+    /// `path` が、テキストエディタで開けるファイルか
+    pub editable: bool,
     /// 内訳。多いときは大きいものだけ
     pub parts: Vec<DiskPart>,
     /// 省略する前の内訳の件数

@@ -228,6 +228,8 @@
   "disk.partsMore": "{count}개 더",
   "disk.codexMemoryHelp": "Codex의 메모리는 모든 폴더에서 공유됩니다.",
   "disk.openLabel": "{path} 여는 방법 선택",
+  "disk.edit": "텍스트 편집기에서 열기",
+  "disk.editLabel": "텍스트 편집기에서 {path} 열기",
   "disk.cleanupLabel": "{path}을(를) 휴지통으로 이동",
   "disk.lock.database": "데이터베이스이므로 여기에서 옮길 수 없습니다",
   "disk.lock.worktree": "Git 워크트리입니다. T3 Code나 Git으로 삭제하세요",

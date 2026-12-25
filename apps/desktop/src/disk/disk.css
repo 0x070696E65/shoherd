@@ -130,9 +130,14 @@ button.disk-icon:hover:not(:disabled) {
   color: var(--sub);
   font-size: 12px;
 }
-/* 押すと開くのは文字の上だけ。その右は、行のほかの場所と同じ動きにする。 */
+/* 押すと開くのは文字とアイコンの上だけ。その右は、行のほかの場所と同じ動きにする。 */
+.disk-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
 .disk-path {
-  justify-self: start;
   text-align: left;
   font-size: 13px;
 }
@@ -211,9 +216,13 @@ button.disk-icon:hover:not(:disabled) {
   margin-left: 12px;
   text-align: right;
 }
-.disk-details .disk-icon {
+:is(.disk-details, .disk-name) .disk-icon {
   width: 26px;
   height: 24px;
+}
+/* 行の高さは、アイコンがない行と揃える。 */
+.disk-body .disk-edit {
+  margin-block: -3px;
 }
 /* 狭い画面では、名前の下に並べる。 */
 @media (max-width: 640px) {

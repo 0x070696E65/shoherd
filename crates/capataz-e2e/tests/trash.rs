@@ -584,15 +584,17 @@ fn a_listed_file_is_opened_where_it_really_is() {
 
     let open = |view, harness: &str, name: &str| {
         let entry = scene.entry(view, harness);
+        assert!(entry.parts.iter().all(|part| part.editable));
         let place = DiskPlace::Part(name.into());
-        let service = &scene.service;
-        service.open_disk(view, &entry.id, OpenWith::Files, &place)
+        let open = |with| scene.service.open_disk(view, &entry.id, with, &place);
+        open(OpenWith::Files).and_then(|()| open(OpenWith::Editor))
     };
     open(DiskView::History, "codex", &name).unwrap();
     open(DiskView::History, "claude-code", "s1.jsonl").unwrap();
     open(DiskView::Memory, "memory", "MEMORY.md").unwrap();
-    let files = [archived, scene.log("s1"), memory].map(Destination::Reveal);
-    assert_eq!(scene.world.fake.state().opened, files);
+    let files = [archived, scene.log("s1"), memory];
+    let opened = files.map(|file| [Destination::Reveal(file.clone()), Destination::Text(file)]);
+    assert_eq!(scene.world.fake.state().opened, opened.concat());
 
     // 一覧に出していない名前は開かない。
     let made_up = open(DiskView::Memory, "memory", "../s1.jsonl");
