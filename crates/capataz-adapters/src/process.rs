@@ -413,7 +413,10 @@ mod tests {
         let file = std::fs::File::create(&lock).unwrap();
         let own = std::process::id();
         assert!(open_files(own).contains(&lock));
-        assert_eq!(agy::conversations_of(own), ["c1"]);
+        // 同じプロセスで同時に動く、ほかのテストのロックも見つかることがある。
+        let mut found = agy::conversations_of(own);
+        found.retain(|id| ["c1", "c2"].contains(&id.as_str()));
+        assert_eq!(found, ["c1"]);
         drop(file);
         assert!(!open_files(own).contains(&lock));
         assert!(open_files(u32::MAX).is_empty());
