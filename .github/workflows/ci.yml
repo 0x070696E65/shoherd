@@ -23,12 +23,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - if: runner.os == 'Linux'
-        # 普段は1分以内に終わる。配布元との通信が止まると、ジョブの制限まで待ち続ける。
-        timeout-minutes: 5
+        # 普段は1分以内に終わる。配布元が遅いと10分を超えるので、打ち切ってやり直す。
+        timeout-minutes: 8
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
-            libayatana-appindicator3-dev librsvg2-dev
+          scripts/ci-install.sh sh -c 'sudo apt-get update && sudo apt-get install -y "$@"' apt \
+            libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -40,9 +39,9 @@ jobs:
           # 失敗した後の回でも、依存をビルドし直さない。
           cache-on-failure: true
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter desktop exec playwright install --with-deps webkit
+      - run: scripts/ci-install.sh pnpm --filter desktop exec playwright install --with-deps webkit
         # Linux では、ここでも apt-get を使う。
-        timeout-minutes: 5
+        timeout-minutes: 8
       - run: pnpm check
       - if: failure()
         run: cat target/e2e/*/error-context.md || true
