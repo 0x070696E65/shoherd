@@ -82,7 +82,10 @@ function statusRank(session: Session): number {
 
 export function comparator(sort: Sort, manual: string[], language: string) {
   const newer = (a: Session, b: Session) => b.lastIo - a.lastIo || a.id.localeCompare(b.id);
-  const place = new Map(manual.map((id, index) => [id, index]));
+  const places = new Map(manual.map((id, index) => [id, index]));
+  // 並べ替えた後に見つかったものは上に置く。終わって確認も済んだものは、並べ替えた行を押し下げないよう下に置く。
+  const place = (s: Session) =>
+    places.get(s.id) ?? (isFinished(s) && !s.unread ? manual.length : -1);
   return (a: Session, b: Session): number => {
     switch (sort) {
       case "project":
@@ -93,14 +96,8 @@ export function comparator(sort: Sort, manual: string[], language: string) {
         return (b.process.cpu ?? -1) - (a.process.cpu ?? -1) || newer(a, b);
       case "memory":
         return (b.process.memory ?? -1) - (a.process.memory ?? -1) || newer(a, b);
-      case "manual": {
-        // 並べ替えた後に見つかったセッションは、先頭に新しい順で置く。
-        const [left, right] = [place.get(a.id), place.get(b.id)];
-        if (left === undefined || right === undefined) {
-          return Number(right === undefined) - Number(left === undefined) || newer(a, b);
-        }
-        return left - right;
-      }
+      case "manual":
+        return place(a) - place(b) || newer(a, b);
       default:
         return newer(a, b);
     }

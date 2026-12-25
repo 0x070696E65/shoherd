@@ -80,14 +80,21 @@ test("使用量の順では、値の分からない行を最後に置く", () =>
   expect(sorted("cpu", sessions)).toEqual(["high", "low", "unknown"]);
 });
 
-test("手動では、並べ替えた後に見つかったセッションを先頭に置く", () => {
+test("手動では、並べ替えた後に見つかったものを上に、終わって確認も済んだものは下に置く", () => {
   const sessions = [
     session("a"),
-    session("b"),
-    session("new", { lastIo: 1 }),
-    session("newer", { lastIo: 2 }),
+    session("b", { status: "completed" }),
+    session("working", { lastIo: 1 }),
+    session("interrupted", { status: "interrupted", lastIo: 2 }),
+    session("unread", { status: "completed", unread: true, lastIo: 3 }),
+    session("stopped", { status: "stopped", lastIo: 4 }),
+    session("read", { status: "completed", lastIo: 5 }),
   ];
-  expect(sorted("manual", sessions, ["b", "a"])).toEqual(["newer", "new", "b", "a"]);
+  expect(sorted("manual", sessions, ["b", "gone", "a"])).toEqual([
+    ...["unread", "interrupted", "working"],
+    ...["b", "a"],
+    ...["read", "stopped"],
+  ]);
 });
 
 test("絞り込み中に並べ替えても、隠れている行の位置は変わらない", () => {
