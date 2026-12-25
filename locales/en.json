@@ -230,8 +230,6 @@
   "disk.openStorage": "Open the storage folder",
   "disk.partsMore": "{count} more",
   "disk.codexMemoryHelp": "Codex shares its memory across all folders.",
-  "disk.memoryHelp": "The trash button moves all memory of this folder. The conversation history is kept.",
-  "disk.historyHelp": "The trash button on the right moves all conversations of this folder. To move only one, use the button in the list below. The agent memory is kept.",
   "disk.openLabel": "Choose how to open {path}",
   "disk.cleanupLabel": "Move {path} to Trash",
   "disk.lock.database": "A database. It cannot be moved from here",

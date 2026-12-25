@@ -230,8 +230,6 @@
   "disk.openStorage": "Abrir la carpeta de almacenamiento",
   "disk.partsMore": "{count} más",
   "disk.codexMemoryHelp": "Codex comparte su memoria entre todas las carpetas.",
-  "disk.memoryHelp": "El botón de papelera mueve toda la memoria de esta carpeta. El historial de conversaciones se conserva.",
-  "disk.historyHelp": "El botón de papelera de la derecha mueve todas las conversaciones de esta carpeta. Para mover solo una, usa el botón de la lista. La memoria de los agentes se conserva.",
   "disk.openLabel": "Elegir cómo abrir {path}",
   "disk.cleanupLabel": "Mover {path} a la papelera",
   "disk.lock.database": "Es una base de datos. No se puede mover desde aquí",

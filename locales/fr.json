@@ -230,8 +230,6 @@
   "disk.openStorage": "Ouvrir le dossier de stockage",
   "disk.partsMore": "{count} de plus",
   "disk.codexMemoryHelp": "Codex partage sa mémoire entre tous les dossiers.",
-  "disk.memoryHelp": "Le bouton corbeille déplace toute la mémoire de ce dossier. L’historique des conversations est conservé.",
-  "disk.historyHelp": "Le bouton corbeille à droite déplace toutes les conversations de ce dossier. Pour n’en déplacer qu’une, utilisez le bouton de la liste. La mémoire des agents est conservée.",
   "disk.openLabel": "Choisir comment ouvrir {path}",
   "disk.cleanupLabel": "Placer {path} dans la corbeille",
   "disk.lock.database": "Base de données. Elle ne peut pas être déplacée d’ici",

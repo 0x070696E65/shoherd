@@ -452,8 +452,6 @@ function helpKeys(entry: DiskEntry): Key[] {
     ];
   }
   if (entry.kind === "created-folder") return ["disk.about.created-folder"];
-  if (entry.kind === "memory") {
-    return [entry.source === "codex" ? "disk.codexMemoryHelp" : "disk.memoryHelp"];
-  }
-  return ["disk.historyHelp"];
+  // Codex のメモリだけは、ほかのディレクトリにも関わる。
+  return entry.kind === "memory" && entry.source === "codex" ? ["disk.codexMemoryHelp"] : [];
 }

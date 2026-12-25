@@ -230,8 +230,6 @@
   "disk.openStorage": "保存先を開く",
   "disk.partsMore": "ほか {count} 件",
   "disk.codexMemoryHelp": "Codex のメモリはすべてのディレクトリで共有されます。",
-  "disk.memoryHelp": "ゴミ箱アイコンでこのディレクトリのメモリをまとめて移動できます。会話履歴は残ります。",
-  "disk.historyHelp": "右端のゴミ箱アイコンで、このディレクトリの会話ファイルをまとめて移動できます。1件だけ移すときは、下の一覧のゴミ箱アイコンを押してください。エージェントメモリは残ります。",
   "disk.openLabel": "{path} の開き方を選択",
   "disk.cleanupLabel": "{path} をゴミ箱に移す",
   "disk.lock.database": "データベースのため、この画面からは移動できません",

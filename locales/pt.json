@@ -230,8 +230,6 @@
   "disk.openStorage": "Abrir a pasta de armazenamento",
   "disk.partsMore": "Mais {count}",
   "disk.codexMemoryHelp": "O Codex compartilha a memória entre todas as pastas.",
-  "disk.memoryHelp": "O botão de lixeira move toda a memória desta pasta. O histórico de conversas é mantido.",
-  "disk.historyHelp": "O botão de lixeira à direita move todas as conversas desta pasta. Para mover só uma, use o botão na lista. A memória dos agentes é mantida.",
   "disk.openLabel": "Escolher como abrir {path}",
   "disk.cleanupLabel": "Mover {path} para a Lixeira",
   "disk.lock.database": "É um banco de dados. Não pode ser movido por aqui",

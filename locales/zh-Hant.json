@@ -230,8 +230,6 @@
   "disk.openStorage": "開啟儲存位置",
   "disk.partsMore": "另有 {count} 項",
   "disk.codexMemoryHelp": "Codex 的記憶由所有資料夾共用。",
-  "disk.memoryHelp": "垃圾桶按鈕會移走此資料夾的所有記憶。對話紀錄會保留。",
-  "disk.historyHelp": "右側的垃圾桶按鈕會移走此資料夾的所有對話。只移走一個時，請使用下方清單中的按鈕。代理記憶會保留。",
   "disk.openLabel": "選擇 {path} 的打開方式",
   "disk.cleanupLabel": "將 {path} 移到垃圾桶",
   "disk.lock.database": "這是資料庫，無法從這裡移動",

@@ -230,8 +230,6 @@
   "disk.openStorage": "打开存储位置",
   "disk.partsMore": "另有 {count} 项",
   "disk.codexMemoryHelp": "Codex 的记忆在所有文件夹之间共享。",
-  "disk.memoryHelp": "废纸篓按钮会移走此文件夹的全部记忆。对话历史会保留。",
-  "disk.historyHelp": "右侧的废纸篓按钮会移走此文件夹的全部对话。只移走一个时，请使用下方列表中的按钮。代理记忆会保留。",
   "disk.openLabel": "选择 {path} 的打开方式",
   "disk.cleanupLabel": "将 {path} 移到废纸篓",
   "disk.lock.database": "这是数据库，无法从此处移动",
