@@ -636,6 +636,10 @@ fn a_thread_of_t3_code_is_noticed_when_it_is_visited() {
     let db = t3_database(&scene);
     for id in ["s1", "s2"] {
         scene.begin(id, "cli");
+    }
+    // 監視を始めた時刻と同じミリ秒に終わると、未確認にならない。
+    std::thread::sleep(Duration::from_millis(20));
+    for id in ["s1", "s2"] {
         scene.end(id);
     }
     assert_eq!(unnoticed(&scene.service).0, 2);

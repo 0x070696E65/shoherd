@@ -250,8 +250,13 @@ test("設定の左のメニューで項目を切り替え、頼みかけの文�
   expect((await menu.boundingBox())!.y).toBeCloseTo(side.y, 0);
   // 狭い画面では、メニューを上に置く。
   await page.setViewportSize({ width: 360, height: 640 });
-  const { y, height } = (await menu.boundingBox())!;
-  expect(y + height).toBeLessThanOrEqual((await body.boundingBox())!.y);
+  // ホイールのスクロールがまだ続いていることがあるので、2つの位置を同時に測る。
+  const gap = await body.evaluate(
+    (item) =>
+      item.getBoundingClientRect().top -
+      item.previousElementSibling!.getBoundingClientRect().bottom,
+  );
+  expect(gap).toBeGreaterThanOrEqual(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
