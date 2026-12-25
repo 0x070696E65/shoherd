@@ -36,8 +36,8 @@ export function Skeleton() {
 
 export function TotalSkeleton() {
   return (
-    <div className="skeleton skeleton-total" aria-hidden>
-      <Bone width="120px" height="26px" />
+    <div className="disk-sum skeleton skeleton-total" aria-hidden>
+      <Bone width="86px" height="20px" />
       <Bone width="180px" />
     </div>
   );

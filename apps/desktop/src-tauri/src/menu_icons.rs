@@ -196,13 +196,13 @@ fn show_images(notification: &NSNotification) {
     }
 }
 
-/// このアプリのどのメニューで起きても呼ぶ。アプリが終わるまで続ける。
-fn observe(name: &NSNotificationName, action: impl Fn(&NSNotification) + 'static) {
+/// アプリの中の知らせを受ける。アプリが終わるまで続ける。
+pub fn observe(name: &NSNotificationName, action: impl Fn(&NSNotification) + 'static) {
     let block = RcBlock::new(move |notification: NonNull<NSNotification>| {
         // SAFETY: 通知センターが渡すポインターは、呼び出しの間は有効。
         action(unsafe { notification.as_ref() });
     });
-    // SAFETY: メニューの通知はメインスレッドで届く。ブロックは通知センターが保持する。
+    // SAFETY: AppKit の通知はメインスレッドで届く。ブロックは通知センターが保持する。
     unsafe {
         NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
             Some(name),

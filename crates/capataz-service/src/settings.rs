@@ -267,7 +267,7 @@ impl Store {
         let mut next = self.stored.clone();
         change(&mut next);
         if next != self.stored {
-            write(&self.path, &next)?;
+            write_json(&self.path, &next)?;
             self.stored = next;
         }
         Ok(())
@@ -280,12 +280,13 @@ fn read(path: &Path) -> io::Result<Stored> {
     Ok(stored)
 }
 
-fn write(path: &Path, stored: &Stored) -> io::Result<()> {
+/// 設定のフォルダに書く。
+pub fn write_json(path: &Path, value: &impl Serialize) -> io::Result<()> {
     let dir = path.parent().unwrap_or(Path::new("."));
     fs::create_dir_all(dir)?;
     // 書いている途中で止まっても、前の内容が残るようにする。
     let temporary = path.with_extension("json.tmp");
-    fs::write(&temporary, serde_json::to_vec_pretty(stored)?)?;
+    fs::write(&temporary, serde_json::to_vec_pretty(value)?)?;
     fs::rename(&temporary, path)
 }
 

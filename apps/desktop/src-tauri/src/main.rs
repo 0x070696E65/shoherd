@@ -11,6 +11,7 @@ mod menu_icons;
 mod menu_motion;
 #[cfg(target_os = "macos")]
 mod notification;
+mod placement;
 #[cfg(target_os = "macos")]
 mod pointer;
 #[cfg(target_os = "macos")]
@@ -116,6 +117,8 @@ fn main() {
                     api.prevent_close();
                     window::close(window);
                     show_in_dock(window.app_handle(), state.service.settings().show_in_dock);
+                } else {
+                    window::accept_place(window);
                 }
             }
             WindowEvent::Focused(true) => {
@@ -144,6 +147,7 @@ fn main() {
                 api.prevent_exit();
                 window::gone(app);
             }
+            RunEvent::Exit => window::exit(app),
             #[cfg(target_os = "macos")]
             RunEvent::Reopen { .. } => show(app),
             _ => {}
@@ -153,10 +157,13 @@ fn main() {
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn StdError>> {
     let read_only = std::env::var_os("CAPATAZ_READ_ONLY").is_some_and(|value| !value.is_empty());
     let has_tray = tray_available();
+    let config_dir = config_dir()?;
+    app.state::<Screen>().load_placement(&config_dir, read_only);
+    window::watch_displays(app.handle());
     let desktop = SystemDesktop::new(app.handle(), has_tray)?;
     let service = Arc::new(Service::new(
         HarnessHomes::from_env()?,
-        &config_dir()?,
+        &config_dir,
         Box::<SystemProcesses>::default(),
         Ports {
             signals: Box::new(SystemSignals),
@@ -199,6 +206,7 @@ fn watch(app: &AppHandle, service: &Service, woken: &Receiver<()>) {
     loop {
         pooled(|| service.step());
         window::release_unused(app);
+        window::observe_place(app);
         let shown = window::get(app).is_some_and(|window| window.is_visible().unwrap_or(true));
         let interval = if shown { SHOWN } else { HIDDEN };
         if woken.recv_timeout(interval) == Err(RecvTimeoutError::Disconnected) {

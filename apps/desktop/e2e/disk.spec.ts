@@ -35,6 +35,31 @@ test("ストレージは、片付けられるものを先に、ツールのデ�
   await expect(managed).toContainText("Codex · データベース");
 });
 
+for (const name of ["会話履歴", "エージェントメモリ", "ストレージ"]) {
+  test(`${name}の見出しは、一覧をスクロールしても動かない`, async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 480 });
+    await button(page, name).click();
+    await expect(button(page, "再計測")).toBeEnabled();
+    const head = page.locator(".disk-head");
+    const list = page.locator(".disk-list");
+    // 内訳を開き、どの画面でも一覧がはみ出すようにする。
+    if (name === "エージェントメモリ") {
+      for (const toggle of await page.locator(".disk-toggle").all()) await toggle.click();
+    }
+    const before = (await head.boundingBox())!;
+    expect(before.height).toBeLessThan(name === "ストレージ" ? 115 : 80);
+    await list.hover();
+    await page.mouse.wheel(0, 2000);
+    await expect
+      .poll(() =>
+        list.evaluate((item) => item.scrollTop >= item.scrollHeight - item.clientHeight - 1),
+      )
+      .toBe(true);
+    expect(await list.evaluate((item) => item.scrollTop)).toBeGreaterThan(0);
+    expect(await head.boundingBox()).toEqual(before);
+  });
+}
+
 test("画面を開いている間は5分ごとに調べ直し、その間も一覧を消さない", async ({ page }) => {
   await page.clock.install();
   await button(page, "会話履歴").click();

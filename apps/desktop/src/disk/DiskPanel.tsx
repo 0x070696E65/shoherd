@@ -104,78 +104,85 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
       aria-label={t(`nav.${view}`)}
       aria-busy={loading || renewing}
     >
-      <div className="disk-head">
-        <h2>{t(TITLES[view])}</h2>
-        <div className="disk-tools">
-          {view !== "storage" && (
-            <select
-              aria-label={t("disk.agent")}
-              value={chosenSource}
-              onChange={(event) => setSource(event.target.value as DiskSource | "")}
-            >
-              <option value="">{t("disk.allAgents")}</option>
-              {sources.map((value) => (
-                <option key={value} value={value}>
-                  {SOURCE_NAMES[value]}
-                </option>
-              ))}
-            </select>
+      <header className="disk-head">
+        <div className="disk-title">
+          <h2>{t(TITLES[view])}</h2>
+          {loading && <TotalSkeleton />}
+          {report?.measuredAt != null && (
+            <Total view={view} report={report} total={total} count={entries.length} />
           )}
-          <button type="button" className="btn" disabled={measuring} onClick={measure}>
-            {t(measuring ? "disk.measuring" : "disk.measure")}
-          </button>
-        </div>
-      </div>
-
-      {loading && <TotalSkeleton />}
-      {report?.measuredAt != null && (
-        <Total view={view} report={report} total={total} count={entries.length} />
-      )}
-      {view === "storage" && sources.length > 0 && (
-        <div className="disk-categories" role="group" aria-label={t("disk.agent")}>
-          {(["", ...bySize(sources, all)] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={chosenSource === value}
-              onClick={() => setSource(value)}
-            >
-              {value ? SOURCE_NAMES[value] : t("disk.all")}{" "}
-              {formatSize(sum(all.filter((entry) => !value || entry.source === value)))}
+          <div className="disk-tools">
+            {view !== "storage" && (
+              <select
+                aria-label={t("disk.agent")}
+                value={chosenSource}
+                onChange={(event) => setSource(event.target.value as DiskSource | "")}
+              >
+                <option value="">{t("disk.allAgents")}</option>
+                {sources.map((value) => (
+                  <option key={value} value={value}>
+                    {SOURCE_NAMES[value]}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button type="button" className="btn" disabled={measuring} onClick={measure}>
+              {t(measuring ? "disk.measuring" : "disk.measure")}
             </button>
-          ))}
+          </div>
         </div>
-      )}
-      <Progress measuring={measuring} scanning={report?.scanning} measuredAt={now} />
-      <small>{t(`disk.${view}Note`)}</small>
+        {view === "storage" && sources.length > 0 && (
+          <div className="disk-categories" role="group" aria-label={t("disk.agent")}>
+            {(["", ...bySize(sources, all)] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={chosenSource === value}
+                onClick={() => setSource(value)}
+              >
+                {value ? SOURCE_NAMES[value] : t("disk.all")}{" "}
+                {formatSize(sum(all.filter((entry) => !value || entry.source === value)))}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="disk-notes">
+          <Progress measuring={measuring} scanning={report?.scanning} measuredAt={now} />
+          {view !== "storage" && <p>{t(`disk.${view}Note`)}</p>}
+        </div>
+      </header>
 
-      {loading && <Skeleton />}
-      {view === "storage" ? (
-        report?.measuredAt != null && (
-          <>
-            <Section title={t("disk.movable")} entries={movable}>
-              {movable.length === 0 && <p>{t("disk.nothingMovable")}</p>}
-              {rows(movable.slice(0, showAll ? MAX_ROWS : FIRST_ROWS))}
-              {!showAll && movable.length > FIRST_ROWS && (
-                <button type="button" className="btn disk-all" onClick={() => setShowAll(true)}>
-                  {t("disk.showAll", { count: movable.length - FIRST_ROWS })}
-                </button>
-              )}
-              {showAll && more(movable)}
-            </Section>
-            <Section title={t("disk.managed")} entries={managed}>
-              {managed.length === 0 && <p>{t("disk.empty")}</p>}
-              {rows(managed)}
-            </Section>
-          </>
-        )
-      ) : (
-        <div className="disk-rows">
-          {report?.measuredAt != null && entries.length === 0 && <p>{t("disk.empty")}</p>}
-          {rows(entries.slice(0, MAX_ROWS))}
-          {more(entries)}
-        </div>
-      )}
+      <div className="disk-list">
+        {/* 長いので、見出しには置かない。 */}
+        {view === "storage" && <p className="disk-about">{t("disk.storageNote")}</p>}
+        {loading && <Skeleton />}
+        {view === "storage" ? (
+          report?.measuredAt != null && (
+            <>
+              <Section title={t("disk.movable")} entries={movable}>
+                {movable.length === 0 && <p>{t("disk.nothingMovable")}</p>}
+                {rows(movable.slice(0, showAll ? MAX_ROWS : FIRST_ROWS))}
+                {!showAll && movable.length > FIRST_ROWS && (
+                  <button type="button" className="btn disk-all" onClick={() => setShowAll(true)}>
+                    {t("disk.showAll", { count: movable.length - FIRST_ROWS })}
+                  </button>
+                )}
+                {showAll && more(movable)}
+              </Section>
+              <Section title={t("disk.managed")} entries={managed}>
+                {managed.length === 0 && <p>{t("disk.empty")}</p>}
+                {rows(managed)}
+              </Section>
+            </>
+          )
+        ) : (
+          <div className="disk-rows">
+            {report?.measuredAt != null && entries.length === 0 && <p>{t("disk.empty")}</p>}
+            {rows(entries.slice(0, MAX_ROWS))}
+            {more(entries)}
+          </div>
+        )}
+      </div>
 
       {open?.anchor && (
         <OpenMenu
@@ -248,7 +255,7 @@ interface TotalProps {
 function Total({ view, report, total, count }: TotalProps) {
   const t = useT();
   return (
-    <div>
+    <div className="disk-sum">
       <strong className="disk-total">{formatSize(total)}</strong>{" "}
       <small>
         {view !== "storage" && `${t("disk.directories", { count })} · `}
@@ -280,11 +287,7 @@ function Progress({ measuring, scanning, measuredAt }: ProgressProps) {
     const time = formatTime(measuredAt, Date.now(), t.language);
     return t("disk.measuredAt", { time, minutes: REFRESH_MINUTES });
   };
-  return (
-    <p className="disk-progress" role="status">
-      {text()}
-    </p>
-  );
+  return <p role="status">{text()}</p>;
 }
 
 interface SectionProps {

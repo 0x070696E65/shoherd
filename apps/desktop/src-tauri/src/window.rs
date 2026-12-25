@@ -3,15 +3,22 @@
 //! 画面は WebKit の別プロセスが描き、隠しただけでは 100 MB 前後を持ち続ける。監視とトレイは画面が
 //! なくても動くので、使わない間はその分を空ける。
 //!
-//! 決まりは `specs/Window.tla` に書く。ウィンドウを触るのはメインスレッドだけにする。
+//! 決まりは `specs/Window.tla` に書く。位置と大きさは `placement.rs` が覚える。ウィンドウを触るのは
+//! メインスレッドだけにする。
 
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
-use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder, Window};
+use tauri::{
+    AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize,
+    WebviewWindow, WebviewWindowBuilder, Window,
+};
 
+use crate::placement::{Area, Place, Placement, SETTLE};
 #[cfg(target_os = "macos")]
 use crate::{pointer, webview};
 
@@ -37,28 +44,15 @@ struct State {
     is_wanted: bool,
     /// 渡せる画面がない間に届いた知らせ
     held: Vec<String>,
-    /// 最後に閉じたときの位置と大きさ
-    frame: Option<Frame>,
-}
-
-#[derive(Clone, Copy)]
-struct Frame {
-    position: (f64, f64),
-    size: (f64, f64),
-    /// macOS では、大きさから決まるので使わない
-    is_maximized: bool,
-}
-
-impl Frame {
-    /// 上の端の中央が、`position` から `size` の広さの中にあるか。
-    fn starts_in(self, position: (f64, f64), size: (f64, f64)) -> bool {
-        let (x, y) = (self.position.0 + self.size.0 / 2.0, self.position.1);
-        (position.0..position.0 + size.0).contains(&x)
-            && (position.1..position.1 + size.1).contains(&y)
-    }
+    placement: Placement,
 }
 
 impl Screen {
+    /// 前に使った位置と大きさを読む。画面を出す前に呼ぶ。
+    pub fn load_placement(&self, dir: &Path, read_only: bool) {
+        self.state().placement = Placement::load(dir.join("window.json"), read_only);
+    }
+
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(|error| error.into_inner())
     }
@@ -106,24 +100,32 @@ pub fn get(app: &AppHandle) -> Option<WebviewWindow> {
 pub fn open(app: &AppHandle) {
     on_main(app, |app| {
         let screen = app.state::<Screen>();
-        {
+        let was_closed = {
             let mut state = screen.state();
             if state.is_dying {
                 state.is_wanted = true;
                 return;
             }
-            state.closed = None;
-        }
-        let window = match get(app).map_or_else(|| create(app), Ok) {
-            Ok(window) => window,
-            Err(error) => {
-                eprintln!("画面を作れませんでした: {error}");
-                // トレイもなければ、利用者から見えないまま動き続けてしまう。
-                if !app.state::<crate::App>().has_tray {
-                    app.exit(1);
+            state.closed.take().is_some()
+        };
+        let window = match get(app) {
+            Some(window) => {
+                if was_closed {
+                    put_back(app, &window);
                 }
-                return;
+                window
             }
+            None => match create(app) {
+                Ok(window) => window,
+                Err(error) => {
+                    eprintln!("画面を作れませんでした: {error}");
+                    // トレイもなければ、利用者から見えないまま動き続けてしまう。
+                    if !app.state::<crate::App>().has_tray {
+                        app.exit(1);
+                    }
+                    return;
+                }
+            },
         };
         let _ = window.unminimize();
         let _ = window.show();
@@ -134,12 +136,9 @@ pub fn open(app: &AppHandle) {
 /// 隠す。壊すのは、しばらく使われなかった後。
 pub fn close(window: &Window) {
     // Linux では、隠した後の位置が分からない。
-    let frame = frame(window);
+    accept_place(window);
     let _ = window.hide();
-    let screen = window.state::<Screen>();
-    let mut state = screen.state();
-    state.closed = Some(Instant::now());
-    state.frame = frame.or(state.frame);
+    window.state::<Screen>().state().closed = Some(Instant::now());
 }
 
 /// 閉じたまま使われていなければ壊す。監視のたびに呼ぶ。
@@ -191,16 +190,15 @@ pub fn tell(app: &AppHandle, kind: &str, detail: &Value) {
 }
 
 fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
-    let screen = app.state::<Screen>();
-    let frame = screen.state().frame;
     let mut builder = WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?;
-    if let Some(frame) = frame {
+    if let Some(Place {
+        window, maximized, ..
+    }) = place_to_open(app)
+    {
         builder = builder
-            .inner_size(frame.size.0, frame.size.1)
-            .maximized(frame.is_maximized);
-        if is_on_screen(app, frame) {
-            builder = builder.position(frame.position.0, frame.position.1);
-        }
+            .inner_size(window.width.into(), window.height.into())
+            .position(window.x.into(), window.y.into())
+            .maximized(maximized);
     }
     #[cfg(target_os = "macos")]
     {
@@ -215,6 +213,9 @@ fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         webview::draw_in_memory(&window);
         pointer::follow_while_inactive(&window);
     }
+    let place = place(&window.as_ref().window());
+    let screen = app.state::<Screen>();
+    screen.state().placement.start_from(place);
     let held = std::mem::take(&mut screen.state().held);
     for script in held {
         let _ = window.eval(script);
@@ -222,44 +223,150 @@ fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     Ok(window)
 }
 
-/// 閉じている間に外した画面の位置では、開き直さない。
-fn is_on_screen(app: &AppHandle, frame: Frame) -> bool {
-    app.available_monitors().is_ok_and(|monitors| {
-        monitors.iter().any(|monitor| {
-            let start = monitor.position().to_logical(monitor.scale_factor());
-            let size = monitor.size().to_logical(monitor.scale_factor());
-            frame.starts_in((start.x, start.y), (size.width, size.height))
-        })
-    })
+/// 残っていたウィンドウを、開く位置へ動かす。閉じたときのままなら、動かさない。
+fn put_back(app: &AppHandle, window: &WebviewWindow) {
+    if window.is_fullscreen().unwrap_or(true) {
+        return;
+    }
+    let Some(place) = place_to_open(app) else {
+        return;
+    };
+    let screen = app.state::<Screen>();
+    if !screen.state().placement.is_at(&place) {
+        let area = place.window;
+        let _ = window.set_size(LogicalSize::new(area.width, area.height));
+        let _ = window.set_position(LogicalPosition::new(area.x, area.y));
+    }
+    // 動き終えるのは後なので、今の位置は読まない。
+    screen.state().placement.start_from(Some(place));
 }
 
-fn frame(window: &Window) -> Option<Frame> {
+fn place_to_open(app: &AppHandle) -> Option<Place> {
+    let displays = displays(app)?;
+    let main = app.primary_monitor().ok().flatten().map(|monitor| {
+        let work = monitor.work_area();
+        area(work.position, work.size, monitor.scale_factor())
+    });
+    let screen = app.state::<Screen>();
+    screen.state().placement.opens_at(&displays, main)
+}
+
+/// 利用者が動かしていたら、位置と大きさを保存する。監視のたびに呼ぶ。
+pub fn observe_place(app: &AppHandle) {
+    on_main(app, |app| {
+        let screen = app.state::<Screen>();
+        if let Some(place) = shown_place(app) {
+            screen.state().placement.observe(place, Instant::now());
+        }
+    });
+}
+
+/// 閉じるか終了する直前に、今の位置と大きさで決める。
+pub fn accept_place(window: &Window) {
+    if let Some(place) = place(window) {
+        let screen = window.state::<Screen>();
+        screen.state().placement.accept(place);
+    }
+}
+
+/// 終了する直前に呼ぶ。
+pub fn exit(app: &AppHandle) {
+    if let Some(place) = shown_place(app) {
+        app.state::<Screen>().state().placement.accept(place);
+    }
+}
+
+/// ディスプレイの抜き差しで OS が動かした位置を、利用者が決めたものと取り違えないようにする。
+pub fn watch_displays(app: &AppHandle) {
+    let app = app.clone();
+    let on_change = move || {
+        let screen = app.state::<Screen>();
+        screen.state().placement.displays_changed(Instant::now());
+        let app = app.clone();
+        thread::spawn(move || {
+            thread::sleep(SETTLE);
+            on_main(&app, |app| {
+                let place = shown_place(app);
+                let screen = app.state::<Screen>();
+                let placement = &mut screen.state().placement;
+                if placement.is_due(Instant::now()) {
+                    placement.start_from(place);
+                }
+            });
+        });
+    };
+    #[cfg(target_os = "macos")]
+    {
+        // SAFETY: 通知の名前は AppKit の定数。
+        let name = unsafe { objc2_app_kit::NSApplicationDidChangeScreenParametersNotification };
+        crate::menu_icons::observe(name, move |_| on_change());
+    }
+    #[cfg(target_os = "linux")]
+    if let Some(screen) = gtk::gdk::Screen::default() {
+        screen.connect_monitors_changed(move |_| on_change());
+    }
+}
+
+/// 出ている画面の、今の位置と大きさ。
+fn shown_place(app: &AppHandle) -> Option<Place> {
+    let is_shown = {
+        let screen = app.state::<Screen>();
+        let state = screen.state();
+        state.closed.is_none() && !state.is_dying
+    };
+    let window = get(app).filter(|_| is_shown)?;
+    place(&window.as_ref().window())
+}
+
+fn place(window: &Window) -> Option<Place> {
     // 全画面のときの大きさでは開き直さない。
-    if window.is_fullscreen().unwrap_or(true) {
+    if window.is_fullscreen().unwrap_or(true) || window.is_minimized().unwrap_or(true) {
         return None;
     }
     let scale = window.scale_factor().ok()?;
-    let position = window.outer_position().ok()?.to_logical(scale);
-    Some(Frame {
-        position: (position.x, position.y),
-        size: size(window, scale)?,
-        is_maximized: cfg!(target_os = "linux") && window.is_maximized().unwrap_or(false),
+    let position = window.outer_position().ok()?;
+    Some(Place {
+        displays: displays(window.app_handle())?,
+        window: area(position, size(window)?, scale),
+        maximized: cfg!(target_os = "linux") && window.is_maximized().unwrap_or(false),
     })
 }
 
+/// つないでいるディスプレイの位置と大きさ。スリープ中などで1つもなければ `None`。
+fn displays(app: &AppHandle) -> Option<Vec<Area>> {
+    let monitors = app.available_monitors().ok()?;
+    let mut displays: Vec<_> = monitors
+        .iter()
+        .map(|monitor| area(*monitor.position(), *monitor.size(), monitor.scale_factor()))
+        .collect();
+    displays.sort_unstable();
+    (!displays.is_empty()).then_some(displays)
+}
+
+fn area(position: PhysicalPosition<i32>, size: PhysicalSize<u32>, scale: f64) -> Area {
+    let position = position.to_logical(scale);
+    let size = size.to_logical(scale);
+    Area {
+        x: position.x,
+        y: position.y,
+        width: size.width,
+        height: size.height,
+    }
+}
+
 #[cfg(not(target_os = "linux"))]
-fn size(window: &Window, scale: f64) -> Option<(f64, f64)> {
-    let size = window.inner_size().ok()?.to_logical(scale);
-    Some((size.width, size.height))
+fn size(window: &Window) -> Option<PhysicalSize<u32>> {
+    window.inner_size().ok()
 }
 
 /// tao の `inner_size` は、GTK がタイトルバーを描く環境では影と枠を含むことがある。その値で作り直すと、
 /// そのたびに大きくなる。
 #[cfg(target_os = "linux")]
-fn size(window: &Window, _scale: f64) -> Option<(f64, f64)> {
+fn size(window: &Window) -> Option<PhysicalSize<u32>> {
     use gtk::prelude::GtkWindowExt;
     let (width, height) = window.gtk_window().ok()?.size();
-    Some((width.into(), height.into()))
+    let scale = window.scale_factor().ok()?;
+    Some(tauri::LogicalSize::new(width, height).to_physical(scale))
 }
 
 /// 全画面では閉じるなどのボタンが消えるので、ヘッダーの左の余白をなくす。
@@ -326,20 +433,5 @@ mod tests {
         // 開いて、また閉じた後。
         screen.state().closed = Some(closed);
         assert!(screen.is_unused(closed + KEEP));
-    }
-
-    #[test]
-    fn a_window_returns_only_to_a_display_that_is_still_there() {
-        let window = |x: f64, y: f64| Frame {
-            position: (x, y),
-            size: (1100.0, 760.0),
-            is_maximized: false,
-        };
-        let (start, size) = ((0.0, 0.0), (1512.0, 982.0));
-        assert!(window(474.0, 107.0).starts_in(start, size));
-        assert!(!window(100.0, 1000.0).starts_in(start, size));
-        // 左に置いた画面では、位置が負になる。
-        assert!(!window(-1500.0, 100.0).starts_in(start, size));
-        assert!(window(-1500.0, 100.0).starts_in((-1920.0, 0.0), (1920.0, 1080.0)));
     }
 }

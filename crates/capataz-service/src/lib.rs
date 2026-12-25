@@ -28,6 +28,6 @@ pub use monitor::Monitor;
 pub use notify::{Tray, TraySession, TrayState};
 pub use open::{Destination, DiskPlace, OpenWith, Opener, SystemOpener};
 pub use service::{Desktop, Error, FolderPrompt, Ports, Service};
-pub use settings::{Settings, Store, config_dir};
+pub use settings::{Settings, Store, config_dir, write_json};
 pub use terminate::{Signals, SystemSignals, Target, TerminateResult};
 pub use trash::{SystemTrash, Trash};
