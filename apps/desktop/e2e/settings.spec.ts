@@ -88,7 +88,7 @@ test("ログの場所は、使えない書き方なら前の値に戻す", async
 test("ログの場所を、フォルダを選ぶ画面で決められる", async ({ page, app }) => {
   await button(page, "設定").click();
   const place = page.getByLabel("Claude Code のログの場所", { exact: true });
-  const browse = button(page, "Claude Code のログの場所: 選択…");
+  const browse = button(page, "Claude Code のログの場所: 選択");
   await browse.click();
   await expect(browse).toBeEnabled();
   await expect(place).toHaveValue("");
