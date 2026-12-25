@@ -31,12 +31,9 @@ main {
   border-bottom: 1px solid var(--border);
   background: var(--bg);
 }
-/* macOS では、閉じるなどのボタンがヘッダーの左端に重なる。 */
-.app-nav.overlay {
+/* 閉じるなどのボタンが中身に重なるウィンドウ（macOS）では、その分を空ける。全画面では重ならない。 */
+.window-buttons:not(.fullscreen) .app-nav {
   padding-left: 100px;
-}
-.fullscreen .app-nav.overlay {
-  padding-left: var(--inset);
 }
 .brand {
   display: flex;
@@ -102,15 +99,11 @@ main {
     flex-wrap: wrap;
     height: 96px;
   }
-  .app-nav.overlay .brand {
-    margin-left: 88px;
-  }
-  .app-nav.overlay,
-  .fullscreen .app-nav.overlay {
+  .window-buttons:not(.fullscreen) .app-nav {
     padding-left: var(--inset);
   }
-  .fullscreen .app-nav.overlay .brand {
-    margin-left: 0;
+  .window-buttons:not(.fullscreen) .brand {
+    margin-left: 88px;
   }
   /* 画面が4つあるため、狭い幅では切り替えを2段目に置く。 */
   .tabs {

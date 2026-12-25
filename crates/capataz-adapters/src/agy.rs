@@ -11,7 +11,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use capataz_core::{LogFacts, Millis, PendingTool, ToolCall, TurnEnd};
+use capataz_core::{LogFacts, Millis, PendingTool, ToolCall, TurnEnd, first_line};
 use rusqlite::{Connection, OptionalExtension};
 use serde::Deserialize;
 use serde_json::Value;
@@ -183,8 +183,8 @@ impl Parser for AgyParser {
         if step.kind == "USER_INPUT" {
             start_turn(facts, Some(at));
             let text = request(&step.content);
-            if facts.first_prompt.is_none() && !text.is_empty() {
-                facts.first_prompt = Some(text.to_owned());
+            if facts.first_prompt.is_none() {
+                facts.first_prompt = first_line(text).map(str::to_owned);
             }
             return;
         }

@@ -4,6 +4,7 @@ use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 
 /// これより長い行は、内容を読まずに飛ばす。
 const MAX_LINE: usize = 32 * 1024 * 1024;
+const BUFFER: usize = 256 * 1024;
 
 /// `start` から `end` までの行を順に渡し、次に読む位置を返す。
 ///
@@ -14,9 +15,12 @@ pub fn read_lines<R: Read + Seek>(
     end: u64,
     each: impl FnMut(&[u8]),
 ) -> io::Result<u64> {
-    let mut reader = BufReader::with_capacity(256 * 1024, file);
+    let len = end.saturating_sub(start);
+    // 増えた分は、ふつう数 KB しかない。
+    let buffer = usize::try_from(len).map_or(BUFFER, |len| len.clamp(1, BUFFER));
+    let mut reader = BufReader::with_capacity(buffer, file);
     reader.seek(SeekFrom::Start(start))?;
-    let read = each_line(reader.take(end.saturating_sub(start)), each)?;
+    let read = each_line(reader.take(len), each)?;
     Ok(start + read)
 }
 

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use capataz_core::{
-    LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd, UsageWindow,
+    LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd, UsageWindow, first_line,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -203,7 +203,7 @@ impl CodexParser {
                 if let Some(command) = item.command.as_ref().and_then(|command| command.last()) {
                     self.facts.last_tool = Some(ToolCall {
                         name: "Shell".into(),
-                        detail: first_line(command),
+                        detail: first_line(command).map(str::to_owned),
                     });
                 }
             }
@@ -213,10 +213,8 @@ impl CodexParser {
 
     fn prompt(&mut self, text: Option<&str>, at: Millis) {
         self.facts.last_io = at;
-        if let Some(text) = text.map(str::trim).filter(|text| !text.is_empty())
-            && self.facts.first_prompt.is_none()
-        {
-            self.facts.first_prompt = Some(text.to_owned());
+        if self.facts.first_prompt.is_none() {
+            self.facts.first_prompt = text.and_then(first_line).map(str::to_owned);
         }
     }
 
@@ -321,19 +319,13 @@ impl CodexParser {
     }
 }
 
-fn first_line(text: &str) -> Option<String> {
-    text.lines()
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .map(str::to_owned)
-}
-
 /// `exec` などの入力はコードなので、その中のコマンドを取り出す。
 fn tool_call(name: String, body: &str) -> ToolCall {
     let from_json = serde_json::from_str::<Value>(body).ok().and_then(|input| {
         ["cmd", "command", "path", "url", "query"]
             .iter()
             .find_map(|key| input[key].as_str().and_then(first_line))
+            .map(str::to_owned)
     });
     if let Some(command) = from_json.or_else(|| command_in_code(body)) {
         return ToolCall {
@@ -368,7 +360,7 @@ fn command_in_code(code: &str) -> Option<String> {
             ch => out.push(ch),
         }
     }
-    first_line(&out)
+    first_line(&out).map(str::to_owned)
 }
 
 /// `session_index.jsonl` の1行から、スレッドの ID と名前を取り出す。

@@ -1,4 +1,9 @@
-/* 状態の動き */
+/* 状態の動き。動く絵は別の層に描かれる。後に続く行が絵の上に重なる扱いになると、行ごとに 1 MB 以上の
+   層ができるので、絵を行より上に置く。 */
+.state svg {
+  position: relative;
+  z-index: 1;
+}
 @keyframes rotate {
   to {
     transform: rotate(360deg);

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Activity, Settings as SettingsIcon } from "lucide-react";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, type Info, type LogSource, type Settings } from "./api";
 import { describeError } from "./common/errors";
 import { shortenHome } from "./common/format";
@@ -9,7 +9,7 @@ import { oneOf, useStored } from "./common/stored";
 import { ToastProvider, useToast } from "./common/toast";
 import { DiskPanel } from "./disk/DiskPanel";
 import { useDocumentLanguage } from "./effects/useDocumentLanguage";
-import { useEventListener } from "./effects/useEventListener";
+import { useNotices } from "./effects/useNotices";
 import { SessionsPanel } from "./sessions/SessionsPanel";
 import { useOpenSession } from "./sessions/useOpenSession";
 import { SettingsPanel } from "./settings/SettingsPanel";
@@ -19,12 +19,6 @@ const SCREENS = [...TABS, "settings"] as const;
 type Screen = (typeof SCREENS)[number];
 
 const INTERVAL = 2000;
-
-declare global {
-  interface WindowEventMap {
-    "open-settings": Event;
-  }
-}
 
 export default function App() {
   const start = useQuery({
@@ -94,9 +88,11 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
   const toast = useToast();
   const [screen, setScreen] = useStored<Screen>("screen", "sessions", oneOf(SCREENS));
   const { snapshot, failure, refresh } = useSnapshot(screen === "sessions");
-  const { open: openSource, guide } = useOpenSession(refresh, info.home);
-  // メニューの「設定」が選ばれると、Rust 側が知らせる。
-  useEventListener("open-settings", () => setScreen("settings"));
+  const { open: openSource, onOpened, guide } = useOpenSession(refresh, info.home);
+  useNotices((notice) => {
+    if (notice.type === "open-settings") setScreen("settings");
+    else void onOpened(notice.detail);
+  });
   const latest = useRef(settings);
   const saving = useRef(Promise.resolve());
 
@@ -124,11 +120,7 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
 
   return (
     <>
-      <nav
-        className={info.platform === "macos" ? "app-nav overlay" : "app-nav"}
-        aria-label={t("nav.main")}
-        data-tauri-drag-region="deep"
-      >
+      <nav className="app-nav" aria-label={t("nav.main")} data-tauri-drag-region="deep">
         <div className="brand">
           <Activity size={20} strokeWidth={1.8} aria-hidden />
           Capataz
@@ -193,7 +185,7 @@ function useSnapshot(shown: boolean) {
     refetchInterval: INTERVAL,
   });
   // 操作の直後に呼ぶと、先に頼んでいた古い結果は捨てて取り直す。
-  const refresh = async () => (await refetch()).data;
+  const refresh = useCallback(async () => (await refetch()).data, [refetch]);
   return { snapshot: data, failure: error, refresh };
 }
 

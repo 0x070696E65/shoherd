@@ -142,23 +142,26 @@ export function SessionsPanel(props: Props) {
     }
   };
 
-  const actions: RowActions = {
-    open: openSource,
-    toggle: (id) =>
-      setSelected(chosen.includes(id) ? chosen.filter((one) => one !== id) : [...chosen, id]),
-    showMenu: (session, event, fromButton) => {
-      const rect = event.currentTarget.getBoundingClientRect();
-      const anchor = fromButton
-        ? { x: rect.right, y: rect.bottom, top: rect.top, alignRight: true }
-        : { x: event.clientX, y: event.clientY };
-      setOpen({ kind: "menu", id: session.id, anchor });
-    },
-    showWorkspaceMenu: (session, button) => {
-      const rect = button.getBoundingClientRect();
-      const anchor = { x: rect.left, y: rect.bottom + 4, top: rect.top - 4 };
-      setOpen({ kind: "workspace", id: session.id, anchor });
-    },
-  };
+  const actions = useMemo<RowActions>(
+    () => ({
+      open: openSource,
+      toggle: (id) =>
+        setSelected((now) => (now.includes(id) ? now.filter((one) => one !== id) : [...now, id])),
+      showMenu: (session, event, fromButton) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        const anchor = fromButton
+          ? { x: rect.right, y: rect.bottom, top: rect.top, alignRight: true }
+          : { x: event.clientX, y: event.clientY };
+        setOpen({ kind: "menu", id: session.id, anchor });
+      },
+      showWorkspaceMenu: (session, button) => {
+        const rect = button.getBoundingClientRect();
+        const anchor = { x: rect.left, y: rect.bottom + 4, top: rect.top - 4 };
+        setOpen({ kind: "workspace", id: session.id, anchor });
+      },
+    }),
+    [openSource],
+  );
 
   const menuSession = open && "id" in open ? byId.get(open.id) : undefined;
   const closeMenu = () => setOpen((now) => (now && "id" in now ? undefined : now));
@@ -172,7 +175,7 @@ export function SessionsPanel(props: Props) {
           session={session}
           takenAt={snapshot.takenAt}
           icon={info.appIcons[session.origin]}
-          peers={session.conflicts.map((id) => titleOf(byId.get(id)))}
+          peers={session.conflicts.map((id) => titleOf(byId.get(id))).join(", ")}
           selecting={selecting}
           selected={chosen.includes(session.id)}
           lifted={lifted === session.id}
@@ -472,7 +475,7 @@ function Group({ label, count, open, onToggle, aside, children }: GroupProps) {
           {aside}
         </button>
       </h2>
-      <div hidden={!open}>{children}</div>
+      <div hidden={!open}>{open && children}</div>
     </>
   );
 }

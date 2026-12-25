@@ -23,7 +23,7 @@ pub use judge::{Judged, Thresholds, judge};
 pub use mask::mask;
 pub use memory::MemoryLoad;
 pub use session::*;
-pub use text::{display_line, plain_text};
+pub use text::{display_line, first_line, plain_text};
 pub use tone::{Recipe, recipe_schema};
 
 use std::path::PathBuf;

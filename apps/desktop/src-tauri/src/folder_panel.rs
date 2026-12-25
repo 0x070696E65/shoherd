@@ -11,7 +11,7 @@ use capataz_service::FolderPrompt;
 use objc2::MainThreadMarker;
 use objc2_app_kit::{NSModalResponse, NSModalResponseOK, NSOpenPanel, NSWindow};
 use objc2_foundation::{NSString, NSURL};
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 /// ウィンドウに付けて出し、選び終わるまで待つ。メインスレッドでは呼ばない。
 pub fn pick(app: &AppHandle, prompt: &FolderPrompt) -> io::Result<Option<PathBuf>> {
@@ -24,12 +24,12 @@ pub fn pick(app: &AppHandle, prompt: &FolderPrompt) -> io::Result<Option<PathBuf
 
 /// 出せなければ `picked` を捨てる。待っている側には失敗として伝わる。
 fn show(app: &AppHandle, prompt: &FolderPrompt, picked: Sender<Option<PathBuf>>) {
-    let window = app.get_webview_window("main");
+    let window = crate::window::get(app);
     let window = window.and_then(|window| window.ns_window().ok());
     let (Some(window), Some(main)) = (window, MainThreadMarker::new()) else {
         return;
     };
-    // SAFETY: アプリが終わるまで残るウィンドウで、メインスレッドで使う。
+    // SAFETY: 選び終わるまで画面からの頼みごとが残り、ウィンドウは壊されない。メインスレッドで使う。
     let window: &NSWindow = unsafe { &*window.cast() };
     let panel = NSOpenPanel::openPanel(main);
     panel.setCanChooseDirectories(true);

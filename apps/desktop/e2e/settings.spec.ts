@@ -1,4 +1,4 @@
-import { button, expect, openMenu, openSettings, row, saveSettings, test } from "./app";
+import { button, expect, openMenu, openSettings, row, saveSettings, tell, test } from "./app";
 
 test("初回の案内は、閉じると起動し直しても出ない", async ({ page, app }) => {
   const welcome = page.getByRole("complementary", { name: "監視を始めました" });
@@ -13,8 +13,19 @@ test("初回の案内は、閉じると起動し直しても出ない", async ({
 
 test("メニューの「設定」で、どの画面からでも設定が開く", async ({ page }) => {
   await button(page, "会話履歴").click();
-  await page.evaluate(() => dispatchEvent(new Event("open-settings")));
+  await tell(page, "open-settings");
   await expect(page.getByLabel("常時監視を有効にする")).toBeVisible();
+});
+
+test("画面が動き始める前に選ばれた「設定」も、動き始めたら開く", async ({ page }) => {
+  await button(page, "会話履歴").click();
+  await page.addInitScript(() => Object.assign(window, { notices: [{ type: "open-settings" }] }));
+  await page.reload();
+  await expect(page.getByLabel("常時監視を有効にする")).toBeVisible();
+  // 読んだものは残らない。
+  await button(page, "会話履歴").click();
+  await tell(page, "session-opened", { id: "claude-code:run", error: null });
+  await expect(page.getByLabel("常時監視を有効にする")).toHaveCount(0);
 });
 
 test("設定は起動し直しても残る", async ({ page, app }) => {

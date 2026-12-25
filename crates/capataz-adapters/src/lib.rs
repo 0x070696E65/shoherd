@@ -35,7 +35,7 @@ pub use disk::{
     free_space, size_of, stamps_of,
 };
 pub use log::{LogTail, codex_thread_names};
-pub use process::{ProcessInfo, ProcessSource, ProcessTable, SystemProcesses};
+pub use process::{ProcessInfo, ProcessSource, ProcessTable, SystemProcesses, is_codex};
 pub use t3::{T3Child, T3Data, T3Pending, T3Reader, T3Thread, environment_id};
 pub use tool_data::{ToolData, claude_desktop_home, tool_data};
 

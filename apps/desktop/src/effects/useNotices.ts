@@ -1,0 +1,31 @@
+import { useEffect, useEffectEvent } from "react";
+
+/** トレイのメニューから開いた結果。成功なら `error` は `null` */
+export interface Opened {
+  id: string;
+  error: unknown;
+}
+
+/** Rust 側からの知らせ。`open-settings` は、メニューの「設定」が選ばれたとき。 */
+type Notice = { type: "open-settings" } | { type: "session-opened"; detail: Opened };
+
+declare global {
+  interface Window {
+    /** 届いて、まだ読んでいないもの。画面が動き始める前から、Rust 側が足す */
+    notices?: Notice[];
+  }
+  interface WindowEventMap {
+    notice: Event;
+  }
+}
+
+/** Rust 側からの知らせを、届いた順に1回ずつ受け取る。動き始める前に届いていたものも読む。 */
+export function useNotices(listener: (notice: Notice) => void) {
+  const onNotice = useEffectEvent(listener);
+  useEffect(() => {
+    const read = () => window.notices?.splice(0).forEach((notice) => onNotice(notice));
+    read();
+    addEventListener("notice", read);
+    return () => removeEventListener("notice", read);
+  }, []);
+}

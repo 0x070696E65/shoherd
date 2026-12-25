@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use capataz_adapters::{
     Conversation, ConversationGroup, Created, DiskScanner, HarnessHomes, Memory, RecordStore,
-    Stamps, ToolData, conversation_at, free_space, size_of, stamps_of, tool_data,
+    Stamps, ToolData, conversation_at, free_space, is_codex, size_of, stamps_of, tool_data,
 };
 use capataz_core::{
     CleanupPlan, CleanupResult, DiskEntry, DiskKind, DiskLock, DiskPart, DiskReport, DiskSource,
@@ -16,7 +16,7 @@ use capataz_core::{
 };
 
 use crate::monitor::Running;
-use crate::processes::{is_codex, recorded_process};
+use crate::processes::recorded_process;
 use crate::service::{Error, Service, lock};
 
 /// 画面に渡す内訳の件数。

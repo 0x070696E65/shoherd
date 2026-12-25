@@ -2,6 +2,7 @@
 :root {
   color-scheme: dark;
   --fg: #e8ecf2;
+  /* 読み込む前の窓の色（tauri.conf.json の backgroundColor）と揃える */
   --bg: #17171a;
   --hover: #222226;
   --active: #343438;

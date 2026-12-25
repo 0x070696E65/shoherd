@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { button, expect, openMenu, row, test, titles } from "./app";
+import { button, expect, openMenu, row, tell, test, titles } from "./app";
 
 test("画面の切り替えは、セッション、会話履歴、会話メモリ、ストレージの順に並ぶ", async ({
   page,
@@ -7,6 +7,26 @@ test("画面の切り替えは、セッション、会話履歴、会話メモ�
   await expect(page.locator(".app-nav .tabs .tab")).toHaveText([
     ...["セッション", "会話履歴", "会話メモリ", "ストレージ"],
   ]);
+});
+
+test("ヘッダーの左は、閉じるなどのボタンが重なるウィンドウでだけ空ける", async ({ page }) => {
+  const left = async () => (await page.locator(".brand").boundingBox())!.x;
+  const mark = (name: string) =>
+    page.evaluate((one) => document.documentElement.classList.toggle(one), name);
+  for (const [width, inset, room] of [
+    [1100, 20, 100],
+    [400, 12, 100],
+  ]) {
+    await page.setViewportSize({ width, height: 600 });
+    expect(await left()).toBe(inset);
+    await mark("window-buttons");
+    expect(await left()).toBe(room);
+    // 全画面にすると、ボタンが消える。
+    await mark("fullscreen");
+    expect(await left()).toBe(inset);
+    await mark("fullscreen");
+    await mark("window-buttons");
+  }
 });
 
 test("一覧に状態と概要が出て、秘密情報は伏せられる", async ({ page }) => {
@@ -390,10 +410,7 @@ test("トレイから開いた結果を、どの画面でも受け取る", async
   await expect(page.locator(".unread")).toHaveCount(1);
   await button(page, "ストレージ").click();
   const opened = (error: object | null) =>
-    page.evaluate((detail) => dispatchEvent(new CustomEvent("session-opened", { detail })), {
-      id: "claude-code:run",
-      error,
-    });
+    tell(page, "session-opened", { id: "claude-code:run", error });
   await opened(null);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator(".unread")).toHaveCount(0);
@@ -402,6 +419,14 @@ test("トレイから開いた結果を、どの画面でも受け取る", async
   await opened({ kind: "not-found" });
   const guide = page.getByRole("dialog", { name: "元のツールを特定できません" });
   await expect(guide).toContainText("web-ui");
+  // ほかのセッションを開けても、案内は残る。
+  const refreshed = page.waitForResponse(
+    (reply) => reply.request().postDataJSON()?.type === "snapshot",
+  );
+  await opened(null);
+  await (await refreshed).finished();
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await expect(guide).toBeVisible();
   await button(page, "閉じる").click();
   await expect(guide).toHaveCount(0);
 });

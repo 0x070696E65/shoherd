@@ -92,6 +92,7 @@ pub struct UsageWindow {
 pub struct LogFacts {
     pub session_id: String,
     pub title: Option<String>,
+    /// 最初の指示の、文字のある最初の行。貼り付けた長い文を覚え続けないよう、残りは捨てる
     pub first_prompt: Option<String>,
     pub cwd: Option<PathBuf>,
     /// 会話を作った時刻。Codex のログにだけある

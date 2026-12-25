@@ -6,7 +6,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::agy::{conversations_of, is_agy};
 use capataz_core::{Machine, Millis};
-use sysinfo::{ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System, UpdateKind};
+use sysinfo::{Process, ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System, UpdateKind};
+
+const CODEX: &str = "codex";
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ProcessInfo {
@@ -17,6 +19,7 @@ pub struct ProcessInfo {
     pub started_at: Millis,
     pub name: String,
     pub args: Vec<String>,
+    /// Codex のプロセスでだけ調べる。ほかでは使わず、すべて覚えるとプロセスの数だけメモリを使う
     pub cwd: Option<PathBuf>,
     pub cpu: f32,
     pub memory: u64,
@@ -33,6 +36,10 @@ impl ProcessInfo {
         let args: Vec<_> = self.args.iter().map(|arg| quoted(arg)).collect();
         args.join(" ")
     }
+}
+
+pub fn is_codex(process: &ProcessInfo) -> bool {
+    process.name == CODEX
 }
 
 fn quoted(arg: &str) -> String {
@@ -141,16 +148,22 @@ impl SystemProcesses {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |now| now.as_secs());
+        let kind = ProcessRefreshKind::nothing().with_cmd(UpdateKind::Always);
+        self.read_more(kind, |process| process.start_time() + YOUNG_SECONDS >= now);
+    }
+
+    /// 当てはまるプロセスについてだけ、`kind` も調べる。
+    fn read_more(&mut self, kind: ProcessRefreshKind, is_target: impl Fn(&Process) -> bool) {
         let processes = self.system.processes().values();
-        let young: Vec<_> = processes
-            .filter(|process| process.start_time() + YOUNG_SECONDS >= now)
-            .map(sysinfo::Process::pid)
+        let pids: Vec<_> = processes
+            .filter(|process| is_target(process))
+            .map(Process::pid)
             .collect();
-        let kind = ProcessRefreshKind::nothing()
-            .without_tasks()
-            .with_cmd(UpdateKind::Always);
-        self.system
-            .refresh_processes_specifics(ProcessesToUpdate::Some(&young), false, kind);
+        self.system.refresh_processes_specifics(
+            ProcessesToUpdate::Some(&pids),
+            false,
+            kind.without_tasks(),
+        );
     }
 }
 
@@ -161,8 +174,7 @@ impl ProcessSource for SystemProcesses {
             .without_tasks()
             .with_cpu()
             .with_memory()
-            .with_cmd(UpdateKind::OnlyIfNotSet)
-            .with_cwd(UpdateKind::OnlyIfNotSet);
+            .with_cmd(UpdateKind::OnlyIfNotSet);
         let count = self
             .system
             .refresh_processes_specifics(ProcessesToUpdate::All, true, kind);
@@ -170,6 +182,8 @@ impl ProcessSource for SystemProcesses {
             return None;
         }
         self.reread_young();
+        let place = ProcessRefreshKind::nothing().with_cwd(UpdateKind::OnlyIfNotSet);
+        self.read_more(place, |process| process.name() == CODEX);
 
         // 終わった後も、親が確認するまで一覧に残るプロセスは数えない。
         let alive = self.system.processes().values().filter(|process| {
@@ -444,16 +458,42 @@ mod tests {
         }
     }
 
+    /// Codex に見えるよう、このテスト自身を名前を変えて動かす。
+    #[cfg(unix)]
+    #[test]
+    fn the_folder_is_known_only_for_codex() {
+        const ROLE: &str = "CAPATAZ_TEST_CODEX";
+        if std::env::var_os(ROLE).is_some() {
+            let _ = std::io::stdin().read_line(&mut String::new());
+            return;
+        }
+        let own = std::env::current_exe().unwrap();
+        let dir = tempfile::tempdir_in(own.parent().unwrap()).unwrap();
+        let folder = dir.path().canonicalize().unwrap();
+        let program = folder.join(CODEX);
+        // 写すと、書き終える前にほかのテストがプロセスを作ったとき、Linux では実行できないことがある。
+        std::fs::hard_link(own, &program).unwrap();
+        let mut codex = std::process::Command::new(program)
+            .arg("the_folder_is_known_only_for_codex")
+            .env(ROLE, "1")
+            .current_dir(&folder)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let table = SystemProcesses::default().list().unwrap();
+        drop(codex.stdin.take());
+        codex.wait().unwrap();
+        assert_eq!(table.get(codex.id()).unwrap().cwd, Some(folder));
+        assert_eq!(table.get(std::process::id()).unwrap().cwd, None);
+    }
+
     #[test]
     fn the_running_test_is_listed_with_its_details() {
         let mut source = SystemProcesses::default();
         let table = source.list().unwrap();
         let own = table.get(std::process::id()).unwrap();
         assert!(own.memory > 0 && own.started_at > 0 && !own.args.is_empty());
-        assert_eq!(
-            own.cwd.as_deref(),
-            Some(std::env::current_dir().unwrap().as_path())
-        );
         assert!(source.machine().cores > 0 && source.machine().memory > 0);
     }
 }

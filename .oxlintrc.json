@@ -29,7 +29,7 @@
           {
             "name": "react",
             "importNames": ["useEffect", "useLayoutEffect", "useInsertionEffect"],
-            "message": "effect は src/effects/ の外で使わない。計算で求まる値は描画中に計算する。操作で起きることはイベントハンドラーに書く。Rust 側への頼みごとは useQuery か useOnOpen、画面全体のイベントは useEventListener、進む時刻は useNow、ブラウザーの状態は useSyncExternalStore、要素が出たときの処理は ref に渡す関数を使う。"
+            "message": "effect は src/effects/ の外で使わない。計算で求まる値は描画中に計算する。操作で起きることはイベントハンドラーに書く。Rust 側への頼みごとは useQuery か useOnOpen、画面全体のイベントは useEventListener、Rust 側からの知らせは useNotices、進む時刻は useNow、ブラウザーの状態は useSyncExternalStore、要素が出たときの処理は ref に渡す関数を使う。"
           },
           {
             "name": "react",
@@ -82,6 +82,7 @@
       "files": [
         "apps/desktop/src/effects/useDocumentLanguage.ts",
         "apps/desktop/src/effects/useEventListener.ts",
+        "apps/desktop/src/effects/useNotices.ts",
         "apps/desktop/src/effects/useStatusAnimation.ts"
       ],
       "rules": { "eslint/no-restricted-imports": "off" }

@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
-use capataz_core::{LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd};
+use capataz_core::{LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd, first_line};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::Value;
@@ -268,7 +268,7 @@ impl ClaudeParser {
 
         self.facts.last_io = at;
         if self.facts.first_prompt.is_none() {
-            self.facts.first_prompt = Some(text.trim().to_owned());
+            self.facts.first_prompt = Some(first_line(&text).unwrap_or_default().to_owned());
         }
         self.start(at);
     }

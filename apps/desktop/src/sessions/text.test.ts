@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Origin, Session } from "../api";
 import { translator } from "../common/i18n";
-import { conversationNote } from "./text";
+import { conversationNote, momentOf } from "./text";
 
 test("会話をゴミ箱に移すとき、一覧に残るアプリの名前を添える", () => {
   const note = (origin: Origin) => conversationNote({ origin } as Session, translator("ja"));
@@ -11,4 +11,24 @@ test("会話をゴミ箱に移すとき、一覧に残るアプリの名前を�
   // 端末から動かしたものには、残る一覧がない。
   expect(note("claude-cli")).not.toContain("一覧");
   expect(note("cmux")).not.toContain("一覧");
+});
+
+test("行を描き直すのは、時刻によって行の内容が変わるときだけ", () => {
+  const minute = 60_000;
+  const isSame = (session: object, from: number, to: number, paused = false) =>
+    momentOf(session as Session, from, paused) === momentOf(session as Session, to, paused);
+
+  const plain = { summary: { kind: "none" }, usage: [] };
+  expect(isSame(plain, 5 * minute, 6 * minute - 1)).toBe(true);
+  expect(isSame(plain, 6 * minute - 1, 6 * minute)).toBe(false);
+  // 出力がない時間は、最後の出力から数えて分が変わる。
+  const idle = { summary: { kind: "no-output", since: 30_000 }, usage: [] };
+  expect(isSame(idle, 5 * minute, 5 * minute + 29_999)).toBe(true);
+  expect(isSame(idle, 5 * minute + 29_999, 5 * minute + 30_000)).toBe(false);
+  // 利用上限は、リセットの時刻を過ぎたら消える。
+  const limited = { ...plain, usage: [{ resetsAt: 5 * minute + 10_000 }, { resetsAt: null }] };
+  expect(isSame(limited, 5 * minute, 5 * minute + 9_999)).toBe(true);
+  expect(isSame(limited, 5 * minute + 9_999, 5 * minute + 10_000)).toBe(false);
+  // 監視を止めている間は、一覧の時刻がそのまま経過時間になる。
+  expect(isSame(plain, 5 * minute, 5 * minute + 1_000, true)).toBe(false);
 });

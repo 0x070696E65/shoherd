@@ -379,12 +379,11 @@ impl Desktop for SystemDesktop {
 
     #[cfg(not(target_os = "macos"))]
     fn pick_folder(&self, prompt: &FolderPrompt) -> io::Result<Option<PathBuf>> {
-        use tauri::Manager;
         use tauri_plugin_dialog::DialogExt;
         let mut dialog = (self.app.dialog().file())
             .set_title(&prompt.message)
             .set_directory(&prompt.start);
-        if let Some(window) = self.app.get_webview_window("main") {
+        if let Some(window) = crate::window::get(&self.app) {
             dialog = dialog.set_parent(&window);
         }
         let picked = dialog.blocking_pick_folder();

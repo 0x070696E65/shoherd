@@ -6,10 +6,10 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use capataz_adapters::{ProcessInfo, ProcessTable};
+use capataz_adapters::{ProcessInfo, ProcessTable, is_codex};
 use capataz_core::{LogFacts, Millis, Origin};
 
-use crate::processes::{ProcessId, is_codex, origin_of};
+use crate::processes::{ProcessId, origin_of};
 
 /// 起動してから最初の会話を作るまでの時間。
 const STARTUP: Millis = 10_000;
@@ -66,6 +66,8 @@ impl CodexCli {
         for (process, known) in &mut self.known {
             if known.is_live() && process.find(table).is_none() {
                 known.gone_at = Some(now);
+                // 使うのは動いている間だけ。`codex exec` では、頼んだ文がすべて入っている。
+                known.args = Vec::new();
             }
         }
         for process in table.iter() {

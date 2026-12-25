@@ -1,12 +1,12 @@
 import { Cpu, Folder, MemoryStick } from "lucide-react";
-import type { MouseEvent } from "react";
+import { memo, type MouseEvent } from "react";
 import type { Session } from "../api";
 import { useNow } from "../common/clock";
 import { formatCpu, formatDuration, formatMemory, formatTime } from "../common/format";
 import { useT } from "../common/i18n";
 import { Tip } from "../common/Tip";
 import { StatusIcon } from "./StatusIcon";
-import { limitTitle, rowSummary, sourceName } from "./text";
+import { currentUsage, limitTitle, momentOf, rowSummary, sourceName } from "./text";
 import { isProcessing, isWarning } from "./view";
 
 export interface RowActions {
@@ -21,8 +21,8 @@ interface Props {
   takenAt: number;
   /** ツールのアイコン。なければ名前を出す */
   icon: string | undefined;
-  /** 衝突している相手の作業名 */
-  peers: string[];
+  /** 衝突している相手の作業名を並べたもの */
+  peers: string;
   selecting: boolean;
   selected: boolean;
   lifted: boolean;
@@ -37,7 +37,15 @@ function stateClass(session: Session): string {
   return isWarning(session) ? "warn" : session.status;
 }
 
-export function SessionRow(props: Props) {
+const isUnchanged = (last: Props, next: Props) =>
+  momentOf(last.session, last.takenAt, last.paused) ===
+    momentOf(next.session, next.takenAt, next.paused) &&
+  (Object.keys(next) as (keyof Props)[]).every(
+    (key) => key === "takenAt" || last[key] === next[key],
+  );
+
+/** 一覧は2秒ごとに届く。変わった行だけを描き直す。 */
+export const SessionRow = memo(function SessionRow(props: Props) {
   const { session, takenAt, icon, peers, selecting, selected, lifted, actions } = props;
   const t = useT();
   const title = session.title ?? t("session.untitled");
@@ -129,15 +137,13 @@ export function SessionRow(props: Props) {
           <span className="summary" title={summary}>
             {summary}
           </span>
-          {peers.length > 0 && (
+          {session.conflicts.length > 0 && (
             <span
               className="conflict-note"
               title={[session.worktree, session.id, ...session.conflicts].join(" · ")}
             >
               <StatusIcon status="conflict" />
-              <span>
-                {t("row.conflict", { status: t("status.conflict"), peers: peers.join(", ") })}
-              </span>
+              <span>{t("row.conflict", { status: t("status.conflict"), peers })}</span>
             </span>
           )}
         </div>
@@ -163,7 +169,7 @@ export function SessionRow(props: Props) {
       </div>
     </div>
   );
-}
+}, isUnchanged);
 
 interface DurationProps {
   session: Session;
@@ -192,8 +198,7 @@ function Duration({ session, takenAt, paused }: DurationProps) {
 /** プランの利用上限。いちばん使っている枠が先に上限に達するので、その枠を表す。 */
 function UsageGauge({ session, takenAt }: { session: Session; takenAt: number }) {
   const t = useT();
-  // リセットの時刻を過ぎた記録は、もう今の値ではない。
-  const windows = session.usage.filter((one) => one.resetsAt === null || one.resetsAt > takenAt);
+  const windows = currentUsage(session, takenAt);
   if (!windows.length) return null;
   const used = Math.max(...windows.map((one) => one.usedPercent));
   const level = used >= 95 ? " full" : used >= 80 ? " high" : "";

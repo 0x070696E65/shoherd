@@ -1,5 +1,10 @@
 //! ログの文から、一覧に出す1行を作る。
 
+/// 文字のある最初の行。前後の空白は除く。
+pub fn first_line(text: &str) -> Option<&str> {
+    text.lines().map(str::trim).find(|line| !line.is_empty())
+}
+
 /// Markdown の記号とコードブロックを除く。改行は残す。
 pub fn plain_text(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -111,6 +116,12 @@ pub(crate) fn short_name(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn first_line_skips_blank_lines() {
+        assert_eq!(first_line("\n  \n  直して  \n続き"), Some("直して"));
+        assert_eq!(first_line(" \n"), None);
+    }
 
     #[test]
     fn markdown_is_reduced_to_the_first_sentence() {

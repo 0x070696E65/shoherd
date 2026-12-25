@@ -482,6 +482,7 @@ dependencies = [
  "capataz-adapters",
  "capataz-core",
  "capataz-service",
+ "gtk",
  "jiff",
  "objc2",
  "objc2-app-kit",

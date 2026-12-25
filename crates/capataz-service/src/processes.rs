@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use capataz_adapters::{ClaudeProcess, ProcessInfo, ProcessTable, is_agy};
+use capataz_adapters::{ClaudeProcess, ProcessInfo, ProcessTable, is_agy, is_codex};
 use capataz_core::{
     Harness, Leftover, Liveness, LogFacts, Millis, Origin, ProcessFacts, ProcessState, ProcessView,
     TerminateBlock, TurnEnd,
@@ -345,10 +345,6 @@ fn leftovers(
         .collect();
     leftovers.sort_by_key(|leftover| leftover.pid);
     leftovers
-}
-
-pub fn is_codex(process: &ProcessInfo) -> bool {
-    process.name == "codex"
 }
 
 /// 多数のスレッドが共有する Codex のサーバー。

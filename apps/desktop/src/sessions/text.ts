@@ -70,6 +70,21 @@ export function rowSummary(session: Session, now: number, t: Translator): string
   return parts.filter(Boolean).join(" · ");
 }
 
+/**
+ * 時刻のうち、行に出す内容を変える部分。これが同じ間は、行を描き直さなくてよい。
+ * 1秒ごとの経過時間は行の中で自分で進むので、含めない。監視を止めると、それも一覧の時刻で止まる。
+ */
+export function momentOf(session: Session, takenAt: number, paused: boolean): string {
+  if (paused) return String(takenAt);
+  const { summary } = session;
+  const since = summary.kind === "no-output" ? summary.since : 0;
+  return `${Math.floor((takenAt - since) / 60_000)} ${currentUsage(session, takenAt).length}`;
+}
+
+/** リセットの時刻を過ぎた記録は、もう今の値ではない。 */
+export const currentUsage = ({ usage }: Session, now: number): UsageWindow[] =>
+  usage.filter((one) => one.resetsAt === null || one.resetsAt > now);
+
 const ORIGIN_NAMES: Record<Exclude<Origin, "unknown">, string> = {
   "claude-cli": "Claude Code CLI",
   "codex-cli": "Codex CLI",

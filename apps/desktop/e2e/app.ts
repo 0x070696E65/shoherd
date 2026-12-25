@@ -96,6 +96,17 @@ export { expect };
 export const row = (page: Page, id: string) => page.locator(`[data-id$=":${id}"]`);
 export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
+/** 画面に知らせる。Rust 側の `window.rs` と同じ形で渡す。 */
+export const tell = (page: Page, type: string, detail: object | null = null) =>
+  page.evaluate(
+    (notice) => {
+      const inbox = window as { notices?: object[] };
+      (inbox.notices ??= []).push(notice);
+      dispatchEvent(new Event("notice"));
+    },
+    { type, detail },
+  );
+
 /** 設定画面を開き、左のメニューから項目を選ぶ。 */
 export async function openSettings(page: Page, section: string) {
   await button(page, "設定").click();

@@ -9,7 +9,7 @@ use capataz_adapters::{
 };
 use capataz_core::{
     Delegation, Harness, Liveness, LogFacts, Millis, Origin, ProcessFacts, Session, Status,
-    Summary, TerminateBlock, ToolCall, TurnEnd, display_line, judge, mask,
+    Summary, TerminateBlock, ToolCall, TurnEnd, display_line, first_line, judge, mask,
 };
 
 use crate::herdr::is_herdr;
@@ -119,7 +119,7 @@ impl Round<'_> {
             origin,
             title: thread
                 .and_then(|(_, thread)| thread.title.as_deref())
-                .and_then(|title| Some(shorten(&mask(&first_line(title)?))))
+                .and_then(|title| Some(shorten(&mask(first_line(title)?))))
                 .or_else(|| title(harness, &log, self.names)),
             status,
             summary: clean(summary),
@@ -265,12 +265,12 @@ pub fn session_key(harness: Harness, log: &LogFacts) -> String {
 
 fn title(harness: Harness, log: &LogFacts, names: &HashMap<String, String>) -> Option<String> {
     let named = match harness {
-        Harness::ClaudeCode | Harness::Agy => log.title.clone(),
-        Harness::Codex => names.get(&log.session_id).cloned(),
+        Harness::ClaudeCode | Harness::Agy => log.title.as_deref(),
+        Harness::Codex => names.get(&log.session_id).map(String::as_str),
     };
     named
         .or_else(|| log.first_prompt.as_deref().and_then(first_line))
-        .map(|title| shorten(&mask(&title)))
+        .map(|title| shorten(&mask(title)))
 }
 
 /// 今の処理で委譲した作業の進み具合と、委譲した側の作業名。
@@ -289,7 +289,7 @@ fn delegation(t3: &T3Data, thread: &str, started_at: Option<Millis>) -> Option<D
     let parent_title = parent
         .and_then(|parent| t3.threads.get(parent)?.title.as_deref())
         .and_then(first_line)
-        .map(|title| shorten(&mask(&title)));
+        .map(|title| shorten(&mask(title)));
     if children.is_empty() && parent_title.is_none() {
         return None;
     }
@@ -323,13 +323,6 @@ fn finished_at(log: &LogFacts, status: Status) -> Option<Millis> {
         (at, TurnEnd::Normal) if matches!(status, Status::Completed | Status::Waiting) => Some(*at),
         _ => None,
     }
-}
-
-fn first_line(text: &str) -> Option<String> {
-    text.lines()
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .map(str::to_owned)
 }
 
 fn shorten(text: &str) -> String {
