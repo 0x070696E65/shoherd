@@ -289,6 +289,15 @@ test("内訳の見出しは、押せる範囲の色が変わる。開いても�
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(line.locator(".disk-details li").first()).toBeVisible();
   expect(await places()).toEqual(closed);
+  // 内訳の右端は行の容量に揃え、その外にスクロールバーの場所を空ける。
+  const right = (selector: string) =>
+    line
+      .locator(selector)
+      .first()
+      .evaluate((item) => item.getBoundingClientRect().right);
+  const edge = await right(".disk-body > b");
+  expect(Math.abs((await right(".disk-details li")) - edge)).toBeLessThanOrEqual(1);
+  expect((await right(".disk-details ul")) - edge).toBeGreaterThanOrEqual(16);
   await toggle.click();
   await expect(line.locator(".disk-details")).toHaveCount(0);
 });

@@ -190,12 +190,13 @@ button.disk-icon:hover:not(:disabled) {
   overflow-wrap: anywhere;
   cursor: auto;
 }
+/* macOS のスクロールバーは中身に重なるので、右の空いた所まで広げて、そこに出す。 */
 .disk-details ul {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto auto;
   max-height: 220px;
-  margin: 6px 0;
-  padding: 0;
+  margin: 6px -18px 6px 0;
+  padding: 0 18px 0 0;
   overflow-y: auto;
   list-style: none;
 }
