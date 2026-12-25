@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use capataz_adapters::{
-    AgyReader, ClaudeProcess, CmuxReader, CmuxSurface, HarnessHomes, LogFile, LogTail,
+    AgyReader, ClaudeProcess, CmuxReader, CmuxSurface, GrokReader, HarnessHomes, LogFile, LogTail,
     ProcessSource, ProcessTable, T3Data, T3Reader, claude_processes, codex_thread_names,
     recent_logs,
 };
@@ -47,6 +47,7 @@ pub struct Monitor {
     t3: T3Reader,
     cmux: CmuxReader,
     agy: AgyReader,
+    grok: GrokReader,
     terminals: Terminals,
     terminating: HashSet<String>,
     last_tick: Option<Millis>,
@@ -85,6 +86,7 @@ impl Monitor {
             t3: T3Reader::default(),
             cmux: CmuxReader::default(),
             agy: AgyReader::default(),
+            grok: GrokReader::default(),
             terminals: HashMap::new(),
             terminating: HashSet::new(),
             last_tick: None,
@@ -107,6 +109,10 @@ impl Monitor {
         if settings.agy {
             self.agy.refresh(&homes);
         }
+        let is_grok = |watched: &Watched| watched.tail.harness() == Harness::Grok;
+        let grok = self.logs.iter().filter(|(_, watched)| is_grok(watched));
+        let grok = grok.map(|(path, watched)| (path.as_path(), watched.tail.facts()));
+        self.grok.refresh(grok, now);
         self.names.refresh(&homes.codex);
         let scan = self.match_codex_cli(scan);
         let empty = T3Data::default();
@@ -128,6 +134,7 @@ impl Monitor {
             t3,
             surfaces,
             agy: &self.agy,
+            grok: &self.grok,
             names: &self.names.names,
             terminating: &self.terminating,
             awake_since: self.awake_since,
@@ -311,6 +318,7 @@ impl Monitor {
             (Harness::ClaudeCode, settings.claude_code),
             (Harness::Codex, settings.codex),
             (Harness::Agy, settings.agy),
+            (Harness::Grok, settings.grok),
         ] {
             if is_on {
                 found.extend(recent_logs(homes, harness, keep));

@@ -158,13 +158,15 @@ test("ハーネスで絞ると、どのアプリから動かしたものも入�
   const herdr = session("herdr", { origin: "herdr" });
   const agy = session("agy", { harness: "agy", origin: "agy-cli" });
   const antigravity = session("antigravity", { harness: "agy", origin: "antigravity" });
-  const all = [app, cli, herdr, agy, antigravity];
+  const grok = session("grok", { harness: "grok", origin: "grok-cli" });
+  const all = [app, cli, herdr, agy, antigravity, grok];
   const shown = (tool: Tool) => all.filter((one) => matchesTool(one, tool)).map((one) => one.id);
   expect(shown("codex")).toEqual(["app", "cli"]);
   expect(shown("claude")).toEqual(["herdr"]);
   expect(shown("chatgpt")).toEqual(["app"]);
   expect(shown("herdr")).toEqual(["herdr"]);
   expect(shown("agy")).toEqual(["agy", "antigravity"]);
+  expect(shown("grok")).toEqual(["grok"]);
   expect(shown("antigravity")).toEqual(["antigravity"]);
 });
 

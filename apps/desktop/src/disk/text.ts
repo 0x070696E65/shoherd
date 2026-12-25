@@ -9,6 +9,7 @@ export const SOURCE_NAMES: Record<DiskSource, string> = {
   "claude-desktop": "Claude Desktop",
   cmux: "cmux",
   agy: "Antigravity",
+  grok: "Grok",
 };
 
 const TOOL_DATA: DiskKind[] = [

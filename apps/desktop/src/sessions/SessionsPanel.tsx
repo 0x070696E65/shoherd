@@ -215,7 +215,14 @@ export function SessionsPanel(props: Props) {
     Object.entries(columns).map(([size, count]) => [`--cols-${size}`, count]),
   ) as CSSProperties;
   const listClass = [mode === "grid" && "grid", selecting && "selecting"].filter(Boolean).join(" ");
-  const enabled = [settings.claudeCode, settings.codex, settings.agy, settings.t3Code, usesCmux];
+  const enabled = [
+    settings.claudeCode,
+    settings.codex,
+    settings.agy,
+    settings.grok,
+    settings.t3Code,
+    usesCmux,
+  ];
   const sources = enabled.filter(Boolean).length;
 
   return (
@@ -237,6 +244,7 @@ export function SessionsPanel(props: Props) {
                 <option value="claude">Claude Code</option>
                 <option value="codex">Codex</option>
                 <option value="agy">agy</option>
+                <option value="grok">Grok</option>
               </optgroup>
               <optgroup label={t("tool.app")}>
                 <option value="chatgpt">ChatGPT</option>

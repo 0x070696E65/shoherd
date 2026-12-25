@@ -9,7 +9,7 @@ use capataz_adapters::ProcessInfo;
 use capataz_core::{
     DiskView, Harness, InUse, MemoryLoad, Origin, ProcessState, Status, TerminateBlock,
 };
-use capataz_e2e::world::{MINUTE, World, ago, claude, codex, now};
+use capataz_e2e::world::{MINUTE, World, ago, claude, codex, grok, now};
 use capataz_service::{DesignError, Destination, Error, Service, Settings, TerminateResult};
 use serde_json::json;
 
@@ -796,6 +796,46 @@ fn an_ended_cli_session_is_resumed_in_a_terminal_once() {
         command: command.into(),
     };
     assert_eq!(scene.world.fake.state().opened, [resumed]);
+}
+
+/// Grok は、会話を開いたままにするプロセスがなければ終わっている。
+#[test]
+fn an_ended_grok_session_is_resumed_in_its_folder_and_never_moved() {
+    let scene = scene();
+    grok::finished(
+        &scene.world,
+        &scene.repo,
+        "g1",
+        20 * MINUTE,
+        "調査",
+        "終わり",
+    );
+    scene
+        .world
+        .fake
+        .start(30, 1, now() - 30 * MINUTE, &["grok"]);
+    let hold = |ids: &[&str]| {
+        let ids = ids.iter().map(|id| (*id).to_owned()).collect();
+        let mut state = scene.world.fake.state();
+        state.processes.get_mut(&30).unwrap().conversations = ids;
+    };
+    hold(&["g1"]);
+    scene.service.step();
+    assert_eq!(scene.pid("g1"), Some(30));
+    assert_eq!(scene.service.open_session("grok:g1"), Err(Error::NotFound));
+
+    hold(&["g2"]);
+    scene.service.step();
+    scene.service.open_session("grok:g1").unwrap();
+    let data = format!("GROK_HOME={}", scene.world.homes().grok.display());
+    let command = ["env", &data, "grok", "--resume", "g1"].map(str::to_owned);
+    let resumed = Destination::Run {
+        folder: scene.repo.clone(),
+        command: command.into(),
+    };
+    assert_eq!(scene.world.fake.state().opened, [resumed]);
+    let plan = scene.service.plan_conversation("grok:g1");
+    assert_eq!(plan.unwrap_err(), Error::NotFound);
 }
 
 /// 開いた CLI は、次に書くまで会話と結び付かない。それでも、もう1つ開かずにその端末を前に出す。

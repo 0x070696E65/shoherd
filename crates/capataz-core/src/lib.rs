@@ -37,6 +37,8 @@ pub enum Harness {
     Codex,
     /// Antigravity の CLI と、同じ形で会話を保存するデスクトップアプリ
     Agy,
+    /// Grok Build の CLI
+    Grok,
 }
 
 impl Harness {
@@ -46,6 +48,7 @@ impl Harness {
             Self::ClaudeCode => "claude-code",
             Self::Codex => "codex",
             Self::Agy => "agy",
+            Self::Grok => "grok",
         }
     }
 
@@ -54,6 +57,7 @@ impl Harness {
             Self::ClaudeCode => "Claude Code",
             Self::Codex => "Codex",
             Self::Agy => "agy",
+            Self::Grok => "Grok",
         }
     }
 }

@@ -77,9 +77,12 @@ pub fn bundle_id(origin: Origin) -> Option<&'static str> {
         Origin::VsCode => Some("com.microsoft.VSCode"),
         Origin::ChatGpt => Some("com.openai.codex"),
         Origin::Antigravity => Some("com.google.antigravity"),
-        Origin::ClaudeCli | Origin::CodexCli | Origin::AgyCli | Origin::Herdr | Origin::Unknown => {
-            None
-        }
+        Origin::ClaudeCli
+        | Origin::CodexCli
+        | Origin::AgyCli
+        | Origin::GrokCli
+        | Origin::Herdr
+        | Origin::Unknown => None,
     }
 }
 

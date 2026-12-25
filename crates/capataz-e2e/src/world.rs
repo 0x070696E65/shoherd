@@ -52,6 +52,7 @@ impl World {
             t3: self.root.join("t3"),
             cmux: self.root.join("cmux"),
             gemini: self.root.join("gemini"),
+            grok: self.root.join("grok"),
         }
     }
 
@@ -181,6 +182,35 @@ pub mod claude {
     pub fn change(at: Millis, path: &Path, kind: &str) -> Value {
         json!({"type": "user", "timestamp": ago(at), "toolUseResult": {"type": kind, "filePath": path},
                "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t"}]}})
+    }
+}
+
+/// Grok の記録の行。
+pub mod grok {
+    use super::{Millis, Path, World, ago, json, now};
+
+    /// 1度の指示で終わった会話。
+    pub fn finished(world: &World, cwd: &Path, id: &str, ended: Millis, title: &str, text: &str) {
+        let started = ended + super::MINUTE;
+        let folder = world.root.join("grok/sessions/w").join(id);
+        let summary = json!({"info": {"id": id, "cwd": cwd}, "generated_title": title});
+        world.write(&folder.join("summary.json"), &summary.to_string(), ended);
+        let events = [
+            json!({"ts": ago(started), "type": "turn_started"}),
+            json!({"ts": ago(ended), "type": "turn_ended", "outcome": "completed"}),
+        ];
+        world.append(&folder.join("events.jsonl"), &events, ended);
+        let update = |at: Millis, kind: &str, text: &str| {
+            let update = json!({"sessionUpdate": kind, "content": {"type": "text", "text": text}});
+            let at = now() - at;
+            json!({"timestamp": at / 1000, "method": "session/update",
+                   "params": {"update": update, "_meta": {"agentTimestampMs": at}}})
+        };
+        let updates = [
+            update(started - 1000, "user_message_chunk", title),
+            update(ended, "agent_message_chunk", text),
+        ];
+        world.append(&folder.join("updates.jsonl"), &updates, ended);
     }
 }
 

@@ -81,7 +81,7 @@ impl RecordStore {
                     find_logs(&homes.codex.join("archived_sessions"), *harness, &mut logs);
                 }
                 // 作ったファイルは、まだ集めない。
-                Harness::Agy => {}
+                Harness::Agy | Harness::Grok => {}
             }
         }
 
@@ -344,7 +344,7 @@ fn session_id(harness: Harness, path: &Path) -> String {
             let start = name.len().saturating_sub(36);
             name.get(start..).unwrap_or_default().to_owned()
         }
-        Harness::Agy => name(path),
+        Harness::Agy | Harness::Grok => name(path),
     }
 }
 
@@ -407,7 +407,7 @@ impl Finders {
         let (change, path) = match harness {
             Harness::ClaudeCode => ("\"toolUseResult\"", "\"filePath\""),
             Harness::Codex => ("\"FileChange\"", "\"changes\""),
-            Harness::Agy => ("\"write_to_file\"", "\"TargetFile\""),
+            Harness::Agy | Harness::Grok => ("\"write_to_file\"", "\"TargetFile\""),
         };
         Self {
             harness,

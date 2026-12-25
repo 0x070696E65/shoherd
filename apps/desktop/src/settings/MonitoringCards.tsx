@@ -62,6 +62,12 @@ export function MonitoringCards({ settings, info, change }: Props) {
           checked={settings.agy}
           onChange={(agy) => change({ agy })}
         />
+        <Toggle
+          label={t("settings.grok")}
+          note={<span className="mono">{pathOf("grok")}</span>}
+          checked={settings.grok}
+          onChange={(grok) => change({ grok })}
+        />
       </Card>
 
       <Card title={t("tool.app")}>

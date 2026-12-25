@@ -206,6 +206,7 @@ pub enum Origin {
     AgyCli,
     /// Antigravity のデスクトップアプリ
     Antigravity,
+    GrokCli,
     VsCode,
     Unknown,
 }

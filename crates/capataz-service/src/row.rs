@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 
 use capataz_adapters::git::{name_of, worktree_of};
 use capataz_adapters::{
-    AgyConversation, AgyReader, CmuxSurface, LogTail, ProcessInfo, ProcessTable, T3Data, T3Pending,
+    AgyConversation, AgyReader, CmuxSurface, GrokReader, LogTail, ProcessInfo, ProcessTable,
+    T3Data, T3Pending,
 };
 use capataz_core::{
     Delegation, Harness, Liveness, LogFacts, Millis, Origin, ProcessFacts, Session, Status,
@@ -35,6 +36,7 @@ pub struct Round<'a> {
     pub t3: &'a T3Data,
     pub surfaces: &'a HashMap<String, CmuxSurface>,
     pub agy: &'a AgyReader,
+    pub grok: &'a GrokReader,
     /// Codex の会話の名前
     pub names: &'a HashMap<String, String>,
     /// 終了の途中のセッション
@@ -69,6 +71,11 @@ impl Round<'_> {
         if agy.is_some_and(|conversation| conversation.is_subagent) {
             return None;
         }
+        let grok = self.grok.conversation(path);
+        if grok.is_some_and(|conversation| !conversation.is_listed()) {
+            return None;
+        }
+        let busy = grok.and_then(|conversation| conversation.complete(&mut log, self.now));
         let thread = self.t3.thread_of(&log.session_id);
         if thread.is_none() && is_from_claude_app(&log) {
             return None;
@@ -87,15 +94,17 @@ impl Round<'_> {
             origin => origin,
         };
         let mut attached = tracker.attach(&id, harness, origin, &log, self.scan);
-        if let Some(conversation) = agy {
-            let has_exited = has_exited(&attached.facts);
-            attached.facts.busy = conversation.complete(&mut log, has_exited, self.now);
-        }
-        let origin = self.terminal(&id, &log, origin, attached.view.pid, terminals);
         // 前のプロセスと一緒に終わったエージェントは、終わったという記録が残らない。
         if let Some(started_at) = attached.started_at {
             log.background_agents.retain(|_, at| *at >= started_at);
         }
+        if let Some(conversation) = agy {
+            let has_exited = has_exited(&attached.facts);
+            attached.facts.busy = conversation.complete(&mut log, has_exited, self.now);
+        } else if let Some(conversation) = grok {
+            attached.facts.busy = conversation.settle(&mut log, attached.started_at, busy);
+        }
+        let origin = self.terminal(&id, &log, origin, attached.view.pid, terminals);
         let (status, summary) = self.status(&id, &log, &attached.facts, agy)?;
         let mut process = attached.view;
         if self.terminating.contains(&id) {
@@ -162,7 +171,7 @@ impl Round<'_> {
         }
         let is_cli = matches!(
             origin,
-            Origin::ClaudeCli | Origin::CodexCli | Origin::AgyCli
+            Origin::ClaudeCli | Origin::CodexCli | Origin::AgyCli | Origin::GrokCli
         );
         let uses_cmux = self.store.settings().cmux;
         let recorded = surface.map(|_| Origin::Cmux);
@@ -265,7 +274,7 @@ pub fn session_key(harness: Harness, log: &LogFacts) -> String {
 
 fn title(harness: Harness, log: &LogFacts, names: &HashMap<String, String>) -> Option<String> {
     let named = match harness {
-        Harness::ClaudeCode | Harness::Agy => log.title.as_deref(),
+        Harness::ClaudeCode | Harness::Agy | Harness::Grok => log.title.as_deref(),
         Harness::Codex => names.get(&log.session_id).map(String::as_str),
     };
     named

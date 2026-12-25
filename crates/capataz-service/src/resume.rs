@@ -43,7 +43,7 @@ pub fn command(
 ) -> Option<Vec<String>> {
     let is_cli = matches!(
         session.origin,
-        Origin::ClaudeCli | Origin::CodexCli | Origin::AgyCli | Origin::Herdr
+        Origin::ClaudeCli | Origin::CodexCli | Origin::AgyCli | Origin::GrokCli | Origin::Herdr
     );
     let id = &session.session_id;
     if !is_cli || !is_plain(id) || !has_ended(session, table) {
@@ -57,6 +57,7 @@ pub fn command(
             ".claude",
         ),
         Harness::Codex => ("CODEX_HOME", &homes.codex, ["codex", "resume"], ".codex"),
+        Harness::Grok => ("GROK_HOME", &homes.grok, ["grok", "--resume"], ".grok"),
         Harness::Agy => return Some(vec!["agy".into(), "--conversation".into(), id.clone()]),
     };
     let mut command = Vec::new();

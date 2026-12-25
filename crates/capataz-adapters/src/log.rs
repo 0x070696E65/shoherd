@@ -11,6 +11,7 @@ use crate::agy::AgyParser;
 use crate::claude::ClaudeParser;
 use crate::codex::{CodexParser, thread_name};
 use crate::discover::to_millis;
+use crate::grok::GrokParser;
 use crate::lines::{next_line_start, read_lines};
 
 /// 先頭から読む量。作業ディレクトリと最初の指示が入る。
@@ -22,37 +23,56 @@ pub(crate) trait Parser: Send {
     fn push(&mut self, line: &[u8]);
     fn facts(&self) -> &LogFacts;
     fn facts_mut(&mut self) -> &mut LogFacts;
+    /// 最後の処理の始まりを読んだか。
+    fn has_start(&self) -> bool {
+        self.facts().first_prompt.is_some()
+    }
     /// 新しい行を読んだ後に、行からは分からないことを補う。
     fn finish(&mut self, _: &Path, _: Millis) {}
 }
 
-fn parser(harness: Harness) -> Box<dyn Parser> {
+impl Parser for Box<dyn Parser> {
+    fn push(&mut self, line: &[u8]) {
+        (**self).push(line);
+    }
+
+    fn facts(&self) -> &LogFacts {
+        (**self).facts()
+    }
+
+    fn facts_mut(&mut self) -> &mut LogFacts {
+        (**self).facts_mut()
+    }
+
+    fn has_start(&self) -> bool {
+        (**self).has_start()
+    }
+
+    fn finish(&mut self, path: &Path, modified_at: Millis) {
+        (**self).finish(path, modified_at);
+    }
+}
+
+fn parser(harness: Harness) -> fn() -> Box<dyn Parser> {
     match harness {
-        Harness::ClaudeCode => Box::<ClaudeParser>::default(),
-        Harness::Codex => Box::<CodexParser>::default(),
-        Harness::Agy => Box::<AgyParser>::default(),
+        Harness::ClaudeCode => || Box::<ClaudeParser>::default(),
+        Harness::Codex => || Box::<CodexParser>::default(),
+        Harness::Agy => || Box::<AgyParser>::default(),
+        Harness::Grok => || Box::<GrokParser>::default(),
     }
 }
 
 /// 1つの会話ログの読み取り位置と、そこまでに分かったこと。
 pub struct LogTail {
-    path: PathBuf,
     harness: Harness,
-    parser: Box<dyn Parser>,
-    file_id: Option<u64>,
-    offset: u64,
-    read_once: bool,
+    tail: Tail<Box<dyn Parser>>,
 }
 
 impl LogTail {
     pub fn new(harness: Harness, path: PathBuf) -> Self {
         Self {
-            path,
             harness,
-            parser: parser(harness),
-            file_id: None,
-            offset: 0,
-            read_once: false,
+            tail: Tail::new(parser(harness), path),
         }
     }
 
@@ -61,7 +81,34 @@ impl LogTail {
     }
 
     pub fn facts(&self) -> &LogFacts {
-        self.parser.facts()
+        self.tail.parser.facts()
+    }
+
+    pub fn update(&mut self) -> io::Result<()> {
+        self.tail.update()
+    }
+}
+
+/// 行が増えていくファイルの読み取り位置と、そこまでを読んだ `P`
+pub(crate) struct Tail<P> {
+    path: PathBuf,
+    empty: fn() -> P,
+    pub parser: P,
+    file_id: Option<u64>,
+    offset: u64,
+    read_once: bool,
+}
+
+impl<P: Parser> Tail<P> {
+    pub fn new(empty: fn() -> P, path: PathBuf) -> Self {
+        Self {
+            path,
+            empty,
+            parser: empty(),
+            file_id: None,
+            offset: 0,
+            read_once: false,
+        }
     }
 
     /// 前回の続きを読む。小さくなったか別のファイルになっていれば、最初から読み直す。
@@ -87,21 +134,21 @@ impl LogTail {
 
     fn first_read(&mut self, file: &File, len: u64) -> io::Result<()> {
         if len <= HEAD + TAILS[0] {
-            self.parser = parser(self.harness);
+            self.parser = (self.empty)();
             let parser = &mut self.parser;
             self.offset = read_lines(file, 0, len, |line| parser.push(line))?;
             return Ok(());
         }
 
-        let mut head = parser(self.harness);
+        let mut head = (self.empty)();
         read_lines(file, 0, HEAD, |line| head.push(line))?;
 
         for size in TAILS {
             let start = next_line_start(file, len.saturating_sub(size), len)?;
-            let mut tail = parser(self.harness);
+            let mut tail = (self.empty)();
             self.offset = read_lines(file, start, len, |line| tail.push(line))?;
             // 末尾だけを読むと、途中から始まった処理の開始時刻は正しくない。
-            let has_start = start == 0 || tail.facts().first_prompt.is_some();
+            let has_start = start == 0 || tail.has_start();
             self.parser = tail;
             if has_start {
                 break;

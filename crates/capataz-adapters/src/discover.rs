@@ -9,6 +9,7 @@ use capataz_core::{Harness, Millis};
 
 use crate::HarnessHomes;
 use crate::agy::{conversation_of, transcripts};
+use crate::grok::{conversation_id, event_logs};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LogFile {
@@ -20,15 +21,16 @@ pub struct LogFile {
 }
 
 impl LogFile {
-    /// Claude Code と agy では、セッション ID になる。
+    /// Codex のほかでは、セッション ID になる。
     pub fn stem(&self) -> &str {
-        if self.harness == Harness::Agy {
-            return conversation_of(&self.path).map_or("", |(_, id)| id);
-        }
-        self.path
-            .file_stem()
-            .and_then(|stem| stem.to_str())
-            .unwrap_or_default()
+        let stem = match self.harness {
+            Harness::Agy => conversation_of(&self.path).map(|(_, id)| id),
+            Harness::Grok => conversation_id(&self.path),
+            Harness::ClaudeCode | Harness::Codex => {
+                self.path.file_stem().and_then(|stem| stem.to_str())
+            }
+        };
+        stem.unwrap_or_default()
     }
 }
 
@@ -81,11 +83,8 @@ pub fn recent_logs(
                 }
             }
         }
-        Harness::Agy => {
-            for (path, modified_at) in transcripts(homes) {
-                push(path, modified_at);
-            }
-        }
+        Harness::Agy => transcripts(homes).for_each(|(path, at)| push(path, at)),
+        Harness::Grok => event_logs(homes).for_each(|(path, at)| push(path, at)),
     }
     logs
 }
@@ -147,6 +146,7 @@ mod tests {
             t3: dir.path().join("t3"),
             cmux: dir.path().join("cmux"),
             gemini: dir.path().join("gemini"),
+            grok: dir.path().join("grok"),
         };
         let project = homes.claude.join("projects/-w-app");
         write(project.join("s1.jsonl"));

@@ -49,6 +49,7 @@ impl World {
             t3: dir.path().join("t3"),
             cmux: dir.path().join("cmux"),
             gemini: dir.path().join("gemini"),
+            grok: dir.path().join("grok"),
         };
         fs::create_dir_all(homes.claude.join("sessions")).unwrap();
         let processes = FakeProcesses::default();
@@ -631,4 +632,191 @@ fn an_agy_session_is_completed_only_when_both_records_say_so() {
     settings.agy = false;
     world.store.update_settings(settings).unwrap();
     assert!(world.sessions(11).is_empty());
+}
+
+/// Grok の会話1つの記録。
+struct Grok(PathBuf);
+
+impl Grok {
+    fn new(world: &World, id: &str, summary: &Value) -> Self {
+        let folder = world.dir.path().join("grok/sessions/%2Fapp").join(id);
+        world.append(
+            &folder.join("summary.json"),
+            START,
+            std::slice::from_ref(summary),
+        );
+        Self(folder)
+    }
+
+    fn event(&self, world: &World, minute: u32, kind: &str, rest: &Value) {
+        let mut line = json!({"ts": time(minute), "type": kind});
+        let fields = line.as_object_mut().unwrap();
+        fields.extend(rest.as_object().unwrap().clone());
+        let at = START + Millis::from(minute) * MINUTE;
+        world.append(&self.0.join("events.jsonl"), at, &[line]);
+    }
+
+    fn update(&self, world: &World, minute: u32, update: &Value) {
+        let at = START + Millis::from(minute) * MINUTE;
+        let line = json!({"timestamp": at / 1000, "params": {"update": update,
+                          "_meta": {"agentTimestampMs": at}}});
+        world.append(&self.0.join("updates.jsonl"), at, &[line]);
+    }
+
+    fn says(&self, world: &World, minute: u32, kind: &str, text: &str) {
+        let update = json!({"sessionUpdate": kind, "content": {"text": text}});
+        self.update(world, minute, &update);
+    }
+
+    /// コマンドを頼み、承認を待つ。
+    fn asks(&self, world: &World, minute: u32, command: &str) {
+        let call = json!({"sessionUpdate": "tool_call", "toolCallId": "a",
+                          "title": "run_terminal_command", "rawInput": {"command": command}});
+        self.update(world, minute, &call);
+        self.event(world, minute, "permission_requested", &shell());
+    }
+
+    fn child(&self, world: &World, minute: u32, kind: &str) {
+        let update = json!({"sessionUpdate": kind, "child_session_id": "c1"});
+        self.update(world, minute, &update);
+    }
+
+    fn end(&self, world: &World, minute: u32) {
+        let outcome = json!({"outcome": "completed"});
+        self.event(world, minute, "turn_ended", &outcome);
+    }
+}
+
+fn shell() -> Value {
+    json!({"tool_name": "run_terminal_command"})
+}
+
+/// 会話を開いている Grok のプロセス。
+fn run_grok(world: &World, pids: &[(u32, Millis)]) {
+    let process = |(pid, started_at): &(u32, Millis)| ProcessInfo {
+        pid: *pid,
+        parent: Some(1),
+        started_at: *started_at,
+        name: "grok-macos-aarch64".into(),
+        args: vec!["grok".into()],
+        conversations: vec!["g1".into()],
+        ..ProcessInfo::default()
+    };
+    *world.processes.0.lock().unwrap() = pids.iter().map(process).collect();
+}
+
+/// 1行だけの一覧と、完了を知らせたかを返す。
+fn check_one(world: &mut World, minute: Millis, expected: Status) -> (Session, bool) {
+    let (snapshot, alerts) = world.tick(minute);
+    assert_eq!(snapshot.sessions.len(), 1);
+    let session = snapshot.sessions[0].clone();
+    assert_eq!(session.status, expected, "{minute}分");
+    (session, kinds(&alerts).contains(&AlertKind::Completed))
+}
+
+fn command_of(session: &Session) -> Option<&str> {
+    match &session.summary {
+        Summary::Tool { call } => call.detail.as_deref(),
+        _ => None,
+    }
+}
+
+#[test]
+fn a_grok_session_is_followed_from_the_request_to_the_end() {
+    let mut world = World::new();
+    let repo = world.repo("app");
+    run_grok(&world, &[(10, START)]);
+    let summary = json!({"info": {"cwd": repo}, "generated_title": "一覧の修正"});
+    let grok = Grok::new(&world, "g1", &summary);
+
+    // 指示の文は、処理の始まりより遅れて書かれる。
+    grok.event(&world, 0, "turn_started", &json!({}));
+    let (session, _) = check_one(&mut world, 0, Status::Running);
+    assert_eq!(session.id, "grok:g1");
+    let place = (session.origin, session.process.pid, session.project);
+    assert_eq!(place, (Origin::GrokCli, Some(10), "app".to_owned()));
+    assert_eq!(session.title.as_deref(), Some("一覧の修正"));
+
+    grok.says(&world, 0, "user_message_chunk", "直して");
+    grok.asks(&world, 1, "pnpm test");
+    let (session, _) = check_one(&mut world, 1, Status::Waiting);
+    assert_eq!(command_of(&session), Some("pnpm test"));
+    grok.event(&world, 2, "permission_resolved", &shell());
+    check_one(&mut world, 2, Status::Running);
+
+    grok.says(&world, 3, "agent_message_chunk", "直しました。");
+    grok.end(&world, 3);
+    let (session, completed) = check_one(&mut world, 3, Status::Completed);
+    let text = "直しました。".to_owned();
+    assert_eq!(session.summary, Summary::Text { text });
+    assert!(completed && !check_one(&mut world, 4, Status::Completed).1);
+
+    // 処理の途中で終わると、終わったことは書かれない。
+    grok.event(&world, 8, "turn_started", &json!({}));
+    check_one(&mut world, 8, Status::Running);
+    // 同じ会話を別のターミナルでも開いた。先に動いていたほうが、処理を続けている。
+    run_grok(&world, &[(9, START + 9 * MINUTE), (10, START)]);
+    check_one(&mut world, 9, Status::Running);
+    run_grok(&world, &[]);
+    check_one(&mut world, 10, Status::Running);
+    check_one(&mut world, 11, Status::Interrupted);
+    // 続きから開いただけでは、処理は始まらない。
+    run_grok(&world, &[(11, START + 12 * MINUTE)]);
+    check_one(&mut world, 12, Status::Interrupted);
+
+    let mut settings = world.store.settings().clone();
+    settings.grok = false;
+    world.store.update_settings(settings).unwrap();
+    assert!(world.sessions(13).is_empty());
+}
+
+/// 裏のサブエージェントが終わると、Grok は自分で次の処理を始める。
+#[test]
+fn a_grok_session_is_not_over_while_its_background_agent_works() {
+    let mut world = World::new();
+    run_grok(&world, &[(10, START)]);
+    let grok = Grok::new(&world, "g1", &json!({}));
+    grok.event(&world, 0, "turn_started", &json!({}));
+    grok.says(&world, 0, "user_message_chunk", "調べて");
+    grok.child(&world, 0, "subagent_spawned");
+    let child = Grok::new(&world, "c1", &json!({"session_kind": "subagent"}));
+    child.event(&world, 0, "turn_started", &json!({}));
+    child.says(&world, 0, "user_message_chunk", "手分け");
+    grok.says(&world, 1, "agent_message_chunk", "結果を待ちます。");
+    grok.end(&world, 1);
+    let (session, completed) = check_one(&mut world, 1, Status::Running);
+    assert_eq!(session.summary, Summary::BackgroundAgents { count: 1 });
+    assert!(!completed);
+
+    // サブエージェントの承認も、親の画面で求められる。答えるまで進まない。
+    child.asks(&world, 2, "cargo bench");
+    for minute in 2..=14 {
+        let (session, completed) = check_one(&mut world, minute, Status::Waiting);
+        assert_eq!(command_of(&session), Some("cargo bench"));
+        assert!(!completed);
+    }
+    child.event(&world, 14, "permission_resolved", &shell());
+    assert!(!check_one(&mut world, 14, Status::Running).1);
+
+    child.end(&world, 15);
+    grok.child(&world, 15, "subagent_finished");
+    assert!(!check_one(&mut world, 15, Status::Running).1);
+    grok.event(&world, 16, "turn_started", &json!({}));
+    grok.says(&world, 16, "user_message_chunk", "<system-reminder>");
+    grok.says(&world, 17, "agent_message_chunk", "分かりました。");
+    grok.end(&world, 17);
+    assert!(check_one(&mut world, 17, Status::Completed).1);
+
+    // 動いている途中でプロセスが終わった。開き直しても、もう動いていない。
+    grok.event(&world, 18, "turn_started", &json!({}));
+    grok.says(&world, 18, "user_message_chunk", "もう一度");
+    grok.child(&world, 18, "subagent_spawned");
+    grok.end(&world, 19);
+    check_one(&mut world, 19, Status::Running);
+    run_grok(&world, &[(11, START + 20 * MINUTE)]);
+    let mut processes = world.processes.0.lock().unwrap();
+    processes[0].conversations.push("g2".into());
+    drop(processes);
+    let (session, _) = check_one(&mut world, 20, Status::Completed);
+    assert_eq!(session.process.state, ProcessState::Shared);
 }

@@ -10,6 +10,7 @@ mod created;
 mod discover;
 mod disk;
 pub mod git;
+mod grok;
 mod lines;
 mod log;
 mod process;
@@ -34,6 +35,7 @@ pub use disk::{
     Conversation, ConversationGroup, DiskScanner, FileStamp, Memory, Size, Stamps, conversation_at,
     free_space, size_of, stamps_of,
 };
+pub use grok::{GrokConversation, GrokReader, is_grok};
 pub use log::{LogTail, codex_thread_names};
 pub use process::{ProcessInfo, ProcessSource, ProcessTable, SystemProcesses, is_codex};
 pub use t3::{T3Child, T3Data, T3Pending, T3Reader, T3Thread, environment_id};
@@ -47,10 +49,11 @@ pub struct HarnessHomes {
     pub t3: PathBuf,
     pub cmux: PathBuf,
     pub gemini: PathBuf,
+    pub grok: PathBuf,
 }
 
 impl HarnessHomes {
-    /// 環境変数 `CLAUDE_CONFIG_DIR` と `CODEX_HOME` を優先し、なければホーム直下を使う。
+    /// 環境変数 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`GROK_HOME` を優先し、なければホーム直下を使う。
     pub fn from_env() -> io::Result<Self> {
         let home = env::home_dir().ok_or_else(|| {
             io::Error::new(io::ErrorKind::NotFound, "ホームディレクトリが分かりません")
@@ -60,10 +63,16 @@ impl HarnessHomes {
             &home,
             env::var_os("CLAUDE_CONFIG_DIR"),
             env::var_os("CODEX_HOME"),
+            env::var_os("GROK_HOME"),
         ))
     }
 
-    fn resolve(home: &Path, claude: Option<OsString>, codex: Option<OsString>) -> Self {
+    fn resolve(
+        home: &Path,
+        claude: Option<OsString>,
+        codex: Option<OsString>,
+        grok: Option<OsString>,
+    ) -> Self {
         let pick = |value: Option<OsString>, default: &str| {
             value
                 .filter(|value| !value.is_empty())
@@ -76,6 +85,7 @@ impl HarnessHomes {
             t3: home.join(".t3"),
             cmux: home.join(".cmuxterm"),
             gemini: home.join(".gemini"),
+            grok: pick(grok, ".grok"),
         }
     }
 }
@@ -86,7 +96,16 @@ pub fn detect_log_sources(homes: &HarnessHomes) -> Vec<LogSource> {
     [
         (Harness::ClaudeCode, inspect(&claude), claude),
         (Harness::Codex, inspect(&codex), codex),
-        (Harness::Agy, inspect_agy(homes), homes.gemini.clone()),
+        (
+            Harness::Agy,
+            inspect_mixed(homes, Harness::Agy),
+            homes.gemini.clone(),
+        ),
+        (
+            Harness::Grok,
+            inspect_mixed(homes, Harness::Grok),
+            homes.grok.clone(),
+        ),
     ]
     .into_iter()
     .map(|(harness, state, path)| LogSource {
@@ -98,9 +117,9 @@ pub fn detect_log_sources(homes: &HarnessHomes) -> Vec<LogSource> {
     .collect()
 }
 
-/// 会話のフォルダには、写しや途中のファイルも `.jsonl` で入っている。
-fn inspect_agy(homes: &HarnessHomes) -> SourceState {
-    match recent_logs(homes, Harness::Agy, |_| true).len() {
+/// 会話のフォルダに、会話ログのほかの `.jsonl` も入っているとき。
+fn inspect_mixed(homes: &HarnessHomes, harness: Harness) -> SourceState {
+    match recent_logs(homes, harness, |_| true).len() {
         0 => SourceState::Missing,
         found => SourceState::Found {
             log_files: found as u64,
@@ -161,7 +180,7 @@ mod tests {
     #[test]
     fn counts_only_log_files_under_each_harness() {
         let home = tempfile::tempdir().unwrap();
-        let homes = HarnessHomes::resolve(home.path(), None, None);
+        let homes = HarnessHomes::resolve(home.path(), None, None, None);
         write(homes.claude.join("projects/-projects-my-app/a.jsonl"));
         write(
             homes
@@ -176,6 +195,9 @@ mod tests {
             .join("antigravity-cli/brain/c1/.system_generated/logs");
         write(logs.join("transcript.jsonl"));
         write(logs.join("transcript_full.jsonl"));
+        let grok = homes.grok.join("sessions/%2Fw/g1");
+        write(grok.join("events.jsonl"));
+        write(grok.join("updates.jsonl"));
 
         let states: Vec<_> = detect_log_sources(&homes)
             .into_iter()
@@ -192,6 +214,7 @@ mod tests {
                 (Harness::ClaudeCode, found(1)),
                 (Harness::Codex, found(2)),
                 (Harness::Agy, found(1)),
+                (Harness::Grok, found(1)),
             ]
         );
     }
@@ -199,7 +222,7 @@ mod tests {
     #[test]
     fn missing_directory_is_reported_as_missing() {
         let home = tempfile::tempdir().unwrap();
-        let homes = HarnessHomes::resolve(home.path(), None, None);
+        let homes = HarnessHomes::resolve(home.path(), None, None, None);
 
         assert!(
             detect_log_sources(&homes)
@@ -212,7 +235,7 @@ mod tests {
     #[test]
     fn symbolic_links_are_not_followed() {
         let home = tempfile::tempdir().unwrap();
-        let homes = HarnessHomes::resolve(home.path(), None, None);
+        let homes = HarnessHomes::resolve(home.path(), None, None, None);
         write(homes.claude.join("projects/app/a.jsonl"));
         std::os::unix::fs::symlink(
             homes.claude.join("projects"),
@@ -235,6 +258,7 @@ mod tests {
             Path::new("/home/me"),
             Some("/data/claude".into()),
             Some("".into()),
+            None,
         );
 
         assert_eq!(homes.claude, Path::new("/data/claude"));

@@ -21,6 +21,7 @@ export const TOOLS = [
   "claude",
   "codex",
   "agy",
+  "grok",
   "chatgpt",
   "antigravity",
   "t3",

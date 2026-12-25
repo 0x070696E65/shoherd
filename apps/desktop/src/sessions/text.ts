@@ -95,6 +95,7 @@ const ORIGIN_NAMES: Record<Exclude<Origin, "unknown">, string> = {
   herdr: "Herdr",
   "agy-cli": "agy",
   antigravity: "Antigravity",
+  "grok-cli": "Grok CLI",
   "vs-code": "VS Code",
 };
 
@@ -102,6 +103,7 @@ export const HARNESS_NAMES: Record<Harness, string> = {
   "claude-code": "Claude Code",
   codex: "Codex",
   agy: "agy",
+  grok: "Grok",
 };
 
 const harnessName = (session: Session) => HARNESS_NAMES[session.harness];

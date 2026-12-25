@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
-use crate::world::{MINUTE, World, ago, claude, codex, now};
+use crate::world::{MINUTE, World, ago, claude, codex, grok, now};
 
 pub const CODEX: &str = "00000000-0000-0000-0000-000000000001";
 
@@ -20,6 +20,7 @@ pub fn build(world: &World) -> Scenario {
     finished(world);
     warnings(world);
     chatgpt(world);
+    grok_session(world);
     storage(world);
     Scenario {
         _t3: t3(world),
@@ -102,6 +103,12 @@ fn finished(world: &World) {
         world.append(&log(world, &api, id), &lines, 8 * MINUTE);
         world.run_claude(pid, id, started_at);
     }
+}
+
+fn grok_session(world: &World) {
+    let api = world.repo("api-server");
+    let (title, text) = ("テストの重複を整理", "重複を3件まとめました。");
+    grok::finished(world, &api, "grok", 25 * MINUTE, title, text);
 }
 
 fn warnings(world: &World) {

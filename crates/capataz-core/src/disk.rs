@@ -40,6 +40,7 @@ pub enum DiskSource {
     ClaudeDesktop,
     Cmux,
     Agy,
+    Grok,
 }
 
 impl From<Harness> for DiskSource {
@@ -48,6 +49,7 @@ impl From<Harness> for DiskSource {
             Harness::ClaudeCode => Self::ClaudeCode,
             Harness::Codex => Self::Codex,
             Harness::Agy => Self::Agy,
+            Harness::Grok => Self::Grok,
         }
     }
 }

@@ -273,6 +273,7 @@
   "settings.claude": "Claude Code (CLI / app)",
   "settings.codex": "Codex (CLI / app)",
   "settings.agy": "Antigravity (CLI / app)",
+  "settings.grok": "Grok Build (CLI)",
   "settings.logFolder": "Cartella dei log di {tool}",
   "settings.logFolderNote": "Lascia vuoto per trovarla automaticamente",
   "settings.browse": "Sfoglia",

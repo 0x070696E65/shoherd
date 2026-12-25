@@ -4,7 +4,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::agy::{conversations_of, is_agy};
+use crate::agy::{self, is_agy};
+use crate::grok::{self, is_grok};
 use capataz_core::{Machine, Millis};
 use sysinfo::{Process, ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System, UpdateKind};
 
@@ -23,7 +24,7 @@ pub struct ProcessInfo {
     pub cwd: Option<PathBuf>,
     pub cpu: f32,
     pub memory: u64,
-    /// 開いている agy の会話の ID。agy と Antigravity のプロセスでだけ調べる
+    /// 開いている会話の ID。agy、Antigravity、Grok のプロセスでだけ調べる
     pub conversations: Vec<String>,
 }
 
@@ -214,7 +215,9 @@ impl ProcessSource for SystemProcesses {
                 conversations: Vec::new(),
             };
             if is_agy(&info) {
-                info.conversations = conversations_of(pid);
+                info.conversations = agy::conversations_of(pid);
+            } else if is_grok(&info) {
+                info.conversations = grok::conversations_of(pid);
             }
             info
         });
@@ -410,7 +413,7 @@ mod tests {
         let file = std::fs::File::create(&lock).unwrap();
         let own = std::process::id();
         assert!(open_files(own).contains(&lock));
-        assert_eq!(conversations_of(own), ["c1"]);
+        assert_eq!(agy::conversations_of(own), ["c1"]);
         drop(file);
         assert!(!open_files(own).contains(&lock));
         assert!(open_files(u32::MAX).is_empty());

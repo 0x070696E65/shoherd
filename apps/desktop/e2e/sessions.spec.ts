@@ -30,7 +30,7 @@ test("ヘッダーの左は、閉じるなどのボタンが重なるウィン�
 });
 
 test("一覧に状態と概要が出て、秘密情報は伏せられる", async ({ page }) => {
-  await expect(page.locator(".session-item")).toHaveCount(14);
+  await expect(page.locator(".session-item")).toHaveCount(15);
   await expect(row(page, "run")).toContainText("pnpm test --token ***");
   await expect(row(page, "c1")).toContainText("衝突警告 · テストを追加 と同じ作業ツリーを変更中");
   await expect(row(page, "wait")).toContainText("「既存のデータも移しますか？」");
@@ -89,6 +89,19 @@ test("agy の承認待ちを示し、会話を移す操作は出さない", asyn
   await expect(page.getByText("該当するセッションはありません。")).toBeVisible();
 });
 
+test("終わった Grok の会話は、行を押すとターミナルで続きから開く", async ({ page, app }) => {
+  await page.getByLabel("ツール").selectOption("Grok");
+  expect(await titles(page)).toEqual(["テストの重複を整理"]);
+  await expect(row(page, "grok").locator(".source")).toContainText("Grok CLI");
+  await openMenu(page, "grok");
+  await expect(button(page, "会話をゴミ箱に移す")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await row(page, "grok").locator(".session-title").click();
+  await expect
+    .poll(async () => (await app.control("state")).opened)
+    .toEqual([expect.stringMatching(/^Run .*"grok", "--resume", "grok"/)]);
+});
+
 test("状態順は、応答なしの次に衝突警告が来る。選んだ順は開き直しても残る", async ({ page }) => {
   await page.getByLabel("並び替え").selectOption("状態順");
   const statuses = () =>
@@ -100,7 +113,7 @@ test("状態順は、応答なしの次に衝突警告が来る。選んだ順�
         ),
       );
   const expected = [
-    ...["完了", "完了", "完了", "停止", "進行中", "進行中", "入力待ち", "入力待ち"],
+    ...["完了", "完了", "完了", "完了", "停止", "進行中", "進行中", "入力待ち", "入力待ち"],
     ...["応答なし", "衝突", "衝突", "制限中", "プロセス残留", "中断"],
   ];
   await expect.poll(statuses).toEqual(expected);
@@ -113,7 +126,7 @@ const activeRows = (page: Page) =>
   page
     .locator(".session-item")
     .evaluateAll((items) => items.map((item) => !item.matches(".completed, .stopped")));
-const ACTIVE_FIRST = [...Array(10).fill(true), ...Array(4).fill(false)];
+const ACTIVE_FIRST = [...Array(10).fill(true), ...Array(5).fill(false)];
 
 test("長押しで並べ替えると手動になり、開き直しても残る", async ({ page, app }) => {
   await row(page, "run").waitFor();
@@ -353,7 +366,7 @@ test("監視対象から外して元に戻せる。外した状態は起動し�
   await expect(row(page, "stop")).toHaveCount(0);
   await app.control("restart");
   await page.reload();
-  await expect(page.locator(".session-item")).toHaveCount(13);
+  await expect(page.locator(".session-item")).toHaveCount(14);
   await page.getByRole("button", { name: "監視対象外" }).click();
   await button(page, "監視を再開").click();
   await expect(row(page, "stop")).toBeVisible();
@@ -365,7 +378,7 @@ test("まとめて選び、監視対象から外せる", async ({ page }) => {
   await row(page, "done").click();
   await expect(page.getByText("2件を選択中")).toBeVisible();
   await button(page, "2件を監視対象外にする").click();
-  await expect(page.locator(".session-item")).toHaveCount(12);
+  await expect(page.locator(".session-item")).toHaveCount(13);
   await expect(page.locator(".select-bar")).toHaveCount(0);
 });
 
@@ -633,7 +646,7 @@ test.describe("タッチ操作", () => {
     await page.waitForTimeout(500);
     await expect(menu).toBeVisible();
     expect((await app.control("state")).opened).toEqual([]);
-    await expect(page.locator(".session-item")).toHaveCount(14);
+    await expect(page.locator(".session-item")).toHaveCount(15);
   });
 });
 

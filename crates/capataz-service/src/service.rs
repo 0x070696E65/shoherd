@@ -207,7 +207,7 @@ impl Service {
         let (current, tool, logs) = match harness {
             Harness::ClaudeCode => (homes.claude, "Claude Code", "projects"),
             Harness::Codex => (homes.codex, "Codex", "sessions"),
-            Harness::Agy => return Err(Error::NotFound),
+            Harness::Agy | Harness::Grok => return Err(Error::NotFound),
         };
         let start = [Some(current), self.ports.home.clone()];
         let prompt = FolderPrompt {

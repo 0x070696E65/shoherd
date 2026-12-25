@@ -58,6 +58,7 @@ pub fn tool_data(homes: &HarnessHomes, home: &Path, sources: &[DiskSource]) -> V
         (DiskSource::Agy, homes.gemini.join("antigravity-cli")),
         (DiskSource::Agy, homes.gemini.join("antigravity")),
         (DiskSource::Agy, data("Antigravity")),
+        (DiskSource::Grok, homes.grok.clone()),
     ];
 
     let mut places = Vec::new();
@@ -166,8 +167,8 @@ fn is_counted_elsewhere(source: DiskSource, name: &str) -> bool {
             ["sessions", "archived_sessions"].contains(&name) || name.starts_with("memories")
         }
         DiskSource::T3Code => ["worktrees", "userdata"].contains(&name),
-        // agy の会話は会話履歴の画面で扱わないので、ここで数える。
-        DiskSource::ClaudeDesktop | DiskSource::Cmux | DiskSource::Agy => false,
+        // agy と Grok の会話は会話履歴の画面で扱わないので、ここで数える。
+        DiskSource::ClaudeDesktop | DiskSource::Cmux | DiskSource::Agy | DiskSource::Grok => false,
     }
 }
 
@@ -210,6 +211,7 @@ mod tests {
             t3: home.join(".t3"),
             cmux: home.join(".cmuxterm"),
             gemini: home.join(".gemini"),
+            grok: home.join(".grok"),
         };
         let write = |path: PathBuf, size: usize| {
             fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -230,6 +232,8 @@ mod tests {
         write(homes.gemini.join("antigravity-cli/brain/c/t.jsonl"), 9000);
         write(homes.gemini.join("antigravity/log/a.log"), 9000);
         write(homes.gemini.join("tmp/other"), 9000);
+        write(homes.grok.join("sessions/w/g/events.jsonl"), 9000);
+        write(homes.grok.join("downloads/grok"), 9000);
 
         let all = [
             DiskSource::ClaudeCode,
@@ -238,6 +242,7 @@ mod tests {
             DiskSource::ClaudeDesktop,
             DiskSource::Cmux,
             DiskSource::Agy,
+            DiskSource::Grok,
         ];
         let found = tool_data(&homes, home, &all);
         let names: Vec<_> = found
@@ -255,6 +260,8 @@ mod tests {
                 (DiskSource::Cmux, DiskKind::Other, 1),
                 (DiskSource::Agy, DiskKind::Log, 1),
                 (DiskSource::Agy, DiskKind::Other, 1),
+                (DiskSource::Grok, DiskKind::Program, 1),
+                (DiskSource::Grok, DiskKind::Other, 1),
             ]
         );
         assert_eq!(found[0].location, homes.claude.join("plugins"));

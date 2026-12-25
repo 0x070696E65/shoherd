@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use capataz_adapters::{ClaudeProcess, ProcessInfo, ProcessTable, is_agy, is_codex};
+use capataz_adapters::{ClaudeProcess, ProcessInfo, ProcessTable, is_agy, is_codex, is_grok};
 use capataz_core::{
     Harness, Leftover, Liveness, LogFacts, Millis, Origin, ProcessFacts, ProcessState, ProcessView,
     TerminateBlock, TurnEnd,
@@ -150,12 +150,17 @@ impl ProcessTracker {
                 }
                 shared_codex(origin, log, table)
             }
-            Harness::Agy => {
+            Harness::Agy | Harness::Grok => {
                 let has = |process: &&ProcessInfo| process.conversations.contains(&log.session_id);
-                let holders: Vec<_> = table.iter().filter(has).collect();
+                let mut holders: Vec<_> = table.iter().filter(has).collect();
+                // 同じ会話を2つのプロセスで開いても、監視のたびに選ぶものが変わらないようにする。
+                holders.sort_by_key(|process| (process.started_at, process.pid));
                 if let Some(server) = holders.iter().find(|process| serves_others(process)) {
-                    // 会話を開いているので、サーバーと違って動いていると言える。
-                    return shared(server, Liveness::Alive, table);
+                    return Attached {
+                        started_at: holders.first().map(|process| process.started_at),
+                        // 会話を開いているので、サーバーと違って動いていると言える。
+                        ..shared(server, Liveness::Alive, table)
+                    };
                 }
                 // 会話を開いたままにしないサーバーもあるかもしれない。
                 let is_server = |process: &ProcessInfo| {
@@ -352,12 +357,19 @@ pub fn is_server(process: &ProcessInfo) -> bool {
     process.args.iter().any(|arg| arg == "app-server")
 }
 
-/// agy の会話を、ほかの会話やほかのアプリと一緒に動かしているプロセスか。
+/// agy か Grok の会話を、ほかの会話やほかのアプリと一緒に動かしているプロセスか。
 ///
-/// ターミナルで1つの会話だけを開いている `agy` のほかは、すべてこれに当たる。
+/// ターミナルで1つの会話だけを開いている CLI のほかは、すべてこれに当たる。
 fn serves_others(process: &ProcessInfo) -> bool {
-    let shares = |arg: &String| matches!(arg.as_str(), "acp" | "--hub" | "--server");
-    process.name != "agy" || process.conversations.len() > 1 || process.args.iter().any(shares)
+    let is_shared = if is_grok(process) {
+        // オプションの後にも書ける。
+        let shares = |arg: &String| matches!(arg.as_str(), "agent" | "leader");
+        process.args.iter().skip(1).any(shares)
+    } else {
+        let shares = |arg: &String| matches!(arg.as_str(), "acp" | "--hub" | "--server");
+        process.name != "agy" || process.args.iter().any(shares)
+    };
+    is_shared || process.conversations.len() > 1
 }
 
 /// Claude のデスクトップアプリから始めたセッションか。
@@ -373,6 +385,7 @@ pub fn origin_of(log: &LogFacts) -> Origin {
         "claude-vscode" | "codex_vscode" => Origin::VsCode,
         "antigravity-cli" => Origin::AgyCli,
         "antigravity" => Origin::Antigravity,
+        "grok" => Origin::GrokCli,
         "codex-tui" | "codex_exec" | "codex_cli_rs" => Origin::CodexCli,
         "Codex Desktop" => Origin::ChatGpt,
         "t3-code" | "T3 Code" | "antigravity-acp" => Origin::T3Code,
@@ -589,7 +602,7 @@ mod tests {
     }
 
     #[test]
-    fn an_agy_that_serves_other_conversations_is_never_a_target() {
+    fn a_process_that_serves_other_conversations_is_never_a_target() {
         let holder = |command: &str, conversations: &[&str]| ProcessInfo {
             conversations: conversations.iter().map(|id| (*id).to_owned()).collect(),
             ..process(10, 1, 10, 1_000, command)
@@ -605,9 +618,14 @@ mod tests {
             let mut tracker = ProcessTracker::default();
             tracker.attach("agy:s", Harness::Agy, Origin::AgyCli, &log(None), &scan)
         };
-        let own = attached(holder("agy -c", &["s"]));
-        assert_eq!((own.view.pid, own.view.blocked), (Some(10), None));
+        for own in [holder("agy -c", &["s"]), holder("grok -r s", &["s"])] {
+            let own = attached(own);
+            assert_eq!((own.view.pid, own.view.blocked), (Some(10), None));
+        }
         for shared in [
+            holder("grok", &["s", "other"]),
+            holder("grok agent stdio", &["s"]),
+            holder("grok -m model agent stdio", &["s"]),
             holder("agy", &["s", "other"]),
             holder("agy acp", &["s"]),
             holder("language_server", &["s"]),

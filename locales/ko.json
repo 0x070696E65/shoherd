@@ -273,6 +273,7 @@
   "settings.claude": "Claude Code(CLI / 앱)",
   "settings.codex": "Codex(CLI / 앱)",
   "settings.agy": "Antigravity(CLI / 앱)",
+  "settings.grok": "Grok Build(CLI)",
   "settings.logFolder": "{tool} 로그 폴더",
   "settings.logFolderNote": "비워 두면 자동으로 찾습니다",
   "settings.browse": "찾아보기",
