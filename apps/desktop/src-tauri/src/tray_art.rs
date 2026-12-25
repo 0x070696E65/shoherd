@@ -2,7 +2,7 @@
 
 use std::ptr::null;
 
-use capataz_core::{Badge, IconArt, IconDesign, MemoryLoad, icon_png};
+use capataz_core::{Badge, IconArt, IconDesign, Load, icon_png};
 use objc2::AnyThread;
 use objc2::rc::Retained;
 use objc2_app_kit::{NSColor, NSImage};
@@ -37,7 +37,7 @@ pub struct Scene {
 
 pub trait Art {
     fn layer(&self) -> &CALayer;
-    fn advance(&mut self, load: MemoryLoad, seconds: f64);
+    fn advance(&mut self, load: Load, seconds: f64);
     fn paint(&mut self, scene: &Scene);
 }
 
@@ -97,7 +97,7 @@ impl Art for WaveArt {
         &self.layer
     }
 
-    fn advance(&mut self, load: MemoryLoad, seconds: f64) {
+    fn advance(&mut self, load: Load, seconds: f64) {
         self.wave.advance(load, seconds);
     }
 
@@ -163,7 +163,7 @@ impl Art for CustomArt {
         &self.layer
     }
 
-    fn advance(&mut self, load: MemoryLoad, seconds: f64) {
+    fn advance(&mut self, load: Load, seconds: f64) {
         self.phase = (self.phase + turns(load) * seconds).fract();
     }
 
@@ -189,12 +189,12 @@ impl Art for CustomArt {
 }
 
 /// 作ったアイコンが1秒に動く回数。使用量が多いほど速くする。
-fn turns(load: MemoryLoad) -> f64 {
+fn turns(load: Load) -> f64 {
     match load {
-        MemoryLoad::Calm => 0.0,
-        MemoryLoad::Light => 0.5,
-        MemoryLoad::Moderate => 0.85,
-        MemoryLoad::Heavy => 1.4,
-        MemoryLoad::Extreme => 2.4,
+        Load::Calm => 0.0,
+        Load::Light => 0.5,
+        Load::Moderate => 0.85,
+        Load::Heavy => 1.4,
+        Load::Extreme => 2.4,
     }
 }

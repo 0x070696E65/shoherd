@@ -457,7 +457,6 @@ export function SessionsPanel(props: Props) {
 
 function tabLabel(tab: StateTab, t: ReturnType<typeof useT>): string {
   if (tab === "all") return t("tabs.all");
-  if (tab === "running") return t("tabs.active");
   if (tab === "completed" || tab === "conflict") return t(`status.${tab}`);
   const status = tab.slice("status:".length) as "running" | "waiting" | "stalled";
   return t(`status.${status}`);

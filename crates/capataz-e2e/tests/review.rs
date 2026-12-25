@@ -6,9 +6,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use capataz_adapters::ProcessInfo;
-use capataz_core::{
-    DiskView, Harness, InUse, MemoryLoad, Origin, ProcessState, Status, TerminateBlock,
-};
+use capataz_core::{DiskView, Harness, InUse, Load, Origin, ProcessState, Status, TerminateBlock};
 use capataz_e2e::world::{MINUTE, World, ago, claude, codex, grok, now};
 use capataz_service::{DesignError, Destination, Error, Service, Settings, TerminateResult};
 use serde_json::json;
@@ -394,6 +392,12 @@ fn the_tray_animation_follows_the_memory_of_watched_sessions() {
     scene.begin("s1", "cli");
     scene.begin("s2", "cli");
     let load = |scene: &Scene| scene.world.fake.state().tray.as_ref().unwrap().load;
+    // 行の警告色では動かないようにして、合計だけを確かめる。
+    let settings = Settings {
+        memory_warning_mb: 1 << 20,
+        ..scene.service.settings()
+    };
+    scene.service.update_settings(settings).unwrap();
     // PC のメモリは 32 GiB。監視していないプロセスは、いくら使っても数えない。
     scene.world.fake.start(900, 1, now(), &["other"]);
     let set = |pid, gib: u64| {
@@ -403,11 +407,11 @@ fn the_tray_animation_follows_the_memory_of_watched_sessions() {
     let (first, second) = (100 + u32::from(b'1'), 100 + u32::from(b'2'));
     set(900, 30);
     for (gib, expected) in [
-        ((1, 1), MemoryLoad::Calm),
-        ((5, 4), MemoryLoad::Calm),
-        ((5, 5), MemoryLoad::Light),
-        ((20, 11), MemoryLoad::Extreme),
-        ((10, 10), MemoryLoad::Moderate),
+        ((1, 1), Load::Calm),
+        ((5, 4), Load::Calm),
+        ((5, 5), Load::Light),
+        ((20, 11), Load::Extreme),
+        ((10, 10), Load::Moderate),
     ] {
         set(first, gib.0);
         set(second, gib.1);
@@ -418,7 +422,7 @@ fn the_tray_animation_follows_the_memory_of_watched_sessions() {
     // 監視対象から外すと、その分は数えない。
     let id = ["claude-code:s1".to_owned()];
     scene.service.set_excluded(&id, true).unwrap();
-    assert_eq!(load(&scene), MemoryLoad::Light);
+    assert_eq!(load(&scene), Load::Light);
     scene.service.set_excluded(&id, false).unwrap();
 
     // 切り替えは、次の監視を待たずに反映する。
@@ -430,9 +434,45 @@ fn the_tray_animation_follows_the_memory_of_watched_sessions() {
         scene.service.update_settings(settings).unwrap();
     };
     change(false);
-    assert_eq!(load(&scene), MemoryLoad::Calm);
+    assert_eq!(load(&scene), Load::Calm);
     change(true);
-    assert_eq!(load(&scene), MemoryLoad::Moderate);
+    assert_eq!(load(&scene), Load::Moderate);
+}
+
+/// メモリの合計が PC の 30% に届かなくても、行が警告色になれば動く。
+#[test]
+fn the_tray_animation_starts_when_a_row_turns_to_the_warning_color() {
+    let scene = scene();
+    scene.begin("s1", "cli");
+    scene.begin("s2", "cli");
+    let load = |scene: &Scene| scene.world.fake.state().tray.as_ref().unwrap().load;
+    let set = |id: u8, cpu: f32, mb: u64| {
+        let mut state = scene.world.fake.state();
+        let process = state.processes.get_mut(&(100 + u32::from(id))).unwrap();
+        (process.cpu, process.memory) = (cpu, mb << 20);
+    };
+    // 警告色になるのは、CPU が 80%、メモリが 2048 MB から。
+    for ((cpu, mb), expected) in [
+        ((79.0, 2047), Load::Calm),
+        ((80.0, 100), Load::Light),
+        ((4.0, 2048), Load::Light),
+        ((161.0, 4300), Load::Moderate),
+        ((700.0, 100), Load::Extreme),
+    ] {
+        // 警告色でない行が並んでいても、合わせて数えない。
+        set(b'1', 50.0, 1500);
+        set(b'2', cpu, mb);
+        scene.service.step();
+        assert_eq!(load(&scene), expected, "{cpu}% {mb} MB");
+    }
+
+    // 基準を変えると、次の監視を待たずに反映する。
+    let settings = Settings {
+        cpu_warning: 1000,
+        ..scene.service.settings()
+    };
+    scene.service.update_settings(settings).unwrap();
+    assert_eq!(load(&scene), Load::Calm);
 }
 
 #[test]

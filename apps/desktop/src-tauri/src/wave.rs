@@ -2,7 +2,7 @@
 //!
 //! 座標は `icons/tray/*.png` と同じ 44×44 で、上が 0。
 
-use capataz_core::MemoryLoad;
+use capataz_core::Load;
 
 /// 絵の1辺の長さ
 pub const SIDE: f64 = 44.0;
@@ -29,13 +29,13 @@ struct Style {
 }
 
 /// 使用量が多いほど、高く、密に、速くする。
-fn style(load: MemoryLoad) -> Style {
+fn style(load: Load) -> Style {
     let (height, spacing, speed) = match load {
-        MemoryLoad::Calm => (1.0, 40.0, 0.0),
-        MemoryLoad::Light => (0.55, 40.0, 14.0),
-        MemoryLoad::Moderate => (0.7, 34.0, 26.0),
-        MemoryLoad::Heavy => (0.85, 27.0, 42.0),
-        MemoryLoad::Extreme => (1.0, 20.0, 70.0),
+        Load::Calm => (1.0, 40.0, 0.0),
+        Load::Light => (0.55, 40.0, 14.0),
+        Load::Moderate => (0.7, 34.0, 26.0),
+        Load::Heavy => (0.85, 27.0, 42.0),
+        Load::Extreme => (1.0, 20.0, 70.0),
     };
     Style {
         height,
@@ -54,12 +54,12 @@ impl Wave {
     /// 止まっているアイコンと同じ形から始める。
     pub fn new() -> Self {
         Self {
-            style: style(MemoryLoad::Calm),
+            style: style(Load::Calm),
             phase: 0.0,
         }
     }
 
-    pub fn advance(&mut self, load: MemoryLoad, seconds: f64) {
+    pub fn advance(&mut self, load: Load, seconds: f64) {
         let target = style(load);
         let rate = 1.0 - (-seconds / EASE).exp();
         let toward = |from: f64, to: f64| from + (to - from) * rate;
@@ -106,14 +106,9 @@ fn pulse_at(x: f64) -> f64 {
 mod tests {
     use super::*;
 
-    const RISING: [MemoryLoad; 4] = [
-        MemoryLoad::Light,
-        MemoryLoad::Moderate,
-        MemoryLoad::Heavy,
-        MemoryLoad::Extreme,
-    ];
+    const RISING: [Load; 4] = [Load::Light, Load::Moderate, Load::Heavy, Load::Extreme];
 
-    fn settled(load: MemoryLoad) -> Wave {
+    fn settled(load: Load) -> Wave {
         let mut wave = Wave::new();
         for _ in 0..200 {
             wave.advance(load, 0.05);
@@ -176,8 +171,8 @@ mod tests {
 
     #[test]
     fn the_shape_does_not_jump_when_the_load_changes() {
-        let mut wave = settled(MemoryLoad::Light);
-        for load in [MemoryLoad::Extreme, MemoryLoad::Light] {
+        let mut wave = settled(Load::Light);
+        for load in [Load::Extreme, Load::Light] {
             for _ in 0..400 {
                 let before: Vec<_> = (4..=40).map(|x| wave.height_at(f64::from(x))).collect();
                 wave.advance(load, 0.001);

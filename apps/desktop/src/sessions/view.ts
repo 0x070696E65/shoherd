@@ -4,9 +4,8 @@ import type { Origin, Session } from "../api";
 
 export const STATE_TABS = [
   "all",
-  "completed",
-  "running",
   "status:running",
+  "completed",
   "status:waiting",
   "status:stalled",
   "conflict",
@@ -63,8 +62,8 @@ export function matchesState(session: Session, tab: StateTab): boolean {
       return true;
     case "completed":
       return isFinished(session);
-    case "running":
-      return !isFinished(session);
+    case "status:running":
+      return isWorking(session);
     case "conflict":
       return session.conflicts.length > 0;
     default:

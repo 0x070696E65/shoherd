@@ -4,21 +4,21 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, OnceLock};
 
 use capataz_core::{
-    Alert, AlertKind, IconDesign, Look, MemoryLoad, ProcessState, Session, Snapshot, Status,
+    Alert, AlertKind, IconDesign, Load, Look, ProcessState, Session, Snapshot, Status,
 };
 use serde_json::Value;
 
 use crate::language::resolve;
 use crate::open::bundle_id;
 use crate::service::{Service, lock};
-use crate::settings::APP_ID;
+use crate::settings::{APP_ID, Settings};
 
 /// トレイのアイコンとメニューに出す内容。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tray {
     pub state: TrayState,
     /// アイコンの動きの激しさ。`Calm` なら動かさない
-    pub load: MemoryLoad,
+    pub load: Load,
     /// 作ったアイコン。標準の波なら `None`
     pub icon: Option<Arc<IconDesign>>,
     pub summary: String,
@@ -188,9 +188,9 @@ impl Service {
         Tray {
             state,
             load: if settings.tray_animation {
-                MemoryLoad::of(watched_memory(&snapshot), snapshot.machine.memory)
+                load(&snapshot, &settings)
             } else {
-                MemoryLoad::Calm
+                Load::Calm
             },
             icon: self.tray_icon(),
             summary,
@@ -237,6 +237,22 @@ impl Service {
         let language = resolve(&self.settings().language, &self.ports.system_language);
         message(language, key)
     }
+}
+
+/// 警告色の行と、PC 全体に対するメモリの合計のうち、激しいほう。
+fn load(snapshot: &Snapshot, settings: &Settings) -> Load {
+    let cpu_warning = f64::from(settings.cpu_warning);
+    let memory_warning = f64::from(settings.memory_warning_mb) * f64::from(1 << 20);
+    let watched = snapshot.sessions.iter().filter(|session| !session.excluded);
+    let rows = watched.flat_map(|session| {
+        let cpu = session.process.cpu.map(f64::from);
+        let memory = session.process.memory.map(|memory| memory as f64);
+        let cpu = cpu.map(|cpu| Load::over(cpu, cpu_warning));
+        cpu.into_iter()
+            .chain(memory.map(|memory| Load::over(memory, memory_warning)))
+    });
+    let whole = Load::of_whole(watched_memory(snapshot), snapshot.machine.memory);
+    rows.max().unwrap_or_default().max(whole)
 }
 
 /// 監視中のセッションが使うメモリ。画面の「合計」と同じく、共有するプロセスは1回だけ数える。

@@ -132,8 +132,8 @@ impl TrayMenu {
         self.show_count(tray.unnoticed)?;
         #[cfg(target_os = "macos")]
         {
-            use capataz_core::MemoryLoad;
-            let is_moving = tray.state != TrayState::Paused && tray.load != MemoryLoad::Calm;
+            use capataz_core::Load;
+            let is_moving = tray.state != TrayState::Paused && tray.load != Load::Calm;
             let show = is_moving.then(|| crate::tray_overlay::Show {
                 load: tray.load,
                 badge: badge(tray.state),

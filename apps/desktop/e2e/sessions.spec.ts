@@ -382,6 +382,17 @@ test("まとめて選び、監視対象から外せる", async ({ page }) => {
   await expect(page.locator(".select-bar")).toHaveCount(0);
 });
 
+test("状態のタブは、すべて、進行中、完了の順に始まる", async ({ page }) => {
+  const tabs = page.locator(".state-tab");
+  await expect(tabs).toHaveText([
+    ...[/^すべて/, /^進行中/, /^完了/, /^入力待ち/, /^応答なし/],
+    ...[/^衝突警告/, /^制限中/, /^プロセス残留/, /^中断/],
+  ]);
+  await tabs.nth(1).click();
+  // 衝突している2件も、作業は進んでいる。
+  await expect(page.locator(".session-item .state")).toHaveText(Array(4).fill("進行中"));
+});
+
 test("絞り込みで見えなくなった行は、選択から外れたままになる", async ({ page }) => {
   await button(page, "選択").click();
   await row(page, "run").click();

@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use block2::RcBlock;
-use capataz_core::{Badge, IconDesign, MemoryLoad};
+use capataz_core::{Badge, IconDesign, Load};
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{
@@ -33,7 +33,7 @@ const FAR: f64 = 10_000.0;
 /// 重ねて動かすもの。
 #[derive(Clone, PartialEq)]
 pub struct Show {
-    pub load: MemoryLoad,
+    pub load: Load,
     pub badge: Option<Badge>,
     /// `None` なら標準の波
     pub icon: Option<Arc<IconDesign>>,
@@ -63,12 +63,12 @@ thread_local! {
 }
 
 /// 1秒に描く回数。速いほど増やし、1回に動く幅を小さく保つ。
-fn frame_rate(load: MemoryLoad) -> f64 {
+fn frame_rate(load: Load) -> f64 {
     match load {
-        MemoryLoad::Calm | MemoryLoad::Light => 15.0,
-        MemoryLoad::Moderate => 24.0,
-        MemoryLoad::Heavy => 30.0,
-        MemoryLoad::Extreme => 40.0,
+        Load::Calm | Load::Light => 15.0,
+        Load::Moderate => 24.0,
+        Load::Heavy => 30.0,
+        Load::Extreme => 40.0,
     }
 }
 

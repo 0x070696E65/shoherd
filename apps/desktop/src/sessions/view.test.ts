@@ -170,10 +170,10 @@ test("ハーネスで絞ると、どのアプリから動かしたものも入�
   expect(shown("antigravity")).toEqual(["antigravity"]);
 });
 
-test("停止は「完了」に、終わっていないものはすべて「稼働中」に入る", () => {
+test("停止は「完了」に、圧縮中は「進行中」に入る", () => {
   expect(matchesState(session("a", { status: "stopped" }), "completed")).toBe(true);
-  expect(matchesState(session("a", { status: "interrupted" }), "running")).toBe(true);
-  expect(matchesState(session("a", { status: "completed" }), "running")).toBe(false);
+  expect(matchesState(session("a", { status: "compacting" }), "status:running")).toBe(true);
+  expect(matchesState(session("a", { status: "waiting" }), "status:running")).toBe(false);
 });
 
 test("共有するプロセスの使用量は1回だけ数える", () => {
