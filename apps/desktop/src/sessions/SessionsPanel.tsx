@@ -1,10 +1,11 @@
-import { ArrowDownUp, ChevronDown, LayoutGrid, List, ListFilter, SquareCheck } from "lucide-react";
+import { ArrowDownUp, LayoutGrid, List, ListFilter, SquareCheck } from "lucide-react";
 import { useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { api, type Info, type MarkColor, type Session, type Settings, type Snapshot } from "../api";
 import { describeError } from "../common/errors";
 import { formatCpu, formatMemory } from "../common/format";
 import { useT } from "../common/i18n";
 import type { Anchor } from "../common/Menu";
+import { Group } from "../common/Group";
 import { isRecord, isStrings, oneOf, useStored } from "../common/stored";
 import { useToast } from "../common/toast";
 import { CleanupDialog } from "../disk/CleanupDialog";
@@ -460,31 +461,6 @@ function tabLabel(tab: StateTab, t: ReturnType<typeof useT>): string {
   if (tab === "completed" || tab === "conflict") return t(`status.${tab}`);
   const status = tab.slice("status:".length) as "running" | "waiting" | "stalled";
   return t(`status.${status}`);
-}
-
-interface GroupProps {
-  label: string;
-  count: number;
-  open: boolean;
-  onToggle: () => void;
-  aside?: React.ReactNode;
-  children: React.ReactNode;
-}
-
-function Group({ label, count, open, onToggle, aside, children }: GroupProps) {
-  return (
-    <>
-      <h2 className="group">
-        <button type="button" className="group-toggle" aria-expanded={open} onClick={onToggle}>
-          <ChevronDown size={14} aria-hidden />
-          {label}
-          <span>{count}</span>
-          {aside}
-        </button>
-      </h2>
-      <div hidden={!open}>{open && children}</div>
-    </>
-  );
 }
 
 function WholeUsage({ sessions, machine }: { sessions: Session[]; machine: Snapshot["machine"] }) {

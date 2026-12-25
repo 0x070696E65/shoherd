@@ -1,0 +1,29 @@
+/* 押すと中身を開閉する見出し。 */
+.group {
+  margin: 0;
+  background: var(--code);
+  font-size: 12px;
+  font-weight: 550;
+}
+p.group {
+  padding: 11px var(--inset);
+}
+.group-toggle {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 11px var(--inset);
+}
+.group-toggle > svg {
+  margin-right: 8px;
+  color: var(--sub);
+}
+.group-toggle[aria-expanded="false"] > svg {
+  transform: rotate(-90deg);
+}
+.group-toggle > span {
+  margin-left: 4px;
+  color: var(--sub);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}

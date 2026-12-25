@@ -16,6 +16,18 @@ test("ストレージは、片付けられるものを先に、ツールのデ�
   await expect(movable.locator(".disk-row")).toHaveCount(200);
   await expect(movable.getByText("ほか 30 件（容量の小さいもの）")).toBeVisible();
 
+  // 見出しを押すと開閉し、画面を切り替えても残る。
+  await movable.getByRole("button", { name: /^ゴミ箱に移せるもの/ }).click();
+  await expect(movable.locator(".disk-row")).toHaveCount(0);
+  await expect(movable.getByRole("heading")).toContainText("230 件");
+  await expect(managed.locator(".disk-row").first()).toBeVisible();
+  await button(page, "会話履歴").click();
+  await button(page, "ストレージ").click();
+  await expect(managed.locator(".disk-row").first()).toBeVisible();
+  await expect(movable.locator(".disk-row")).toHaveCount(0);
+  await movable.getByRole("button", { name: /^ゴミ箱に移せるもの/ }).click();
+  await expect(movable.locator(".disk-row")).toHaveCount(5);
+
   // いちばん大きいものが先頭に来て、何のデータかと減らし方が分かる。
   const machine = managed.locator(".disk-row").first();
   await expect(machine).toContainText("Claude Desktop · 仮想マシン");

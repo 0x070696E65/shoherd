@@ -55,37 +55,21 @@
   background: var(--primary);
   color: var(--primary-fg);
 }
-.disk-rows > h3 {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin: 14px 0 10px;
-  font-size: 13px;
+.disk-rows > .group {
+  margin-inline: calc(-1 * var(--inset));
 }
-.disk-about {
-  margin: 10px 0 0;
-  color: var(--sub);
-  font-size: 12px;
-}
-.disk-rows + .disk-rows {
-  margin-top: 24px;
-}
-/* 見出しの下の線と重ねない。 */
-.disk-list > .disk-rows:first-child > :first-child {
+/* 上の線と重ねない。 */
+.disk-list > .disk-rows:first-child > :first-child,
+.group + div > .disk-row:first-child {
   border-top: 0;
 }
 .disk-all {
   margin: 10px 0;
 }
-.disk-notes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 14px;
+.disk-progress {
+  margin: 0;
   color: var(--sub);
   font-size: 12px;
-}
-.disk-notes p {
-  margin: 0;
   font-variant-numeric: tabular-nums;
 }
 /* 内訳は2段目に出す。開いても、左右のアイコンの位置が変わらない。 */

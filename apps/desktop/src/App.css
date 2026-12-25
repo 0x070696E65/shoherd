@@ -2,6 +2,7 @@
 /* 同じ強さの指定は後に読み込んだ方が勝つ。並べ替えると見た目が変わることがある。 */
 @import "./common/base.css";
 @import "./common/layout.css";
+@import "./common/group.css";
 @import "./sessions/toolbar.css";
 @import "./sessions/row.css";
 @import "./sessions/motion.css";

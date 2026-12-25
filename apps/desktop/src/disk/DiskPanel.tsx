@@ -14,8 +14,10 @@ import {
 } from "../api";
 import { describeError } from "../common/errors";
 import { formatSize, formatTime, shortenHome } from "../common/format";
+import { Group } from "../common/Group";
 import { useT, type Key } from "../common/i18n";
 import { Menu, MenuItem, type Anchor } from "../common/Menu";
+import { oneOf, useStored } from "../common/stored";
 import { useToast } from "../common/toast";
 import { CleanupDialog } from "./CleanupDialog";
 import { Skeleton, TotalSkeleton } from "./Skeleton";
@@ -146,20 +148,15 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
             ))}
           </div>
         )}
-        <div className="disk-notes">
-          <Progress measuring={measuring} scanning={report?.scanning} measuredAt={now} />
-          {view === "memory" && <p>{t("disk.memoryNote")}</p>}
-        </div>
+        <Progress measuring={measuring} scanning={report?.scanning} measuredAt={now} />
       </header>
 
       <div className="disk-list">
-        {/* 長いので、見出しには置かない。 */}
-        {view === "storage" && <p className="disk-about">{t("disk.storageNote")}</p>}
         {loading && <Skeleton />}
         {view === "storage" ? (
           report?.measuredAt != null && (
             <>
-              <Section title={t("disk.movable")} entries={movable}>
+              <Section name="movable" entries={movable}>
                 {movable.length === 0 && <p>{t("disk.nothingMovable")}</p>}
                 {rows(movable.slice(0, showAll ? MAX_ROWS : FIRST_ROWS))}
                 {!showAll && movable.length > FIRST_ROWS && (
@@ -169,7 +166,7 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
                 )}
                 {showAll && more(movable)}
               </Section>
-              <Section title={t("disk.managed")} entries={managed}>
+              <Section name="managed" entries={managed}>
                 {managed.length === 0 && <p>{t("disk.empty")}</p>}
                 {rows(managed)}
               </Section>
@@ -287,29 +284,38 @@ function Progress({ measuring, scanning, measuredAt }: ProgressProps) {
     const time = formatTime(measuredAt, Date.now(), t.language);
     return t("disk.measuredAt", { time, minutes: REFRESH_MINUTES });
   };
-  return <p role="status">{text()}</p>;
+  return (
+    <p className="disk-progress" role="status">
+      {text()}
+    </p>
+  );
 }
 
 interface SectionProps {
-  title: string;
+  name: "movable" | "managed";
   entries: DiskEntry[];
   children: ReactNode;
 }
 
-function Section({ title, entries, children }: SectionProps) {
+function Section({ name, entries, children }: SectionProps) {
   const t = useT();
+  const [state, setState] = useStored(`storage.${name}`, "open", isSectionState);
+  const isOpen = state === "open";
   return (
-    <section className="disk-rows" aria-label={title}>
-      <h3>
-        {title}
-        <small>
-          {t("disk.items", { count: entries.length })} · {formatSize(sum(entries))}
-        </small>
-      </h3>
-      {children}
+    <section className="disk-rows" aria-label={t(`disk.${name}`)}>
+      <Group
+        label={t(`disk.${name}`)}
+        count={`${t("disk.items", { count: entries.length })} · ${formatSize(sum(entries))}`}
+        open={isOpen}
+        onToggle={() => setState(isOpen ? "closed" : "open")}
+      >
+        {children}
+      </Group>
     </section>
   );
 }
+
+const isSectionState = oneOf(["open", "closed"]);
 
 interface RowProps {
   entry: DiskEntry;
