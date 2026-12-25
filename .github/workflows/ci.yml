@@ -41,6 +41,8 @@ jobs:
           cache-on-failure: true
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter desktop exec playwright install --with-deps webkit
+        # Linux では、ここでも apt-get を使う。
+        timeout-minutes: 5
       - run: pnpm check
       - if: failure()
         run: cat target/e2e/*/error-context.md || true
