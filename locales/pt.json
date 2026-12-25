@@ -346,7 +346,7 @@
   "settings.autostart": "Abrir ao iniciar sessão",
   "settings.autostartNote": "Começar a monitorar quando você iniciar a sessão",
   "settings.failed": "Não foi possível salvar o ajuste: {reason}",
-  "tray.summary": "Ativas: {active} · alertas: {warnings}",
+  "tray.summary": "Em execução: {running} · alertas: {warnings}",
   "tray.open": "Abrir",
   "tray.quit": "Sair"
 }

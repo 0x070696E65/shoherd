@@ -346,7 +346,7 @@
   "settings.autostart": "登录时打开",
   "settings.autostartNote": "登录后开始监视",
   "settings.failed": "无法保存设置：{reason}",
-  "tray.summary": "{active} 个活跃 · {warnings} 个警告",
+  "tray.summary": "{running} 个运行中 · {warnings} 个警告",
   "tray.open": "打开",
   "tray.quit": "退出"
 }

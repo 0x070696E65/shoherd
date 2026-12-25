@@ -5,13 +5,13 @@ import type { Origin, Session } from "../api";
 export const STATE_TABS = [
   "all",
   "status:running",
-  "completed",
   "status:waiting",
   "status:stalled",
   "conflict",
   "status:limited",
   "status:orphan",
   "status:interrupted",
+  "completed",
 ] as const;
 export type StateTab = (typeof STATE_TABS)[number];
 

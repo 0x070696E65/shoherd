@@ -346,7 +346,7 @@
   "settings.autostart": "Open at login",
   "settings.autostartNote": "Start monitoring when you log in",
   "settings.failed": "Could not save the setting: {reason}",
-  "tray.summary": "{active} active · {warnings} warnings",
+  "tray.summary": "{running} running · {warnings} warnings",
   "tray.open": "Open",
   "tray.quit": "Quit"
 }

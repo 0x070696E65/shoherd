@@ -346,7 +346,7 @@
   "settings.autostart": "登入時打開",
   "settings.autostartNote": "登入後開始監看",
   "settings.failed": "無法儲存設定：{reason}",
-  "tray.summary": "{active} 個活動中 · {warnings} 個警告",
+  "tray.summary": "{running} 個執行中 · {warnings} 個警告",
   "tray.open": "開啟",
   "tray.quit": "結束"
 }

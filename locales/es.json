@@ -346,7 +346,7 @@
   "settings.autostart": "Abrir al iniciar sesión",
   "settings.autostartNote": "Empezar a supervisar cuando inicies sesión",
   "settings.failed": "No se pudo guardar el ajuste: {reason}",
-  "tray.summary": "Activas: {active} · avisos: {warnings}",
+  "tray.summary": "En ejecución: {running} · avisos: {warnings}",
   "tray.open": "Abrir",
   "tray.quit": "Salir"
 }

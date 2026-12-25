@@ -382,15 +382,20 @@ test("まとめて選び、監視対象から外せる", async ({ page }) => {
   await expect(page.locator(".select-bar")).toHaveCount(0);
 });
 
-test("状態のタブは、すべて、進行中、完了の順に始まる", async ({ page }) => {
+test("状態のタブは、すべて、進行中で始まり、完了で終わる。件数はメニューバーと揃う", async ({
+  page,
+  app,
+}) => {
   const tabs = page.locator(".state-tab");
   await expect(tabs).toHaveText([
-    ...[/^すべて/, /^進行中/, /^完了/, /^入力待ち/, /^応答なし/],
-    ...[/^衝突警告/, /^制限中/, /^プロセス残留/, /^中断/],
+    ...[/^すべて/, /^進行中/, /^入力待ち/, /^応答なし/, /^衝突警告/],
+    ...[/^制限中/, /^プロセス残留/, /^中断/, /^完了/],
   ]);
   await tabs.nth(1).click();
   // 衝突している2件も、作業は進んでいる。
   await expect(page.locator(".session-item .state")).toHaveText(Array(4).fill("進行中"));
+  // 応答なしは、警告にだけ数える。
+  expect((await app.control("state")).tray).toContain("進行中 4 · 警告 5");
 });
 
 test("絞り込みで見えなくなった行は、選択から外れたままになる", async ({ page }) => {

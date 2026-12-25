@@ -176,10 +176,10 @@ impl Service {
         let snapshot = self.snapshot();
         let settings = self.settings();
         let (state, summary) = if settings.monitoring {
-            let (state, active, warnings) = tray_state(&snapshot);
+            let (state, running, warnings) = tray_state(&snapshot);
             let summary = self
                 .message("tray.summary")
-                .replace("{active}", &active.to_string())
+                .replace("{running}", &running.to_string())
                 .replace("{warnings}", &warnings.to_string());
             (state, summary)
         } else {
@@ -271,9 +271,13 @@ fn watched_memory(snapshot: &Snapshot) -> u64 {
 
 fn tray_state(snapshot: &Snapshot) -> (TrayState, usize, usize) {
     let watched = snapshot.sessions.iter().filter(|session| !session.excluded);
-    let (mut active, mut warnings, mut conflicts) = (0, 0, 0);
+    let (mut running, mut warnings, mut conflicts) = (0, 0, 0);
     for session in watched {
-        active += usize::from(session.status.is_processing());
+        // 画面の「進行中」タブと同じ数え方。応答なしは、警告にだけ数える。
+        running += usize::from(matches!(
+            session.status,
+            Status::Running | Status::Compacting
+        ));
         let is_conflict = !session.conflicts.is_empty();
         conflicts += usize::from(is_conflict);
         let is_warning = matches!(
@@ -287,7 +291,7 @@ fn tray_state(snapshot: &Snapshot) -> (TrayState, usize, usize) {
         (0, 1..) => TrayState::Warning,
         (0, 0) => TrayState::Normal,
     };
-    (state, active, warnings)
+    (state, running, warnings)
 }
 
 /// 翻訳した文。訳がなければ英語、それもなければキーをそのまま返す。
@@ -341,7 +345,7 @@ mod tests {
             ] {
                 assert_ne!(message(language, key), key, "{language}");
             }
-            assert!(message(language, "tray.summary").contains("{active}"));
+            assert!(message(language, "tray.summary").contains("{running}"));
             assert!(message(language, "tray.summary").contains("{warnings}"));
         }
         assert_eq!(message("ja", "none"), "none");

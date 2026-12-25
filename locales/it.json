@@ -346,7 +346,7 @@
   "settings.autostart": "Apri al login",
   "settings.autostartNote": "Avvia il monitoraggio quando accedi",
   "settings.failed": "Impossibile salvare l’impostazione: {reason}",
-  "tray.summary": "Attive: {active} · avvisi: {warnings}",
+  "tray.summary": "In esecuzione: {running} · avvisi: {warnings}",
   "tray.open": "Apri",
   "tray.quit": "Esci"
 }

@@ -346,7 +346,7 @@
   "settings.autostart": "Ouvrir à la connexion",
   "settings.autostartNote": "Démarrer la surveillance à l’ouverture de session",
   "settings.failed": "Impossible d’enregistrer le réglage : {reason}",
-  "tray.summary": "Actives : {active} · alertes : {warnings}",
+  "tray.summary": "En cours : {running} · alertes : {warnings}",
   "tray.open": "Ouvrir",
   "tray.quit": "Quitter"
 }
