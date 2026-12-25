@@ -196,7 +196,7 @@ body:has(.select-bar) .toast {
   height: 3px;
   background: var(--primary);
   transform-origin: left;
-  animation: fill-undo 6s linear forwards;
+  animation: fill-undo 3s linear forwards;
 }
 @keyframes fill-undo {
   from {
