@@ -201,6 +201,32 @@ test("会話履歴は、agy と Grok の会話も出し、まだ会話がない�
   await expect(page.locator(".disk-row")).toContainText("Grok · 会話 1 件");
 });
 
+test("内訳の見出しは、押せる範囲の色が変わる。開いても、左右のアイコンは動かない", async ({
+  page,
+}) => {
+  await button(page, "会話履歴").click();
+  const line = page.locator(".disk-row").first();
+  const toggle = line.locator(".disk-toggle");
+  const color = () => toggle.evaluate((item) => getComputedStyle(item).backgroundColor);
+  await line.locator(".disk-path").hover();
+  const plain = await color();
+  await toggle.hover();
+  expect(await color()).not.toBe(plain);
+
+  const places = async () => [
+    await line.locator(".disk-icon").first().boundingBox(),
+    await line.locator(".disk-icon").last().boundingBox(),
+    await toggle.boundingBox(),
+  ];
+  const closed = await places();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(line.locator(".disk-details li").first()).toBeVisible();
+  expect(await places()).toEqual(closed);
+  await toggle.click();
+  await expect(line.locator(".disk-details")).toHaveCount(0);
+});
+
 /** ツールのファイルの中身と更新時刻。 */
 function fingerprint(root: string) {
   const files = ["claude", "codex", "t3", "gemini", "grok"].flatMap((name) =>

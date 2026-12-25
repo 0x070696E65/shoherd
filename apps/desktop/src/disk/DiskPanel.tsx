@@ -1,5 +1,5 @@
 import { File, Folder, Lock, Trash2 } from "lucide-react";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useId, useState, type ReactNode } from "react";
 import {
   api,
   type DiskEntry,
@@ -318,13 +318,17 @@ interface RowProps {
 function DiskRow(props: RowProps) {
   const t = useT();
   const { entry, name, note, share, readOnly } = props;
+  const [isOpen, setIsOpen] = useState(false);
+  const detailsId = useId();
   const Icon = isFile(entry) ? File : Folder;
   return (
     <div
       className="disk-row"
       data-entry={entry.id}
       onClick={(event) => {
-        const isControl = (event.target as Element).closest(".disk-icon, details");
+        const isControl = (event.target as Element).closest(
+          ".disk-icon, .disk-toggle, .disk-details",
+        );
         if (!isControl && !getSelection()?.toString()) props.onOpen();
       }}
     >
@@ -348,7 +352,15 @@ function DiskRow(props: RowProps) {
           <i style={{ width: `${share}%` }} />
         </div>
         {(entry.parts.length > 0 || entry.kind === "created-folder") && (
-          <Details entry={entry} shorten={props.shorten} />
+          <button
+            type="button"
+            className="disk-toggle"
+            aria-expanded={isOpen}
+            aria-controls={detailsId}
+            onClick={() => setIsOpen(!isOpen)}
+          >
+            {t(DETAILS[entry.kind] ?? "disk.whatIsThis")}
+          </button>
         )}
       </div>
       {entry.lock ? (
@@ -373,16 +385,22 @@ function DiskRow(props: RowProps) {
           <Trash2 size={17} strokeWidth={1.8} aria-hidden />
         </button>
       )}
+      {isOpen && <Details id={detailsId} entry={entry} shorten={props.shorten} />}
     </div>
   );
 }
 
-function Details({ entry, shorten }: { entry: DiskEntry; shorten: RowProps["shorten"] }) {
+interface DetailsProps {
+  id: string;
+  entry: DiskEntry;
+  shorten: RowProps["shorten"];
+}
+
+function Details({ id, entry, shorten }: DetailsProps) {
   const t = useT();
   const rest = entry.count - entry.parts.length;
   return (
-    <details>
-      <summary>{t(DETAILS[entry.kind] ?? "disk.whatIsThis")}</summary>
+    <div id={id} className="disk-details">
       {helpKeys(entry).map((key) => (
         <p key={key}>{t(key)}</p>
       ))}
@@ -395,7 +413,7 @@ function Details({ entry, shorten }: { entry: DiskEntry; shorten: RowProps["shor
         {rest > 0 && <li>{t("disk.partsMore", { count: rest })}</li>}
       </ul>
       {!isToolData(entry) && <p>{t("disk.location", { path: shorten(entry.location) })}</p>}
-    </details>
+    </div>
   );
 }
 
