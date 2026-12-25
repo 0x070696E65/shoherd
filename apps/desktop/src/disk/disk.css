@@ -8,23 +8,19 @@
 }
 .disk-head {
   display: grid;
-  gap: 6px;
+  gap: 4px;
   padding: 10px var(--inset);
   border-bottom: 1px solid var(--border);
 }
 .disk-title {
   display: flex;
   align-items: center;
-  gap: 4px 14px;
+  justify-content: space-between;
+  gap: 14px;
 }
 .disk-title h2 {
-  flex: none;
   margin: 0;
   font-size: 15px;
-}
-.disk-sum {
-  flex: 1;
-  min-width: 0;
 }
 .disk-tools {
   display: flex;
@@ -236,16 +232,6 @@ button.disk-icon:hover:not(:disabled) {
 }
 /* 狭い画面では、名前の下に並べる。 */
 @media (max-width: 640px) {
-  .disk-title {
-    flex-wrap: wrap;
-  }
-  .disk-title h2 {
-    flex: 1;
-  }
-  .disk-sum {
-    order: 1;
-    flex-basis: 100%;
-  }
   .disk-details li > :first-child {
     grid-column: 1 / -1;
   }

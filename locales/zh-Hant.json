@@ -215,7 +215,6 @@
   "disk.about.sqlite": "記錄設定和對話清單等內容的資料庫。",
   "disk.about.created-folder": "T3 Code 為每個執行緒建立的 Git 工作資料夾（工作樹），包括其中的檔案。",
   "disk.memoryNote": "代理程式跨對話記住的資訊。並非電腦的記憶體（RAM）。",
-  "disk.historyNote": "依工作資料夾統計的對話記錄檔。移到垃圾桶的對話無法繼續。",
   "disk.empty": "沒有符合的資料",
   "disk.more": "另有 {count} 個較小的項目",
   "disk.shared": "所有資料夾（共用）",

@@ -215,7 +215,6 @@
   "disk.about.sqlite": "설정과 대화 목록 등을 기록하는 데이터베이스입니다.",
   "disk.about.created-folder": "T3 Code가 스레드마다 만든 작업용 Git 폴더(워크트리)입니다. 안의 파일도 포함합니다.",
   "disk.memoryNote": "에이전트가 대화를 넘어 기억하는 정보입니다. 컴퓨터의 RAM이 아닙니다.",
-  "disk.historyNote": "작업 폴더별 대화 로그입니다. 휴지통으로 옮긴 대화는 이어서 할 수 없습니다.",
   "disk.empty": "해당하는 데이터가 없습니다",
   "disk.more": "그 밖의 작은 항목 {count}개",
   "disk.shared": "모든 폴더(공용)",

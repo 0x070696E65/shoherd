@@ -215,7 +215,6 @@
   "disk.about.sqlite": "记录设置和对话列表等内容的数据库。",
   "disk.about.created-folder": "T3 Code 为每个线程创建的 Git 工作文件夹（工作树），包括其中的文件。",
   "disk.memoryNote": "代理跨对话记住的信息。并非电脑的内存（RAM）。",
-  "disk.historyNote": "按工作文件夹统计的对话日志。移到废纸篓的对话无法继续。",
   "disk.empty": "没有匹配的数据",
   "disk.more": "另有 {count} 个较小的项目",
   "disk.shared": "所有文件夹（共享）",

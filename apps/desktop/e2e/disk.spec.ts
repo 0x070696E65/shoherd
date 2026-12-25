@@ -47,7 +47,7 @@ for (const name of ["会話履歴", "エージェントメモリ", "ストレー
       for (const toggle of await page.locator(".disk-toggle").all()) await toggle.click();
     }
     const before = (await head.boundingBox())!;
-    expect(before.height).toBeLessThan(name === "ストレージ" ? 115 : 80);
+    expect(before.height).toBeLessThan(name === "ストレージ" ? 145 : 110);
     await list.hover();
     await page.mouse.wheel(0, 2000);
     await expect

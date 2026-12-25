@@ -107,10 +107,6 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
       <header className="disk-head">
         <div className="disk-title">
           <h2>{t(TITLES[view])}</h2>
-          {loading && <TotalSkeleton />}
-          {report?.measuredAt != null && (
-            <Total view={view} report={report} total={total} count={entries.length} />
-          )}
           <div className="disk-tools">
             {view !== "storage" && (
               <select
@@ -131,6 +127,10 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
             </button>
           </div>
         </div>
+        {loading && <TotalSkeleton />}
+        {report?.measuredAt != null && (
+          <Total view={view} report={report} total={total} count={entries.length} />
+        )}
         {view === "storage" && sources.length > 0 && (
           <div className="disk-categories" role="group" aria-label={t("disk.agent")}>
             {(["", ...bySize(sources, all)] as const).map((value) => (
@@ -148,7 +148,7 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
         )}
         <div className="disk-notes">
           <Progress measuring={measuring} scanning={report?.scanning} measuredAt={now} />
-          {view !== "storage" && <p>{t(`disk.${view}Note`)}</p>}
+          {view === "memory" && <p>{t("disk.memoryNote")}</p>}
         </div>
       </header>
 
@@ -255,7 +255,7 @@ interface TotalProps {
 function Total({ view, report, total, count }: TotalProps) {
   const t = useT();
   return (
-    <div className="disk-sum">
+    <div>
       <strong className="disk-total">{formatSize(total)}</strong>{" "}
       <small>
         {view !== "storage" && `${t("disk.directories", { count })} · `}

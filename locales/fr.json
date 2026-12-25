@@ -215,7 +215,6 @@
   "disk.about.sqlite": "Bases de données qui enregistrent notamment les réglages et les listes de conversations.",
   "disk.about.created-folder": "Dossiers de travail Git (worktrees) créés par T3 Code pour ses fils, fichiers compris.",
   "disk.memoryNote": "Ce que les agents retiennent d’une conversation à l’autre. Il ne s’agit pas de la RAM de votre ordinateur.",
-  "disk.historyNote": "Journaux de conversation par dossier de travail. Les conversations mises à la corbeille ne peuvent pas être reprises.",
   "disk.empty": "Aucune donnée correspondante",
   "disk.more": "Autres éléments plus petits : {count}",
   "disk.shared": "Tous les dossiers (partagé)",

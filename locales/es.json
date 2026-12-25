@@ -215,7 +215,6 @@
   "disk.about.sqlite": "Bases de datos que guardan, por ejemplo, ajustes y listas de conversaciones.",
   "disk.about.created-folder": "Carpetas de trabajo de Git (worktrees) que T3 Code creó para sus hilos, con los archivos que contienen.",
   "disk.memoryNote": "Lo que los agentes recuerdan entre conversaciones. No es la RAM del equipo.",
-  "disk.historyNote": "Registros de conversación por carpeta de trabajo. Las conversaciones movidas a la papelera no se pueden reanudar.",
   "disk.empty": "No hay datos que coincidan",
   "disk.more": "Otros elementos más pequeños: {count}",
   "disk.shared": "Todas las carpetas (compartido)",
