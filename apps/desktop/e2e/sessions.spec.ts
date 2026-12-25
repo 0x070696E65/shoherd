@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test";
 import { button, expect, openMenu, row, test, titles } from "./app";
 
+test("画面の切り替えは、セッション、会話履歴、会話メモリ、ストレージの順に並ぶ", async ({
+  page,
+}) => {
+  await expect(page.locator(".app-nav .tabs .tab")).toHaveText([
+    ...["セッション", "会話履歴", "会話メモリ", "ストレージ"],
+  ]);
+});
+
 test("一覧に状態と概要が出て、秘密情報は伏せられる", async ({ page }) => {
   await expect(page.locator(".session-item")).toHaveCount(14);
   await expect(row(page, "run")).toContainText("pnpm test --token ***");

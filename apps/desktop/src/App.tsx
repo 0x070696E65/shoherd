@@ -14,7 +14,7 @@ import { SessionsPanel } from "./sessions/SessionsPanel";
 import { useOpenSession } from "./sessions/useOpenSession";
 import { SettingsPanel } from "./settings/SettingsPanel";
 
-const TABS = ["sessions", "storage", "memory", "history"] as const;
+const TABS = ["sessions", "history", "memory", "storage"] as const;
 const SCREENS = [...TABS, "settings"] as const;
 type Screen = (typeof SCREENS)[number];
 
