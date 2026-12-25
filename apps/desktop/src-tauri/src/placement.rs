@@ -100,11 +100,6 @@ impl Placement {
         })
     }
 
-    /// 最後に落ち着いていた位置が `place` か。
-    pub fn is_at(&self, place: &Place) -> bool {
-        self.base.as_ref() == Some(place)
-    }
-
     /// ここからの違いを、利用者が動かしたものとみなす。
     pub fn start_from(&mut self, place: Option<Place>) {
         self.base = place;

@@ -108,28 +108,29 @@ pub fn open(app: &AppHandle) {
             }
             state.closed.take().is_some()
         };
-        let window = match get(app) {
-            Some(window) => {
-                if was_closed {
-                    put_back(app, &window);
+        let existing = get(app);
+        let is_opening = was_closed || existing.is_none();
+        let place = is_opening.then(|| place_to_open(app)).flatten();
+        let window = match existing.map_or_else(|| create(app, place.as_ref()), Ok) {
+            Ok(window) => window,
+            Err(error) => {
+                eprintln!("画面を作れませんでした: {error}");
+                // トレイもなければ、利用者から見えないまま動き続けてしまう。
+                if !app.state::<crate::App>().has_tray {
+                    app.exit(1);
                 }
-                window
+                return;
             }
-            None => match create(app) {
-                Ok(window) => window,
-                Err(error) => {
-                    eprintln!("画面を作れませんでした: {error}");
-                    // トレイもなければ、利用者から見えないまま動き続けてしまう。
-                    if !app.state::<crate::App>().has_tray {
-                        app.exit(1);
-                    }
-                    return;
-                }
-            },
         };
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+        if is_opening {
+            // macOS は、隠れていたウィンドウを出すとき、画面からはみ出した分を押し戻す。
+            place.inspect(|place| put(&window, place));
+            let place = self::place(&window.as_ref().window());
+            screen.state().placement.start_from(place);
+        }
     });
 }
 
@@ -189,16 +190,14 @@ pub fn tell(app: &AppHandle, kind: &str, detail: &Value) {
     });
 }
 
-fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+fn create(app: &AppHandle, place: Option<&Place>) -> tauri::Result<WebviewWindow> {
     let mut builder = WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?;
-    if let Some(Place {
-        window, maximized, ..
-    }) = place_to_open(app)
-    {
+    if let Some(place) = place {
+        let area = place.window;
         builder = builder
-            .inner_size(window.width.into(), window.height.into())
-            .position(window.x.into(), window.y.into())
-            .maximized(maximized);
+            .inner_size(area.width.into(), area.height.into())
+            .position(area.x.into(), area.y.into())
+            .maximized(place.maximized);
     }
     #[cfg(target_os = "macos")]
     {
@@ -213,32 +212,20 @@ fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         webview::draw_in_memory(&window);
         pointer::follow_while_inactive(&window);
     }
-    let place = place(&window.as_ref().window());
-    let screen = app.state::<Screen>();
-    screen.state().placement.start_from(place);
-    let held = std::mem::take(&mut screen.state().held);
+    let held = std::mem::take(&mut app.state::<Screen>().state().held);
     for script in held {
         let _ = window.eval(script);
     }
     Ok(window)
 }
 
-/// 残っていたウィンドウを、開く位置へ動かす。閉じたときのままなら、動かさない。
-fn put_back(app: &AppHandle, window: &WebviewWindow) {
-    if window.is_fullscreen().unwrap_or(true) {
+fn put(window: &WebviewWindow, place: &Place) {
+    if place.maximized || window.is_fullscreen().unwrap_or(true) {
         return;
     }
-    let Some(place) = place_to_open(app) else {
-        return;
-    };
-    let screen = app.state::<Screen>();
-    if !screen.state().placement.is_at(&place) {
-        let area = place.window;
-        let _ = window.set_size(LogicalSize::new(area.width, area.height));
-        let _ = window.set_position(LogicalPosition::new(area.x, area.y));
-    }
-    // 動き終えるのは後なので、今の位置は読まない。
-    screen.state().placement.start_from(Some(place));
+    let area = place.window;
+    let _ = window.set_size(LogicalSize::new(area.width, area.height));
+    let _ = window.set_position(LogicalPosition::new(area.x, area.y));
 }
 
 fn place_to_open(app: &AppHandle) -> Option<Place> {
