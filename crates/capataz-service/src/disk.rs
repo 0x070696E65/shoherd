@@ -19,8 +19,8 @@ use crate::monitor::Running;
 use crate::processes::recorded_process;
 use crate::service::{Error, Service, lock};
 
-/// 画面に渡す内訳の件数。
-const MAX_PARTS: usize = 50;
+/// 画面に渡す内訳の件数。会話は1件ずつ移せるので、ほとんどの場合に全部を渡せる数にする。
+const MAX_PARTS: usize = 1000;
 /// これより後に更新された会話は、使っている途中かもしれない。
 const RECENT: Millis = 10 * 60_000;
 /// 実行中の記録を読めないときに、使用中かもしれないとみなす期間。
@@ -34,6 +34,20 @@ enum Target {
     Conversations(Vec<Conversation>),
     Folder(PathBuf),
     File(Created),
+}
+
+impl Target {
+    /// 内訳の1つだけにする。会話のほかは、分けて移せない。
+    fn only(&self, part: Option<&str>) -> Option<Self> {
+        let Some(name) = part else {
+            return Some(self.clone());
+        };
+        let Self::Conversations(conversations) = self else {
+            return None;
+        };
+        let one = conversations.iter().find(|one| one.name == name)?;
+        Some(Self::Conversations(vec![one.clone()]))
+    }
 }
 
 /// まとめて移す1件。会話なら、ログと同じ名前のフォルダ。
@@ -181,7 +195,7 @@ impl Service {
                 });
             }
         });
-        // 会話メモリと会話履歴は別の画面で扱う。各ツールの設定も移動の対象にしない。
+        // エージェントメモリと会話履歴は別の画面で扱う。各ツールの設定も移動の対象にしない。
         let skip = [
             homes.claude.clone(),
             homes.codex.clone(),
@@ -217,11 +231,19 @@ impl Service {
     }
 
     /// 容量の画面の行について、確認画面に出す内容を決める。
-    pub fn plan_cleanup(&self, view: DiskView, entry_id: &str) -> Result<CleanupPlan, Error> {
+    ///
+    /// `part` は内訳の名前。渡すと、行の中のその会話だけを移す。
+    pub fn plan_cleanup(
+        &self,
+        view: DiskView,
+        entry_id: &str,
+        part: Option<&str>,
+    ) -> Result<CleanupPlan, Error> {
         self.refuse_if_read_only()?;
         let target = lock(&self.disk.measured)
             .get(&view)
-            .and_then(|measured| measured.targets.get(entry_id).cloned())
+            .and_then(|measured| measured.targets.get(entry_id))
+            .and_then(|target| target.only(part))
             .ok_or(Error::NotFound)?;
         self.plan(target, Some((view, entry_id.to_owned())))
     }
@@ -572,6 +594,7 @@ fn memory_entry(memory: Memory) -> (DiskEntry, Option<Target>) {
     let list = memory.parts.iter().map(|(name, size)| DiskPart {
         name: name.clone(),
         bytes: size.bytes,
+        modified_at: None,
     });
     let (parts, count) = parts(list.collect());
     let entry = DiskEntry {
@@ -595,6 +618,7 @@ fn history_entry(group: ConversationGroup) -> (DiskEntry, Option<Target>) {
     let list = group.conversations.iter().map(|one| DiskPart {
         name: one.name.clone(),
         bytes: one.size.bytes,
+        modified_at: Some(one.size.modified_at),
     });
     let (bytes, modified_at) = (
         sizes.clone().map(|size| size.bytes).sum(),
@@ -667,6 +691,7 @@ fn tool_entry(data: ToolData) -> DiskEntry {
             .map(|(path, bytes)| DiskPart {
                 name: path.display().to_string(),
                 bytes,
+                modified_at: None,
             })
             .collect(),
     );

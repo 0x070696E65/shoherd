@@ -4,7 +4,7 @@ English | [日本語](README.ja.md)
 
 ![Capataz listing coding agent sessions with their status, elapsed time, and a conflict warning](docs/images/hero.png)
 
-Capataz is a local app for keeping an eye on AI coding agents such as Claude Code, Codex, Antigravity, and Grok. It shows their sessions, disk usage, conversation memory, and conversation history in one place. The name is Spanish for "foreman" and is pronounced "kah-pah-TAHS".
+Capataz is a local app for keeping an eye on AI coding agents such as Claude Code, Codex, Antigravity, and Grok. It shows their sessions, disk usage, agent memory, and conversation history in one place. The name is Spanish for "foreman" and is pronounced "kah-pah-TAHS".
 
 It targets macOS and Linux. Monitoring only reads each tool's data. It never modifies that data or sends it anywhere. If you ask Capataz to create a completion sound, only the description you type goes to the Claude Code or Codex CLI you choose.
 
@@ -14,8 +14,8 @@ v0.1 is under development and has not been released yet. The macOS app and the C
 
 - **Sessions:** Lists running sessions and those active in the last 24 hours, with their status, a summary of the work, and CPU and memory use. It notifies you about sessions that stop responding, leftover processes, interruptions, and sessions changing the same working tree at the same time. From a row you can open the original tool or end the session's processes. CLI sessions that have already ended resume in a terminal.
 - **Storage:** Shows the size of files, folders, and databases created by agents.
-- **Memory and History:** Totals disk usage per directory.
-- **Cleanup:** Moves files, conversation memory, and conversation history you no longer need to the system Trash. It never deletes anything permanently.
+- **Agent memory and conversation history:** Totals disk usage per directory.
+- **Cleanup:** Moves files, agent memory, and conversation history you no longer need to the system Trash. It never deletes anything permanently.
 - **Menu bar:** Stays in the menu bar (the tray on Linux) and keeps monitoring after you close the window.
 - **`capataz watch`:** Shows the same monitoring results in the terminal.
 

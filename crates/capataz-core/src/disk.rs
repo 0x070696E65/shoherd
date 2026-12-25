@@ -73,9 +73,13 @@ pub enum DiskLock {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DiskPart {
+    /// 1行の中で重ならない
     pub name: String,
     pub bytes: u64,
+    /// 会話だけが持つ
+    pub modified_at: Option<Millis>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

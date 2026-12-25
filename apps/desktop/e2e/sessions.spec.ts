@@ -1,11 +1,11 @@
 import type { Page } from "@playwright/test";
 import { button, expect, openMenu, row, tell, test, titles } from "./app";
 
-test("画面の切り替えは、セッション、会話履歴、会話メモリ、ストレージの順に並ぶ", async ({
+test("画面の切り替えは、セッション、会話履歴、エージェントメモリ、ストレージの順に並ぶ", async ({
   page,
 }) => {
   await expect(page.locator(".app-nav .tabs .tab")).toHaveText([
-    ...["セッション", "会話履歴", "会話メモリ", "ストレージ"],
+    ...["セッション", "会話履歴", "エージェントメモリ", "ストレージ"],
   ]);
 });
 
@@ -685,11 +685,14 @@ test.describe("狭い画面", () => {
   test.use({ viewport: { width: 390, height: 800 } });
   test("横にはみ出さない", async ({ page }) => {
     await row(page, "run").waitFor();
-    for (const name of ["セッション", "ストレージ", "会話メモリ", "会話履歴", "設定"]) {
+    for (const name of ["セッション", "ストレージ", "エージェントメモリ", "会話履歴", "設定"]) {
       await button(page, name).click();
       await page.waitForTimeout(300);
       const width = await page.evaluate(() => document.documentElement.scrollWidth);
       expect(width, name).toBe(390);
+      // 画面の名前も省略されない。
+      const cut = (tabs: Element[]) => tabs.filter((tab) => tab.scrollWidth > tab.clientWidth);
+      expect(await page.locator(".tabs .tab").evaluateAll(cut), name).toEqual([]);
     }
   });
 });

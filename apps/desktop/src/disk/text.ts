@@ -1,4 +1,4 @@
-import type { DiskEntry, DiskKind, DiskSource, DiskView, ToolDataKind } from "../api";
+import type { DiskEntry, DiskKind, DiskPart, DiskSource, DiskView, ToolDataKind } from "../api";
 import { formatTime } from "../common/format";
 import type { Translator } from "../common/i18n";
 
@@ -42,7 +42,7 @@ export function entryName(entry: DiskEntry, shorten: (path: string) => string, t
   if (isToolData(entry)) return `${SOURCE_NAMES[entry.source]} · ${t(`disk.kind.${entry.kind}`)}`;
   if (entry.path) return shorten(entry.path);
   if (entry.kind === "memory" && entry.source === "codex") return t("disk.shared");
-  // 会話メモリは `<ディレクトリを表す名前>/memory` に置かれている。
+  // エージェントメモリは `<ディレクトリを表す名前>/memory` に置かれている。
   const names = entry.location.split("/").filter((name) => name && name !== "memory");
   return t("disk.unknownDirectory", { name: names.at(-1) ?? entry.location });
 }
@@ -72,22 +72,29 @@ export function entryNote(
   return parts.join(" · ");
 }
 
+/** ゴミ箱に移すもの。`part` があれば、行の中のその会話だけ。 */
+export interface Cleanup {
+  entry: DiskEntry;
+  part?: DiskPart;
+}
+
 /** 確認画面に出す、移す対象。 */
 export function cleanupTarget(
-  entry: DiskEntry,
+  { entry, part }: Cleanup,
   count: number | undefined,
   shorten: (path: string) => string,
   t: Translator,
 ): string {
+  if (part) return shorten(part.name);
   const path = shorten(entry.location);
   if (entry.kind !== "history") return path;
   return t("cleanup.historyTarget", { path, count: count ?? entry.count });
 }
 
 /** 確認画面に出す、移すとどうなるか。 */
-export function cleanupNote(entry: DiskEntry, t: Translator): string {
+export function cleanupNote({ entry, part }: Cleanup, t: Translator): string {
   if (entry.kind === "history") {
-    const note = t("cleanup.historyNote");
+    const note = t(part ? "cleanup.sessionNote" : "cleanup.historyNote");
     if (entry.source !== "agy") return note;
     // 一覧の DB は agy が管理していて、Capataz からは変えない。
     return `${note} ${t("cleanup.appNote", { app: SOURCE_NAMES.agy })}`;

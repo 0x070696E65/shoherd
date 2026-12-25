@@ -58,6 +58,8 @@ pub enum Request {
     PlanCleanup {
         view: DiskView,
         entry_id: String,
+        /// 会話履歴の行のうち、移す会話の名前。なければ行の全体
+        part: Option<String>,
     },
     /// 一覧のセッション1件の会話を移す準備。移すのは `Cleanup`
     PlanConversation {
@@ -144,7 +146,11 @@ impl Service {
             Request::Terminate { id, force } => json(&self.terminate(&id, force)?),
             Request::DiskReport { view } => json(&self.disk_report(view)),
             Request::Measure { view } => json(&self.measure(view)),
-            Request::PlanCleanup { view, entry_id } => json(&self.plan_cleanup(view, &entry_id)?),
+            Request::PlanCleanup {
+                view,
+                entry_id,
+                part,
+            } => json(&self.plan_cleanup(view, &entry_id, part.as_deref())?),
             Request::PlanConversation { id } => json(&self.plan_conversation(&id)?),
             Request::Cleanup { plan_id } => json(&self.cleanup(plan_id)?),
             Request::OpenDisk {

@@ -62,7 +62,7 @@ impl Scene {
     fn plan(&self) -> capataz_core::CleanupPlan {
         let entry = self.entry(DiskView::History, "claude-code");
         self.service
-            .plan_cleanup(DiskView::History, &entry.id)
+            .plan_cleanup(DiskView::History, &entry.id, None)
             .unwrap()
     }
 
@@ -209,7 +209,7 @@ fn codex_conversations_newer_than_a_running_codex_are_left_out() {
     let entry = scene.entry(DiskView::History, "codex");
     let plan = scene
         .service
-        .plan_cleanup(DiskView::History, &entry.id)
+        .plan_cleanup(DiskView::History, &entry.id, None)
         .unwrap();
     assert_eq!((plan.count, plan.in_use), (1, vec![(InUse::Running, 1)]));
 }
@@ -220,7 +220,11 @@ fn memory_is_moved_as_a_whole_folder() {
     let memory = scene.log("s1").with_file_name("memory");
     scene.world.write(&memory.join("MEMORY.md"), "x", OLD);
     let entry = scene.entry(DiskView::Memory, "memory");
-    let plan = |scene: &Scene| scene.service.plan_cleanup(DiskView::Memory, &entry.id);
+    let plan = |scene: &Scene| {
+        scene
+            .service
+            .plan_cleanup(DiskView::Memory, &entry.id, None)
+    };
 
     // 確認の後にファイルが増えたら中止する。
     let first = plan(&scene).unwrap();
@@ -251,7 +255,7 @@ fn created_files_are_moved_only_while_they_are_the_same_file() {
     assert_eq!(entry.lock, None);
     let plan = scene
         .service
-        .plan_cleanup(DiskView::Storage, &entry.id)
+        .plan_cleanup(DiskView::Storage, &entry.id, None)
         .unwrap();
     assert_eq!(scene.service.cleanup(plan.plan_id), Ok(result(1, 0, 0)));
     let left = scene.service.disk_report(DiskView::Storage).entries;
@@ -261,7 +265,7 @@ fn created_files_are_moved_only_while_they_are_the_same_file() {
     let entry = scene.entry(DiskView::Storage, "replaced.txt");
     let plan = scene
         .service
-        .plan_cleanup(DiskView::Storage, &entry.id)
+        .plan_cleanup(DiskView::Storage, &entry.id, None)
         .unwrap();
     scene.world.write(&work.join("other"), "y", 0);
     fs::rename(work.join("other"), &files[1]).unwrap();
@@ -299,9 +303,13 @@ fn locked_entries_and_unknown_ids_are_refused() {
     let database = database.unwrap();
     assert_eq!(database.lock, Some(DiskLock::Database));
     assert_eq!(database.count, 2);
-    let plan = scene.service.plan_cleanup(DiskView::Storage, &database.id);
+    let plan = scene
+        .service
+        .plan_cleanup(DiskView::Storage, &database.id, None);
     assert_eq!(plan, Err(Error::NotFound));
-    let made_up = scene.service.plan_cleanup(DiskView::History, "/etc/passwd");
+    let made_up = scene
+        .service
+        .plan_cleanup(DiskView::History, "/etc/passwd", None);
     assert_eq!(made_up, Err(Error::NotFound));
 }
 
@@ -316,7 +324,9 @@ fn a_folder_replaced_by_a_link_is_not_followed() {
     fs::rename(&memory, &outside).unwrap();
     std::os::unix::fs::symlink(&outside, &memory).unwrap();
 
-    let plan = scene.service.plan_cleanup(DiskView::Memory, &entry.id);
+    let plan = scene
+        .service
+        .plan_cleanup(DiskView::Memory, &entry.id, None);
     let plan = plan.unwrap();
     assert_eq!(plan.count, 0);
     assert_eq!(scene.service.cleanup(plan.plan_id), Ok(result(0, 0, 0)));
@@ -328,7 +338,9 @@ fn read_only_mode_refuses_every_step() {
     let scene = scene(true);
     let entry = scene.entry(DiskView::History, "claude-code");
     assert_eq!(
-        scene.service.plan_cleanup(DiskView::History, &entry.id),
+        scene
+            .service
+            .plan_cleanup(DiskView::History, &entry.id, None),
         Err(Error::ReadOnly)
     );
     assert_eq!(
@@ -411,7 +423,9 @@ impl Scene {
 
     fn plan_of(&self, harness: &str) -> capataz_core::CleanupPlan {
         let entry = self.entry(DiskView::History, harness);
-        let plan = self.service.plan_cleanup(DiskView::History, &entry.id);
+        let plan = self
+            .service
+            .plan_cleanup(DiskView::History, &entry.id, None);
         plan.unwrap()
     }
 
@@ -513,4 +527,44 @@ fn a_session_of_agy_or_grok_moves_only_its_own_conversation() {
     let plan = scene.plan_of("grok");
     assert_eq!(scene.service.cleanup(plan.plan_id), Ok(result(1, 0, 0)));
     assert!(!grok.join("g2").exists());
+}
+
+/// 会話履歴の行の中から、1つの会話だけを選んで移す。
+#[test]
+fn one_conversation_is_moved_out_of_a_row() {
+    let scene = scene(false);
+    let extra = scene.log("s2").with_extension("").join("tool.txt");
+    scene.world.write(&extra, "x", OLD);
+    scene.world.run_claude(10, "s3", now());
+    let memory = scene.log("s1").with_file_name("memory");
+    scene.world.write(&memory.join("MEMORY.md"), "x", OLD);
+
+    let entry = scene.entry(DiskView::History, "claude-code");
+    assert_eq!(entry.parts.len(), 3);
+    assert!(entry.parts.iter().all(|part| part.modified_at.is_some()));
+    let plan = |name| {
+        let service = &scene.service;
+        service.plan_cleanup(DiskView::History, &entry.id, Some(name))
+    };
+    let done = plan("s2.jsonl").unwrap();
+    assert_eq!((done.count, done.in_use), (1, vec![]));
+    assert_eq!(scene.service.cleanup(done.plan_id), Ok(result(1, 0, 0)));
+    let folder = scene.log("s2").with_extension("");
+    let trashed = [scene.log("s2"), folder];
+    assert_eq!(scene.world.fake.state().trashed, trashed);
+    assert_eq!(scene.entry(DiskView::History, "claude-code").count, 2);
+
+    // 移した後や、使用中のもの、ほかの行にあるものは移せない。
+    assert_eq!(plan("s2.jsonl"), Err(Error::NotFound));
+    assert_eq!(plan("../s1.jsonl"), Err(Error::NotFound));
+    let busy = plan("s3.jsonl").unwrap();
+    assert_eq!((busy.count, busy.in_use), (0, vec![(InUse::Running, 1)]));
+
+    // 会話のほかは、内訳の1つだけを移せない。
+    let entry = scene.entry(DiskView::Memory, "memory");
+    let part = entry.parts[0].name.as_str();
+    let service = &scene.service;
+    let part = service.plan_cleanup(DiskView::Memory, &entry.id, Some(part));
+    assert_eq!(part, Err(Error::NotFound));
+    assert!(memory.exists());
 }

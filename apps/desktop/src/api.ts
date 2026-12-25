@@ -169,6 +169,13 @@ export type ToolDataKind =
 export type DiskKind = ToolDataKind | "created-file" | "created-folder" | "memory" | "history";
 type DiskLock = "database" | "managed" | "worktree" | "tracked" | "replaced" | "unverified";
 
+export interface DiskPart {
+  name: string;
+  bytes: number;
+  /** 会話だけが持つ */
+  modifiedAt: number | null;
+}
+
 export interface DiskEntry {
   id: string;
   source: DiskSource;
@@ -178,7 +185,7 @@ export interface DiskEntry {
   title: string | null;
   bytes: number;
   modifiedAt: number | null;
-  parts: { name: string; bytes: number }[];
+  parts: DiskPart[];
   count: number;
   lock: DiskLock | null;
 }
@@ -253,8 +260,9 @@ export const api = {
   terminate: (id: string, force: boolean) => call<TerminateResult>("terminate", { id, force }),
   diskReport: (view: DiskView) => call<DiskReport>("disk-report", { view }),
   measure: (view: DiskView) => call<DiskReport>("measure", { view }),
-  planCleanup: (view: DiskView, entryId: string) =>
-    call<CleanupPlan>("plan-cleanup", { view, entryId }),
+  /** `part` は、会話履歴の行のうち1つの会話だけを移すときの、内訳の名前。 */
+  planCleanup: (view: DiskView, entryId: string, part?: string) =>
+    call<CleanupPlan>("plan-cleanup", { view, entryId, part }),
   planConversation: (id: string) => call<CleanupPlan>("plan-conversation", { id }),
   cleanup: (planId: number) => call<CleanupResult>("cleanup", { planId }),
   /** `storage` は、作業ディレクトリでなく、データの保存先を開く。 */

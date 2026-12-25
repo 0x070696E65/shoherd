@@ -1,4 +1,4 @@
-/* ストレージ、会話メモリ、会話履歴 */
+/* ストレージ、エージェントメモリ、会話履歴 */
 .disk-panel {
   gap: 12px;
   padding: var(--inset);
@@ -175,6 +175,8 @@ button.disk-icon:hover:not(:disabled) {
   cursor: auto;
 }
 .disk-details ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   max-height: 220px;
   margin: 6px 0;
   padding: 0;
@@ -182,9 +184,30 @@ button.disk-icon:hover:not(:disabled) {
   list-style: none;
 }
 .disk-details li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.disk-details li > :not(:first-child) {
+  margin-left: 12px;
+  text-align: right;
+}
+.disk-details .disk-icon {
+  width: 26px;
+  height: 24px;
+}
+/* 狭い画面では、名前の下に並べる。 */
+@media (max-width: 640px) {
+  .disk-details li > :first-child {
+    grid-column: 1 / -1;
+  }
+  .disk-details li > :nth-child(2) {
+    grid-column-start: 1;
+    margin-left: 0;
+    text-align: left;
+  }
 }
 .disk-details p {
   margin: 4px 0 0;

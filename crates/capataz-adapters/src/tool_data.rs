@@ -1,6 +1,6 @@
 //! 各ツールが自分のために置いているデータの場所と、ディスクの使用量。
 //!
-//! 名前と大きさだけを調べ、中身は読まない。会話履歴、会話メモリ、作業ツリーは別に数えるので除く。
+//! 名前と大きさだけを調べ、中身は読まない。会話履歴、エージェントメモリ、作業ツリーは別に数えるので除く。
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -161,7 +161,7 @@ fn children(dir: &Path) -> Vec<PathBuf> {
     entries.map(|entry| entry.path()).collect()
 }
 
-/// 会話履歴、会話メモリ、作業ツリーの保存先と、別に開いて数える場所。
+/// 会話履歴、エージェントメモリ、作業ツリーの保存先と、別に開いて数える場所。
 fn is_counted_elsewhere(source: DiskSource, name: &str) -> bool {
     match source {
         DiskSource::ClaudeCode => name == "projects",

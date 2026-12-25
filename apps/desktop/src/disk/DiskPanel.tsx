@@ -4,6 +4,7 @@ import {
   api,
   type DiskEntry,
   type DiskKind,
+  type DiskPart,
   type DiskReport,
   type DiskSource,
   type DiskView,
@@ -26,6 +27,7 @@ import {
   isToolData,
   SOURCE_NAMES,
   sourcesOf,
+  type Cleanup,
 } from "./text";
 import { REFRESH_MINUTES, useDiskReport } from "./useDiskReport";
 
@@ -40,7 +42,7 @@ const TITLES = {
   history: "nav.history",
 } satisfies Record<DiskView, Key>;
 
-type Open = { entry: DiskEntry; anchor?: Anchor };
+type Open = Cleanup & { anchor?: Anchor };
 
 export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
   const t = useT();
@@ -79,6 +81,7 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
         name={entryName(entry, shorten, t)}
         note={entryNote(entry, now, shorten, t)}
         share={total ? (entry.bytes / total) * 100 : 0}
+        now={now}
         shorten={shorten}
         readOnly={info.readOnly}
         onOpen={() => openWith(entry, "files")}
@@ -87,7 +90,9 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
           const anchor = { x: rect.left, y: rect.bottom + 4, top: rect.top - 4 };
           setOpen({ entry, anchor });
         }}
-        onCleanup={() => (info.readOnly ? toast(t("app.readOnlyNote")) : setOpen({ entry }))}
+        onCleanup={(part) =>
+          info.readOnly ? toast(t("app.readOnlyNote")) : setOpen({ entry, part })
+        }
         onLock={(reason) => toast(reason)}
       />
     ));
@@ -183,10 +188,10 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
       )}
       {open && !open.anchor && (
         <CleanupDialog
-          prepare={() => api.planCleanup(view, open.entry.id)}
-          target={(plan) => cleanupTarget(open.entry, plan?.count, shorten, t)}
+          prepare={() => api.planCleanup(view, open.entry.id, open.part?.name)}
+          target={(plan) => cleanupTarget(open, plan?.count, shorten, t)}
           mono
-          note={cleanupNote(open.entry, t)}
+          note={cleanupNote(open, t)}
           onClose={() => setOpen(undefined)}
           onDone={() => reload().catch(showError)}
         />
@@ -307,11 +312,13 @@ interface RowProps {
   name: string;
   note: string;
   share: number;
+  now: number;
   shorten: (path: string) => string;
   readOnly: boolean;
   onOpen: () => void;
   onMenu: (button: HTMLElement) => void;
-  onCleanup: () => void;
+  /** `part` があれば、その会話だけを移す */
+  onCleanup: (part?: DiskPart) => void;
   onLock: (reason: string) => void;
 }
 
@@ -380,23 +387,20 @@ function DiskRow(props: RowProps) {
           aria-label={t("disk.cleanupLabel", { path: name })}
           title={t(readOnly ? "app.readOnlyNote" : "cleanup.confirm")}
           aria-disabled={readOnly}
-          onClick={props.onCleanup}
+          onClick={() => props.onCleanup()}
         >
           <Trash2 size={17} strokeWidth={1.8} aria-hidden />
         </button>
       )}
-      {isOpen && <Details id={detailsId} entry={entry} shorten={props.shorten} />}
+      {isOpen && <Details {...props} id={detailsId} />}
     </div>
   );
 }
 
-interface DetailsProps {
-  id: string;
-  entry: DiskEntry;
-  shorten: RowProps["shorten"];
-}
+type DetailsProps = Pick<RowProps, "entry" | "now" | "shorten" | "readOnly" | "onCleanup">;
 
-function Details({ id, entry, shorten }: DetailsProps) {
+function Details({ id, ...props }: DetailsProps & { id: string }) {
+  const { entry, now, shorten, readOnly, onCleanup } = props;
   const t = useT();
   const rest = entry.count - entry.parts.length;
   return (
@@ -407,7 +411,23 @@ function Details({ id, entry, shorten }: DetailsProps) {
       <ul>
         {entry.parts.map((part) => (
           <li key={part.name}>
-            {shorten(part.name)} <span>{formatSize(part.bytes)}</span>
+            <span>{shorten(part.name)}</span>
+            {part.modifiedAt !== null && (
+              <time>{formatTime(part.modifiedAt, now, t.language)}</time>
+            )}
+            <span>{formatSize(part.bytes)}</span>
+            {entry.kind === "history" && (
+              <button
+                type="button"
+                className="disk-icon cleanup"
+                aria-label={t("disk.cleanupLabel", { path: shorten(part.name) })}
+                title={t(readOnly ? "app.readOnlyNote" : "cleanup.confirm")}
+                aria-disabled={readOnly}
+                onClick={() => onCleanup(part)}
+              >
+                <Trash2 size={14} strokeWidth={1.8} aria-hidden />
+              </button>
+            )}
           </li>
         ))}
         {rest > 0 && <li>{t("disk.partsMore", { count: rest })}</li>}

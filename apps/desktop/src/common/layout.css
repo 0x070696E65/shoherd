@@ -111,7 +111,7 @@ main {
     flex-basis: 100%;
   }
   .tabs .tab {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     padding-inline: 4px;
     overflow: hidden;
     text-overflow: ellipsis;

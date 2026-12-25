@@ -376,7 +376,7 @@ fn a_conversation_opened_again_but_not_written_is_in_use() {
         let entries = scene.service.measure(DiskView::History).entries;
         let plan = scene
             .service
-            .plan_cleanup(DiskView::History, &entries[0].id)
+            .plan_cleanup(DiskView::History, &entries[0].id, None)
             .unwrap();
         assert_eq!((plan.count, plan.in_use), (0, vec![(expected, 1)]));
         assert_ne!(
@@ -647,7 +647,9 @@ fn a_session_of_the_claude_app_is_not_watched_but_stays_protected() {
     let history = scene.service.measure(DiskView::History);
     let entry = &history.entries[0];
     assert_eq!(entry.count, 2);
-    let plan = scene.service.plan_cleanup(DiskView::History, &entry.id);
+    let plan = scene
+        .service
+        .plan_cleanup(DiskView::History, &entry.id, None);
     assert_eq!(plan.unwrap().count, 0);
 }
 

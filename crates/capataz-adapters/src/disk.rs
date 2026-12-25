@@ -1,4 +1,4 @@
-//! 会話メモリ、会話履歴、データベースの場所と容量。
+//! エージェントメモリ、会話履歴、データベースの場所と容量。
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File, Metadata};
@@ -143,7 +143,7 @@ pub fn free_space(_: &Path) -> Option<(u64, u64)> {
     None
 }
 
-/// 会話メモリのフォルダ。
+/// エージェントメモリのフォルダ。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Memory {
     pub harness: Harness,

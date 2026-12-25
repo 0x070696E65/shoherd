@@ -77,7 +77,7 @@ async function holdMeasuring(page: Page) {
   return answer;
 }
 
-for (const name of ["会話履歴", "会話メモリ", "ストレージ"]) {
+for (const name of ["会話履歴", "エージェントメモリ", "ストレージ"]) {
   test(`${name}を初めて計測している間は、行の形を仮に出す`, async ({ page }) => {
     const answer = await holdMeasuring(page);
     await button(page, name).click();
@@ -128,14 +128,14 @@ test("行を押すと Finder、アイコンからターミナルで開ける", a
 
 for (const [name, tool, storage] of [
   ["会話履歴", "Codex", /^Folder\(".*\/codex\/sessions"\)$/],
-  ["会話メモリ", "Claude Code", /^Folder\(".*\/claude\/projects\/.*\/memory"\)$/],
+  ["エージェントメモリ", "Claude Code", /^Folder\(".*\/claude\/projects\/.*\/memory"\)$/],
 ] as const) {
   test(`${name}の行を押すと、表示しているディレクトリが開く。保存先はメニューから開く`, async ({
     page,
     app,
   }) => {
     await button(page, name).click();
-    await page.getByLabel("エージェント").selectOption(tool);
+    await page.getByLabel("エージェント", { exact: true }).selectOption(tool);
     const opened = async () => (await app.control("state")).opened;
     const line = page.locator(".disk-row").first();
     await line.locator(".disk-path").click();
@@ -161,15 +161,15 @@ test("ゴミ箱に移す前に、対象を確かめられる", async ({ page, ap
   await expect(dialog).toContainText("使用中の可能性がある会話 1 件は移動しません");
   await page.keyboard.press("Escape");
 
-  await button(page, "会話メモリ").click();
+  await button(page, "エージェントメモリ").click();
   await page.getByLabel("~/web-ui をゴミ箱に移す").click();
   await expect(dialog).toContainText("メモリフォルダ全体を移動します");
   await page.keyboard.press("Escape");
   expect((await app.control("state")).trashed).toEqual([]);
 });
 
-test("会話メモリと会話履歴は、内訳を開ける", async ({ page }) => {
-  await button(page, "会話メモリ").click();
+test("エージェントメモリと会話履歴は、内訳を開ける", async ({ page }) => {
+  await button(page, "エージェントメモリ").click();
   const memory = page.locator(entry("~/web-ui"));
   await memory.getByText("メモリファイル").click();
   await expect(memory).toContainText("style.md");
@@ -214,8 +214,8 @@ test("内訳の見出しは、押せる範囲の色が変わる。開いても�
   expect(await color()).not.toBe(plain);
 
   const places = async () => [
-    await line.locator(".disk-icon").first().boundingBox(),
-    await line.locator(".disk-icon").last().boundingBox(),
+    await line.locator("> .disk-icon").first().boundingBox(),
+    await line.locator("> .disk-icon").last().boundingBox(),
     await toggle.boundingBox(),
   ];
   const closed = await places();
@@ -225,6 +225,31 @@ test("内訳の見出しは、押せる範囲の色が変わる。開いても�
   expect(await places()).toEqual(closed);
   await toggle.click();
   await expect(line.locator(".disk-details")).toHaveCount(0);
+});
+
+test("会話履歴は、内訳から1件だけを選んで、移す前に確かめられる", async ({ page, app }) => {
+  await button(page, "会話履歴").click();
+  await page.getByLabel("エージェント", { exact: true }).selectOption("Antigravity (agy)");
+  const line = page.locator(entry("~/search-api"));
+  await line.locator(".disk-toggle").click();
+  await expect(line.locator(".disk-details li")).toHaveCount(2);
+  // 1件は使用中で、もう1件は前に終わっている。
+  const one = line.locator(".disk-details li").filter({ hasText: "00a8.db" });
+  await expect(one.locator("time")).toHaveText(/\d+:\d\d/);
+  await one.getByRole("button", { name: /00a8\.db をゴミ箱に移す$/ }).click();
+  const dialog = page.getByRole("dialog", { name: "ゴミ箱に移しますか？" });
+  await expect(dialog.locator("dd").first()).toHaveText(/00a8\.db$/);
+  await expect(dialog).toContainText("この会話は再開できなくなります");
+  await expect(dialog).not.toContainText("使用中");
+  await button(page, "キャンセル").click();
+  // 開いたままなので、続けて別の会話を選べる。
+  await expect(one).toBeVisible();
+  expect((await app.control("state")).trashed).toEqual([]);
+
+  await button(page, "エージェントメモリ").click();
+  await page.locator(".disk-toggle").first().click();
+  await expect(page.locator(".disk-details li").first()).toBeVisible();
+  await expect(page.locator(".disk-details li button")).toHaveCount(0);
 });
 
 /** ツールのファイルの中身と更新時刻。 */
@@ -244,9 +269,9 @@ test("画面を見ても操作しても、ツールのファイルは変わら�
   const { root } = await app.control("state");
   const before = fingerprint(root);
   expect(before.length).toBeGreaterThan(10);
-  for (const name of ["ストレージ", "会話メモリ", "会話履歴", "設定", "セッション"]) {
+  for (const name of ["ストレージ", "エージェントメモリ", "会話履歴", "設定", "セッション"]) {
     await button(page, name).click();
-    if (["ストレージ", "会話メモリ", "会話履歴"].includes(name)) {
+    if (["ストレージ", "エージェントメモリ", "会話履歴"].includes(name)) {
       await button(page, "再計測").click();
       await expect(button(page, "再計測")).toBeEnabled();
     }
