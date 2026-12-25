@@ -8,7 +8,7 @@ use capataz_adapters::{ProcessInfo, ProcessTable};
 use capataz_core::{Origin, Session};
 use serde::Deserialize;
 
-use crate::{expand, herdr, resume};
+use crate::{herdr, resume};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Destination {
@@ -30,7 +30,7 @@ pub enum Destination {
     },
     /// 開発用のエディタで、フォルダを開く
     Editor(PathBuf),
-    /// 既定のテキストエディタで、ファイルを開く。圧縮されていれば、展開したコピーを開く
+    /// 既定のテキストエディタで、ファイルを開く
     Text(PathBuf),
 }
 
@@ -156,11 +156,7 @@ pub struct SystemOpener;
 
 impl Opener for SystemOpener {
     fn open(&self, destination: &Destination) -> io::Result<()> {
-        if let Destination::Text(path) = destination
-            && expand::is_compressed(path)
-        {
-            self.open(&Destination::Text(expand::expand(path)?))
-        } else if let Destination::HerdrPane(pids) = destination {
+        if let Destination::HerdrPane(pids) = destination {
             herdr::focus(pids)
         } else if cfg!(target_os = "macos") {
             open_on_mac(destination)

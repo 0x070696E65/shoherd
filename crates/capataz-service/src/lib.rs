@@ -5,7 +5,6 @@ pub mod api;
 pub mod codex_cli;
 mod design;
 mod disk;
-mod expand;
 mod herdr;
 pub mod icon;
 pub mod language;

@@ -527,7 +527,6 @@ dependencies = [
  "objc2-foundation",
  "rusqlite",
  "rustix",
- "ruzstd",
  "serde",
  "serde_json",
  "tempfile",

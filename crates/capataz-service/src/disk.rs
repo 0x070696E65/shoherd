@@ -605,9 +605,7 @@ fn is_inside(path: &Path, root: Option<&Path>) -> bool {
 /// 中身は読まず、名前で決める。書類のフォルダなどでは、読むだけで OS が許可を求める。
 fn is_text_file(path: &Path) -> bool {
     let extension = path.extension().unwrap_or_default().to_string_lossy();
-    // Codex は、終わった会話を圧縮する。
-    let is_log = path.to_string_lossy().ends_with(".jsonl.zst");
-    path.is_file() && (is_log || !BINARY.contains(&extension.to_lowercase().as_str()))
+    path.is_file() && !BINARY.contains(&extension.to_lowercase().as_str())
 }
 
 fn parts(mut parts: Vec<DiskPart>) -> (Vec<DiskPart>, usize) {
@@ -765,10 +763,10 @@ mod tests {
             std::fs::write(&path, "").unwrap();
             is_text_file(&path)
         };
-        for name in ["a.jsonl", "a.jsonl.zst", "a.md", "Makefile", "a.b.rs"] {
+        for name in ["a.jsonl", "a.md", "Makefile", "a.b.rs"] {
             assert!(is_text(name), "{name}");
         }
-        for name in ["a.db", "a.pb", "a.PNG", "a.tar.zst"] {
+        for name in ["a.jsonl.zst", "a.db", "a.pb", "a.PNG"] {
             assert!(!is_text(name), "{name}");
         }
         assert!(!is_text_file(dir.path()));
