@@ -222,7 +222,7 @@ function OpenMenu({ entry, name, anchor, fileManager, onOpen, onClose }: OpenMen
       <MenuItem onSelect={() => onOpen("terminal")}>
         {t(file ? "menu.parentTerminal" : "menu.terminal")}
       </MenuItem>
-      {entry.kind === "history" && entry.path && (
+      {["memory", "history"].includes(entry.kind) && entry.path && (
         <>
           <hr />
           <MenuItem onSelect={() => onOpen("files", true)}>{t("disk.openStorage")}</MenuItem>

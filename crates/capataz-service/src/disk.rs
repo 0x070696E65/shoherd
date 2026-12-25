@@ -211,14 +211,9 @@ impl Service {
         let measured = lock(&self.disk.measured);
         let entries = &measured.get(&view)?.report.entries;
         let entry = entries.iter().find(|entry| entry.id == entry_id)?;
-        // 会話の保存先は、どのディレクトリの行でも同じ場所になることがある。表示しているほうを開く。
-        let shown = entry.path.as_ref().filter(|_| view == DiskView::History);
-        Some(
-            shown
-                .filter(|_| !storage)
-                .unwrap_or(&entry.location)
-                .clone(),
-        )
+        // 保存先は、どのディレクトリの行でも同じ場所になることがある。表示しているほうを開く。
+        let shown = entry.path.as_ref().filter(|_| !storage);
+        Some(shown.unwrap_or(&entry.location).clone())
     }
 
     /// 容量の画面の行について、確認画面に出す内容を決める。

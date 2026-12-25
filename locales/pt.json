@@ -227,7 +227,7 @@
   "disk.memoryDetails": "Arquivos de memória",
   "disk.historyDetails": "Arquivos de conversa",
   "disk.location": "Armazenado em {path}",
-  "disk.openStorage": "Abrir a pasta dos arquivos de conversa",
+  "disk.openStorage": "Abrir a pasta de armazenamento",
   "disk.partsMore": "Mais {count}",
   "disk.codexMemoryHelp": "O Codex compartilha a memória entre todas as pastas.",
   "disk.memoryHelp": "O botão de lixeira move toda a memória desta pasta. O histórico de conversas é mantido.",

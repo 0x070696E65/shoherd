@@ -227,7 +227,7 @@
   "disk.memoryDetails": "メモリファイル",
   "disk.historyDetails": "会話ファイル",
   "disk.location": "保存先 {path}",
-  "disk.openStorage": "会話ファイルの保存先を開く",
+  "disk.openStorage": "保存先を開く",
   "disk.partsMore": "ほか {count} 件",
   "disk.codexMemoryHelp": "Codex のメモリはすべてのディレクトリで共有されます。",
   "disk.memoryHelp": "ゴミ箱アイコンでこのディレクトリのメモリをまとめて移動できます。会話履歴は残ります。",

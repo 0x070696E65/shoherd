@@ -126,19 +126,25 @@ test("行を押すと Finder、アイコンからターミナルで開ける", a
   await expect.poll(async () => (await app.control("state")).opened.length).toBe(2);
 });
 
-test("会話履歴の行を押すと、表示しているディレクトリが開く。保存先はメニューから開く", async ({
-  page,
-  app,
-}) => {
-  await button(page, "会話履歴").click();
-  await page.getByLabel("エージェント").selectOption("Codex");
-  const opened = async () => (await app.control("state")).opened.at(-1);
-  await page.locator(".disk-row").first().locator(".disk-path").click();
-  await expect.poll(opened).toMatch(/^Folder\(".*\/work\/[^/]+"\)$/);
-  await page.locator(".disk-row").first().locator(".disk-icon").first().click();
-  await button(page, "会話ファイルの保存先を開く").click();
-  await expect.poll(opened).toMatch(/^Folder\(".*\/codex\/sessions"\)$/);
-});
+for (const [name, tool, storage] of [
+  ["会話履歴", "Codex", /^Folder\(".*\/codex\/sessions"\)$/],
+  ["会話メモリ", "Claude Code", /^Folder\(".*\/claude\/projects\/.*\/memory"\)$/],
+] as const) {
+  test(`${name}の行を押すと、表示しているディレクトリが開く。保存先はメニューから開く`, async ({
+    page,
+    app,
+  }) => {
+    await button(page, name).click();
+    await page.getByLabel("エージェント").selectOption(tool);
+    const opened = async () => (await app.control("state")).opened;
+    const line = page.locator(".disk-row").first();
+    await line.locator(".disk-path").click();
+    await expect.poll(opened).toEqual([expect.stringMatching(/^Folder\(".*\/work\/[^/]+"\)$/)]);
+    await line.locator(".disk-icon").first().click();
+    await button(page, "保存先を開く").click();
+    await expect.poll(async () => (await opened()).at(-1)).toMatch(storage);
+  });
+}
 
 // ゴミ箱へ移す操作は、偽の実行部品でも確定しない。
 test("ゴミ箱に移す前に、対象を確かめられる", async ({ page, app }) => {

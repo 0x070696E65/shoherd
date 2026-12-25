@@ -227,7 +227,7 @@
   "disk.memoryDetails": "Fichiers de mémoire",
   "disk.historyDetails": "Fichiers de conversation",
   "disk.location": "Emplacement : {path}",
-  "disk.openStorage": "Ouvrir le dossier des fichiers de conversation",
+  "disk.openStorage": "Ouvrir le dossier de stockage",
   "disk.partsMore": "{count} de plus",
   "disk.codexMemoryHelp": "Codex partage sa mémoire entre tous les dossiers.",
   "disk.memoryHelp": "Le bouton corbeille déplace toute la mémoire de ce dossier. L’historique des conversations est conservé.",

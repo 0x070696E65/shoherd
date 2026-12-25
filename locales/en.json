@@ -227,7 +227,7 @@
   "disk.memoryDetails": "Memory files",
   "disk.historyDetails": "Conversation files",
   "disk.location": "Stored in {path}",
-  "disk.openStorage": "Open the folder of the conversation files",
+  "disk.openStorage": "Open the storage folder",
   "disk.partsMore": "{count} more",
   "disk.codexMemoryHelp": "Codex shares its memory across all folders.",
   "disk.memoryHelp": "The trash button moves all memory of this folder. The conversation history is kept.",

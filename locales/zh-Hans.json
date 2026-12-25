@@ -227,7 +227,7 @@
   "disk.memoryDetails": "记忆文件",
   "disk.historyDetails": "对话文件",
   "disk.location": "存储位置：{path}",
-  "disk.openStorage": "打开对话文件所在的文件夹",
+  "disk.openStorage": "打开存储位置",
   "disk.partsMore": "另有 {count} 项",
   "disk.codexMemoryHelp": "Codex 的记忆在所有文件夹之间共享。",
   "disk.memoryHelp": "废纸篓按钮会移走此文件夹的全部记忆。对话历史会保留。",

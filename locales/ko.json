@@ -227,7 +227,7 @@
   "disk.memoryDetails": "메모리 파일",
   "disk.historyDetails": "대화 파일",
   "disk.location": "저장 위치: {path}",
-  "disk.openStorage": "대화 파일이 저장된 폴더 열기",
+  "disk.openStorage": "저장 위치 열기",
   "disk.partsMore": "{count}개 더",
   "disk.codexMemoryHelp": "Codex의 메모리는 모든 폴더에서 공유됩니다.",
   "disk.memoryHelp": "휴지통 버튼을 누르면 이 폴더의 메모리를 모두 옮깁니다. 대화 기록은 유지됩니다.",

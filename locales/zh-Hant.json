@@ -227,7 +227,7 @@
   "disk.memoryDetails": "記憶檔案",
   "disk.historyDetails": "對話檔案",
   "disk.location": "儲存位置：{path}",
-  "disk.openStorage": "打開對話檔案所在的資料夾",
+  "disk.openStorage": "開啟儲存位置",
   "disk.partsMore": "另有 {count} 項",
   "disk.codexMemoryHelp": "Codex 的記憶由所有資料夾共用。",
   "disk.memoryHelp": "垃圾桶按鈕會移走此資料夾的所有記憶。對話紀錄會保留。",
