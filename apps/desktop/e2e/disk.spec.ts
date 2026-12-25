@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import type { Page } from "@playwright/test";
 import { button, expect, openMenu, row, test } from "./app";
 
 const entry = (name: string) => `.disk-row:has(code:text("${name}"))`;
@@ -57,11 +58,64 @@ test("画面を開いている間は5分ごとに調べ直し、その間も一�
   await page.clock.runFor("00:45");
   await expect(page.getByRole("button", { name: "計測中…" })).toBeDisabled();
   expect(measured).toBe(1);
+  await expect(page.locator(".renewing, .skeleton")).toHaveCount(0);
   await expect(page.locator(".disk-row")).toHaveCount(rows);
   answer();
   await page.clock.resume();
   await expect(button(page, "再計測")).toBeEnabled();
   await expect(page.locator(".disk-row")).toHaveCount(rows);
+});
+
+/** 計測の返事を止めておく。返った関数を呼ぶと、止めていた分を返す。 */
+async function holdMeasuring(page: Page) {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/call", async (route) => {
+    if (route.request().postDataJSON().type === "measure") await held;
+    await route.continue();
+  });
+  return answer;
+}
+
+for (const name of ["会話履歴", "会話メモリ", "ストレージ"]) {
+  test(`${name}を初めて計測している間は、行の形を仮に出す`, async ({ page }) => {
+    const answer = await holdMeasuring(page);
+    await button(page, name).click();
+    const panel = page.getByRole("region", { name, exact: true });
+    await expect(panel).toHaveAttribute("aria-busy", "true");
+    await expect(page.locator(".skeleton-row").first()).toBeVisible();
+    await expect(page.locator(".disk-row, .disk-total")).toHaveCount(0);
+    const drawn = (await page.locator(".skeleton-row").first().boundingBox())!;
+
+    answer();
+    await expect(page.locator(".disk-row").first()).toBeVisible();
+    await expect(page.locator(".skeleton")).toHaveCount(0);
+    await expect(panel).toHaveAttribute("aria-busy", "false");
+    // 結果に替わっても、一覧の位置と行の高さは変わらない。
+    if (name === "会話履歴") {
+      const shown = (await page.locator(".disk-row").first().boundingBox())!;
+      expect(Math.abs(shown.y - drawn.y)).toBeLessThanOrEqual(2);
+      expect(Math.abs(shown.height - drawn.height)).toBeLessThanOrEqual(2);
+    }
+  });
+}
+
+test("再計測を押すと、一覧を残したまま、測り直す数字だけを仮の形にする", async ({ page }) => {
+  await button(page, "会話履歴").click();
+  await expect(button(page, "再計測")).toBeEnabled();
+  const rows = await page.locator(".disk-row").count();
+  const size = page.locator(".disk-row .disk-body > b").first();
+  const color = () => size.evaluate((item) => getComputedStyle(item).color);
+  const shown = await color();
+
+  const answer = await holdMeasuring(page);
+  await button(page, "再計測").click();
+  await expect.poll(color).not.toBe(shown);
+  await expect(page.locator(".disk-row")).toHaveCount(rows);
+  await expect(page.locator(".skeleton")).toHaveCount(0);
+  answer();
+  await expect(button(page, "再計測")).toBeEnabled();
+  await expect.poll(color).toBe(shown);
 });
 
 test("行を押すと Finder、アイコンからターミナルで開ける", async ({ page, app }) => {

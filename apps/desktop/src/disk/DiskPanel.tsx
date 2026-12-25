@@ -4,6 +4,7 @@ import {
   api,
   type DiskEntry,
   type DiskKind,
+  type DiskReport,
   type DiskSource,
   type DiskView,
   type Info,
@@ -15,6 +16,7 @@ import { useT, type Key } from "../common/i18n";
 import { Menu, MenuItem, type Anchor } from "../common/Menu";
 import { useToast } from "../common/toast";
 import { CleanupDialog } from "./CleanupDialog";
+import { Skeleton, TotalSkeleton } from "./Skeleton";
 import {
   cleanupNote,
   cleanupTarget,
@@ -47,7 +49,7 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
   const [open, setOpen] = useState<Open>();
   const showError = (error: unknown) =>
     toast(t("open.failed", { reason: describeError(error, t) }));
-  const { report, measuring, reload, measure } = useDiskReport(view, (error) =>
+  const { report, measuring, loading, renewing, reload, measure } = useDiskReport(view, (error) =>
     toast(describeError(error, t)),
   );
   const { home } = info;
@@ -90,7 +92,11 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
     ));
 
   return (
-    <section className="panel disk-panel" aria-label={t(`nav.${view}`)}>
+    <section
+      className={renewing ? "panel disk-panel renewing" : "panel disk-panel"}
+      aria-label={t(`nav.${view}`)}
+      aria-busy={loading || renewing}
+    >
       <div className="disk-head">
         <h2>{t(TITLES[view])}</h2>
         <div className="disk-tools">
@@ -114,23 +120,9 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
         </div>
       </div>
 
+      {loading && <TotalSkeleton />}
       {report?.measuredAt != null && (
-        <div>
-          <strong className="disk-total">{formatSize(total)}</strong>{" "}
-          <small>
-            {view !== "storage" && `${t("disk.directories", { count: entries.length })} · `}
-            {t("disk.order")}
-            {report.free !== null && report.total !== null && (
-              <>
-                {" · "}
-                {t("disk.space", {
-                  free: formatSize(report.free),
-                  total: formatSize(report.total),
-                })}
-              </>
-            )}
-          </small>
-        </div>
+        <Total view={view} report={report} total={total} count={entries.length} />
       )}
       {view === "storage" && sources.length > 0 && (
         <div className="disk-categories" role="group" aria-label={t("disk.agent")}>
@@ -147,21 +139,10 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
           ))}
         </div>
       )}
-      <p className="disk-progress" role="status">
-        {measuring
-          ? report?.scanning?.total
-            ? t("disk.measuringLogs", {
-                done: report.scanning.done,
-                total: report.scanning.total,
-              })
-            : t("disk.measuring")
-          : t("disk.measuredAt", {
-              time: formatTime(now, Date.now(), t.language),
-              minutes: REFRESH_MINUTES,
-            })}
-      </p>
+      <Progress measuring={measuring} scanning={report?.scanning} measuredAt={now} />
       <small>{t(`disk.${view}Note`)}</small>
 
+      {loading && <Skeleton />}
       {view === "storage" ? (
         report?.measuredAt != null && (
           <>
@@ -224,6 +205,55 @@ const sum = (entries: DiskEntry[]) => entries.reduce((total, entry) => total + e
 function bySize(sources: DiskSource[], entries: DiskEntry[]): DiskSource[] {
   const size = (source: DiskSource) => sum(entries.filter((entry) => entry.source === source));
   return [...sources].sort((a, b) => size(b) - size(a));
+}
+
+interface TotalProps {
+  view: DiskView;
+  report: DiskReport;
+  total: number;
+  count: number;
+}
+
+function Total({ view, report, total, count }: TotalProps) {
+  const t = useT();
+  return (
+    <div>
+      <strong className="disk-total">{formatSize(total)}</strong>{" "}
+      <small>
+        {view !== "storage" && `${t("disk.directories", { count })} · `}
+        {t("disk.order")}
+        {report.free !== null && report.total !== null && (
+          <>
+            {" · "}
+            {t("disk.space", { free: formatSize(report.free), total: formatSize(report.total) })}
+          </>
+        )}
+      </small>
+    </div>
+  );
+}
+
+interface ProgressProps {
+  measuring: boolean;
+  scanning: DiskReport["scanning"] | undefined;
+  measuredAt: number;
+}
+
+function Progress({ measuring, scanning, measuredAt }: ProgressProps) {
+  const t = useT();
+  const text = () => {
+    if (measuring && scanning?.total) {
+      return t("disk.measuringLogs", { done: scanning.done, total: scanning.total });
+    }
+    if (measuring) return t("disk.measuring");
+    const time = formatTime(measuredAt, Date.now(), t.language);
+    return t("disk.measuredAt", { time, minutes: REFRESH_MINUTES });
+  };
+  return (
+    <p className="disk-progress" role="status">
+      {text()}
+    </p>
+  );
 }
 
 interface SectionProps {
