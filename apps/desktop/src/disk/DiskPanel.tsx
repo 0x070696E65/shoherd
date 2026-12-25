@@ -5,6 +5,7 @@ import {
   type DiskEntry,
   type DiskKind,
   type DiskPart,
+  type DiskPlace,
   type DiskReport,
   type DiskSource,
   type DiskView,
@@ -66,8 +67,8 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
   const total = sum(entries);
   const now = report?.measuredAt ?? Date.now();
 
-  const openWith = (entry: DiskEntry, target: OpenWith, storage?: boolean) =>
-    api.openDisk(view, entry.id, target, storage).catch(showError);
+  const openWith = (entry: DiskEntry, target: OpenWith, place: DiskPlace) =>
+    api.openDisk(view, entry.id, target, place).catch(showError);
 
   const movable = entries.filter((entry) => !entry.lock);
   const managed = entries.filter((entry) => entry.lock);
@@ -84,7 +85,7 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
         now={now}
         shorten={shorten}
         readOnly={info.readOnly}
-        onOpen={() => openWith(entry, "files")}
+        onOpen={(place) => openWith(entry, "files", place)}
         onMenu={(button) => {
           const rect = button.getBoundingClientRect();
           const anchor = { x: rect.left, y: rect.bottom + 4, top: rect.top - 4 };
@@ -182,7 +183,7 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
           name={entryName(open.entry, shorten, t)}
           anchor={open.anchor}
           fileManager={info.platform === "macos" ? "Finder" : t("menu.fileManager")}
-          onOpen={(target, storage) => openWith(open.entry, target, storage)}
+          onOpen={(target, place) => openWith(open.entry, target, place)}
           onClose={() => setOpen(undefined)}
         />
       )}
@@ -212,7 +213,7 @@ interface OpenMenuProps {
   name: string;
   anchor: Anchor;
   fileManager: string;
-  onOpen: (target: OpenWith, storage?: boolean) => void;
+  onOpen: (target: OpenWith, place: DiskPlace) => void;
   onClose: () => void;
 }
 
@@ -221,16 +222,16 @@ function OpenMenu({ entry, name, anchor, fileManager, onOpen, onClose }: OpenMen
   const file = isFile(entry);
   return (
     <Menu label={t("disk.openLabel", { path: name })} anchor={anchor} onClose={onClose}>
-      <MenuItem onSelect={() => onOpen("files")}>
+      <MenuItem onSelect={() => onOpen("files", "shown")}>
         {t(file ? "menu.reveal" : "menu.files", { app: fileManager })}
       </MenuItem>
-      <MenuItem onSelect={() => onOpen("terminal")}>
+      <MenuItem onSelect={() => onOpen("terminal", "shown")}>
         {t(file ? "menu.parentTerminal" : "menu.terminal")}
       </MenuItem>
       {["memory", "history"].includes(entry.kind) && entry.path && (
         <>
           <hr />
-          <MenuItem onSelect={() => onOpen("files", true)}>{t("disk.openStorage")}</MenuItem>
+          <MenuItem onSelect={() => onOpen("files", "storage")}>{t("disk.openStorage")}</MenuItem>
         </>
       )}
     </Menu>
@@ -315,7 +316,7 @@ interface RowProps {
   now: number;
   shorten: (path: string) => string;
   readOnly: boolean;
-  onOpen: () => void;
+  onOpen: (place: DiskPlace) => void;
   onMenu: (button: HTMLElement) => void;
   /** `part` があれば、その会話だけを移す */
   onCleanup: (part?: DiskPart) => void;
@@ -327,16 +328,18 @@ function DiskRow(props: RowProps) {
   const { entry, name, note, share, readOnly } = props;
   const [isOpen, setIsOpen] = useState(false);
   const detailsId = useId();
+  const hasDetails = entry.parts.length > 0 || entry.kind === "created-folder";
   const Icon = isFile(entry) ? File : Folder;
   return (
     <div
       className="disk-row"
       data-entry={entry.id}
       onClick={(event) => {
-        const isControl = (event.target as Element).closest(
-          ".disk-icon, .disk-toggle, .disk-details",
-        );
-        if (!isControl && !getSelection()?.toString()) props.onOpen();
+        const target = event.target as Element;
+        if (target.closest(".disk-icon, .disk-details") || isSelecting()) return;
+        // パスは開き、ほかの場所は内訳を開閉する。
+        if (hasDetails && !target.closest(".disk-path")) setIsOpen(!isOpen);
+        else props.onOpen("shown");
       }}
     >
       <button
@@ -358,13 +361,12 @@ function DiskRow(props: RowProps) {
         <div className="disk-track" aria-hidden>
           <i style={{ width: `${share}%` }} />
         </div>
-        {(entry.parts.length > 0 || entry.kind === "created-folder") && (
+        {hasDetails && (
           <button
             type="button"
             className="disk-toggle"
             aria-expanded={isOpen}
             aria-controls={detailsId}
-            onClick={() => setIsOpen(!isOpen)}
           >
             {t(DETAILS[entry.kind] ?? "disk.whatIsThis")}
           </button>
@@ -397,10 +399,16 @@ function DiskRow(props: RowProps) {
   );
 }
 
-type DetailsProps = Pick<RowProps, "entry" | "now" | "shorten" | "readOnly" | "onCleanup">;
+/** 文字を選択し終えて離したときは、押したことにしない。 */
+const isSelecting = () => Boolean(getSelection()?.toString());
+
+type DetailsProps = Pick<
+  RowProps,
+  "entry" | "now" | "shorten" | "readOnly" | "onOpen" | "onCleanup"
+>;
 
 function Details({ id, ...props }: DetailsProps & { id: string }) {
-  const { entry, now, shorten, readOnly, onCleanup } = props;
+  const { entry, now, shorten, readOnly, onOpen, onCleanup } = props;
   const t = useT();
   const rest = entry.count - entry.parts.length;
   return (
@@ -411,7 +419,13 @@ function Details({ id, ...props }: DetailsProps & { id: string }) {
       <ul>
         {entry.parts.map((part) => (
           <li key={part.name}>
-            <span>{shorten(part.name)}</span>
+            <button
+              type="button"
+              className="disk-path"
+              onClick={() => !isSelecting() && onOpen({ part: part.name })}
+            >
+              {shorten(part.name)}
+            </button>
             {part.modifiedAt !== null && (
               <time>{formatTime(part.modifiedAt, now, t.language)}</time>
             )}

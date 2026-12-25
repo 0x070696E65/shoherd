@@ -9,7 +9,7 @@ use capataz_core::{DiskView, Harness, LogSource, MarkColor, Origin};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::open::{OpenWith, bundle_id};
+use crate::open::{DiskPlace, OpenWith, bundle_id};
 use crate::service::{Error, Service};
 use crate::settings::Settings;
 
@@ -72,8 +72,7 @@ pub enum Request {
         view: DiskView,
         entry_id: String,
         with: OpenWith,
-        /// 作業ディレクトリでなく、データの保存先を開く
-        storage: bool,
+        place: DiskPlace,
     },
     PickLogFolder {
         harness: Harness,
@@ -157,8 +156,8 @@ impl Service {
                 view,
                 entry_id,
                 with,
-                storage,
-            } => json(&self.open_disk(view, &entry_id, with, storage)?),
+                place,
+            } => json(&self.open_disk(view, &entry_id, with, &place)?),
             Request::PickLogFolder { harness } => json(&self.pick_log_folder(harness)?),
             Request::Autostart => json(&self.ports.desktop.autostart()?),
             Request::SetAutostart { enabled } => json(&self.ports.desktop.set_autostart(enabled)?),

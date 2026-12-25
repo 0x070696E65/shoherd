@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use capataz_core::{CleanupResult, DiskEntry, DiskKind, DiskLock, DiskSource, DiskView, InUse};
 use capataz_e2e::world::{MINUTE, World, agy, claude, codex, grok, now, touch};
-use capataz_service::{Error, Service};
+use capataz_service::{Destination, DiskPlace, Error, OpenWith, Service};
 
 const OLD: i64 = 60 * MINUTE;
 
@@ -567,4 +567,34 @@ fn one_conversation_is_moved_out_of_a_row() {
     let part = service.plan_cleanup(DiskView::Memory, &entry.id, Some(part));
     assert_eq!(part, Err(Error::NotFound));
     assert!(memory.exists());
+}
+
+/// 内訳の名前だけでは、どのフォルダにあるか決まらないことがある。
+#[test]
+fn a_listed_file_is_opened_where_it_really_is() {
+    let scene = scene(false);
+    let id = codex_id(1);
+    let mut lines = codex::start(OLD, &id, &scene.repo, "codex-tui", "直して");
+    lines.push(codex::complete(OLD, "直しました。"));
+    let name = format!("rollout-2026-12-24T00-00-00-{id}.jsonl");
+    let archived = scene.world.root.join("codex/archived_sessions").join(&name);
+    scene.world.append(&archived, &lines, OLD);
+    let memory = scene.log("s1").with_file_name("memory").join("MEMORY.md");
+    scene.world.write(&memory, "x", OLD);
+
+    let open = |view, harness: &str, name: &str| {
+        let entry = scene.entry(view, harness);
+        let place = DiskPlace::Part(name.into());
+        let service = &scene.service;
+        service.open_disk(view, &entry.id, OpenWith::Files, &place)
+    };
+    open(DiskView::History, "codex", &name).unwrap();
+    open(DiskView::History, "claude-code", "s1.jsonl").unwrap();
+    open(DiskView::Memory, "memory", "MEMORY.md").unwrap();
+    let files = [archived, scene.log("s1"), memory].map(Destination::Reveal);
+    assert_eq!(scene.world.fake.state().opened, files);
+
+    // 一覧に出していない名前は開かない。
+    let made_up = open(DiskView::Memory, "memory", "../s1.jsonl");
+    assert_eq!(made_up, Err(Error::NotFound));
 }

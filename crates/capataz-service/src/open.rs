@@ -40,6 +40,18 @@ pub enum OpenWith {
     Editor,
 }
 
+/// 容量の画面の行のうち、どこを開くか。
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DiskPlace {
+    /// 行に表示しているパス
+    Shown,
+    /// データの保存先
+    Storage,
+    /// 内訳の1つ。値はその名前
+    Part(String),
+}
+
 impl OpenWith {
     pub fn destination(self, path: &Path) -> Destination {
         let folder = if path.is_dir() {

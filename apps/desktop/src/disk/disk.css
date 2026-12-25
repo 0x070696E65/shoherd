@@ -29,6 +29,7 @@
   background: var(--hover);
 }
 .disk-total {
+  margin-right: 6px;
   font-size: 26px;
   font-weight: 600;
   letter-spacing: -0.6px;
@@ -123,12 +124,21 @@ button.disk-icon:hover:not(:disabled) {
   color: var(--sub);
   font-size: 12px;
 }
+/* 押すと開くのは文字の上だけ。その右は、行のほかの場所と同じ動きにする。 */
 .disk-path {
+  justify-self: start;
   text-align: left;
   font-size: 13px;
 }
 .disk-path:hover {
   background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.disk-details .disk-path {
+  color: inherit;
+  font-size: inherit;
+  overflow-wrap: anywhere;
 }
 .disk-track {
   grid-column: 1 / -1;

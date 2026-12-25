@@ -130,7 +130,7 @@ for (const [name, tool, storage] of [
   ["会話履歴", "Codex", /^Folder\(".*\/codex\/sessions"\)$/],
   ["エージェントメモリ", "Claude Code", /^Folder\(".*\/claude\/projects\/.*\/memory"\)$/],
 ] as const) {
-  test(`${name}の行を押すと、表示しているディレクトリが開く。保存先はメニューから開く`, async ({
+  test(`${name}のパスを押すと、そのディレクトリが開く。保存先はメニューから開く`, async ({
     page,
     app,
   }) => {
@@ -145,6 +145,35 @@ for (const [name, tool, storage] of [
     await expect.poll(async () => (await opened()).at(-1)).toMatch(storage);
   });
 }
+
+test("行を押すと内訳を開閉し、内訳のファイルを押すと Finder で示す", async ({ page, app }) => {
+  await button(page, "会話履歴").click();
+  await page.getByLabel("エージェント", { exact: true }).selectOption("Codex");
+  const opened = async () => (await app.control("state")).opened;
+  const line = page.locator(".disk-row").first();
+  const details = line.locator(".disk-details");
+  // パスの右の空いた所、補足、容量のどこを押しても同じ。
+  const path = (await line.locator(".disk-path").boundingBox())!;
+  await page.mouse.click(path.x + path.width + 60, path.y + path.height / 2);
+  await expect(details).toBeVisible();
+  await line.locator(".disk-body > small").click();
+  await expect(details).toHaveCount(0);
+  await line.locator(".disk-body > b").click();
+  await expect(details).toBeVisible();
+  expect(await opened()).toEqual([]);
+
+  await details.locator(".disk-path").first().click();
+  const file = /^Reveal\(".*\/codex\/sessions\/.*\/rollout-[^/]+\.jsonl"\)$/;
+  await expect.poll(opened).toEqual([expect.stringMatching(file)]);
+  // 内訳の中の、ほかの場所を押しても閉じない。
+  await details.locator("time").first().click();
+  await expect(details).toBeVisible();
+
+  // 内訳がない行は、どこを押しても開く。
+  await button(page, "ストレージ").click();
+  await page.locator(entry("~/notes/229.md")).locator(".disk-body > small").click();
+  await expect.poll(async () => (await opened()).at(-1)).toMatch(/^Reveal\(".*229\.md"\)$/);
+});
 
 // ゴミ箱へ移す操作は、偽の実行部品でも確定しない。
 test("ゴミ箱に移す前に、対象を確かめられる", async ({ page, app }) => {
@@ -249,7 +278,7 @@ test("会話履歴は、内訳から1件だけを選んで、移す前に確か�
   await button(page, "エージェントメモリ").click();
   await page.locator(".disk-toggle").first().click();
   await expect(page.locator(".disk-details li").first()).toBeVisible();
-  await expect(page.locator(".disk-details li button")).toHaveCount(0);
+  await expect(page.locator(".disk-details .cleanup")).toHaveCount(0);
 });
 
 /** ツールのファイルの中身と更新時刻。 */

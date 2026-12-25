@@ -20,7 +20,7 @@ use crate::disk::Disk;
 use crate::icon;
 use crate::monitor::Monitor;
 use crate::notify::Tray;
-use crate::open::{Destination, OpenWith, Opener, link, opened_with, origin_app};
+use crate::open::{Destination, DiskPlace, OpenWith, Opener, link, opened_with, origin_app};
 use crate::resume::{self, Resumed};
 use crate::settings::{Settings, Store};
 use crate::terminate::{Sent, Signals};
@@ -302,15 +302,15 @@ impl Service {
         self.open_path(&path, with)
     }
 
-    /// 容量の画面の行が指す場所を開く。`storage` なら、必ずデータの保存先にする。
+    /// 容量の画面の行が指す場所を開く。
     pub fn open_disk(
         &self,
         view: DiskView,
         entry: &str,
         with: OpenWith,
-        storage: bool,
+        place: &DiskPlace,
     ) -> Result<(), Error> {
-        let path = self.disk_location(view, entry, storage);
+        let path = self.disk_location(view, entry, place);
         let path = path.ok_or(Error::NotFound)?;
         self.open_path(&path, with)
     }

@@ -16,6 +16,7 @@ use capataz_core::{
 };
 
 use crate::monitor::Running;
+use crate::open::DiskPlace;
 use crate::processes::recorded_process;
 use crate::service::{Error, Service, lock};
 
@@ -220,14 +221,25 @@ impl Service {
         &self,
         view: DiskView,
         entry_id: &str,
-        storage: bool,
+        place: &DiskPlace,
     ) -> Option<PathBuf> {
         let measured = lock(&self.disk.measured);
-        let entries = &measured.get(&view)?.report.entries;
-        let entry = entries.iter().find(|entry| entry.id == entry_id)?;
-        // 保存先は、どのディレクトリの行でも同じ場所になることがある。表示しているほうを開く。
-        let shown = entry.path.as_ref().filter(|_| !storage);
-        Some(shown.unwrap_or(&entry.location).clone())
+        let measured = measured.get(&view)?;
+        let mut entries = measured.report.entries.iter();
+        let entry = entries.find(|entry| entry.id == entry_id)?;
+        let name = match place {
+            // 保存先は、どのディレクトリの行でも同じ場所になることがある。
+            DiskPlace::Shown => return entry.path.clone().or(Some(entry.location.clone())),
+            DiskPlace::Storage => return Some(entry.location.clone()),
+            DiskPlace::Part(name) => name,
+        };
+        // 会話のファイルは、行の保存先とは別のフォルダにあることがある。
+        if let Some(Target::Conversations(conversations)) = measured.targets.get(entry_id) {
+            let one = conversations.iter().find(|one| one.name == *name)?;
+            return one.paths.first().cloned();
+        }
+        let part = entry.parts.iter().find(|part| part.name == *name)?;
+        Some(entry.location.join(&part.name))
     }
 
     /// 容量の画面の行について、確認画面に出す内容を決める。

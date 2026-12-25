@@ -236,6 +236,8 @@ interface CreatedIcon {
 }
 
 export type OpenWith = "files" | "terminal" | "editor";
+/** 行に表示しているパス、データの保存先、内訳の1つ（値はその名前） */
+export type DiskPlace = "shown" | "storage" | { part: string };
 
 type ApiError =
   | { kind: "read-only" | "not-found" }
@@ -265,9 +267,8 @@ export const api = {
     call<CleanupPlan>("plan-cleanup", { view, entryId, part }),
   planConversation: (id: string) => call<CleanupPlan>("plan-conversation", { id }),
   cleanup: (planId: number) => call<CleanupResult>("cleanup", { planId }),
-  /** `storage` は、作業ディレクトリでなく、データの保存先を開く。 */
-  openDisk: (view: DiskView, entryId: string, openWith: OpenWith, storage = false) =>
-    call<null>("open-disk", { view, entryId, with: openWith, storage }),
+  openDisk: (view: DiskView, entryId: string, openWith: OpenWith, place: DiskPlace) =>
+    call<null>("open-disk", { view, entryId, with: openWith, place }),
   pickLogFolder: (harness: Harness) => call<string | null>("pick-log-folder", { harness }),
   autostart: () => call<boolean>("autostart"),
   setAutostart: (enabled: boolean) => call<null>("set-autostart", { enabled }),
