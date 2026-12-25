@@ -19,8 +19,6 @@ interface SessionMenuProps {
 export function SessionMenu(props: SessionMenuProps) {
   const t = useT();
   const canTerminate = !props.session.process.blocked && !props.readOnly;
-  // agy と Grok の会話は DB にも記録があり、ファイルだけを移すと食い違う。
-  const canTrash = !["agy", "grok"].includes(props.session.harness) && !props.readOnly;
   return (
     <Menu label={t("menu.label")} anchor={props.anchor} onClose={props.onClose}>
       <MenuItem onSelect={props.onOpen}>{t("menu.open")}</MenuItem>
@@ -35,7 +33,7 @@ export function SessionMenu(props: SessionMenuProps) {
       <MenuItem danger onSelect={props.onExclude}>
         {t("menu.exclude")}
       </MenuItem>
-      {canTrash && (
+      {!props.readOnly && (
         <MenuItem danger onSelect={props.onTrash}>
           {t("menu.trash")}
         </MenuItem>

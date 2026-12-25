@@ -8,6 +8,7 @@ test("会話をゴミ箱に移すとき、一覧に残るアプリの名前を�
   expect(note("t3-code")).toContain("再開できなくなります");
   expect(note("t3-code")).toContain("T3 Code の一覧には残ることがあります");
   expect(note("chat-gpt")).toContain("ChatGPT の一覧");
+  expect(note("agy-cli")).toContain("agy の一覧");
   // 端末から動かしたものには、残る一覧がない。
   expect(note("claude-cli")).not.toContain("一覧");
   expect(note("cmux")).not.toContain("一覧");

@@ -9,8 +9,8 @@ use capataz_core::{Harness, Millis};
 use ruzstd::decoding::StreamingDecoder;
 use serde::Deserialize;
 
-use crate::HarnessHomes;
 use crate::discover::{entries, to_millis};
+use crate::{HarnessHomes, agy, grok};
 
 /// 作業ディレクトリを探すために読む、ログの先頭の長さ。
 const HEAD: u64 = 4 * 1024 * 1024;
@@ -47,9 +47,25 @@ fn allocated(metadata: &Metadata) -> u64 {
 
 /// ファイルか、フォルダの中の全ファイルの合計。シンボリックリンクはたどらない。
 pub fn size_of(path: &Path) -> Size {
+    size_without(path, &[])
+}
+
+/// `skip` のフォルダの中を除いた合計。
+pub(crate) fn size_without(path: &Path, skip: &[PathBuf]) -> Size {
     let mut size = Size::default();
-    walk(path, &mut |_, metadata| size.add(metadata));
+    walk(path, skip, &mut |_, metadata| size.add(metadata));
     size
+}
+
+fn size_of_all(paths: &[PathBuf]) -> Size {
+    let mut total = Size::default();
+    for size in paths.iter().map(|path| size_of(path)) {
+        total.bytes += size.bytes;
+        total.allocated += size.allocated;
+        total.files += size.files;
+        total.modified_at = total.modified_at.max(size.modified_at);
+    }
+    total
 }
 
 /// 確認した後に変わっていないかを調べるための、ファイルの特徴。
@@ -98,14 +114,17 @@ fn inode(_: &Metadata) -> u64 {
     0
 }
 
-fn walk(path: &Path, each: &mut impl FnMut(&Path, &Metadata)) {
+fn walk(path: &Path, skip: &[PathBuf], each: &mut impl FnMut(&Path, &Metadata)) {
     // 調べている間に消えたものと、読めないものは数えない。
     let Ok(metadata) = fs::symlink_metadata(path) else {
         return;
     };
     if metadata.is_dir() {
+        if skip.iter().any(|folder| folder == path) {
+            return;
+        }
         for entry in fs::read_dir(path).into_iter().flatten().flatten() {
-            walk(&entry.path(), each);
+            walk(&entry.path(), skip, each);
         }
     } else if metadata.is_file() {
         each(path, &metadata);
@@ -140,10 +159,71 @@ pub struct Memory {
 pub struct Conversation {
     pub harness: Harness,
     pub session_id: String,
+    /// 一緒に移す、サブエージェントの会話の ID
+    pub children: Vec<String>,
     pub name: String,
     /// 会話ログと、同じ名前のフォルダ
     pub paths: Vec<PathBuf>,
+    /// `paths` は、必ずこの中にある
+    pub root: PathBuf,
     pub size: Size,
+}
+
+/// agy か Grok が保存している、1つの会話。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Stored {
+    pub id: String,
+    pub cwd: Option<PathBuf>,
+    /// 親の会話の ID
+    pub parent: Option<String>,
+    pub paths: Vec<PathBuf>,
+}
+
+/// サブエージェントの会話を、始めた会話にまとめる。親が残っていないものは、1つの会話とする。
+fn with_children(harness: Harness, root: &Path, stored: Vec<Stored>) -> Vec<ConversationIn> {
+    let parents: HashMap<_, _> = stored
+        .iter()
+        .map(|one| (one.id.clone(), one.parent.clone()))
+        .collect();
+    let top_of = |id: &str| {
+        let mut top = id;
+        for _ in 0..parents.len() {
+            match parents.get(top).and_then(Option::as_deref) {
+                Some(parent) if parents.contains_key(parent) => top = parent,
+                _ => return top.to_owned(),
+            }
+        }
+        // 壊れた記録で、親が輪になっている。
+        id.to_owned()
+    };
+    let mut families: BTreeMap<String, Vec<Stored>> = BTreeMap::new();
+    for one in stored {
+        families.entry(top_of(&one.id)).or_default().push(one);
+    }
+    let families = families.into_iter().map(|(session_id, members)| {
+        let is_top = |one: &&Stored| one.id == session_id;
+        let cwd = members.iter().find(is_top).and_then(|top| top.cwd.clone());
+        let children = members.iter().map(|one| one.id.clone());
+        let children = children.filter(|id| *id != session_id).collect();
+        let paths: Vec<_> = members.into_iter().flat_map(|one| one.paths).collect();
+        let conversation = Conversation {
+            harness,
+            name: session_id.clone(),
+            session_id,
+            children,
+            size: size_of_all(&paths),
+            paths,
+            root: root.to_owned(),
+        };
+        ConversationIn { cwd, conversation }
+    });
+    families.collect()
+}
+
+/// 会話と、その作業ディレクトリ。
+struct ConversationIn {
+    cwd: Option<PathBuf>,
+    conversation: Conversation,
 }
 
 /// 作業ディレクトリごとの会話履歴。
@@ -197,7 +277,7 @@ impl DiskScanner {
         for (project, _) in entries(&homes.claude.join("projects"), true) {
             let conversations: Vec<_> = entries(&project, false)
                 .filter(|(path, _)| path.extension().is_some_and(|kind| kind == "jsonl"))
-                .filter_map(|(path, _)| claude_conversation(path))
+                .filter_map(|(path, _)| claude_conversation(homes, path))
                 .collect();
             if !conversations.is_empty() {
                 groups.push(ConversationGroup {
@@ -212,25 +292,27 @@ impl DiskScanner {
 
         let mut codex: BTreeMap<Option<PathBuf>, Vec<Conversation>> = BTreeMap::new();
         for root in ["sessions", "archived_sessions"] {
-            let root = homes.codex.join(root);
-            walk(&root, &mut |path, metadata| {
-                if let Some(conversation) = codex_conversation(&root, path, metadata) {
+            let folder = homes.codex.join(root);
+            walk(&folder, &[], &mut |path, metadata| {
+                if let Some(conversation) = codex_conversation(homes, &folder, path, metadata) {
                     let cwd = self.cwd(path, codex_cwd);
                     codex.entry(cwd).or_default().push(conversation);
                 }
             });
         }
-        groups.extend(codex.into_iter().map(|(cwd, conversations)| {
-            ConversationGroup {
-                harness: Harness::Codex,
-                key: cwd
-                    .as_ref()
-                    .map_or_else(String::new, |cwd| cwd.display().to_string()),
-                cwd,
-                location: homes.codex.join("sessions"),
-                conversations,
-            }
-        }));
+        groups.extend(
+            codex
+                .into_iter()
+                .map(|(cwd, conversations)| ConversationGroup {
+                    harness: Harness::Codex,
+                    key: key_of(cwd.as_deref()),
+                    cwd,
+                    location: homes.codex.join("sessions"),
+                    conversations,
+                }),
+        );
+        groups.extend(agy_groups(homes));
+        groups.extend(grok_groups(homes));
         groups
     }
 
@@ -251,6 +333,63 @@ impl DiskScanner {
         self.cwds.insert(key.to_owned(), cwd.clone());
         cwd
     }
+}
+
+/// CLI、アプリ、T3 Code のどれで動かしたものも、同じディレクトリなら1つにまとめる。
+fn agy_groups(homes: &HarnessHomes) -> Vec<ConversationGroup> {
+    let mut groups: BTreeMap<Option<PathBuf>, Vec<Conversation>> = BTreeMap::new();
+    for folder in agy::folders(homes) {
+        for mut one in with_children(Harness::Agy, &folder, agy::stored(&folder)) {
+            // どのアプリの会話か分かるよう、ID でなくファイルの場所で示す。
+            if let Some(path) = one.conversation.paths.first() {
+                one.conversation.name = path.display().to_string();
+            }
+            groups.entry(one.cwd).or_default().push(one.conversation);
+        }
+    }
+    let groups = groups.into_iter().map(|(cwd, conversations)| {
+        // 1つしか開けないので、いちばん大きい会話のある場所にする。
+        let largest = conversations.iter().max_by_key(|one| one.size.bytes);
+        let location = largest.map(|one| one.root.clone());
+        ConversationGroup {
+            harness: Harness::Agy,
+            key: key_of(cwd.as_deref()),
+            cwd,
+            location: location.unwrap_or_default(),
+            conversations,
+        }
+    });
+    groups.collect()
+}
+
+fn grok_groups(homes: &HarnessHomes) -> Vec<ConversationGroup> {
+    let folders = entries(&homes.grok.join("sessions"), true);
+    let groups = folders.map(|(folder, _)| {
+        let found = with_children(Harness::Grok, &folder, grok::stored(&folder));
+        let cwd = found.iter().find_map(|one| one.cwd.clone());
+        ConversationGroup {
+            harness: Harness::Grok,
+            key: name_of(&folder),
+            cwd,
+            location: folder,
+            conversations: found.into_iter().map(|one| one.conversation).collect(),
+        }
+    });
+    groups
+        .filter(|group| !group.conversations.is_empty())
+        .collect()
+}
+
+fn key_of(cwd: Option<&Path>) -> String {
+    cwd.map_or_else(String::new, |cwd| cwd.display().to_string())
+}
+
+/// 会話履歴として数える、agy と Grok のフォルダ。
+pub(crate) fn conversation_folders(homes: &HarnessHomes) -> Vec<PathBuf> {
+    let agy = agy::folders(homes).into_iter();
+    let agy = agy.flat_map(|folder| agy::PLACES.map(|place| folder.join(place)));
+    let grok = entries(&homes.grok.join("sessions"), true).map(|(folder, _)| folder);
+    agy.chain(grok).collect()
 }
 
 fn name_of(path: &Path) -> String {
@@ -275,15 +414,27 @@ fn parts_of(dir: &Path) -> Vec<(String, Size)> {
 
 /// 会話ログ1つから、一緒に移すものをまとめる。
 pub fn conversation_at(homes: &HarnessHomes, harness: Harness, log: &Path) -> Option<Conversation> {
-    match harness {
-        Harness::ClaudeCode => claude_conversation(log.to_owned()),
-        Harness::Codex => codex_conversation(&homes.codex, log, &fs::symlink_metadata(log).ok()?),
-        // 一覧の DB にも行があり、ファイルだけを移すと壊れる。
-        Harness::Agy | Harness::Grok => None,
-    }
+    let (folder, id, stored) = match harness {
+        Harness::ClaudeCode => return claude_conversation(homes, log.to_owned()),
+        Harness::Codex => {
+            let metadata = fs::symlink_metadata(log).ok()?;
+            return codex_conversation(homes, &homes.codex, log, &metadata);
+        }
+        Harness::Agy => {
+            let folder = agy::folder_of(log)?;
+            (folder, agy::conversation_of(log)?.1, agy::stored(folder))
+        }
+        Harness::Grok => {
+            let folder = log.ancestors().nth(2)?;
+            (folder, grok::conversation_id(log)?, grok::stored(folder))
+        }
+    };
+    let mut found = with_children(harness, folder, stored).into_iter();
+    let found = found.find(|one| one.conversation.session_id == id)?;
+    Some(found.conversation)
 }
 
-fn claude_conversation(path: PathBuf) -> Option<Conversation> {
+fn claude_conversation(homes: &HarnessHomes, path: PathBuf) -> Option<Conversation> {
     let session_id = path.file_stem()?.to_str()?.to_owned();
     let folder = path.with_extension("");
     let mut size = size_of(&path);
@@ -299,13 +450,20 @@ fn claude_conversation(path: PathBuf) -> Option<Conversation> {
     Some(Conversation {
         harness: Harness::ClaudeCode,
         session_id,
+        children: Vec::new(),
         name,
         paths,
+        root: homes.claude.join("projects"),
         size,
     })
 }
 
-fn codex_conversation(root: &Path, path: &Path, metadata: &Metadata) -> Option<Conversation> {
+fn codex_conversation(
+    homes: &HarnessHomes,
+    folder: &Path,
+    path: &Path,
+    metadata: &Metadata,
+) -> Option<Conversation> {
     let file = name_of(path);
     let stem = file
         .strip_suffix(".jsonl")
@@ -320,8 +478,10 @@ fn codex_conversation(root: &Path, path: &Path, metadata: &Metadata) -> Option<C
     Some(Conversation {
         harness: Harness::Codex,
         session_id,
-        name: path.strip_prefix(root).ok()?.display().to_string(),
+        children: Vec::new(),
+        name: path.strip_prefix(folder).ok()?.display().to_string(),
         paths: vec![path.to_owned()],
+        root: homes.codex.clone(),
         size,
     })
 }
@@ -452,6 +612,158 @@ pub(crate) mod tests {
         );
         assert_eq!(claude[0].size.files, 2);
         assert_eq!(groups[1].conversations[0].session_id, ID);
+    }
+
+    fn uuid(number: u32) -> String {
+        format!("00000000-0000-0000-0000-{number:012}")
+    }
+
+    /// agy の会話 `number` のファイル。
+    fn agy_files(app: &Path, number: u32) -> [PathBuf; 3] {
+        let id = uuid(number);
+        [
+            app.join(format!("annotations/{id}.pbtxt")),
+            app.join(format!("brain/{id}")),
+            app.join(format!("conversations/{id}.db")),
+        ]
+    }
+
+    /// 行は、会話の番号、フォルダ、親の番号。
+    fn agy_app(app: &Path, rows: &[(u32, &str, Option<u32>)]) {
+        fs::create_dir_all(app).unwrap();
+        let db = rusqlite::Connection::open(app.join("conversation_summaries.db")).unwrap();
+        db.execute_batch(
+            "CREATE TABLE conversation_summaries (conversation_id, workspace_uris TEXT NOT NULL,
+               parent_conversation_id TEXT, app_data_dir)",
+        )
+        .unwrap();
+        for (number, folder, parent) in rows {
+            let [note, brain, steps] = agy_files(app, *number);
+            write(&note, "1");
+            write(&brain.join(".system_generated/logs/transcript.jsonl"), "12");
+            write(&steps, "123");
+            let folders = if folder.is_empty() {
+                "[]".to_owned()
+            } else {
+                format!("[\"file://{folder}\"]")
+            };
+            db.execute(
+                "INSERT INTO conversation_summaries VALUES (?, ?, ?, '')",
+                [uuid(*number), folders, parent.map(uuid).unwrap_or_default()],
+            )
+            .unwrap();
+        }
+    }
+
+    fn found(homes: &HarnessHomes, harness: Harness) -> Vec<ConversationGroup> {
+        let groups = DiskScanner::default().conversations(homes).into_iter();
+        groups.filter(|group| group.harness == harness).collect()
+    }
+
+    #[test]
+    fn agy_conversations_are_grouped_across_its_apps() {
+        let dir = tempfile::tempdir().unwrap();
+        let homes = homes(dir.path());
+        let cli = homes.gemini.join("antigravity-cli");
+        let t3 = "userdata/providers/antigravity/a/antigravity-acp";
+        let t3 = homes.t3.join(t3);
+        agy_app(&cli, &[(1, "/w/api", None), (2, "", None)]);
+        // 3 が始めた 4 と、4 が始めた 5。6 と 7 は、記録が壊れて親が輪になっている。
+        let rows = [
+            (3, "/w/api", None),
+            (4, "/w/other", Some(3)),
+            (5, "", Some(4)),
+            (6, "/w/loop", Some(7)),
+            (7, "/w/loop", Some(6)),
+            (8, "/w/gone", Some(99)),
+        ];
+        agy_app(&t3, &rows);
+        // 会話が消えた後の注釈と、会話でないもの。
+        write(&agy_files(&cli, 9)[0], "1");
+        write(&cli.join("brain/tmp/a"), "1");
+        write(&cli.join("implicit/a.pb"), "1");
+        // アプリの古い会話は、DB でなく `.pb` に手順が残っている。
+        let old = homes
+            .gemini
+            .join("antigravity/conversations")
+            .join(uuid(10) + ".pb");
+        write(&old, "1");
+
+        let groups = found(&homes, Harness::Agy);
+        let summary: Vec<_> = groups
+            .iter()
+            .map(|group| {
+                let ids = group.conversations.iter();
+                let mut ids: Vec<_> = ids.map(|one| one.session_id.clone()).collect();
+                ids.sort();
+                (group.key.as_str(), ids)
+            })
+            .collect();
+        let loops = summary.iter().find(|(key, _)| *key == "/w/loop").unwrap();
+        assert_eq!(loops.1.len(), 2);
+        let rest = summary.iter().filter(|(key, _)| *key != "/w/loop");
+        let rest: Vec<_> = rest.cloned().collect();
+        assert_eq!(
+            rest,
+            [
+                ("", vec![uuid(2), uuid(10)]),
+                ("/w/api", vec![uuid(1), uuid(3)]),
+                ("/w/gone", vec![uuid(8)]),
+            ]
+        );
+
+        let api = groups.iter().find(|group| group.key == "/w/api").unwrap();
+        assert_eq!(api.location, t3);
+        assert_eq!(api.conversations[0].paths.len(), 3);
+        assert_eq!(api.conversations[0].size.bytes, 6);
+        assert_eq!(api.conversations[0].root, cli);
+        let parent = &api.conversations[1];
+        assert_eq!(parent.children, [uuid(4), uuid(5)]);
+        assert_eq!((parent.paths.len(), parent.size.files), (9, 9));
+        assert_eq!(parent.root, t3);
+
+        // 一覧の行からも、同じ会話を引ける。サブエージェントだけを移すことはしない。
+        let log =
+            |number| agy_files(&t3, number)[1].join(".system_generated/logs/transcript.jsonl");
+        let same = conversation_at(&homes, Harness::Agy, &log(3)).unwrap();
+        assert_eq!(same.paths, parent.paths);
+        assert!(Path::new(&parent.name).starts_with(&t3));
+        assert_eq!(conversation_at(&homes, Harness::Agy, &log(4)), None);
+    }
+
+    #[test]
+    fn grok_conversations_include_their_subagents() {
+        let dir = tempfile::tempdir().unwrap();
+        let homes = homes(dir.path());
+        let folder = homes.grok.join("sessions/%2Fw%2Fapi");
+        for id in ["g1", "g2", "g3"] {
+            let summary = format!(r#"{{"info":{{"id":"{id}","cwd":"/w/api"}}}}"#);
+            write(&folder.join(id).join("summary.json"), &summary);
+            write(&folder.join(id).join("events.jsonl"), "{}\n");
+        }
+        write(&folder.join("g1/subagents/g2/meta.json"), "{}");
+        write(&folder.join("prompt_history.jsonl"), "{}\n");
+        write(&folder.join("cache/a"), "1");
+        write(
+            &homes.grok.join("sessions/%2Fempty/prompt_history.jsonl"),
+            "{}\n",
+        );
+        write(&homes.grok.join("sessions/session_search.sqlite"), "1");
+
+        let groups = found(&homes, Harness::Grok);
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].cwd.as_deref(), Some(Path::new("/w/api")));
+        assert_eq!(groups[0].location, folder);
+        let summary: Vec<_> = groups[0]
+            .conversations
+            .iter()
+            .map(|one| (one.session_id.as_str(), one.children.len(), one.size.files))
+            .collect();
+        assert_eq!(summary, [("g1", 1, 5), ("g3", 0, 2)]);
+        let log = folder.join("g1/events.jsonl");
+        let same = conversation_at(&homes, Harness::Grok, &log).unwrap();
+        assert_eq!(same, groups[0].conversations[0]);
+        assert_eq!(same.paths, [folder.join("g1"), folder.join("g2")]);
     }
 
     #[test]

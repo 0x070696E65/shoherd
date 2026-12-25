@@ -840,7 +840,7 @@ fn an_ended_cli_session_is_resumed_in_a_terminal_once() {
 
 /// Grok は、会話を開いたままにするプロセスがなければ終わっている。
 #[test]
-fn an_ended_grok_session_is_resumed_in_its_folder_and_never_moved() {
+fn an_ended_grok_session_is_resumed_in_its_folder() {
     let scene = scene();
     grok::finished(
         &scene.world,
@@ -874,8 +874,6 @@ fn an_ended_grok_session_is_resumed_in_its_folder_and_never_moved() {
         command: command.into(),
     };
     assert_eq!(scene.world.fake.state().opened, [resumed]);
-    let plan = scene.service.plan_conversation("grok:g1");
-    assert_eq!(plan.unwrap_err(), Error::NotFound);
 }
 
 /// 開いた CLI は、次に書くまで会話と結び付かない。それでも、もう1つ開かずにその端末を前に出す。
@@ -960,9 +958,8 @@ fn a_session_in_herdr_opens_its_pane_and_the_terminal() {
     assert_eq!(scene.world.fake.state().opened, opened);
 }
 
-/// agy の会話は一覧の DB にも記録があるので、ファイルだけを移さない。
 #[test]
-fn a_conversation_of_agy_is_never_moved() {
+fn a_session_of_antigravity_opens_the_app() {
     let scene = scene();
     let folder = scene.world.root.join("gemini/antigravity/brain/c1");
     let log = folder.join(".system_generated/logs/transcript.jsonl");
@@ -974,9 +971,6 @@ fn a_conversation_of_agy_is_never_moved() {
         (session.id.as_str(), session.origin),
         ("agy:c1", Origin::Antigravity)
     );
-    let plan = scene.service.plan_conversation(&session.id);
-    assert_eq!(plan.unwrap_err(), Error::NotFound);
-
     scene.service.open_session(&session.id).unwrap();
     let app = Destination::App("com.google.antigravity");
     assert_eq!(scene.world.fake.state().opened, [app]);

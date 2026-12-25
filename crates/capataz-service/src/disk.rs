@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use capataz_adapters::{
     Conversation, ConversationGroup, Created, DiskScanner, HarnessHomes, Memory, RecordStore,
-    Stamps, ToolData, conversation_at, free_space, is_codex, size_of, stamps_of, tool_data,
+    Stamps, ToolData, conversation_at, free_space, is_agy, is_codex, size_of, stamps_of, tool_data,
 };
 use capataz_core::{
     CleanupPlan, CleanupResult, DiskEntry, DiskKind, DiskLock, DiskPart, DiskReport, DiskSource,
@@ -41,6 +41,8 @@ struct Unit {
     conversation: Option<Conversation>,
     created: Option<Created>,
     paths: Vec<PathBuf>,
+    /// `paths` がこの中にあることを、移す直前にも確かめる
+    root: Option<PathBuf>,
     stamps: Stamps,
 }
 
@@ -48,8 +50,6 @@ struct Plan {
     id: u64,
     /// 容量の画面の行。一覧のセッションから移すときは `None`
     row: Option<(DiskView, String)>,
-    /// 対象がこの中にあることを、移す直前にも確かめる
-    root: Option<PathBuf>,
     units: Vec<Unit>,
 }
 
@@ -202,11 +202,23 @@ impl Service {
     }
 
     /// 行が指す場所。画面からはパスを受け取らず、計測した結果から引く。
-    pub(crate) fn disk_location(&self, view: DiskView, entry_id: &str) -> Option<PathBuf> {
+    pub(crate) fn disk_location(
+        &self,
+        view: DiskView,
+        entry_id: &str,
+        storage: bool,
+    ) -> Option<PathBuf> {
         let measured = lock(&self.disk.measured);
         let entries = &measured.get(&view)?.report.entries;
         let entry = entries.iter().find(|entry| entry.id == entry_id)?;
-        Some(entry.location.clone())
+        // 会話の保存先は、どのディレクトリの行でも同じ場所になることがある。表示しているほうを開く。
+        let shown = entry.path.as_ref().filter(|_| view == DiskView::History);
+        Some(
+            shown
+                .filter(|_| !storage)
+                .unwrap_or(&entry.location)
+                .clone(),
+        )
     }
 
     /// 容量の画面の行について、確認画面に出す内容を決める。
@@ -243,12 +255,10 @@ impl Service {
         let mut in_use: Vec<(InUse, usize)> = Vec::new();
         let mut changed = false;
         let mut units = Vec::new();
-        let mut root = None;
         match target {
             Target::Conversations(conversations) => {
                 let usage = self.usage(&homes);
                 for conversation in conversations {
-                    root = Some(home_of(&homes, conversation.harness));
                     if let Some(reason) = usage.reason(&conversation) {
                         match in_use.iter_mut().find(|(known, _)| *known == reason) {
                             Some((_, count)) => *count += 1,
@@ -257,17 +267,17 @@ impl Service {
                         continue;
                     }
                     let paths = conversation.paths.clone();
-                    units.push((Some(conversation), None, paths));
+                    let root = Some(conversation.root.clone());
+                    units.push((Some(conversation), None, paths, root));
                 }
             }
             Target::Folder(folder) => {
-                let harness = if folder.starts_with(&homes.claude) {
-                    Harness::ClaudeCode
+                let root = if folder.starts_with(&homes.claude) {
+                    homes.claude.join("projects")
                 } else {
-                    Harness::Codex
+                    homes.codex.clone()
                 };
-                root = Some(home_of(&homes, harness));
-                units.push((None, None, vec![folder]));
+                units.push((None, None, vec![folder], Some(root)));
             }
             Target::File(created) => {
                 let created = lock(&self.disk.records)
@@ -276,20 +286,24 @@ impl Service {
                     .ok_or(Error::NotFound)?;
                 changed = created.changed;
                 let paths = vec![created.path.clone()];
-                units.push((None, Some(created), paths));
+                units.push((None, Some(created), paths, None));
             }
         }
 
         let units: Vec<_> = units
             .into_iter()
-            .filter(|(_, _, paths)| paths.iter().all(|path| is_inside(path, root.as_deref())))
+            .filter(|(_, _, paths, root)| {
+                let mut paths = paths.iter();
+                paths.all(|path| is_inside(path, root.as_deref()))
+            })
             // 計測した後に消えたものは、対象に数えない。
-            .filter_map(|(conversation, created, paths)| {
+            .filter_map(|(conversation, created, paths, root)| {
                 Some(Unit {
                     stamps: stamps_of(&paths).ok()?,
                     conversation,
                     created,
                     paths,
+                    root,
                 })
             })
             .collect();
@@ -309,12 +323,7 @@ impl Service {
             in_use,
             changed,
         };
-        *lock(&self.disk.plan) = Some(Plan {
-            id,
-            row,
-            root,
-            units,
-        });
+        *lock(&self.disk.plan) = Some(Plan { id, row, units });
         Ok(plan)
     }
 
@@ -352,7 +361,7 @@ impl Service {
                 && unit
                     .paths
                     .iter()
-                    .all(|path| is_inside(path, plan.root.as_deref()));
+                    .all(|path| is_inside(path, unit.root.as_deref()));
             let moved = is_same
                 && unit
                     .paths
@@ -447,8 +456,9 @@ impl Usage {
     }
 
     fn reason(&self, conversation: &Conversation) -> Option<InUse> {
-        let id = format!("{}:{}", conversation.harness.key(), conversation.session_id);
-        if self.active.contains(&id) {
+        let mut ids = std::iter::once(&conversation.session_id).chain(&conversation.children);
+        let key = conversation.harness.key();
+        if ids.any(|id| self.active.contains(&format!("{key}:{id}"))) {
             return Some(InUse::Running);
         }
         // 確認した後に書き込まれたことにも気付けるよう、更新時刻は今のものを使う。
@@ -504,8 +514,24 @@ impl Usage {
                     return Some(InUse::Unknown);
                 }
             }
-            // 移す方法がない。
-            Harness::Agy | Harness::Grok => return Some(InUse::Unknown),
+            Harness::Agy | Harness::Grok => {
+                let is_own = |id: &String| {
+                    *id == conversation.session_id || conversation.children.contains(id)
+                };
+                let mut processes = table.iter();
+                if processes.any(|process| process.conversations.iter().any(is_own)) {
+                    return Some(InUse::Running);
+                }
+                // T3 Code のサーバーは、開いた会話をずっと開いたままにするとは限らない。
+                let servers = table.iter().filter(|process| is_agy(process));
+                let mut servers =
+                    servers.filter(|process| process.args.iter().any(|arg| arg == "acp"));
+                if conversation.root.ends_with("antigravity-acp")
+                    && servers.any(|process| modified_at >= process.started_at)
+                {
+                    return Some(InUse::Running);
+                }
+            }
         }
         (self.now - modified_at < RECENT).then_some(InUse::Recent)
     }
@@ -516,15 +542,6 @@ fn is_uuid(text: &str) -> bool {
         && text
             .bytes()
             .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
-}
-
-fn home_of(homes: &HarnessHomes, harness: Harness) -> PathBuf {
-    match harness {
-        Harness::ClaudeCode => homes.claude.join("projects"),
-        Harness::Codex => homes.codex.clone(),
-        Harness::Agy => homes.gemini.clone(),
-        Harness::Grok => homes.grok.clone(),
-    }
 }
 
 /// リンクを解決しても `root` の中にあるか。リンクそのものは認めない。

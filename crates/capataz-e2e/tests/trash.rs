@@ -7,8 +7,8 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
 
-use capataz_core::{CleanupResult, DiskEntry, DiskKind, DiskLock, DiskView, InUse};
-use capataz_e2e::world::{MINUTE, World, claude, codex, now, touch};
+use capataz_core::{CleanupResult, DiskEntry, DiskKind, DiskLock, DiskSource, DiskView, InUse};
+use capataz_e2e::world::{MINUTE, World, agy, claude, codex, grok, now, touch};
 use capataz_service::{Error, Service};
 
 const OLD: i64 = 60 * MINUTE;
@@ -392,4 +392,125 @@ fn a_session_in_use_is_not_moved() {
     scene.world.run_claude(11, "s2", now());
     assert_eq!(scene.service.cleanup(plan.plan_id), Ok(result(0, 0, 1)));
     assert_eq!(scene.trashed(), 0);
+}
+
+/// T3 Code から動かした agy が、会話を置く場所。
+const T3_AGY: &str = "t3/userdata/providers/antigravity/a/antigravity-acp";
+
+fn agy_id(number: u32) -> String {
+    format!("00000000-0000-0000-0000-{number:012}")
+}
+
+impl Scene {
+    /// 終わった agy の会話 `number` を、`app` のフォルダに置く。
+    fn agy(&self, app: &str, number: u32, ended: i64, parent: &str) {
+        let app = self.world.root.join(app);
+        let id = agy_id(number);
+        agy::finished(&self.world, &app, &self.repo, &id, ended, parent);
+    }
+
+    fn plan_of(&self, harness: &str) -> capataz_core::CleanupPlan {
+        let entry = self.entry(DiskView::History, harness);
+        let plan = self.service.plan_cleanup(DiskView::History, &entry.id);
+        plan.unwrap()
+    }
+
+    /// `pid` のプロセスが、会話を開いたままにしている。
+    fn hold(&self, pid: u32, args: &[&str], id: &str) {
+        self.world.fake.start(pid, 1, now(), args);
+        let mut state = self.world.fake.state();
+        state.processes.get_mut(&pid).unwrap().conversations = vec![id.into()];
+    }
+}
+
+/// CLI と T3 Code のように、別のフォルダにある会話も、1つの行からまとめて移す。
+#[test]
+fn agy_conversations_in_several_apps_are_moved_together() {
+    let scene = scene(false);
+    scene.agy("gemini/antigravity-cli", 1, OLD, "");
+    scene.agy(T3_AGY, 2, OLD, "");
+    let app = scene.world.root.join("gemini/antigravity-cli");
+    let other = app.join("implicit/a.pb");
+    scene.world.write(&other, "x", OLD);
+
+    let entry = scene.entry(DiskView::History, "agy");
+    assert_eq!((entry.count, entry.source), (2, DiskSource::Agy));
+    let plan = scene.plan_of("agy");
+    assert_eq!((plan.count, plan.bytes), (2, entry.bytes));
+    assert_eq!(scene.service.cleanup(plan.plan_id), Ok(result(2, 0, 0)));
+    // 1つの会話は、手順の DB、会話ログのフォルダ、注釈に分かれている。
+    assert_eq!(scene.trashed(), 6);
+    assert!(other.exists());
+    // 一覧の DB は、agy だけが書き換える。
+    assert!(app.join("conversation_summaries.db").exists());
+}
+
+#[test]
+fn agy_conversations_in_use_are_left_out() {
+    let scene = scene(false);
+    let app = "gemini/antigravity-cli";
+    scene.agy(app, 1, OLD, "");
+    // 2 が始めた 3 だけが、まだ開かれている。
+    scene.agy(app, 2, OLD, "");
+    scene.agy(app, 3, OLD, &agy_id(2));
+    scene.agy(app, 4, MINUTE, "");
+    scene.hold(70, &["agy"], &agy_id(3));
+    let plan = scene.plan_of("agy");
+    let mut in_use = plan.in_use;
+    in_use.sort_by_key(|(reason, _)| format!("{reason:?}"));
+    assert_eq!(plan.count, 1);
+    assert_eq!(in_use, [(InUse::Recent, 1), (InUse::Running, 1)]);
+
+    // 確認の後に開かれた。
+    scene.hold(71, &["agy"], &agy_id(1));
+    assert_eq!(scene.service.cleanup(plan.plan_id), Ok(result(0, 0, 1)));
+    assert_eq!(scene.trashed(), 0);
+}
+
+/// T3 Code のサーバーは、いくつもの会話を扱い、どれを開いているか分からないことがある。
+#[test]
+fn agy_conversations_written_by_a_running_server_are_left_out() {
+    let scene = scene(false);
+    scene.agy(T3_AGY, 1, 3 * OLD, "");
+    scene.agy(T3_AGY, 2, OLD, "");
+    // サーバーとは関係のない会話。
+    scene.agy("gemini/antigravity-cli", 3, OLD, "");
+    let args = ["agy", "acp"];
+    scene.world.fake.start(70, 1, now() - 2 * OLD, &args);
+    let plan = scene.plan_of("agy");
+    assert_eq!((plan.count, plan.in_use), (2, vec![(InUse::Running, 1)]));
+}
+
+#[test]
+fn a_session_of_agy_or_grok_moves_only_its_own_conversation() {
+    let scene = scene(false);
+    scene.agy("gemini/antigravity-cli", 1, OLD, "");
+    scene.agy("gemini/antigravity-cli", 2, OLD, "");
+    for id in ["g1", "g2"] {
+        grok::finished(&scene.world, &scene.repo, id, OLD, "調査", "終わり");
+    }
+    scene.service.step();
+    let id = agy_id(1);
+    let plan = scene.service.plan_conversation(&format!("agy:{id}"));
+    let plan = plan.unwrap();
+    assert_eq!((plan.count, plan.in_use), (1, vec![]));
+    assert_eq!(scene.service.cleanup(plan.plan_id), Ok(result(1, 0, 0)));
+    assert_eq!(scene.trashed(), 3);
+    let moved = |path: &PathBuf| path.to_str().unwrap().contains(&id);
+    assert!(scene.world.fake.state().trashed.iter().all(moved));
+
+    let plan = scene.service.plan_conversation("grok:g1").unwrap();
+    assert_eq!(scene.service.cleanup(plan.plan_id), Ok(result(1, 0, 0)));
+    let grok = scene.world.root.join("grok/sessions/w");
+    assert_eq!(scene.world.fake.state().trashed[3..], [grok.join("g1")]);
+    assert_eq!(scene.listed(), [&agy_id(2), "g2", "s1", "s2", "s3"]);
+
+    // 残った会話は、会話履歴の行から移せる。開いている間は移さない。
+    scene.hold(71, &["grok"], "g2");
+    let plan = scene.plan_of("grok");
+    assert_eq!((plan.count, plan.in_use), (0, vec![(InUse::Running, 1)]));
+    scene.world.fake.state().exit(71);
+    let plan = scene.plan_of("grok");
+    assert_eq!(scene.service.cleanup(plan.plan_id), Ok(result(1, 0, 0)));
+    assert!(!grok.join("g2").exists());
 }

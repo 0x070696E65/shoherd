@@ -1,6 +1,6 @@
-import type { DiskEntry, DiskKind, DiskSource, ToolDataKind } from "../api";
+import type { DiskEntry, DiskKind, DiskSource, DiskView, ToolDataKind } from "../api";
 import { formatTime } from "../common/format";
-import type { Key, Translator } from "../common/i18n";
+import type { Translator } from "../common/i18n";
 
 export const SOURCE_NAMES: Record<DiskSource, string> = {
   "claude-code": "Claude Code",
@@ -8,9 +8,17 @@ export const SOURCE_NAMES: Record<DiskSource, string> = {
   "t3-code": "T3 Code",
   "claude-desktop": "Claude Desktop",
   cmux: "cmux",
-  agy: "Antigravity",
+  agy: "Antigravity (agy)",
   grok: "Grok",
 };
+
+const HISTORY_SOURCES: DiskSource[] = ["claude-code", "codex", "agy", "grok"];
+
+/** 絞り込みで選べるツール。会話履歴では、まだ会話がないものも選べるようにする。 */
+export function sourcesOf(view: DiskView, entries: DiskEntry[]): DiskSource[] {
+  if (view === "history") return HISTORY_SOURCES;
+  return [...new Set(entries.map((entry) => entry.source))];
+}
 
 const TOOL_DATA: DiskKind[] = [
   "virtual-machine",
@@ -77,8 +85,13 @@ export function cleanupTarget(
 }
 
 /** 確認画面に出す、移すとどうなるか。 */
-export function cleanupNote(entry: DiskEntry): Key {
-  if (entry.kind === "history") return "cleanup.historyNote";
-  if (entry.kind !== "memory") return "cleanup.fileNote";
-  return entry.source === "codex" ? "cleanup.codexMemoryNote" : "cleanup.memoryNote";
+export function cleanupNote(entry: DiskEntry, t: Translator): string {
+  if (entry.kind === "history") {
+    const note = t("cleanup.historyNote");
+    if (entry.source !== "agy") return note;
+    // 一覧の DB は agy が管理していて、Capataz からは変えない。
+    return `${note} ${t("cleanup.appNote", { app: SOURCE_NAMES.agy })}`;
+  }
+  if (entry.kind !== "memory") return t("cleanup.fileNote");
+  return t(entry.source === "codex" ? "cleanup.codexMemoryNote" : "cleanup.memoryNote");
 }

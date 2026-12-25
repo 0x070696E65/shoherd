@@ -8,7 +8,7 @@
 //! - `conversations/<会話 ID>.db` — 手順ごとの状態。承認待ちはここだけで分かる
 //! - `presence/<会話 ID>.lock` — 会話を開いているプロセスが、開いたままにする。T3 Code の下にはない
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use capataz_core::{LogFacts, Millis, PendingTool, ToolCall, TurnEnd, first_line};
@@ -17,6 +17,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::discover::{entries, modified_at};
+use crate::disk::Stored;
 use crate::log::{Parser, parse_time, start_turn};
 use crate::process::open_files;
 use crate::sqlite::{self, Stamp};
@@ -29,7 +30,7 @@ const WAITING: i64 = 9;
 const LAG: Millis = 5_000;
 
 /// 会話を保存しているフォルダ。名前は、DB の `app_data_dir` と同じになる。
-fn folders(homes: &HarnessHomes) -> Vec<PathBuf> {
+pub(crate) fn folders(homes: &HarnessHomes) -> Vec<PathBuf> {
     let own = ["antigravity-cli", "antigravity"].map(|app| homes.gemini.join(app));
     let accounts = entries(&homes.t3.join("userdata/providers/antigravity"), true);
     let t3 = accounts.map(|(account, _)| account.join("antigravity-acp"));
@@ -52,6 +53,68 @@ pub fn conversation_of(transcript: &Path) -> Option<(&str, &str)> {
     let folder = transcript.ancestors().nth(3)?;
     let app = folder.ancestors().nth(2)?;
     Some((app.file_name()?.to_str()?, folder.file_name()?.to_str()?))
+}
+
+/// 会話ログの場所から、アプリのフォルダを取り出す。
+pub(crate) fn folder_of(transcript: &Path) -> Option<&Path> {
+    transcript.ancestors().nth(5)
+}
+
+/// 1つの会話を分けて置く場所。どれも、名前が会話 ID で始まる。
+pub(crate) const PLACES: [&str; 3] = ["conversations", "brain", NOTES];
+const NOTES: &str = "annotations";
+
+/// アプリのフォルダにある、すべての会話。
+///
+/// 公式の `agy conversations clean` は `brain` を残すが、会話ログもそこにあるので、一緒に扱う。
+pub(crate) fn stored(folder: &Path) -> Vec<Stored> {
+    let app = folder.file_name().unwrap_or_default().to_string_lossy();
+    let mut found: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
+    for place in PLACES {
+        let place = folder.join(place);
+        for (path, _) in entries(&place, false).chain(entries(&place, true)) {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            let id = name.split('.').next().unwrap_or_default();
+            // 会話のほかのものが置かれても、巻き込まない。
+            if id.len() == 36 {
+                found.entry(id.to_owned()).or_default().push(path);
+            }
+        }
+    }
+    // 会話が消えた後に残った、注釈だけのもの。
+    found.retain(|_, paths| {
+        let is_note = |path: &PathBuf| path.parent().is_some_and(|place| place.ends_with(NOTES));
+        !paths.iter().all(is_note)
+    });
+    // 読めなければ、場所と親が分からないまま数える。
+    let summaries = folder.join("conversation_summaries.db");
+    let mut places = sqlite::read_any(&summaries, |db| read_places(db, &app)).unwrap_or_default();
+    let stored = found.into_iter().map(|(id, paths)| {
+        let (cwd, parent) = places.remove(&id).unwrap_or_default();
+        Stored {
+            id,
+            cwd,
+            parent,
+            paths,
+        }
+    });
+    stored.collect()
+}
+
+type Place = (Option<PathBuf>, Option<String>);
+
+fn read_places(db: &Connection, app: &str) -> rusqlite::Result<HashMap<String, Place>> {
+    let mut query = db.prepare(
+        "SELECT conversation_id, workspace_uris, parent_conversation_id
+         FROM conversation_summaries WHERE app_data_dir IN ('', ?)",
+    )?;
+    let rows = query.query_map([app], |row| {
+        let folders: String = row.get(1)?;
+        let parent: Option<String> = row.get(2)?;
+        let place = (first_folder(&folders), parent.filter(|id| !id.is_empty()));
+        Ok((row.get(0)?, place))
+    })?;
+    rows.collect()
 }
 
 /// 会話を開くことがあるプロセスか。
@@ -328,7 +391,7 @@ impl AgyReader {
     /// 会話ログの場所から、その会話の情報を引く。
     pub fn conversation(&self, transcript: &Path) -> Option<&AgyConversation> {
         let (_, id) = conversation_of(transcript)?;
-        let app = transcript.ancestors().nth(5)?;
+        let app = folder_of(transcript)?;
         self.conversations.get(app)?.get(id)
     }
 

@@ -76,14 +76,19 @@ test("状態とツールで絞り込める", async ({ page }) => {
   await expect(page.getByText("該当するセッションはありません。")).toBeVisible();
 });
 
-test("agy の承認待ちを示し、会話を移す操作は出さない", async ({ page }) => {
+test("agy の承認待ちを示し、使っている間は会話を移さない", async ({ page }) => {
+  const agy = row(page, "00000000-0000-0000-0000-0000000000a9");
   await page.getByLabel("ツール").selectOption("agy");
   expect(await titles(page)).toEqual(["検索の速さを計測"]);
-  await expect(row(page, "agy")).toContainText("cargo bench");
-  await expect(row(page, "agy").locator(".source")).toContainText("agy");
-  await openMenu(page, "agy");
+  await expect(agy).toContainText("cargo bench");
+  await expect(agy.locator(".source")).toContainText("agy");
+  await agy.hover();
+  await agy.locator(".session-more").click();
   await expect(button(page, "プロセスを終了する")).toBeVisible();
-  await expect(button(page, "会話をゴミ箱に移す")).toHaveCount(0);
+  await button(page, "会話をゴミ箱に移す").click();
+  const dialog = page.getByRole("dialog", { name: "ゴミ箱に移しますか？" });
+  await expect(dialog).toContainText("使用中の可能性がある会話 1 件は移動しません");
+  await expect(dialog).toContainText("移動できるものがありません。");
   await page.keyboard.press("Escape");
   await page.getByLabel("ツール").selectOption("Antigravity");
   await expect(page.getByText("該当するセッションはありません。")).toBeVisible();
@@ -93,9 +98,6 @@ test("終わった Grok の会話は、行を押すとターミナルで続き�
   await page.getByLabel("ツール").selectOption("Grok");
   expect(await titles(page)).toEqual(["テストの重複を整理"]);
   await expect(row(page, "grok").locator(".source")).toContainText("Grok CLI");
-  await openMenu(page, "grok");
-  await expect(button(page, "会話をゴミ箱に移す")).toHaveCount(0);
-  await page.keyboard.press("Escape");
   await row(page, "grok").locator(".session-title").click();
   await expect
     .poll(async () => (await app.control("state")).opened)

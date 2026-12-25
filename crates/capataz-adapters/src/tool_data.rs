@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use capataz_core::{DiskKind, DiskSource, Millis};
 
 use crate::HarnessHomes;
-use crate::disk::size_of;
+use crate::disk::{conversation_folders, size_without};
 
 /// 1つのツールの、1つの種類のデータ。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -72,12 +72,14 @@ pub fn tool_data(homes: &HarnessHomes, home: &Path, sources: &[DiskSource]) -> V
     }
     places.extend(whole_places(home));
 
+    // agy は、T3 Code のフォルダの奥にも会話を置く。
+    let conversations = conversation_folders(homes);
     let mut found: BTreeMap<(DiskSource, DiskKind), ToolData> = BTreeMap::new();
     for (source, kind, path) in places {
         if !sources.contains(&source) {
             continue;
         }
-        let size = size_of(&path);
+        let size = size_without(&path, &conversations);
         if size.files == 0 {
             continue;
         }
@@ -167,7 +169,7 @@ fn is_counted_elsewhere(source: DiskSource, name: &str) -> bool {
             ["sessions", "archived_sessions"].contains(&name) || name.starts_with("memories")
         }
         DiskSource::T3Code => ["worktrees", "userdata"].contains(&name),
-        // agy と Grok の会話は会話履歴の画面で扱わないので、ここで数える。
+        // 会話は、フォルダの場所を調べて別に除く。
         DiskSource::ClaudeDesktop | DiskSource::Cmux | DiskSource::Agy | DiskSource::Grok => false,
     }
 }
@@ -200,6 +202,7 @@ fn kind_of(name: &str) -> DiskKind {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::disk::size_of;
 
     #[test]
     fn data_is_grouped_by_tool_and_kind_without_conversations() {
@@ -229,10 +232,24 @@ mod tests {
         write(claude_desktop_home(home).join("Code Cache/c"), 9000);
         write(claude_desktop_home(home).join("GPUCache/c"), 90_000);
         write(homes.cmux.join("events.jsonl"), 9000);
+        write(
+            homes
+                .t3
+                .join("userdata/providers/antigravity/a/antigravity-acp/conversations/c.db"),
+            9000,
+        );
+        write(
+            homes
+                .t3
+                .join("userdata/providers/antigravity/a/antigravity-acp/bin/agy"),
+            9000,
+        );
         write(homes.gemini.join("antigravity-cli/brain/c/t.jsonl"), 9000);
+        write(homes.gemini.join("antigravity-cli/settings.json"), 9000);
         write(homes.gemini.join("antigravity/log/a.log"), 9000);
         write(homes.gemini.join("tmp/other"), 9000);
         write(homes.grok.join("sessions/w/g/events.jsonl"), 9000);
+        write(homes.grok.join("sessions/session_search.sqlite"), 9000);
         write(homes.grok.join("downloads/grok"), 9000);
 
         let all = [
@@ -255,6 +272,7 @@ mod tests {
                 (DiskSource::ClaudeCode, DiskKind::Program, 1),
                 (DiskSource::Codex, DiskKind::Sqlite, 2),
                 (DiskSource::T3Code, DiskKind::Log, 1),
+                (DiskSource::T3Code, DiskKind::Other, 1),
                 (DiskSource::ClaudeDesktop, DiskKind::VirtualMachine, 1),
                 (DiskSource::ClaudeDesktop, DiskKind::Cache, 2),
                 (DiskSource::Cmux, DiskKind::Other, 1),
@@ -265,9 +283,11 @@ mod tests {
             ]
         );
         assert_eq!(found[0].location, homes.claude.join("plugins"));
-        assert_eq!(found[4].location, claude_desktop_home(home));
-        assert!(found[4].parts[0].0.ends_with("GPUCache"));
-        assert!(found[4].bytes >= 99_000);
+        // 同じフォルダにあっても、会話だけを除く。
+        assert!((9000..90_000).contains(&found[3].bytes));
+        assert_eq!(found[5].location, claude_desktop_home(home));
+        assert!(found[5].parts[0].0.ends_with("GPUCache"));
+        assert!(found[5].bytes >= 99_000);
         assert_eq!(tool_data(&homes, home, &[DiskSource::Codex]).len(), 1);
     }
 

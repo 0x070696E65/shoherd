@@ -126,6 +126,20 @@ test("行を押すと Finder、アイコンからターミナルで開ける", a
   await expect.poll(async () => (await app.control("state")).opened.length).toBe(2);
 });
 
+test("会話履歴の行を押すと、表示しているディレクトリが開く。保存先はメニューから開く", async ({
+  page,
+  app,
+}) => {
+  await button(page, "会話履歴").click();
+  await page.getByLabel("エージェント").selectOption("Codex");
+  const opened = async () => (await app.control("state")).opened.at(-1);
+  await page.locator(".disk-row").first().locator(".disk-path").click();
+  await expect.poll(opened).toMatch(/^Folder\(".*\/work\/[^/]+"\)$/);
+  await page.locator(".disk-row").first().locator(".disk-icon").first().click();
+  await button(page, "会話ファイルの保存先を開く").click();
+  await expect.poll(opened).toMatch(/^Folder\(".*\/codex\/sessions"\)$/);
+});
+
 // ゴミ箱へ移す操作は、偽の実行部品でも確定しない。
 test("ゴミ箱に移す前に、対象を確かめられる", async ({ page, app }) => {
   await button(page, "ストレージ").click();
@@ -155,12 +169,35 @@ test("会話メモリと会話履歴は、内訳を開ける", async ({ page }) 
   await expect(memory).toContainText("style.md");
   await expect(page.locator(".disk-row")).toHaveCount(2);
   await button(page, "会話履歴").click();
-  await expect(page.locator(entry("~/api-server"))).toContainText("会話 4 件");
+  const history = page.locator(entry("~/api-server")).filter({ hasText: "Claude Code" });
+  await expect(history).toContainText("会話 4 件");
+});
+
+test("会話履歴は、agy と Grok の会話も出し、まだ会話がないツールも選べる", async ({ page }) => {
+  await button(page, "会話履歴").click();
+  const agent = page.getByLabel("エージェント");
+  const names = ["すべてのエージェント", "Claude Code", "Codex", "Antigravity (agy)", "Grok"];
+  await expect(agent.locator("option")).toHaveText(names);
+  await agent.selectOption("Antigravity (agy)");
+  await expect(page.locator(".disk-row")).toHaveCount(1);
+  const agy = page.locator(entry("~/search-api"));
+  await expect(agy).toContainText("Antigravity (agy) · 会話 2 件");
+  await agy.getByText("会話ファイル", { exact: true }).click();
+  await expect(agy.locator("li")).toContainText(["conversations/", "conversations/"]);
+  await expect(agy).toContainText("gemini/antigravity-cli/");
+  await page.getByLabel("~/search-api をゴミ箱に移す").click();
+  const dialog = page.getByRole("dialog", { name: "ゴミ箱に移しますか？" });
+  await expect(dialog).toContainText("使用中の可能性がある会話 1 件は移動しません");
+  await expect(dialog).toContainText("Antigravity (agy) の一覧には残ることがあります");
+  await page.keyboard.press("Escape");
+  await agent.selectOption("Grok");
+  await expect(page.locator(".disk-row")).toHaveCount(1);
+  await expect(page.locator(".disk-row")).toContainText("Grok · 会話 1 件");
 });
 
 /** ツールのファイルの中身と更新時刻。 */
 function fingerprint(root: string) {
-  const files = ["claude", "codex", "t3"].flatMap((name) =>
+  const files = ["claude", "codex", "t3", "gemini", "grok"].flatMap((name) =>
     readdirSync(join(root, name), { recursive: true, withFileTypes: true })
       .filter((item) => item.isFile())
       .map((item) => join(item.parentPath, item.name)),

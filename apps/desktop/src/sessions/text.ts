@@ -112,7 +112,7 @@ export const sourceName = (session: Session) =>
   session.origin === "unknown" ? harnessName(session) : ORIGIN_NAMES[session.origin];
 
 /** 会話を一覧で管理しているアプリ。ログを移しても、アプリの一覧には残る。 */
-const KEEPS_THREADS: Origin[] = ["t3-code", "chat-gpt", "orca"];
+const KEEPS_THREADS: Origin[] = ["t3-code", "chat-gpt", "orca", "agy-cli", "antigravity"];
 
 /** 会話をゴミ箱に移すと、どうなるか。 */
 export function conversationNote(session: Session, t: Translator): string {

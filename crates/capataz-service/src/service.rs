@@ -302,9 +302,16 @@ impl Service {
         self.open_path(&path, with)
     }
 
-    /// 容量の画面の行が指す場所を開く。
-    pub fn open_disk(&self, view: DiskView, entry: &str, with: OpenWith) -> Result<(), Error> {
-        let path = self.disk_location(view, entry).ok_or(Error::NotFound)?;
+    /// 容量の画面の行が指す場所を開く。`storage` なら、必ずデータの保存先にする。
+    pub fn open_disk(
+        &self,
+        view: DiskView,
+        entry: &str,
+        with: OpenWith,
+        storage: bool,
+    ) -> Result<(), Error> {
+        let path = self.disk_location(view, entry, storage);
+        let path = path.ok_or(Error::NotFound)?;
         self.open_path(&path, with)
     }
 

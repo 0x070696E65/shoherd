@@ -140,6 +140,10 @@ fn warnings(world: &World) {
 
 fn chatgpt(world: &World) {
     let repo = world.repo("search-api");
+    // 一覧には出ない、古い会話。同じディレクトリで、アプリから動かした。
+    let old = AGY.replace("a9", "a8");
+    let folder = world.root.join("gemini/antigravity");
+    crate::world::agy::finished(world, &folder, &repo, &old, 3 * 24 * 60 * MINUTE, "");
     let at = 4 * MINUTE;
     let mut lines = codex::start(at, CODEX, &repo, "Codex Desktop", "検索の結果を絞り込む");
     lines.push(json!({"type": "event_msg", "timestamp": ago(MINUTE), "payload": {"type": "token_count",
@@ -193,11 +197,16 @@ fn storage(world: &World) {
     }
 }
 
+/// agy の会話の ID は、必ずこの形になる。
+const AGY: &str = "00000000-0000-0000-0000-0000000000a9";
+
 /// コマンドの承認を待っている agy。
 fn agy(world: &World) -> [Connection; 2] {
     let repo = world.repo("search-api");
     let app = world.root.join("gemini/antigravity-cli");
-    let log = app.join("brain/agy/.system_generated/logs/transcript.jsonl");
+    let log = app.join(format!(
+        "brain/{AGY}/.system_generated/logs/transcript.jsonl"
+    ));
     let calls = json!([{"name": "run_command", "args": {"CommandLine": "\"cargo bench\""}}]);
     let lines = [
         json!({"type": "USER_INPUT", "status": "DONE", "created_at": ago(3 * MINUTE),
@@ -207,7 +216,7 @@ fn agy(world: &World) -> [Connection; 2] {
     world.append(&log, &lines, 2 * MINUTE);
     world.fake.start(70, 1, now() - 10 * MINUTE, &["agy"]);
     if let Some(process) = world.fake.state().processes.get_mut(&70) {
-        process.conversations = vec!["agy".into()];
+        process.conversations = vec![AGY.into()];
     }
 
     std::fs::create_dir_all(app.join("conversations")).unwrap();
@@ -221,11 +230,14 @@ fn agy(world: &World) -> [Connection; 2] {
     .unwrap();
     list.execute(
         "INSERT INTO conversation_summaries VALUES
-           ('agy', '検索の速さを計測', ?, 'CASCADE_RUN_STATUS_RUNNING', 1, '', 0, 'antigravity-cli')",
-        [json!([format!("file://{}", repo.display())]).to_string()],
+           (?, '検索の速さを計測', ?, 'CASCADE_RUN_STATUS_RUNNING', 1, '', 0, 'antigravity-cli')",
+        [
+            AGY.to_owned(),
+            json!([format!("file://{}", repo.display())]).to_string(),
+        ],
     )
     .unwrap();
-    let steps = open("conversations/agy.db");
+    let steps = open(&format!("conversations/{AGY}.db"));
     steps
         .execute_batch(
             "PRAGMA journal_mode = WAL;

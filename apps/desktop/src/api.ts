@@ -257,8 +257,9 @@ export const api = {
     call<CleanupPlan>("plan-cleanup", { view, entryId }),
   planConversation: (id: string) => call<CleanupPlan>("plan-conversation", { id }),
   cleanup: (planId: number) => call<CleanupResult>("cleanup", { planId }),
-  openDisk: (view: DiskView, entryId: string, openWith: OpenWith) =>
-    call<null>("open-disk", { view, entryId, with: openWith }),
+  /** `storage` は、作業ディレクトリでなく、データの保存先を開く。 */
+  openDisk: (view: DiskView, entryId: string, openWith: OpenWith, storage = false) =>
+    call<null>("open-disk", { view, entryId, with: openWith, storage }),
   pickLogFolder: (harness: Harness) => call<string | null>("pick-log-folder", { harness }),
   autostart: () => call<boolean>("autostart"),
   setAutostart: (enabled: boolean) => call<null>("set-autostart", { enabled }),

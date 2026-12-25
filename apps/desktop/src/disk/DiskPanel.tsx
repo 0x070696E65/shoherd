@@ -25,6 +25,7 @@ import {
   isFile,
   isToolData,
   SOURCE_NAMES,
+  sourcesOf,
 } from "./text";
 import { REFRESH_MINUTES, useDiskReport } from "./useDiskReport";
 
@@ -56,15 +57,15 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
   const shorten = useCallback((path: string) => shortenHome(path, home), [home]);
 
   const all = report?.entries ?? [];
-  const sources = [...new Set(all.map((entry) => entry.source))];
+  const sources = sourcesOf(view, all);
   // 再計測で選んだツールのデータがなくなったら、すべてを見せる。
   const chosenSource = source && sources.includes(source) ? source : "";
   const entries = all.filter((entry) => !chosenSource || entry.source === chosenSource);
   const total = sum(entries);
   const now = report?.measuredAt ?? Date.now();
 
-  const openWith = (entry: DiskEntry, target: OpenWith) =>
-    api.openDisk(view, entry.id, target).catch(showError);
+  const openWith = (entry: DiskEntry, target: OpenWith, storage?: boolean) =>
+    api.openDisk(view, entry.id, target, storage).catch(showError);
 
   const movable = entries.filter((entry) => !entry.lock);
   const managed = entries.filter((entry) => entry.lock);
@@ -171,27 +172,21 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
       )}
 
       {open?.anchor && (
-        <Menu
-          label={t("disk.openLabel", { path: entryName(open.entry, shorten, t) })}
+        <OpenMenu
+          entry={open.entry}
+          name={entryName(open.entry, shorten, t)}
           anchor={open.anchor}
+          fileManager={info.platform === "macos" ? "Finder" : t("menu.fileManager")}
+          onOpen={(target, storage) => openWith(open.entry, target, storage)}
           onClose={() => setOpen(undefined)}
-        >
-          <MenuItem onSelect={() => openWith(open.entry, "files")}>
-            {t(isFile(open.entry) ? "menu.reveal" : "menu.files", {
-              app: info.platform === "macos" ? "Finder" : t("menu.fileManager"),
-            })}
-          </MenuItem>
-          <MenuItem onSelect={() => openWith(open.entry, "terminal")}>
-            {t(isFile(open.entry) ? "menu.parentTerminal" : "menu.terminal")}
-          </MenuItem>
-        </Menu>
+        />
       )}
       {open && !open.anchor && (
         <CleanupDialog
           prepare={() => api.planCleanup(view, open.entry.id)}
           target={(plan) => cleanupTarget(open.entry, plan?.count, shorten, t)}
           mono
-          note={t(cleanupNote(open.entry))}
+          note={cleanupNote(open.entry, t)}
           onClose={() => setOpen(undefined)}
           onDone={() => reload().catch(showError)}
         />
@@ -205,6 +200,36 @@ const sum = (entries: DiskEntry[]) => entries.reduce((total, entry) => total + e
 function bySize(sources: DiskSource[], entries: DiskEntry[]): DiskSource[] {
   const size = (source: DiskSource) => sum(entries.filter((entry) => entry.source === source));
   return [...sources].sort((a, b) => size(b) - size(a));
+}
+
+interface OpenMenuProps {
+  entry: DiskEntry;
+  name: string;
+  anchor: Anchor;
+  fileManager: string;
+  onOpen: (target: OpenWith, storage?: boolean) => void;
+  onClose: () => void;
+}
+
+function OpenMenu({ entry, name, anchor, fileManager, onOpen, onClose }: OpenMenuProps) {
+  const t = useT();
+  const file = isFile(entry);
+  return (
+    <Menu label={t("disk.openLabel", { path: name })} anchor={anchor} onClose={onClose}>
+      <MenuItem onSelect={() => onOpen("files")}>
+        {t(file ? "menu.reveal" : "menu.files", { app: fileManager })}
+      </MenuItem>
+      <MenuItem onSelect={() => onOpen("terminal")}>
+        {t(file ? "menu.parentTerminal" : "menu.terminal")}
+      </MenuItem>
+      {entry.kind === "history" && entry.path && (
+        <>
+          <hr />
+          <MenuItem onSelect={() => onOpen("files", true)}>{t("disk.openStorage")}</MenuItem>
+        </>
+      )}
+    </Menu>
+  );
 }
 
 interface TotalProps {

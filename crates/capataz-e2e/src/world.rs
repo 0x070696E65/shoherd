@@ -185,6 +185,49 @@ pub mod claude {
     }
 }
 
+/// agy の記録。
+pub mod agy {
+    use rusqlite::Connection;
+
+    use super::{Millis, Path, World, ago, json, touch};
+
+    /// 1度の指示で終わった会話。`app` は `gemini/antigravity-cli` のような、アプリのフォルダ。
+    pub fn finished(world: &World, app: &Path, cwd: &Path, id: &str, ended: Millis, parent: &str) {
+        let log = app.join(format!(
+            "brain/{id}/.system_generated/logs/transcript.jsonl"
+        ));
+        let lines = [
+            json!({"type": "USER_INPUT", "status": "DONE", "created_at": ago(ended + super::MINUTE),
+                   "content": "<USER_REQUEST>\n直して\n</USER_REQUEST>"}),
+            json!({"type": "PLANNER_RESPONSE", "status": "DONE", "created_at": ago(ended), "content": "直しました。"}),
+        ];
+        world.append(&log, &lines, ended);
+        world.write(&app.join(format!("annotations/{id}.pbtxt")), "x", ended);
+
+        let steps = app.join(format!("conversations/{id}.db"));
+        std::fs::create_dir_all(steps.parent().unwrap()).unwrap();
+        let db = Connection::open(&steps).unwrap();
+        db.execute_batch("CREATE TABLE steps (idx, status); INSERT INTO steps VALUES (0, 3);")
+            .unwrap();
+        drop(db);
+        touch(&steps, ended);
+
+        let list = Connection::open(app.join("conversation_summaries.db")).unwrap();
+        list.execute_batch(
+            "CREATE TABLE IF NOT EXISTS conversation_summaries (conversation_id, title,
+               workspace_uris, status, not_fully_idle, parent_conversation_id, nesting_depth, app_data_dir);",
+        )
+        .unwrap();
+        let folders = json!([format!("file://{}", cwd.display())]).to_string();
+        list.execute(
+            "INSERT INTO conversation_summaries VALUES
+               (?, '一覧の修正', ?, 'CASCADE_RUN_STATUS_IDLE', 0, ?, ?, '')",
+            (id, folders, parent, i64::from(!parent.is_empty())),
+        )
+        .unwrap();
+    }
+}
+
 /// Grok の記録の行。
 pub mod grok {
     use super::{Millis, Path, World, ago, json, now};

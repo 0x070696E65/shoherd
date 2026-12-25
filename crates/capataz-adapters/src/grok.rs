@@ -17,6 +17,7 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 
 use crate::discover::{entries, modified_at};
+use crate::disk::Stored;
 use crate::log::{Parser, Tail, parse_time, start_turn};
 use crate::process::open_files;
 use crate::{HarnessHomes, ProcessInfo};
@@ -44,6 +45,42 @@ pub fn event_logs(homes: &HarnessHomes) -> impl Iterator<Item = (PathBuf, Millis
 /// 会話ログの場所から、会話 ID を取り出す。
 pub fn conversation_id(events: &Path) -> Option<&str> {
     events.parent()?.file_name()?.to_str()
+}
+
+/// 作業ディレクトリのフォルダにある、すべての会話。1つの会話は、1つのフォルダに収まっている。
+pub(crate) fn stored(folder: &Path) -> Vec<Stored> {
+    // 会話のほかのフォルダが置かれても、巻き込まない。
+    let is_one = |path: &PathBuf| {
+        ["summary.json", "events.jsonl"]
+            .map(|name| path.join(name))
+            .iter()
+            .any(|file| file.is_file())
+    };
+    let conversations = entries(folder, true).map(|(path, _)| path);
+    let conversations: Vec<_> = conversations.filter(is_one).collect();
+    let mut parents = HashMap::new();
+    for parent in &conversations {
+        for (child, _) in entries(&parent.join("subagents"), true) {
+            parents.insert(name_of(&child), name_of(parent));
+        }
+    }
+    let stored = conversations.into_iter().map(|path| {
+        let summary = std::fs::read(path.join("summary.json")).unwrap_or_default();
+        let summary = serde_json::from_slice::<Summary>(&summary).unwrap_or_default();
+        let id = name_of(&path);
+        Stored {
+            cwd: summary.info.cwd,
+            parent: parents.remove(&id),
+            id,
+            paths: vec![path],
+        }
+    });
+    stored.collect()
+}
+
+fn name_of(path: &Path) -> String {
+    let name = path.file_name().unwrap_or_default();
+    name.to_string_lossy().into_owned()
 }
 
 /// 会話を開くことがあるプロセスか。配布されている実行ファイルの名前には、OS の名前が付く。

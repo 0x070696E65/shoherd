@@ -70,6 +70,8 @@ pub enum Request {
         view: DiskView,
         entry_id: String,
         with: OpenWith,
+        /// 作業ディレクトリでなく、データの保存先を開く
+        storage: bool,
     },
     PickLogFolder {
         harness: Harness,
@@ -149,7 +151,8 @@ impl Service {
                 view,
                 entry_id,
                 with,
-            } => json(&self.open_disk(view, &entry_id, with)?),
+                storage,
+            } => json(&self.open_disk(view, &entry_id, with, storage)?),
             Request::PickLogFolder { harness } => json(&self.pick_log_folder(harness)?),
             Request::Autostart => json(&self.ports.desktop.autostart()?),
             Request::SetAutostart { enabled } => json(&self.ports.desktop.set_autostart(enabled)?),
