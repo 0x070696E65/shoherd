@@ -62,7 +62,12 @@ pub fn focus(pids: &[u32]) -> io::Result<()> {
         .into_iter()
         .find_map(|socket| Some((pane_of(&socket, pids)?, socket)));
     let (pane, socket) = found.ok_or(io::ErrorKind::NotFound)?;
-    call(&socket, "agent.focus", &json!({ "target": pane })).map(drop)
+    show(&socket, &pane)
+}
+
+/// `agent.focus` は、Herdr がエージェントと認識しないもの（Grok など）では失敗する。
+fn show(socket: &Path, pane: &str) -> io::Result<()> {
+    call(socket, "pane.focus", &json!({ "pane_id": pane })).map(drop)
 }
 
 /// 既定のものと、名前を付けて分けたもの。
@@ -141,10 +146,11 @@ mod tests {
             ],
         );
         assert_eq!(pane_of(&socket, &[30, 20, 1]), Some("w1:p2".into()));
-        assert!(call(&socket, "agent.focus", &json!({"target": "w1:p2"})).is_err());
+        assert!(show(&socket, "w1:p2").is_err());
         let asked = server.join().unwrap();
         assert_eq!(asked[2]["params"]["pane_id"], "w1:p2");
-        assert_eq!(asked[3]["method"], "agent.focus");
+        assert_eq!(asked[3]["method"], "pane.focus");
+        assert_eq!(asked[3]["params"]["pane_id"], "w1:p2");
     }
 
     #[test]

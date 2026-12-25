@@ -62,21 +62,26 @@ pub fn is_agy(process: &ProcessInfo) -> bool {
             && program.to_lowercase().contains("antigravity"))
 }
 
-/// プロセスが開いている会話。
+/// プロセスが動かしている会話。
 pub(crate) fn conversations_of(pid: u32) -> Vec<String> {
     let files = open_files(pid);
-    let held = files.iter().filter(|path| {
-        let folder = path.parent().and_then(Path::file_name);
-        [("presence", "lock"), ("conversations", "db")]
-            .iter()
-            .any(|(name, kind)| {
-                folder.is_some_and(|folder| folder == *name)
-                    && path.extension().is_some_and(|extension| extension == *kind)
-            })
-    });
-    let names = held.filter_map(|path| Some(path.file_stem()?.to_str()?.to_owned()));
-    let unique: HashSet<_> = names.collect();
-    unique.into_iter().collect()
+    let running: HashSet<_> = files.iter().filter_map(|path| running(path)).collect();
+    running.into_iter().map(str::to_owned).collect()
+}
+
+/// 開いているファイルから、動かしている会話が分かれば返す。
+///
+/// Antigravity のアプリは、起動すると CLI の過去の会話の DB も、読むためにすべて開く。そのため、
+/// DB で決めるのは、ロックを作らない T3 Code の下だけにする。
+fn running(file: &Path) -> Option<&str> {
+    let folder = file.parent()?;
+    let is_in = |name: &str, kind: &str| {
+        folder.file_name().is_some_and(|folder| folder == name)
+            && file.extension().is_some_and(|extension| extension == kind)
+    };
+    let is_running = is_in("presence", "lock")
+        || (is_in("conversations", "db") && !folder.with_file_name("presence").is_dir());
+    is_running.then(|| file.file_stem()?.to_str())?
 }
 
 #[derive(Debug, Default)]
@@ -577,6 +582,26 @@ mod tests {
         drop((db, steps));
         reader.refresh(&homes);
         assert!(!reader.conversation(&log("c1")).unwrap().running);
+    }
+
+    /// Antigravity のアプリは、CLI の会話の DB を読むためだけに開く。
+    #[test]
+    fn a_database_opened_beside_locks_is_not_a_running_conversation() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = |path: &str| dir.path().join(path);
+        std::fs::create_dir_all(file("antigravity-cli/presence")).unwrap();
+        assert_eq!(running(&file("antigravity-cli/presence/a.lock")), Some("a"));
+        assert_eq!(running(&file("antigravity-cli/conversations/a.db")), None);
+        // T3 Code の下には、ロックがない。
+        assert_eq!(
+            running(&file("antigravity-acp/conversations/a.db")),
+            Some("a")
+        );
+        assert_eq!(
+            running(&file("antigravity-acp/conversations/a.db-wal")),
+            None
+        );
+        assert_eq!(running(&file("antigravity-acp/a.db")), None);
     }
 
     #[test]

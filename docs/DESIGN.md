@@ -77,7 +77,7 @@
 | `brain/<会話 ID>/.system_generated/logs/transcript.jsonl` | 会話ログ。手順が終わるたびに1行増える |
 | `conversation_summaries.db` | 作業名、フォルダ、処理中か、裏の処理を待っているか、サブエージェントか。アプリの DB には CLI から取り込んだ会話も並ぶので、`app_data_dir` で除く |
 | `conversations/<会話 ID>.db` の `steps` | 最後の手順の `status` が 9 なら、承認か答えを待っている。会話ログにも一覧の DB にも出ない |
-| `presence/<会話 ID>.lock` | 会話を開いているプロセスが、開いたままにする。どのプロセスがどの会話かを、これと、開いている `conversations/<会話 ID>.db` で決める。T3 Code の下にはロックがない。macOS では `proc_pidfdinfo`、Linux では `/proc/<pid>/fd` で調べる |
+| `presence/<会話 ID>.lock` | 会話を開いているプロセスが、開いたままにする。どのプロセスがどの会話かを、これで決める。T3 Code の下にはロックがないので、開いている `conversations/<会話 ID>.db` で決める。アプリは起動すると CLI の過去の会話の DB もすべて読み取り専用で開くため、ロックがある場所では DB を使わない。macOS では `proc_pidfdinfo`、Linux では `/proc/<pid>/fd` で調べる |
 
 処理の境界は次のように決める。規則は `specs/AgyTurn.tla` で検査する。
 
@@ -312,7 +312,7 @@ T3 Code の委譲は、親の行に「委譲 2件中1件完了」、子の行に
 | T3 Code | `t3code://threads/<環境 ID>/<スレッド ID>` を開く。環境 ID は `~/.t3/userdata/environment-id` にある |
 | ChatGPT（Codex のアプリ） | `codex://threads/<ID>` を開く |
 | cmux | `cmux://workspace/<ワークスペース ID>/surface/<画面の ID>` を開く。ID は、cmux が書く `~/.cmuxterm/<claude か codex>-hook-sessions.json` から引く。記録がなければ cmux を前面に出す |
-| Herdr | ソケット（`~/.config/herdr/herdr.sock` と `sessions/*/herdr.sock`）の `pane.list` と `pane.process_info` で、セッションのプロセスがいる端末を探し、`agent.focus` で切り替える。続けて、Herdr を表示しているターミナルを前面に出す。画面の内容は読まない |
+| Herdr | ソケット（`~/.config/herdr/herdr.sock` と `sessions/*/herdr.sock`）の `pane.list` と `pane.process_info` で、セッションのプロセスがいる端末を探し、`pane.focus` で切り替える（`agent.focus` は、Herdr がエージェントと認識しない Grok などで失敗する）。続けて、Herdr を表示しているターミナルを前面に出す。画面の内容は読まない |
 | Antigravity、Orca、VS Code の拡張 | アプリを前面に出す（セッションを指すリンクがない） |
 | CLI、ACP | 親プロセスをたどり、見つかったターミナルやエディタを前面に出す |
 | 終わった CLI | ターミナルを開き、作業フォルダで `claude --resume <ID>`、`codex resume <ID>`、`agy --conversation <ID>`、`grok --resume <ID>` を動かす |
