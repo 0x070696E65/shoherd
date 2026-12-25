@@ -6,6 +6,7 @@ import {
   matchesTool,
   mergeManualOrder,
   moveNextTo,
+  settledLast,
   totalUsage,
   type Sort,
   type Tool,
@@ -80,21 +81,25 @@ test("使用量の順では、値の分からない行を最後に置く", () =>
   expect(sorted("cpu", sessions)).toEqual(["high", "low", "unknown"]);
 });
 
-test("手動では、並べ替えた後に見つかったものを上に、終わって確認も済んだものは下に置く", () => {
+test("手動では、終わって確認も済んだものを下にまとめ、それぞれの中を並べ替えた順にする", () => {
   const sessions = [
     session("a"),
     session("b", { status: "completed" }),
+    session("c", { status: "completed", unread: true }),
+    session("d", { status: "stopped" }),
     session("working", { lastIo: 1 }),
     session("interrupted", { status: "interrupted", lastIo: 2 }),
     session("unread", { status: "completed", unread: true, lastIo: 3 }),
     session("stopped", { status: "stopped", lastIo: 4 }),
     session("read", { status: "completed", lastIo: 5 }),
   ];
-  expect(sorted("manual", sessions, ["b", "gone", "a"])).toEqual([
-    ...["unread", "interrupted", "working"],
-    ...["b", "a"],
-    ...["read", "stopped"],
+  expect(sorted("manual", sessions, ["d", "c", "b", "gone", "a"])).toEqual([
+    // 並べ替えた後に見つかったものは、稼働中なら先頭、終わっていれば末尾に入る。
+    ...["unread", "interrupted", "working", "c", "a"],
+    ...["d", "b", "read", "stopped"],
   ]);
+  const byId = new Map(sessions.map((one) => [one.id, one]));
+  expect(settledLast(["d", "c", "b", "a"], byId)).toEqual(["c", "a", "d", "b"]);
 });
 
 test("絞り込み中に並べ替えても、隠れている行の位置は変わらない", () => {

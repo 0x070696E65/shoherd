@@ -36,6 +36,8 @@ export type Sort = (typeof SORTS)[number];
 const isWorking = (s: Session) => s.status === "running" || s.status === "compacting";
 export const isProcessing = (s: Session) => isWorking(s) || s.status === "stalled";
 const isFinished = (s: Session) => s.status === "completed" || s.status === "stopped";
+/** 終わって、確認も済んだもの。「手動」では、これ以外を上にまとめる。 */
+const isSettled = (s: Session) => isFinished(s) && !s.unread;
 export const isWarning = (s: Session) =>
   s.status === "orphan" || s.status === "stalled" || s.status === "interrupted";
 
@@ -83,9 +85,8 @@ function statusRank(session: Session): number {
 export function comparator(sort: Sort, manual: string[], language: string) {
   const newer = (a: Session, b: Session) => b.lastIo - a.lastIo || a.id.localeCompare(b.id);
   const places = new Map(manual.map((id, index) => [id, index]));
-  // 並べ替えた後に見つかったものは上に置く。終わって確認も済んだものは、並べ替えた行を押し下げないよう下に置く。
-  const place = (s: Session) =>
-    places.get(s.id) ?? (isFinished(s) && !s.unread ? manual.length : -1);
+  // 並べ替えた後に見つかったものは、稼働中なら上の先頭に、終わって確認も済んでいれば末尾に置く。
+  const place = (s: Session) => places.get(s.id) ?? (isSettled(s) ? manual.length : -1);
   return (a: Session, b: Session): number => {
     switch (sort) {
       case "project":
@@ -97,7 +98,7 @@ export function comparator(sort: Sort, manual: string[], language: string) {
       case "memory":
         return (b.process.memory ?? -1) - (a.process.memory ?? -1) || newer(a, b);
       case "manual":
-        return place(a) - place(b) || newer(a, b);
+        return Number(isSettled(a)) - Number(isSettled(b)) || place(a) - place(b) || newer(a, b);
       default:
         return newer(a, b);
     }
@@ -109,6 +110,15 @@ export function mergeManualOrder(all: string[], visible: string[]): string[] {
   const slots = new Set(visible);
   const queue = visible.filter((id) => all.includes(id));
   return all.map((id) => (slots.has(id) ? (queue.shift() ?? id) : id));
+}
+
+/** 終わって確認も済んだものを、順番を保ったまま後ろにまとめる。 */
+export function settledLast(ids: string[], sessions: Map<string, Session>): string[] {
+  const settled = (id: string) => {
+    const session = sessions.get(id);
+    return session !== undefined && isSettled(session);
+  };
+  return [...ids.filter((id) => !settled(id)), ...ids.filter(settled)];
 }
 
 /** `id` を、`over` の前か後ろに動かした並び。 */

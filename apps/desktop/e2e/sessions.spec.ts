@@ -80,23 +80,54 @@ test("状態順は、応答なしの次に衝突警告が来る。選んだ順�
   await expect.poll(statuses).toEqual(expected);
 });
 
+/** 並んでいる行の、稼働中かどうか */
+const activeRows = (page: Page) =>
+  page
+    .locator(".session-item")
+    .evaluateAll((items) => items.map((item) => !item.matches(".completed, .stopped")));
+const ACTIVE_FIRST = [...Array(10).fill(true), ...Array(4).fill(false)];
+
 test("長押しで並べ替えると手動になり、開き直しても残る", async ({ page, app }) => {
-  const before = await titles(page);
-  const from = (await row(page, "files").locator(".summary").boundingBox())!;
+  await row(page, "run").waitFor();
+  expect(await activeRows(page)).not.toEqual(ACTIVE_FIRST);
+  const from = (await row(page, "run").locator(".summary").boundingBox())!;
   const to = (await row(page, "c1").boundingBox())!;
   await page.mouse.move(from.x + 5, from.y + 5);
   await page.mouse.down();
-  await expect(row(page, "files")).toHaveClass(/lifted/);
+  await expect(row(page, "run")).toHaveClass(/lifted/);
   await page.mouse.move(to.x + 200, to.y + to.height - 6, { steps: 8 });
   await page.mouse.up();
   await expect(page.locator(".toast")).toContainText("手動");
   const after = await titles(page);
-  expect(after).not.toEqual(before);
-  expect(after.indexOf("調査結果をまとめて")).toBe(after.indexOf("型定義を整理") + 1);
+  expect(after.indexOf("一覧の並べ替えを修正")).toBeGreaterThan(after.indexOf("型定義を整理"));
+  // 稼働中の行は上にまとまる。
+  expect(await activeRows(page)).toEqual(ACTIVE_FIRST);
   // 離したときのクリックで、元のツールを開かない。
   expect((await app.control("state")).opened).toEqual([]);
   await page.reload();
   await expect.poll(() => titles(page)).toEqual(after);
+});
+
+test("手動では、終わった行を動かしても、稼働中の行の上には出ない", async ({ page }) => {
+  await button(page, "閉じる").click();
+  await page.getByLabel("並び替え").selectOption("手動");
+  await expect.poll(() => activeRows(page)).toEqual(ACTIVE_FIRST);
+  await page.setViewportSize({ width: 1100, height: 1500 });
+  const last = page.locator(".session-item").last();
+  const name = (await last.locator(".session-title").textContent())!;
+  const from = (await last.locator(".summary").boundingBox())!;
+  const to = (await page.locator(".session-item").first().boundingBox())!;
+  await page.mouse.move(from.x + 5, from.y + 5);
+  await page.mouse.down();
+  await expect(last).toHaveClass(/lifted/);
+  await page.mouse.move(to.x + 200, to.y + 5, { steps: 8 });
+  // 離す前から、離した後と同じ並びを見せる。
+  await expect.poll(async () => (await titles(page)).indexOf(name)).toBe(10);
+  const shown = await titles(page);
+  await page.mouse.up();
+  await expect(page.locator(".lifted")).toHaveCount(0);
+  expect(await titles(page)).toEqual(shown);
+  expect(await activeRows(page)).toEqual(ACTIVE_FIRST);
 });
 
 test("並べ替えの途中で Esc を押すと、元に戻る", async ({ page, app }) => {
@@ -118,15 +149,17 @@ test("並べ替えの途中で Esc を押すと、元に戻る", async ({ page, 
 
 test("グリッドでも並べ替えられる", async ({ page }) => {
   await button(page, "グリッド表示").click();
-  const from = (await row(page, "files").locator(".summary").boundingBox())!;
+  await page.getByLabel("並び替え").selectOption("手動");
+  await expect.poll(() => activeRows(page)).toEqual(ACTIVE_FIRST);
+  const from = (await row(page, "run").locator(".summary").boundingBox())!;
   const to = (await row(page, "c1").boundingBox())!;
   await page.mouse.move(from.x + 5, from.y + 5);
   await page.mouse.down();
-  await expect(row(page, "files")).toHaveClass(/lifted/);
-  await page.mouse.move(to.x + 10, to.y + 30, { steps: 8 });
+  await expect(row(page, "run")).toHaveClass(/lifted/);
+  await page.mouse.move(to.x + to.width - 10, to.y + 30, { steps: 8 });
   await page.mouse.up();
   const after = await titles(page);
-  expect(after.indexOf("調査結果をまとめて")).toBe(after.indexOf("型定義を整理") - 1);
+  expect(after.indexOf("一覧の並べ替えを修正")).toBe(after.indexOf("型定義を整理") + 1);
 });
 
 const scrolled = (page: Page) => page.locator(".session-list").evaluate((list) => list.scrollTop);

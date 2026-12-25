@@ -15,6 +15,8 @@ const SCROLL_SPEED = 720;
 interface Options {
   grid: boolean;
   disabled: boolean;
+  /** 動かした並びを、離した後に見せる並びに揃える */
+  arrange: (ids: string[]) => string[];
   onDrop: (ids: string[]) => void;
   /** 動かさずに離した（タッチのみ） */
   onHold: (id: string, x: number, y: number) => void;
@@ -140,8 +142,8 @@ export function useDragSort(options: Options) {
     if (over?.id) {
       const { rect, id } = over;
       const after = options.grid ? x > rect.left + rect.width / 2 : y > rect.top + rect.height / 2;
-      const next = moveNextTo(current.current, moving.id, id, after);
-      if (next !== current.current) reorder(next);
+      const next = options.arrange(moveNextTo(current.current, moving.id, id, after));
+      if (next.some((item, index) => item !== current.current[index])) reorder(next);
     }
     follow();
   };

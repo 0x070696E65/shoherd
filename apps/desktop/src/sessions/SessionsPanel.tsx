@@ -20,6 +20,7 @@ import {
   matchesState,
   matchesTool,
   mergeManualOrder,
+  settledLast,
   SORTS,
   STATE_TABS,
   TOOLS,
@@ -91,6 +92,7 @@ export function SessionsPanel(props: Props) {
   const { list, order, lifted, ...dragging } = useDragSort({
     grid: mode === "grid",
     disabled: selecting,
+    arrange: (ids) => settledLast(ids, byId),
     onDrop: (visible) => {
       setManual(
         mergeManualOrder(
