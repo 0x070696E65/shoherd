@@ -72,7 +72,11 @@ pub(crate) fn stored(folder: &Path) -> Vec<Stored> {
     let mut found: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
     for place in PLACES {
         let place = folder.join(place);
-        for (path, _) in entries(&place, false).chain(entries(&place, true)) {
+        let files = entries(&place, false).chain(entries(&place, true));
+        let mut paths: Vec<_> = files.map(|(path, _)| path).collect();
+        // 先頭を会話の名前に使う。使用中に増える `.db-wal` より、`.db` を先にする。
+        paths.sort_unstable();
+        for path in paths {
             let name = path.file_name().unwrap_or_default().to_string_lossy();
             let id = name.split('.').next().unwrap_or_default();
             // 会話のほかのものが置かれても、巻き込まない。
