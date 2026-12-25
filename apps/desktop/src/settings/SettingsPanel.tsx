@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, Eye, Image, Languages, Power, Volume2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { api, type Info, type Settings } from "../api";
 import { describeError } from "../common/errors";
 import { LANGUAGES, useT } from "../common/i18n";
@@ -29,9 +29,10 @@ interface Props {
 export function SettingsPanel({ settings, info, change }: Props) {
   const t = useT();
   const [current, setCurrent] = useState<Section>("monitoring");
+  const body = useRef<HTMLDivElement>(null);
   const show = (section: Section) => {
     setCurrent(section);
-    scrollTo(0, 0);
+    body.current?.scrollTo(0, 0);
   };
   const cards: Record<Section, ReactNode> = {
     monitoring: <MonitoringCards {...{ settings, info, change }} />,
@@ -58,7 +59,7 @@ export function SettingsPanel({ settings, info, change }: Props) {
           </button>
         ))}
       </nav>
-      <div className="settings-body">
+      <div className="settings-body" ref={body}>
         {/* AI に頼んでいる途中で項目を移っても消えないよう、隠すだけにする。 */}
         {SECTIONS.map(([section]) => (
           <div key={section} className="settings-section" hidden={current !== section}>

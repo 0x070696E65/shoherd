@@ -39,23 +39,15 @@
   grid-area: 1 / 3;
 }
 .select-bar {
-  position: sticky;
-  bottom: 0;
-  z-index: 5;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: auto;
   padding: 10px var(--inset);
   border-top: 1px solid var(--border);
   background: var(--bg);
   box-shadow: 0 -6px 18px #0004;
   font-size: 12px;
-}
-.select-bar + .live-state {
-  margin-top: 0;
-  position: static;
 }
 .select-count {
   margin-right: auto;

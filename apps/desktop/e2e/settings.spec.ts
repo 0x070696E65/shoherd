@@ -246,7 +246,7 @@ test("設定の左のメニューで項目を切り替え、頼みかけの文�
   await button(page, "常時監視").click();
   await page.mouse.move(800, 500);
   await page.mouse.wheel(0, 400);
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  await expect.poll(() => body.evaluate((item) => item.scrollTop)).toBeGreaterThan(0);
   expect((await menu.boundingBox())!.y).toBeCloseTo(side.y, 0);
   // 狭い画面では、メニューを上に置く。
   await page.setViewportSize({ width: 360, height: 640 });

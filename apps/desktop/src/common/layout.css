@@ -1,14 +1,19 @@
-/* 全体の枠 */
+/* 全体の枠。ヘッダーは動かさず、各画面の中身だけをスクロールする。 */
+body {
+  overflow: hidden;
+}
 #root {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  height: 100vh;
 }
 main {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
 }
 .starting {
   align-items: center;
@@ -17,13 +22,11 @@ main {
   color: var(--sub);
 }
 .app-nav {
-  position: sticky;
-  top: 0;
-  z-index: 15;
   display: flex;
+  flex: none;
   align-items: center;
   gap: 8px 24px;
-  height: var(--nav-height);
+  height: 55px;
   padding: 10px var(--inset);
   border-bottom: 1px solid var(--border);
   background: var(--bg);
@@ -68,6 +71,7 @@ main {
   flex-direction: column;
   flex: 1;
   min-width: 0;
+  min-height: 0;
 }
 .failure {
   margin: 0;
@@ -96,6 +100,7 @@ main {
 @media (max-width: 640px) {
   .app-nav {
     flex-wrap: wrap;
+    height: 96px;
   }
   .app-nav.overlay .brand {
     margin-left: 88px;

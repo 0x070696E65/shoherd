@@ -129,21 +129,33 @@ test("グリッドでも並べ替えられる", async ({ page }) => {
   expect(after.indexOf("調査結果をまとめて")).toBe(after.indexOf("型定義を整理") - 1);
 });
 
-test("一覧をスクロールしても、絞り込みの列は動かない", async ({ page }) => {
+const scrolled = (page: Page) => page.locator(".session-list").evaluate((list) => list.scrollTop);
+
+test("スクロールするのは一覧だけで、ヘッダーと絞り込みの列は動かない", async ({ page }) => {
   await button(page, "閉じる").click();
   const head = page.locator(".session-head");
+  const list = page.locator(".session-list");
   for (const [width, height] of [
     [1100, 420],
     [400, 500],
   ]) {
     await page.setViewportSize({ width, height });
     const nav = (await page.locator(".app-nav").boundingBox())!;
-    await page.evaluate(() => scrollTo(0, 300));
-    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
-    expect((await head.boundingBox())!.y).toBeCloseTo(nav.height, 0);
+    const top = (await list.boundingBox())!;
+    await page.mouse.move(top.x + 100, top.y + 100);
+    await page.mouse.wheel(0, 300);
+    await expect.poll(() => scrolled(page)).toBeGreaterThan(100);
+    const { y, height: tall } = (await head.boundingBox())!;
+    expect(y).toBeCloseTo(nav.height, 0);
+    // スクロールバーは一覧の右端だけに出て、ヘッダーと絞り込みの列にはかからない。
+    expect((await list.boundingBox())!.y).toBeCloseTo(y + tall, 0);
+    for (const outer of ["html", "main"]) {
+      const over = (item: Element) => item.scrollHeight - item.clientHeight;
+      expect(await page.locator(outer).evaluate(over), outer).toBe(0);
+    }
     // 絞り込むと、一覧の先頭に戻る。
     await page.locator(".state-tab", { hasText: "完了" }).click();
-    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    await expect.poll(() => scrolled(page)).toBe(0);
     await page.locator(".state-tab", { hasText: "すべて" }).click();
   }
 });
@@ -151,24 +163,27 @@ test("一覧をスクロールしても、絞り込みの列は動かない", as
 test("並べ替えの間、画面の端で止めていてもスクロールする", async ({ page }) => {
   await button(page, "閉じる").click();
   await page.setViewportSize({ width: 1100, height: 420 });
-  const limit = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  const limit = await page
+    .locator(".session-list")
+    .evaluate((list) => list.scrollHeight - list.clientHeight);
   const from = (await page.locator(".session-item").first().locator(".summary").boundingBox())!;
   await page.mouse.move(from.x + 5, from.y + 5);
   await page.mouse.down();
   await expect(page.locator(".lifted")).toHaveCount(1);
   await page.mouse.move(from.x + 5, 410, { steps: 5 });
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThanOrEqual(limit - 1);
+  await expect.poll(() => scrolled(page)).toBeGreaterThanOrEqual(limit - 1);
   await page.waitForTimeout(300);
-  expect(await page.evaluate(() => scrollY)).toBeLessThanOrEqual(limit);
+  expect(await scrolled(page)).toBeLessThanOrEqual(limit);
   // 上へは、固定した操作の列の近くで戻る。
   const head = (await page.locator(".session-head").boundingBox())!;
   await page.mouse.move(from.x + 5, head.y + head.height + 10, { steps: 5 });
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  await expect.poll(() => scrolled(page)).toBe(0);
   await page.mouse.up();
   await expect(page.getByLabel("並び替え")).toHaveValue("manual");
 });
 
 test("文字をなぞって選択でき、元のツールは開かない", async ({ page, app }) => {
+  await row(page, "t3").scrollIntoViewIfNeeded();
   const title = (await row(page, "t3").locator(".session-title").boundingBox())!;
   await page.mouse.move(title.x + 1, title.y + title.height / 2);
   await page.mouse.down();

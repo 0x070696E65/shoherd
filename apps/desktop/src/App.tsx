@@ -95,13 +95,8 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
   const [screen, setScreen] = useStored<Screen>("screen", "sessions", oneOf(SCREENS));
   const { snapshot, failure, refresh } = useSnapshot(screen === "sessions");
   const { open: openSource, guide } = useOpenSession(refresh, info.home);
-  const show = (next: Screen) => {
-    if (next === screen) return;
-    setScreen(next);
-    scrollTo(0, 0);
-  };
   // メニューの「設定」が選ばれると、Rust 側が知らせる。
-  useEventListener("open-settings", () => show("settings"));
+  useEventListener("open-settings", () => setScreen("settings"));
   const latest = useRef(settings);
   const saving = useRef(Promise.resolve());
 
@@ -145,7 +140,7 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
               type="button"
               className="tab"
               aria-current={screen === name ? "page" : undefined}
-              onClick={() => show(name)}
+              onClick={() => setScreen(name)}
             >
               {t(`nav.${name}`)}
             </button>
@@ -157,7 +152,7 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
           aria-label={t("nav.settings")}
           title={t("nav.settings")}
           aria-current={screen === "settings" ? "page" : undefined}
-          onClick={() => show("settings")}
+          onClick={() => setScreen("settings")}
         >
           <SettingsIcon size={18} strokeWidth={1.7} aria-hidden />
         </button>
@@ -166,7 +161,7 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
         {screen === "sessions" && !settings.welcomed && (
           <Welcome
             info={info}
-            onSettings={() => show("settings")}
+            onSettings={() => setScreen("settings")}
             onClose={() => change({ welcomed: true })}
           />
         )}

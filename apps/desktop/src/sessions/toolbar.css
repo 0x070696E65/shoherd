@@ -1,13 +1,15 @@
-/* セッションの一覧の操作。一覧をスクロールしても、ヘッダーの下に残す。 */
-.session-head {
-  position: sticky;
-  top: var(--nav-height);
-  z-index: 11;
-  background: var(--bg);
+/* 操作の列と一覧。一覧だけをスクロールする。はじめの案内が長いときも、一覧の高さを残す。 */
+.sessions-panel {
+  min-height: 280px;
 }
-/* キーボードで移った行が、固定した部分に隠れないようにする。 */
-html:has(.session-head) {
-  scroll-padding-top: calc(var(--nav-height) + 120px);
+.session-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+/* 行の位置の基準。一覧と一緒にスクロールするので、行の位置をそのまま測れる。 */
+.session-grid {
+  position: relative;
 }
 .topbar {
   display: flex;
@@ -169,13 +171,9 @@ p.group {
   }
 }
 .live-state {
-  position: sticky;
-  bottom: 0;
-  z-index: 4;
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: auto;
   padding: 12px var(--inset);
   border-top: 1px solid var(--border);
   background: var(--bg);

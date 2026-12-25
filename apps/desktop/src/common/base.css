@@ -16,7 +16,6 @@
   --warn: #ebaf53;
   --alert: #f58b90;
   --inset: 20px;
-  --nav-height: 55px;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", sans-serif;
   font-size: 13px;
@@ -27,7 +26,6 @@
 @media (max-width: 640px) {
   :root {
     --inset: 12px;
-    --nav-height: 96px;
   }
 }
 

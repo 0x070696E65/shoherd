@@ -2,6 +2,10 @@
 .disk-panel {
   gap: 12px;
   padding: var(--inset);
+  overflow-y: auto;
+}
+.disk-panel > * {
+  flex: none;
 }
 .disk-head {
   display: flex;

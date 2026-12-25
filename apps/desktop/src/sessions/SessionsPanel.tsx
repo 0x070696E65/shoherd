@@ -205,7 +205,7 @@ export function SessionsPanel(props: Props) {
   /** 並ぶ行が変わるので、一覧の先頭から見せる。 */
   const relist = (apply: () => void) => {
     apply();
-    scrollTo(0, 0);
+    list.current?.scrollTo(0, 0);
   };
 
   const listStyle = Object.fromEntries(
@@ -216,7 +216,7 @@ export function SessionsPanel(props: Props) {
   const sources = enabled.filter(Boolean).length;
 
   return (
-    <section className="panel" aria-label={t("nav.sessions")}>
+    <section className="panel sessions-panel" aria-label={t("nav.sessions")}>
       <div className="session-head">
         <div className="topbar">
           <h2>

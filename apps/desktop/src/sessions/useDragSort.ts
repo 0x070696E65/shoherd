@@ -7,7 +7,7 @@ import { moveNextTo } from "./view";
 const LIFT_DELAY: Record<string, number> = { touch: 300, mouse: 250 };
 /** 持ち上げる前にこれ以上動いたら、スクロールか文字の選択とみなす */
 const SLOP = 8;
-/** 画面の端からこの範囲で、一覧をスクロールする */
+/** 一覧の端からこの範囲で、一覧をスクロールする */
 const EDGE = 48;
 /** 端にいる間、1秒に動かす量 */
 const SCROLL_SPEED = 720;
@@ -146,20 +146,21 @@ export function useDragSort(options: Options) {
     follow();
   };
 
-  /** ポインターが画面の端にある間は、止まっていてもスクロールを続ける。 */
+  /** ポインターが一覧の端にある間は、止まっていてもスクロールを続ける。 */
   const scroll = () => {
-    // 持ち上げた行が下にはみ出すとページが伸びるので、元の高さまでで止める。
-    const bottom = document.documentElement.scrollHeight - innerHeight;
+    const area = list.current;
+    if (!area) return;
+    // 持ち上げた行が下にはみ出すと一覧が伸びるので、元の高さまでで止める。
+    const limit = area.scrollHeight - area.clientHeight;
     let last = performance.now();
     const step = (now: number) => {
       const moving = drag.current;
       if (!moving) return;
-      // 一覧の上には、固定した操作の列がある。
-      const top = list.current?.previousElementSibling?.getBoundingClientRect().bottom ?? 0;
-      const direction = moving.y < top + EDGE ? -1 : moving.y > innerHeight - EDGE ? 1 : 0;
+      const { top, bottom } = area.getBoundingClientRect();
+      const direction = moving.y < top + EDGE ? -1 : moving.y > bottom - EDGE ? 1 : 0;
       if (moving.moved && direction) {
         const distance = (direction * SCROLL_SPEED * Math.min(now - last, 50)) / 1000;
-        scrollTo(0, Math.min(scrollY + distance, bottom));
+        area.scrollTop = Math.min(area.scrollTop + distance, limit);
         place();
       }
       last = now;
