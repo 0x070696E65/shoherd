@@ -200,7 +200,9 @@ fn with_children(harness: Harness, root: &Path, stored: Vec<Stored>) -> Vec<Conv
     for one in stored {
         families.entry(top_of(&one.id)).or_default().push(one);
     }
-    let families = families.into_iter().map(|(session_id, members)| {
+    let families = families.into_iter().map(|(session_id, mut members)| {
+        // 先頭のファイルを会話の名前に使う。フォルダを読む順番は OS によって違う。
+        members.sort_by_cached_key(|one| (one.id != session_id, one.id.clone()));
         let is_top = |one: &&Stored| one.id == session_id;
         let cwd = members.iter().find(is_top).and_then(|top| top.cwd.clone());
         let children = members.iter().map(|one| one.id.clone());
