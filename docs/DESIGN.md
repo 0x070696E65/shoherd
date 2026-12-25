@@ -149,7 +149,9 @@ apps/desktop             Tauri（命令の受け渡し、トレイ、通知）�
 
 保存先は macOS が `~/Library/Application Support/com.hukusuke1007.capataz/`、Linux が `$XDG_CONFIG_HOME/capataz/`。`XDG_CONFIG_HOME` がなければ `~/.config` を使う。書き込むのはアプリだけで、CLI は読むだけにする（除外は CLI にも効く）。一時ファイルに書いてから置き換える。壊れていた場合は `settings.json.broken` に退避し、初期値で起動する。
 
-表示条件、手動の並び順、確認済みの印は画面だけの都合なので、WebView の localStorage に置く。
+表示条件と手動の並び順は画面だけの都合なので、WebView の localStorage に置く。
+
+「手動」は、順番と一緒に、最後に並べたときの各セッションの状態（稼働中か、終わったときの最終更新）も覚える。今の状態と違うものを上へ移して、順番を書き換える。状態の変化を見て動かす形にすると、画面を閉じている間に動いて終わったものを見落とす。決まりは `specs/ManualOrder.tla` に書き、`sessions/view.ts` の `arrangeManual` で実装する。
 
 ## 4. 状態の判定
 

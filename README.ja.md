@@ -57,7 +57,7 @@ pnpm build --bundles app                 # 配布用と同じ macOS の .app を
 | `crates/capataz-e2e` | テスト用の匿名データと、画面をつなぐサーバー |
 | `apps/desktop` | デスクトップアプリ（Tauri v2 + React） |
 | `locales` | 9言語の文。画面と通知で共有する |
-| `specs` | 通知、メニューバーの印、終了、ゴミ箱、Codex の対応付けの TLA+ 仕様 |
+| `specs` | 通知、メニューバーの印、手動の並び順、終了、ゴミ箱、Codex の対応付けの TLA+ 仕様 |
 | `.agents/skills` | このリポジトリで作業する AI エージェント向けの手順（`.claude` は `.agents` へのリンク） |
 | `docs` | [企画](docs/README.md)、[要件](docs/REQUIREMENTS.md)、[アーキテクチャの図解](docs/ARCHITECTURE.md)、[設計](docs/DESIGN.md)、[技術構成](docs/TECH-STACK.md)、[進捗](docs/PROGRESS.md)、[画面のモック](docs/mock/index.html) |
 

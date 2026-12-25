@@ -15,12 +15,12 @@ import { Metric, SessionRow, type RowActions } from "./SessionRow";
 import { TerminateDialog } from "./TerminateDialog";
 import { conversationNote, sourceName } from "./text";
 import { useDragSort } from "./useDragSort";
+import { useManualOrder } from "./useManualOrder";
 import {
   comparator,
+  finishedLast,
   matchesState,
   matchesTool,
-  mergeManualOrder,
-  settledLast,
   SORTS,
   STATE_TABS,
   TOOLS,
@@ -60,7 +60,6 @@ export function SessionsPanel(props: Props) {
   const [tab, setTab] = useStored<StateTab>("tab", "all", oneOf(STATE_TABS));
   const [storedTool, setTool] = useStored<Tool>("tool", "all", oneOf(TOOLS));
   const [sort, setSort] = useStored<Sort>("sort", "recent", oneOf(SORTS));
-  const [manual, setManual] = useStored<string[]>("manualOrder", [], isStrings);
   const [collapsed, setCollapsed] = useStored<string[]>("collapsed", ["excluded"], isStrings);
   const [mode, setMode] = useStored<"list" | "grid">("view", "list", oneOf(["list", "grid"]));
   const [columns, setColumns] = useStored("columns", DEFAULT_COLUMNS, isColumns);
@@ -76,6 +75,7 @@ export function SessionsPanel(props: Props) {
   const tool = isOff ? "all" : storedTool;
 
   const { sessions } = snapshot;
+  const { manual, drop } = useManualOrder(sessions, sort === "manual");
   const compare = useMemo(() => comparator(sort, manual, t.language), [sort, manual, t.language]);
   const watched = useMemo(
     () => sessions.filter((session) => !session.excluded).sort(compare),
@@ -92,13 +92,11 @@ export function SessionsPanel(props: Props) {
   const { list, order, lifted, ...dragging } = useDragSort({
     grid: mode === "grid",
     disabled: selecting,
-    arrange: (ids) => settledLast(ids, byId),
+    arrange: (ids) => finishedLast(ids, byId),
     onDrop: (visible) => {
-      setManual(
-        mergeManualOrder(
-          watched.map((session) => session.id),
-          visible,
-        ),
+      drop(
+        watched.map((session) => session.id),
+        visible,
       );
       if (sort !== "manual") toast(t("sort.switched"));
       setSort("manual");

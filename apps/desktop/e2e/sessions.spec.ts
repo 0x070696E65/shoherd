@@ -138,6 +138,34 @@ test("手動では、終わった行を動かしても、稼働中の行の上�
   expect(await activeRows(page)).toEqual(ACTIVE_FIRST);
 });
 
+test("手動では、動き出した行が一番上に移り、終わっても元の位置に戻らない", async ({
+  page,
+  app,
+}) => {
+  await page.getByLabel("並び替え").selectOption("手動");
+  await expect.poll(() => activeRows(page)).toEqual(ACTIVE_FIRST);
+  const stopped = "ログ出力を整理";
+  const place = async (name: string) => (await titles(page)).indexOf(name);
+  const before = await place(stopped);
+  expect(before).toBeGreaterThan(10);
+  await app.control("prompt", { session: "stop", repo: "api-server" });
+  await expect.poll(() => place(stopped)).toBe(0);
+  // 終わると、稼働中の10件のすぐ下に残る。
+  await app.control("complete", { session: "stop", repo: "api-server" });
+  await expect.poll(() => place(stopped)).toBe(10);
+
+  // 一覧を見ていない間に動いて終わったものも、上に移る。
+  await button(page, "設定").click();
+  await app.control("prompt", { session: "files" });
+  await app.control("complete", { session: "files" });
+  await button(page, "セッション").click();
+  await expect.poll(() => place("調査結果をまとめて")).toBe(10);
+  expect(await place(stopped)).toBe(11);
+  const after = await titles(page);
+  await page.reload();
+  await expect.poll(() => titles(page)).toEqual(after);
+});
+
 test("並べ替えの途中で Esc を押すと、元に戻る", async ({ page, app }) => {
   await row(page, "files").waitFor();
   const before = await titles(page);

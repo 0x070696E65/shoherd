@@ -1,13 +1,15 @@
 import { expect, test } from "vitest";
 import type { Session } from "../api";
 import {
+  arrangeManual,
   comparator,
+  finishedLast,
   matchesState,
   matchesTool,
   mergeManualOrder,
   moveNextTo,
-  settledLast,
   totalUsage,
+  type Manual,
   type Sort,
   type Tool,
 } from "./view";
@@ -81,25 +83,57 @@ test("使用量の順では、値の分からない行を最後に置く", () =>
   expect(sorted("cpu", sessions)).toEqual(["high", "low", "unknown"]);
 });
 
-test("手動では、終わって確認も済んだものを下にまとめ、それぞれの中を並べ替えた順にする", () => {
-  const sessions = [
-    session("a"),
-    session("b", { status: "completed" }),
-    session("c", { status: "completed", unread: true }),
-    session("d", { status: "stopped" }),
-    session("working", { lastIo: 1 }),
-    session("interrupted", { status: "interrupted", lastIo: 2 }),
-    session("unread", { status: "completed", unread: true, lastIo: 3 }),
-    session("stopped", { status: "stopped", lastIo: 4 }),
-    session("read", { status: "completed", lastIo: 5 }),
-  ];
-  expect(sorted("manual", sessions, ["d", "c", "b", "gone", "a"])).toEqual([
-    // 並べ替えた後に見つかったものは、稼働中なら先頭、終わっていれば末尾に入る。
-    ...["unread", "interrupted", "working", "c", "a"],
-    ...["d", "b", "read", "stopped"],
+/** 順番に起きたことを見せ、そのたびの「手動」の並びを返す。 */
+function follow(...seen: Session[][]) {
+  let manual: Manual = { order: [], marks: {} };
+  return seen.map((sessions) => {
+    manual = arrangeManual(manual, sessions);
+    // 同じ結果をもう一度見ても、並びは変わらない。
+    expect(arrangeManual(manual, sessions)).toBe(manual);
+    return sorted("manual", sessions, manual.order).join("");
+  });
+}
+const done = (id: string, lastIo: number) => session(id, { status: "completed", lastIo });
+
+test("手動では、動き出したものを一番上へ移し、終わっても元の位置へ戻さない", () => {
+  const idle = [done("a", 3), done("b", 2), done("c", 1)];
+  const [a, b] = idle;
+  expect(
+    follow(
+      idle,
+      [a, b, session("c", { lastIo: 4 })],
+      [a, session("b", { lastIo: 6 }), session("c", { lastIo: 5 })],
+      // 稼働中のものは、その間に入出力があっても入れ替えない。
+      [a, session("b", { lastIo: 7 }), session("c", { lastIo: 8 })],
+      // 上にいたものが終わると、稼働中のすぐ下に残る。
+      [a, done("b", 9), session("c", { lastIo: 8 })],
+      [a, done("b", 9), done("c", 10)],
+    ),
+  ).toEqual(["abc", "cab", "bca", "bca", "cba", "cba"]);
+});
+
+test("手動では、見ていない間に動いて終わったものも上へ移す", () => {
+  const [a, b] = [done("a", 3), done("b", 2)];
+  expect(follow([a, b, done("c", 1)], [a, b, done("c", 9), done("new", 8)])).toEqual([
+    "abc",
+    "cnewab",
   ]);
-  const byId = new Map(sessions.map((one) => [one.id, one]));
-  expect(settledLast(["d", "c", "b", "a"], byId)).toEqual(["c", "a", "d", "b"]);
+});
+
+test("手動では、一覧から消えていたものを元の位置に戻す", () => {
+  const all = [done("a", 3), done("b", 2), session("c")];
+  expect(follow(all, [], [all[0]], all)).toEqual(["cab", "", "a", "cab"]);
+});
+
+test("状態の記録がない順番は、そのまま引き継ぐ", () => {
+  const sessions = [done("a", 3), done("b", 2), session("c", { lastIo: 1 }), done("new", 4)];
+  const { order } = arrangeManual({ order: ["b", "gone", "a", "c"], marks: {} }, sessions);
+  expect(order).toEqual(["c", "new", "b", "gone", "a"]);
+});
+
+test("動かしている間も、終わったものは稼働中のものより下に置く", () => {
+  const byId = new Map([done("a", 3), session("b"), done("c", 1)].map((one) => [one.id, one]));
+  expect(finishedLast(["a", "b", "c"], byId)).toEqual(["b", "a", "c"]);
 });
 
 test("絞り込み中に並べ替えても、隠れている行の位置は変わらない", () => {

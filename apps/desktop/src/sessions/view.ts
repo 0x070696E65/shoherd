@@ -36,8 +36,6 @@ export type Sort = (typeof SORTS)[number];
 const isWorking = (s: Session) => s.status === "running" || s.status === "compacting";
 export const isProcessing = (s: Session) => isWorking(s) || s.status === "stalled";
 const isFinished = (s: Session) => s.status === "completed" || s.status === "stopped";
-/** 終わって、確認も済んだもの。「手動」では、これ以外を上にまとめる。 */
-const isSettled = (s: Session) => isFinished(s) && !s.unread;
 export const isWarning = (s: Session) =>
   s.status === "orphan" || s.status === "stalled" || s.status === "interrupted";
 
@@ -82,11 +80,12 @@ function statusRank(session: Session): number {
   return 2 + order.indexOf(isWorking(session) ? "working" : session.status);
 }
 
+const idOf = (s: Session) => s.id;
+const newer = (a: Session, b: Session) => b.lastIo - a.lastIo || a.id.localeCompare(b.id);
+
 export function comparator(sort: Sort, manual: string[], language: string) {
-  const newer = (a: Session, b: Session) => b.lastIo - a.lastIo || a.id.localeCompare(b.id);
   const places = new Map(manual.map((id, index) => [id, index]));
-  // 並べ替えた後に見つかったものは、稼働中なら上の先頭に、終わって確認も済んでいれば末尾に置く。
-  const place = (s: Session) => places.get(s.id) ?? (isSettled(s) ? manual.length : -1);
+  const place = (s: Session) => places.get(s.id) ?? manual.length;
   return (a: Session, b: Session): number => {
     switch (sort) {
       case "project":
@@ -98,7 +97,7 @@ export function comparator(sort: Sort, manual: string[], language: string) {
       case "memory":
         return (b.process.memory ?? -1) - (a.process.memory ?? -1) || newer(a, b);
       case "manual":
-        return Number(isSettled(a)) - Number(isSettled(b)) || place(a) - place(b) || newer(a, b);
+        return place(a) - place(b) || newer(a, b);
       default:
         return newer(a, b);
     }
@@ -112,13 +111,64 @@ export function mergeManualOrder(all: string[], visible: string[]): string[] {
   return all.map((id) => (slots.has(id) ? (queue.shift() ?? id) : id));
 }
 
-/** 終わって確認も済んだものを、順番を保ったまま後ろにまとめる。 */
-export function settledLast(ids: string[], sessions: Map<string, Session>): string[] {
-  const settled = (id: string) => {
+/** 終わったものを、順番を保ったまま後ろにまとめる。 */
+export function finishedLast(ids: string[], sessions: Map<string, Session>): string[] {
+  const finished = (id: string) => {
     const session = sessions.get(id);
-    return session !== undefined && isSettled(session);
+    return session !== undefined && isFinished(session);
   };
-  return [...ids.filter((id) => !settled(id)), ...ids.filter(settled)];
+  return [...ids.filter((id) => !finished(id)), ...ids.filter(finished)];
+}
+
+export interface Manual {
+  order: string[];
+  /** 最後に並べたときの状態。稼働中は0、終わったものは最終更新 */
+  marks: Record<string, number>;
+}
+
+/** 一覧にないものを覚えておく数 */
+const MAX_ABSENT = 500;
+
+/**
+ * 「手動」の順番を、今の状態に合わせる。変わらなければ `last` をそのまま返す。
+ *
+ * 動き出したものは一番上へ移す。終わったものは稼働中のすぐ下に残し、元の位置へは戻さない。
+ * 画面を閉じている間に動いて終わったものも、最終更新の違いから見つけて上へ移す。
+ * 仕様は specs/ManualOrder.tla。
+ */
+export function arrangeManual(last: Manual, sessions: Session[]): Manual {
+  const places = new Map(last.order.map((id, index) => [id, index]));
+  const place = (s: Session) => places.get(s.id) ?? 0;
+  const mark = (s: Session) => (isFinished(s) ? s.lastIo : 0);
+  const isMoved = (s: Session) => !places.has(s.id) || (last.marks[s.id] ?? mark(s)) !== mark(s);
+  const block = (rows: Session[]) => ({
+    moved: rows.filter(isMoved).sort(newer).map(idOf),
+    kept: rows
+      .filter((s) => !isMoved(s))
+      .sort((a, b) => place(a) - place(b))
+      .map(idOf),
+  });
+  const active = block(sessions.filter((s) => !isFinished(s)));
+  const finished = block(sessions.filter(isFinished));
+
+  // 一覧から消えたものも覚えておき、除外を解いたときや、切ったツールを戻したときに元の位置へ出す。
+  const listed = new Set(sessions.map(idOf));
+  const absent = last.order.filter((id) => !listed.has(id)).slice(0, MAX_ABSENT);
+  const rest = new Set([...finished.kept, ...absent]);
+  const order = active.moved.concat(
+    active.kept,
+    finished.moved,
+    last.order.filter((id) => rest.has(id)),
+  );
+
+  const marks = Object.fromEntries([
+    ...absent.filter((id) => id in last.marks).map((id) => [id, last.marks[id]] as const),
+    ...sessions.map((s) => [s.id, mark(s)] as const),
+  ]);
+  const isSame =
+    order.length === last.order.length &&
+    order.every((id, index) => id === last.order[index] && marks[id] === last.marks[id]);
+  return isSame ? last : { order, marks };
 }
 
 /** `id` を、`over` の前か後ろに動かした並び。 */
