@@ -10,6 +10,7 @@
     "e2e": "cargo build -p capataz-e2e && pnpm --filter desktop build && pnpm --filter desktop e2e",
     "lint": "oxfmt --check && oxlint && scripts/check-lint-comments.sh && fallow dead-code --quiet && fallow dupes --fail-on-issues --quiet && fallow health --complexity --quiet",
     "format": "oxfmt",
+    "deny": "scripts/check-deps.sh",
     "specs": "scripts/check-specs.sh"
   },
   "devDependencies": {

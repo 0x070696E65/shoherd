@@ -398,127 +398,129 @@ fn mask_tokens(word: &str) -> String {
 mod tests {
     use super::*;
 
+    /// 伏せる前と後
+    const SECRETS: &[(&str, &str)] = &[
+        (
+            "curl -H 'Authorization: Bearer abc.def'",
+            "curl -H 'Authorization: Bearer ***'",
+        ),
+        ("use sk-proj-0123456789 now", "use *** now"),
+        ("(ghp_0123456789abcdef)", "(***)"),
+        ("API_URL=http://localhost pnpm dev", "API_URL=*** pnpm dev"),
+        ("DB=\"a b\" run", "DB=\"***\" run"),
+        ("tool --password hunter2 -v", "tool --password *** -v"),
+        ("tool --token=abc", "tool --token=***"),
+        ("password: hunter2", "password: ***"),
+        (
+            "Authorization: Basic dXNlcjpwYXNz",
+            "Authorization: Basic ***",
+        ),
+        ("Authorization: token abc123", "Authorization: token ***"),
+        ("Authorization:abc123", "Authorization:***"),
+        ("tool --password \"a b\" -v", "tool --password \"***\" -v"),
+        ("tool --password \"a b", "tool --password \"***"),
+        (
+            "{\"password\":\"a b\",\"n\":1}",
+            "{\"password\":\"***\",\"n\":1}",
+        ),
+        ("{\"api_key\": \"abc\"}", "{\"api_key\": \"***\"}"),
+        (
+            "https://example.com/cb#access_token=abc&n=1",
+            "https://example.com/cb#access_token=***&n=1",
+        ),
+        (
+            "https://example.com/sk-proj-0123456789",
+            "https://example.com/***",
+        ),
+        ("Authorization:Bearer abc123", "Authorization:Bearer ***"),
+        (
+            "Authorization:Basic abc123 -v",
+            "Authorization:Basic *** -v",
+        ),
+        ("msg=\"--password hunter2\"", "msg=\"--password ***\""),
+        ("msg=\"use Bearer abc", "msg=\"use Bearer ***"),
+        ("tool --password=a&b,c}d", "tool --password=***"),
+        (
+            "tool --password=\"a\\\" b\" -v",
+            "tool --password=\"***\" -v",
+        ),
+        ("KEY=ab\"c d\" run", "KEY=*** run"),
+        (
+            r#"curl -d "{\"password\":\"abc\",\"n\":1}" x"#,
+            r#"curl -d "{\"password\":\"***\",\"n\":1}" x"#,
+        ),
+        (
+            r#"curl -d "{\"password\": \"a \\\" b\", \"n\": 1}" x"#,
+            r#"curl -d "{\"password\": \"***\", \"n\": 1}" x"#,
+        ),
+        (
+            r#"sh -c "tool --password \"a b\" -v""#,
+            r#"sh -c "tool --password \"***\" -v""#,
+        ),
+        ("DATABASE_URL=postgres://u:p@db/app?a=1", "DATABASE_URL=***"),
+        (
+            "git clone https://me:pw@example.com/a.git",
+            "git clone https://***@example.com/a.git",
+        ),
+        ("password = hunter2", "password = ***"),
+        ("password= hunter2", "password= ***"),
+        ("password =hunter2", "password =***"),
+        ("password =\"a b\" c", "password =\"***\" c"),
+        ("api_key = \"a b\" # x", "api_key = \"***\" # x"),
+        ("const token = \"abc\";", "const token = \"***\";"),
+        ("secret := abc", "secret := ***"),
+        ("export A_TOKEN = x y", "export A_TOKEN = *** y"),
+        ("password : hunter2", "password : ***"),
+        (
+            "aws configure set aws_secret_access_key abc",
+            "aws configure set aws_secret_access_key ***",
+        ),
+        (
+            "curl -u me:pw https://a.example",
+            "curl -u *** https://a.example",
+        ),
+        (
+            "curl -ume:pw https://a.example",
+            "curl -u*** https://a.example",
+        ),
+        ("curl -su me:pw x", "curl -su *** x"),
+        ("curl --user=me:pw x", "curl --user=*** x"),
+        ("curl -u \"me:p w\" x", "curl -u *** x"),
+        ("curl \"-ume:p w\" x", "curl \"-u***\" x"),
+        ("curl --user=\"me:p w\" x", "curl --user=*** x"),
+        ("curl \"-ume me:p w\" x", "curl \"-u***\" x"),
+        ("curl --user=\"a b:p w\" x", "curl --user=*** x"),
+        ("mysql \"-pa b\" db", "mysql \"-p***\" db"),
+        ("mysql -pa=\"b c\" db", "mysql -p*** db"),
+        ("Authorization :Bearer abc", "Authorization :Bearer ***"),
+        ("Authorization =Basic abc -v", "Authorization =Basic *** -v"),
+        (
+            "sh -ceu \"tool --password hunter2\"",
+            "sh -ceu \"tool --password ***\"",
+        ),
+        ("sh -ceu 'mysql -psecret db'", "sh -ceu 'mysql -p*** db'"),
+        ("tool --pass pw -v", "tool --pass *** -v"),
+        ("tool --pass=pw -v", "tool --pass=*** -v"),
+        ("mysql -uroot -ppw db", "mysql -uroot -p*** db"),
+        ("sshpass -p pw ssh a", "sshpass -p *** ssh a"),
+        (
+            "open postgres://u:p/w@host/db",
+            "open postgres://***@host/db",
+        ),
+        (
+            "curl https://hooks.slack.com/services/T0/B0/abc -d x",
+            "curl https://hooks.slack.com/*** -d x",
+        ),
+        (
+            "https://example.com/?q=1&api_key=abc",
+            "https://example.com/?q=1&api_key=***",
+        ),
+    ];
+
     #[test]
     fn known_secrets_are_hidden() {
-        let cases = [
-            (
-                "curl -H 'Authorization: Bearer abc.def'",
-                "curl -H 'Authorization: Bearer ***'",
-            ),
-            ("use sk-proj-0123456789 now", "use *** now"),
-            ("(ghp_0123456789abcdef)", "(***)"),
-            ("API_URL=http://localhost pnpm dev", "API_URL=*** pnpm dev"),
-            ("DB=\"a b\" run", "DB=\"***\" run"),
-            ("tool --password hunter2 -v", "tool --password *** -v"),
-            ("tool --token=abc", "tool --token=***"),
-            ("password: hunter2", "password: ***"),
-            (
-                "Authorization: Basic dXNlcjpwYXNz",
-                "Authorization: Basic ***",
-            ),
-            ("Authorization: token abc123", "Authorization: token ***"),
-            ("Authorization:abc123", "Authorization:***"),
-            ("tool --password \"a b\" -v", "tool --password \"***\" -v"),
-            ("tool --password \"a b", "tool --password \"***"),
-            (
-                "{\"password\":\"a b\",\"n\":1}",
-                "{\"password\":\"***\",\"n\":1}",
-            ),
-            ("{\"api_key\": \"abc\"}", "{\"api_key\": \"***\"}"),
-            (
-                "https://example.com/cb#access_token=abc&n=1",
-                "https://example.com/cb#access_token=***&n=1",
-            ),
-            (
-                "https://example.com/sk-proj-0123456789",
-                "https://example.com/***",
-            ),
-            ("Authorization:Bearer abc123", "Authorization:Bearer ***"),
-            (
-                "Authorization:Basic abc123 -v",
-                "Authorization:Basic *** -v",
-            ),
-            ("msg=\"--password hunter2\"", "msg=\"--password ***\""),
-            ("msg=\"use Bearer abc", "msg=\"use Bearer ***"),
-            ("tool --password=a&b,c}d", "tool --password=***"),
-            (
-                "tool --password=\"a\\\" b\" -v",
-                "tool --password=\"***\" -v",
-            ),
-            ("KEY=ab\"c d\" run", "KEY=*** run"),
-            (
-                r#"curl -d "{\"password\":\"abc\",\"n\":1}" x"#,
-                r#"curl -d "{\"password\":\"***\",\"n\":1}" x"#,
-            ),
-            (
-                r#"curl -d "{\"password\": \"a \\\" b\", \"n\": 1}" x"#,
-                r#"curl -d "{\"password\": \"***\", \"n\": 1}" x"#,
-            ),
-            (
-                r#"sh -c "tool --password \"a b\" -v""#,
-                r#"sh -c "tool --password \"***\" -v""#,
-            ),
-            ("DATABASE_URL=postgres://u:p@db/app?a=1", "DATABASE_URL=***"),
-            (
-                "git clone https://me:pw@example.com/a.git",
-                "git clone https://***@example.com/a.git",
-            ),
-            ("password = hunter2", "password = ***"),
-            ("password= hunter2", "password= ***"),
-            ("password =hunter2", "password =***"),
-            ("password =\"a b\" c", "password =\"***\" c"),
-            ("api_key = \"a b\" # x", "api_key = \"***\" # x"),
-            ("const token = \"abc\";", "const token = \"***\";"),
-            ("secret := abc", "secret := ***"),
-            ("export A_TOKEN = x y", "export A_TOKEN = *** y"),
-            ("password : hunter2", "password : ***"),
-            (
-                "aws configure set aws_secret_access_key abc",
-                "aws configure set aws_secret_access_key ***",
-            ),
-            (
-                "curl -u me:pw https://a.example",
-                "curl -u *** https://a.example",
-            ),
-            (
-                "curl -ume:pw https://a.example",
-                "curl -u*** https://a.example",
-            ),
-            ("curl -su me:pw x", "curl -su *** x"),
-            ("curl --user=me:pw x", "curl --user=*** x"),
-            ("curl -u \"me:p w\" x", "curl -u *** x"),
-            ("curl \"-ume:p w\" x", "curl \"-u***\" x"),
-            ("curl --user=\"me:p w\" x", "curl --user=*** x"),
-            ("curl \"-ume me:p w\" x", "curl \"-u***\" x"),
-            ("curl --user=\"a b:p w\" x", "curl --user=*** x"),
-            ("mysql \"-pa b\" db", "mysql \"-p***\" db"),
-            ("mysql -pa=\"b c\" db", "mysql -p*** db"),
-            ("Authorization :Bearer abc", "Authorization :Bearer ***"),
-            ("Authorization =Basic abc -v", "Authorization =Basic *** -v"),
-            (
-                "sh -ceu \"tool --password hunter2\"",
-                "sh -ceu \"tool --password ***\"",
-            ),
-            ("sh -ceu 'mysql -psecret db'", "sh -ceu 'mysql -p*** db'"),
-            ("tool --pass pw -v", "tool --pass *** -v"),
-            ("tool --pass=pw -v", "tool --pass=*** -v"),
-            ("mysql -uroot -ppw db", "mysql -uroot -p*** db"),
-            ("sshpass -p pw ssh a", "sshpass -p *** ssh a"),
-            (
-                "open postgres://u:p/w@host/db",
-                "open postgres://***@host/db",
-            ),
-            (
-                "curl https://hooks.slack.com/services/T0/B0/abc -d x",
-                "curl https://hooks.slack.com/*** -d x",
-            ),
-            (
-                "https://example.com/?q=1&api_key=abc",
-                "https://example.com/?q=1&api_key=***",
-            ),
-        ];
-        for (input, expected) in cases {
-            assert_eq!(mask(input), expected);
+        for (input, expected) in SECRETS {
+            assert_eq!(mask(input), *expected);
         }
     }
 

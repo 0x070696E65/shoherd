@@ -31,6 +31,11 @@ sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 tempfile = "3"
 tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
 
+[workspace.lints.clippy]
+# 上限は clippy の初期値（行数100、複雑さ25）。超えたら分ける。
+cognitive_complexity = "warn"
+too_many_lines = "warn"
+
 [profile.release]
 codegen-units = 1
 lto = true

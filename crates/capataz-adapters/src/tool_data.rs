@@ -43,7 +43,6 @@ pub fn claude_desktop_home(home: &Path) -> PathBuf {
 /// `home` は利用者のホーム。結果は大きい順ではない。
 pub fn tool_data(homes: &HarnessHomes, home: &Path, sources: &[DiskSource]) -> Vec<ToolData> {
     let data = |name: &str| home.join(DATA).join(name);
-    let cache = |name: &str| home.join(CACHE).join(name);
     // 中身を1段ずつ分けて数える場所。最初のものを、そのツールの代表の場所とする。
     let opened = [
         (DiskSource::ClaudeCode, homes.claude.clone()),
@@ -60,8 +59,58 @@ pub fn tool_data(homes: &HarnessHomes, home: &Path, sources: &[DiskSource]) -> V
         (DiskSource::Agy, homes.gemini.join("antigravity")),
         (DiskSource::Agy, data("Antigravity")),
     ];
-    // 全体を1つの種類として数える場所。
-    let whole = [
+
+    let mut places = Vec::new();
+    for (source, root) in &opened {
+        for path in children(root) {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            if !is_counted_elsewhere(*source, &name) {
+                places.push((*source, kind_of(&name), path));
+            }
+        }
+    }
+    places.extend(whole_places(home));
+
+    let mut found: BTreeMap<(DiskSource, DiskKind), ToolData> = BTreeMap::new();
+    for (source, kind, path) in places {
+        if !sources.contains(&source) {
+            continue;
+        }
+        let size = size_of(&path);
+        if size.files == 0 {
+            continue;
+        }
+        let data = found.entry((source, kind)).or_insert_with(|| ToolData {
+            source,
+            kind,
+            location: PathBuf::new(),
+            bytes: 0,
+            modified_at: 0,
+            parts: Vec::new(),
+        });
+        data.bytes += size.allocated;
+        data.modified_at = data.modified_at.max(size.modified_at);
+        data.parts.push((path, size.allocated));
+    }
+    for data in found.values_mut() {
+        data.parts
+            .sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        let main = opened.iter().find(|(source, _)| *source == data.source);
+        data.location = match (&data.parts[..], main) {
+            ([_, _, ..], Some((_, root))) => root.clone(),
+            (parts, _) => parts
+                .first()
+                .map(|(path, _)| path.clone())
+                .unwrap_or_default(),
+        };
+    }
+    found.into_values().collect()
+}
+
+/// 全体を1つの種類として数える場所。
+fn whole_places(home: &Path) -> Vec<(DiskSource, DiskKind, PathBuf)> {
+    let cache = |name: &str| home.join(CACHE).join(name);
+    vec![
         (
             DiskSource::ClaudeCode,
             DiskKind::Cache,
@@ -101,53 +150,7 @@ pub fn tool_data(homes: &HarnessHomes, home: &Path, sources: &[DiskSource]) -> V
             DiskKind::Log,
             home.join("Library/Logs/Antigravity"),
         ),
-    ];
-
-    let mut places = Vec::new();
-    for (source, root) in &opened {
-        for path in children(root) {
-            let name = path.file_name().unwrap_or_default().to_string_lossy();
-            if !is_counted_elsewhere(*source, &name) {
-                places.push((*source, kind_of(&name), path));
-            }
-        }
-    }
-    places.extend(whole);
-
-    let mut found: BTreeMap<(DiskSource, DiskKind), ToolData> = BTreeMap::new();
-    for (source, kind, path) in places {
-        if !sources.contains(&source) {
-            continue;
-        }
-        let size = size_of(&path);
-        if size.files == 0 {
-            continue;
-        }
-        let data = found.entry((source, kind)).or_insert_with(|| ToolData {
-            source,
-            kind,
-            location: PathBuf::new(),
-            bytes: 0,
-            modified_at: 0,
-            parts: Vec::new(),
-        });
-        data.bytes += size.allocated;
-        data.modified_at = data.modified_at.max(size.modified_at);
-        data.parts.push((path, size.allocated));
-    }
-    for data in found.values_mut() {
-        data.parts
-            .sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-        let main = opened.iter().find(|(source, _)| *source == data.source);
-        data.location = match (&data.parts[..], main) {
-            ([_, _, ..], Some((_, root))) => root.clone(),
-            (parts, _) => parts
-                .first()
-                .map(|(path, _)| path.clone())
-                .unwrap_or_default(),
-        };
-    }
-    found.into_values().collect()
+    ]
 }
 
 fn children(dir: &Path) -> Vec<PathBuf> {

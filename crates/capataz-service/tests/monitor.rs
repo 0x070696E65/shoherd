@@ -492,22 +492,8 @@ fn sessions_in_herdr_are_told_from_the_terminal_around_it() {
     );
 }
 
-/// 1つの agy の会話。一覧の DB は、会話ログより遅れて変わる。
-#[test]
-fn an_agy_session_is_completed_only_when_both_records_say_so() {
-    let mut world = World::new();
-    let repo = world.repo("app");
-    let app = world.dir.path().join("gemini/antigravity-cli");
-    let log = app.join("brain/c1/.system_generated/logs/transcript.jsonl");
-    let step = |minute: u32, kind: &str, rest: Value| {
-        let mut line = json!({"type": kind, "status": "DONE", "created_at": time(minute)});
-        line.as_object_mut()
-            .unwrap()
-            .extend(rest.as_object().unwrap().clone());
-        line
-    };
-    let run =
-        json!({"tool_calls": [{"name": "run_command", "args": {"CommandLine": "\"pnpm test\""}}]});
+/// agy の会話 `c1` の、一覧の DB と手順の DB を作る。
+fn agy_databases(app: &Path, repo: &Path) -> (rusqlite::Connection, rusqlite::Connection) {
     fs::create_dir_all(app.join("conversations")).unwrap();
     let open = |name: &str| rusqlite::Connection::open(app.join(name)).unwrap();
     let list = open("conversation_summaries.db");
@@ -527,6 +513,26 @@ fn an_agy_session_is_completed_only_when_both_records_say_so() {
     steps
         .execute_batch("PRAGMA journal_mode = WAL; CREATE TABLE steps (idx, status); INSERT INTO steps VALUES (0, 3);")
         .unwrap();
+    (list, steps)
+}
+
+/// 1つの agy の会話。一覧の DB は、会話ログより遅れて変わる。
+#[test]
+fn an_agy_session_is_completed_only_when_both_records_say_so() {
+    let mut world = World::new();
+    let repo = world.repo("app");
+    let app = world.dir.path().join("gemini/antigravity-cli");
+    let log = app.join("brain/c1/.system_generated/logs/transcript.jsonl");
+    let step = |minute: u32, kind: &str, rest: Value| {
+        let mut line = json!({"type": kind, "status": "DONE", "created_at": time(minute)});
+        line.as_object_mut()
+            .unwrap()
+            .extend(rest.as_object().unwrap().clone());
+        line
+    };
+    let run =
+        json!({"tool_calls": [{"name": "run_command", "args": {"CommandLine": "\"pnpm test\""}}]});
+    let (list, steps) = agy_databases(&app, &repo);
     // 更新時刻だけで変化を見分けるので、同じ時刻にならないようにする。
     let set = |status: &str, not_fully_idle: bool| {
         std::thread::sleep(Duration::from_millis(5));

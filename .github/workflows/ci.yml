@@ -49,3 +49,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: scripts/check-specs.sh
+
+  deny:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: scripts/check-deps.sh
