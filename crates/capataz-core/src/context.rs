@@ -206,8 +206,6 @@ impl ContextDraft {
     pub fn finish(mut self, tokens: Option<u64>, limit: Option<u64>) -> Context {
         if let Some(past) = self.parts.get_mut(&PartKind::PastSummaries) {
             past.weight = 0;
-            // 読み返すのは近いものからなので、新しい順に並べる。
-            past.entries.reverse();
         }
         let whole: u64 = self.parts.values().map(|part| part.weight).sum();
         let share = |weight: u64| match tokens {
@@ -267,23 +265,6 @@ mod tests {
             ]
         );
         assert_eq!(estimate("abcdé日本"), 4);
-    }
-
-    #[test]
-    fn past_summaries_are_listed_from_the_newest() {
-        let mut draft = ContextDraft::default();
-        for at in [1, 2, 3] {
-            draft.add(PartKind::PastSummaries, None, Some(at), "a");
-            draft.add(PartKind::Added, None, Some(at), "a");
-        }
-        let context = draft.finish(None, None);
-        let times = |kind| {
-            let part = context.parts.iter().find(|part| part.kind == kind);
-            let entries = part.into_iter().flat_map(|part| &part.entries);
-            entries.filter_map(|entry| entry.at).collect::<Vec<_>>()
-        };
-        assert_eq!(times(PartKind::PastSummaries), [3, 2, 1]);
-        assert_eq!(times(PartKind::Added), [1, 2, 3]);
     }
 
     #[test]
