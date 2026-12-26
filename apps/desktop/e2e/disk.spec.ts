@@ -216,7 +216,7 @@ test("行を押すと内訳を開閉し、内訳のファイルを押すと Find
 test("ゴミ箱に移す前に、対象を確かめられる", async ({ page, app }) => {
   await button(page, "ストレージ").click();
   await page.getByLabel("~/notes/229.md をゴミ箱に移す").click();
-  const dialog = page.getByRole("dialog", { name: "ゴミ箱に移しますか？" });
+  const dialog = page.getByRole("dialog", { name: "削除しますか？" });
   await expect(dialog).toContainText("~/notes/229.md");
   await expect(button(page, "キャンセル")).toBeFocused();
   await button(page, "キャンセル").click();
@@ -224,12 +224,12 @@ test("ゴミ箱に移す前に、対象を確かめられる", async ({ page, ap
 
   await button(page, "会話履歴").click();
   await page.getByLabel("~/web-ui をゴミ箱に移す").click();
-  await expect(dialog).toContainText("使用中の可能性がある会話 1 件は移動しません");
+  await expect(dialog).toContainText("使用中の可能性がある会話 1 件は削除しません");
   await page.keyboard.press("Escape");
 
   await button(page, "エージェントメモリ").click();
   await page.getByLabel("~/web-ui をゴミ箱に移す").click();
-  await expect(dialog).toContainText("メモリフォルダ全体を移動します");
+  await expect(dialog).toContainText("メモリフォルダ全体をゴミ箱に移します");
   await page.keyboard.press("Escape");
   expect((await app.control("state")).trashed).toEqual([]);
 });
@@ -263,8 +263,8 @@ test("会話履歴は、agy と Grok の会話も出し、まだ会話がない�
   await expect(agy.locator(".disk-edit")).toHaveCount(0);
   await expect(agy).toContainText("gemini/antigravity-cli/");
   await page.getByLabel("~/search-api をゴミ箱に移す").click();
-  const dialog = page.getByRole("dialog", { name: "ゴミ箱に移しますか？" });
-  await expect(dialog).toContainText("使用中の可能性がある会話 1 件は移動しません");
+  const dialog = page.getByRole("dialog", { name: "削除しますか？" });
+  await expect(dialog).toContainText("使用中の可能性がある会話 1 件は削除しません");
   await expect(dialog).toContainText("Antigravity (agy) の一覧には残ることがあります");
   await page.keyboard.press("Escape");
   await agent.selectOption("Grok");
@@ -317,9 +317,9 @@ test("会話履歴は、内訳から1件だけを選んで、移す前に確か�
   const one = line.locator(".disk-details li").filter({ hasText: "00a8.db" });
   await expect(one.locator("time")).toHaveText(/\d+:\d\d/);
   await one.getByRole("button", { name: /00a8\.db をゴミ箱に移す$/ }).click();
-  const dialog = page.getByRole("dialog", { name: "ゴミ箱に移しますか？" });
+  const dialog = page.getByRole("dialog", { name: "削除しますか？" });
   await expect(dialog.locator("dd").first()).toHaveText(/00a8\.db$/);
-  await expect(dialog).toContainText("この会話は再開できなくなります");
+  await expect(dialog).toContainText("ゴミ箱に移します。この会話は再開できなくなります");
   await expect(dialog).not.toContainText("使用中");
   await button(page, "キャンセル").click();
   // 開いたままなので、続けて別の会話を選べる。

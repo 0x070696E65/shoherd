@@ -62,7 +62,8 @@ test("行を押すと、送られている内容が項目ごとに開き、も�
   // 過去の要約は、圧縮した時刻だけを並べる。
   await part(page, "過去の要約").click();
   const past = panel(page).locator(".context-entry", { hasNot: page.locator("span") });
-  await expect(past).toHaveText([/^\d{2}:\d{2}:\d{2}$/]);
+  // 前の日のものには、日付が付く。
+  await expect(past).toHaveText([/^(\d+\/\d+ \d{2}:\d{2}|\d{2}:\d{2}:\d{2})$/]);
   await past.click();
   await expect(panel(page)).toContainText("一覧の表示を作り始めた。");
 

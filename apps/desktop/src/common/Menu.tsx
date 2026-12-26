@@ -27,8 +27,6 @@ export function Menu({ label, anchor, onClose, children }: Props) {
 
   const open = useCallback(
     (menu: HTMLDialogElement) => {
-      // マウスで開いたときは、キーを押すまで、フォーカスの枠を出さない。
-      menu.toggleAttribute("data-quiet", !document.activeElement?.matches(":focus-visible"));
       const close = showModal(menu);
       const { offsetWidth: width, offsetHeight: height } = menu;
       const left = anchor.alignRight ? anchor.x - width : anchor.x;
@@ -50,7 +48,6 @@ export function Menu({ label, anchor, onClose, children }: Props) {
         event.preventDefault();
         onClose();
       }}
-      onKeyDown={(event) => event.currentTarget.removeAttribute("data-quiet")}
       onPointerDown={() => {
         pressed.current = true;
       }}

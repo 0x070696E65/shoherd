@@ -86,9 +86,9 @@ test("agy の承認待ちを示し、使っている間は会話を移さない"
   await agy.locator(".session-more").click();
   await expect(button(page, "プロセスを終了する")).toBeVisible();
   await button(page, "削除").click();
-  const dialog = page.getByRole("dialog", { name: "ゴミ箱に移しますか？" });
-  await expect(dialog).toContainText("使用中の可能性がある会話 1 件は移動しません");
-  await expect(dialog).toContainText("移動できるものがありません。");
+  const dialog = page.getByRole("dialog", { name: "削除しますか？" });
+  await expect(dialog).toContainText("使用中の可能性がある会話 1 件は削除しません");
+  await expect(dialog).toContainText("削除できるものがありません。");
   await page.keyboard.press("Escape");
   await page.getByLabel("ツール").selectOption("Antigravity");
   await expect(page.getByText("該当するセッションはありません。")).toBeVisible();
@@ -339,6 +339,7 @@ test("キーボードだけで開け、閉じるとフォーカスが元の場�
   await page.keyboard.press("Enter");
   await button(page, "プロセスを終了する").press("Enter");
   await expect(button(page, "キャンセル")).toBeFocused();
+  await expect(button(page, "キャンセル")).toHaveCSS("outline-style", "solid");
   await page.keyboard.press("Escape");
   await expect(more).toBeFocused();
 });
@@ -643,22 +644,24 @@ test("キーボードだけで色を付けられる", async ({ page }) => {
 
 // 確定はしない。移す処理は、偽のゴミ箱を使う Rust のテストで確かめる。
 test("行のメニューから会話をゴミ箱に移す前に、対象と影響を確かめられる", async ({ page, app }) => {
-  const dialog = page.getByRole("dialog", { name: "ゴミ箱に移しますか？" });
+  const dialog = page.getByRole("dialog", { name: "削除しますか？" });
   await openMenu(page, "broken");
   await button(page, "削除").click();
   await expect(dialog).toContainText("batch / 依存を更新");
-  await expect(dialog).toContainText("この会話は再開できなくなります");
+  await expect(dialog).toContainText("ゴミ箱に移します。この会話は再開できなくなります");
   await expect(dialog).not.toContainText("一覧には残ることがあります");
-  await expect(button(page, "ゴミ箱に移す")).toBeEnabled();
+  await expect(button(dialog, "削除")).toBeEnabled();
+  // マウスで開いたときは、枠を出さない。Enter を押しても消えないよう、選んでいるのは「キャンセル」。
   await expect(button(page, "キャンセル")).toBeFocused();
+  await expect(button(page, "キャンセル")).toHaveCSS("outline-style", "none");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 
   // 使用中なら、理由を出して押せなくする。
   await openMenu(page, "run");
   await button(page, "削除").click();
-  await expect(dialog).toContainText("使用中の可能性がある会話 1 件は移動しません");
-  await expect(button(page, "ゴミ箱に移す")).toBeDisabled();
+  await expect(dialog).toContainText("使用中の可能性がある会話 1 件は削除しません");
+  await expect(button(dialog, "削除")).toBeDisabled();
   await button(page, "キャンセル").click();
   await expect(row(page, "broken")).toBeVisible();
   expect((await app.control("state")).trashed).toEqual([]);
