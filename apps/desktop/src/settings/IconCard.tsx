@@ -27,19 +27,25 @@ export function IconCard({ settings, info, isShown, change }: Props) {
   });
   const fail = (error: unknown) => toast(t("icon.failed", { reason: describeError(error, t) }));
   const { trayAnimation, useCustomIcon, customIcon } = settings;
-  const standard = { isCustom: false, name: t("icon.standard"), picture: <Wave /> };
+  // Linux では、アイコンを動かせない。
+  const canMove = info.platform === "macos";
+  const isMoving = canMove && trayAnimation;
+  const standard = {
+    isCustom: false,
+    name: t("icon.standard"),
+    picture: <Wave isMoving={isMoving} />,
+  };
   const custom = customIcon !== null && {
     isCustom: true,
     name: customIcon,
-    picture: preview && <Picture preview={preview} />,
+    picture: preview && <Picture preview={preview} isMoving={isMoving} />,
   };
   const icons = custom ? [standard, custom] : [standard];
   const chosen = (useCustomIcon && custom) || standard;
 
   return (
     <Card title={t("icon.card")}>
-      {/* Linux では、アイコンを動かせない。 */}
-      {info.platform === "macos" && (
+      {canMove && (
         <Toggle
           label={t("settings.trayAnimation")}
           note={t("settings.trayAnimationNote")}
@@ -93,7 +99,7 @@ export function IconCard({ settings, info, isShown, change }: Props) {
       >
         {(created, title) => (
           <span className="icon-large">
-            <Picture preview={created.preview} label={title} />
+            <Picture preview={created.preview} isMoving={isMoving} label={title} />
           </span>
         )}
       </Creator>
@@ -101,26 +107,30 @@ export function IconCard({ settings, info, isShown, change }: Props) {
   );
 }
 
-/** 標準の波。形は `icons/tray/normal.png` に合わせる。 */
-function Wave() {
+/**
+ * 標準の波。形は `icons/tray/normal.png` に合わせる。
+ * 左右の線は、流れても途切れない長さにし、はみ出す分は CSS で隠す。
+ */
+function Wave({ isMoving }: { isMoving: boolean }) {
   return (
-    <svg className="icon-picture" viewBox="0 0 44 44" aria-hidden>
-      <path d="M3.9 21.5H13.6L18.7 5.5L25.6 37.5L29.6 21.5H40.1" />
+    <svg className={`icon-picture ${isMoving ? "moving" : ""}`} viewBox="0 0 44 44" aria-hidden>
+      <path d="M-20 21.5H13.6L18.7 5.5L25.6 37.5L29.6 21.5H64" />
     </svg>
   );
 }
 
 interface PictureProps {
   preview: IconPreview;
+  isMoving: boolean;
   label?: string;
 }
 
-/** 作ったアイコンの、動く見本。 */
-function Picture({ preview, label = "" }: PictureProps) {
+/** 作ったアイコンの見本。 */
+function Picture({ preview, isMoving, label = "" }: PictureProps) {
   return (
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcSet={preview.still} />
-      <img className="icon-picture" src={preview.moving} alt={label} />
+      <img className="icon-picture" src={isMoving ? preview.moving : preview.still} alt={label} />
     </picture>
   );
 }

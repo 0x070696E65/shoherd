@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { button, expect, openMenu, openSettings, row, saveSettings, tell, test } from "./app";
 
 /** ツールの行。 */
@@ -8,6 +8,16 @@ const modelButton = (page: Page) => page.getByRole("button", { name: /^モデル
 async function openProvider(page: Page, name: string) {
   await openSettings(page, "プロバイダー");
   await provider(page, name).locator(".provider-head").click();
+}
+
+/** 標準の波と作ったアイコンの絵が、どちらも動いているか、どちらも止まっているか。 */
+async function expectMotion(icons: Locator, isMoving: boolean) {
+  const wave = icons.locator("svg.icon-picture path");
+  await expect.poll(() => wave.evaluate((path) => path.getAnimations().length)).toBe(+isMoving);
+  // 動く PNG には、コマの数を表す acTL がある。
+  const isAnimated = (image: HTMLImageElement) =>
+    atob(image.src.slice(image.src.indexOf(",") + 1)).includes("acTL");
+  await expect.poll(() => icons.locator("img").evaluate(isAnimated)).toBe(isMoving);
 }
 
 test("初回の案内は、閉じると起動し直しても出ない", async ({ page, app }) => {
@@ -589,6 +599,13 @@ test("アイコンを言葉で頼んで描いてもらい、直してから使�
   const icons = page.getByRole("dialog", { name: "表示するアイコン" });
   await expect(icons.locator("img")).toHaveCount(1);
   await expect(icons.locator("svg.icon-picture")).toHaveCount(1);
+  await expectMotion(icons, process.platform === "darwin");
+  if (process.platform === "darwin") {
+    await page.keyboard.press("Escape");
+    await saveSettings(page, () => page.getByLabel("メニューバーのアイコンを動かす").click());
+    await choice.click();
+    await expectMotion(icons, false);
+  }
   await saveSettings(page, () => button(icons, "標準の波").click());
   await expect(page.getByLabel("表示するアイコン: 標準の波")).toBeVisible();
   expect((await app.control("state")).trayIcon).toBe(null);

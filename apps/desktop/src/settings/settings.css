@@ -416,9 +416,43 @@ img.icon-picture {
 svg.icon-picture {
   fill: none;
   stroke: currentColor;
-  stroke-width: 3.6;
-  stroke-linecap: round;
+  stroke-width: calc(18px * 3.6 / 44);
   stroke-linejoin: round;
+  /* 線の見える範囲を、メニューバーのアイコンと同じ左右の端までにする。 */
+  clip-path: inset(0 calc(100% * 2.1 / 44));
+}
+svg.icon-picture path {
+  transform-origin: 0 21.5px;
+  /* 高さを縮めても、線の太さは変えない。 */
+  vector-effect: non-scaling-stroke;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* 作ったアイコンの見本と同じ 1.4 秒で1回りし、止まった絵と同じ形から始める。 */
+  svg.icon-picture.moving path {
+    animation: wave-flow 1.4s -0.7s linear infinite;
+  }
+}
+/* メニューバーと同じく、脈が左から右へ流れ、両端に近づくと平らになる。
+   高さを 0 にすると線ごと消えるので、わずかに残す。 */
+@keyframes wave-flow {
+  from {
+    transform: translateX(-20px) scaleY(0.01);
+  }
+  15% {
+    transform: translateX(-14px) scaleY(0.01);
+  }
+  35% {
+    transform: translateX(-6px) scaleY(1);
+  }
+  65% {
+    transform: translateX(6px) scaleY(1);
+  }
+  85% {
+    transform: translateX(14px) scaleY(0.01);
+  }
+  to {
+    transform: translateX(20px) scaleY(0.01);
+  }
 }
 .icon-large {
   display: grid;
