@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type DiskReport, type DiskView } from "../api";
+import { sleep } from "../common/clock";
 
 /** 調べている間に、進み具合を聞く間隔 */
 const PROGRESS_MS = 500;
 /** 画面を開いている間、これだけたつごとに調べ直す（分） */
 export const REFRESH_MINUTES = 5;
 const REFRESH_MS = REFRESH_MINUTES * 60_000;
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** 開いたときと、その後は決まった間隔で調べ直す。調べている間は、前回の結果と進み具合を見せる。 */
 export function useDiskReport(view: DiskView, onError: (error: unknown) => void) {

@@ -6,7 +6,7 @@
 
 use std::io::{self, BufRead};
 
-use capataz_core::{Context, ContextDraft, IMAGE_TOKENS, Millis, PartKind, estimate};
+use capataz_core::{Author, Context, ContextDraft, IMAGE_TOKENS, Millis, PartKind};
 use serde::Deserialize;
 use serde_json::Value;
 use serde_json::value::RawValue;
@@ -138,7 +138,7 @@ impl Reading {
             match item["type"].as_str().unwrap_or_default() {
                 "message" => self.message(item, *at, &mut draft),
                 "additional_tools" => tools(item, &mut draft),
-                "reasoning" => draft.count_message(0, sealed(item)),
+                "reasoning" => draft.weigh(PartKind::Messages, sealed(item)),
                 "compaction" | "compaction_summary" => {
                     draft.add_unreadable(PartKind::Summary, *at, sealed(item));
                 }
@@ -178,7 +178,13 @@ impl Reading {
                 "user" if is_agents_md(text, kind) => PartKind::Instructions,
                 "user" if is_added(text, kind) => PartKind::Added,
                 _ => {
-                    draft.count_message(1, estimate(text));
+                    let is_agent = role == "assistant";
+                    let author = if is_agent {
+                        Author::Agent
+                    } else {
+                        Author::User
+                    };
+                    draft.add_message(author, None, at, text);
                     continue;
                 }
             };
@@ -187,7 +193,7 @@ impl Reading {
         }
         let images = item["content"].as_array().into_iter().flatten();
         let images = images.filter(|part| part["type"] == "input_image").count();
-        draft.count_message(0, images as u64 * IMAGE_TOKENS);
+        draft.weigh(PartKind::Messages, images as u64 * IMAGE_TOKENS);
     }
 }
 
@@ -371,6 +377,7 @@ mod tests {
         assert_eq!((context.tokens, context.limit), (Some(900), Some(4000)));
         let mut expected = INSTRUCTIONS.to_vec();
         expected.push((PartKind::Results, "shell: ls", "{\"cmd\":\"ls\"}\n\na.rs"));
+        expected.push((PartKind::Messages, "", "直して"));
         assert_eq!(shown(&context), expected);
         let count = |kind| {
             context

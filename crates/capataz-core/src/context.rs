@@ -7,7 +7,7 @@ use serde::Serialize;
 use crate::mask::mask;
 use crate::session::Millis;
 
-/// 画面に出す、ツールの結果1件の長さ。全文はファイルに書き出して見せる。
+/// 画面に出す、ツールの結果とメッセージの1件の長さ。全文はファイルに書き出して見せる。
 const SHOWN: usize = 4000;
 /// 画像1枚の目安。大きさによって変わるが、記録からは分からない。
 pub const IMAGE_TOKENS: u64 = 1500;
@@ -28,7 +28,7 @@ pub enum PartKind {
     Added,
     /// ツールの呼び出しと、その結果
     Results,
-    /// 利用者とエージェントの発言。中身は持たず、量だけを数える
+    /// 利用者とエージェントの発言
     Messages,
     /// 前の圧縮で作られた要約。もう送られていない
     PastSummaries,
@@ -93,6 +93,8 @@ pub struct ContextPart {
 pub struct ContextEntry {
     /// 項目の中で一意。読み直しても、同じものなら変わらない
     pub id: String,
+    /// メッセージだけにある
+    pub author: Option<Author>,
     pub title: Option<String>,
     pub at: Option<Millis>,
     /// `None` なら、暗号化されていて読めない
@@ -101,14 +103,29 @@ pub struct ContextEntry {
     pub cut: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Author {
+    User,
+    Agent,
+}
+
+impl Author {
+    /// 文言のキーに使う名前。
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::User => "user",
+            Self::Agent => "agent",
+        }
+    }
+}
+
 impl Context {
     /// 画面に送る分を減らす。
     pub fn shorten(&mut self) {
-        let results = self
-            .parts
-            .iter_mut()
-            .filter(|part| part.kind == PartKind::Results);
-        for entry in results.flat_map(|part| &mut part.entries) {
+        let is_long = |kind| matches!(kind, PartKind::Results | PartKind::Messages);
+        let parts = self.parts.iter_mut().filter(|part| is_long(part.kind));
+        for entry in parts.flat_map(|part| &mut part.entries) {
             let Some(text) = &mut entry.text else {
                 continue;
             };
@@ -142,14 +159,22 @@ impl ContextDraft {
         self.push(kind, weight, None, at, None);
     }
 
-    /// 中身を見せない発言を数える。`count` は、発言の続きや思考では 0 にする。
-    pub fn count_message(&mut self, count: usize, weight: u64) {
-        let part = self.parts.entry(PartKind::Messages).or_default();
-        part.count += count;
-        part.weight += weight;
+    /// `title` は、送った文の始めが決まり文句で、中身が分からないときに付ける。
+    pub fn add_message(
+        &mut self,
+        author: Author,
+        title: Option<String>,
+        at: Option<Millis>,
+        text: &str,
+    ) {
+        self.add(PartKind::Messages, title, at, text);
+        let messages = self.parts.get_mut(&PartKind::Messages);
+        if let Some(added) = messages.and_then(|part| part.entries.last_mut()) {
+            added.author = Some(author);
+        }
     }
 
-    /// 文にならない分（画像など）の量を足す。
+    /// 文として見せない分（画像や思考など）の量を足す。
     pub fn weigh(&mut self, kind: PartKind, weight: u64) {
         self.parts.entry(kind).or_default().weight += weight;
     }
@@ -170,6 +195,7 @@ impl ContextDraft {
         let number = part.entries.iter().filter(|one| one.at == at).count();
         part.entries.push(ContextEntry {
             id: format!("{}-{number}", at.unwrap_or_default()),
+            author: None,
             title,
             at,
             text,
@@ -222,7 +248,8 @@ mod tests {
         let mut draft = ContextDraft::default();
         draft.add(PartKind::PastSummaries, None, Some(1), &"a".repeat(4000));
         draft.add(PartKind::Added, Some("date".into()), None, &"a".repeat(400));
-        draft.count_message(1, 300);
+        draft.add_message(Author::User, None, None, &"a".repeat(1000));
+        draft.weigh(PartKind::Messages, 50);
         let context = draft.finish(Some(8000), Some(200_000));
         let parts: Vec<_> = (context.parts.iter())
             .map(|part| (part.kind, part.tokens, part.count))
@@ -256,12 +283,13 @@ mod tests {
     }
 
     #[test]
-    fn secrets_are_hidden_and_only_results_are_shortened() {
+    fn secrets_are_hidden_and_only_results_and_messages_are_shortened() {
         let mut draft = ContextDraft::default();
         let long = "あ".repeat(SHOWN + 1);
         draft.add(PartKind::System, None, None, &long);
         draft.add(PartKind::Results, None, None, &long);
         draft.add(PartKind::Results, None, None, "password=hunter2");
+        draft.add_message(Author::Agent, None, None, &long);
         draft.add_unreadable(PartKind::Summary, None, 10);
         let mut context = draft.finish(None, None);
         context.shorten();
@@ -275,5 +303,6 @@ mod tests {
         assert!(entries[2].cut && !entries[3].cut);
         assert_eq!(entries[2].text, Some("あ".repeat(SHOWN)));
         assert_eq!(entries[3].text.as_deref(), Some("password=***"));
+        assert!(entries[4].cut && entries[4].author == Some(Author::Agent));
     }
 }

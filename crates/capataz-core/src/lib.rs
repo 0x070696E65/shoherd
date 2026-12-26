@@ -19,7 +19,7 @@ pub use alerts::{Alert, AlertKind, AlertTracker};
 pub use attention::{Attention, Look};
 pub use badge::Badge;
 pub use context::{
-    Context, ContextDraft, ContextEntry, ContextPart, IMAGE_TOKENS, PartKind, estimate,
+    Author, Context, ContextDraft, ContextEntry, ContextPart, IMAGE_TOKENS, PartKind, estimate,
 };
 pub use disk::*;
 pub use icon::{IconArt, IconDesign, icon_png, icon_schema, painted};

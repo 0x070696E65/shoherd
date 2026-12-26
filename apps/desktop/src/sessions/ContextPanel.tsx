@@ -2,10 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, RotateCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { api, type Context, type ContextEntry, type ContextPart, type Session } from "../api";
+import { sleep } from "../common/clock";
 import { describeError } from "../common/errors";
 import { formatTime, formatTokens, shortenHome } from "../common/format";
 import { useT, type Key, type Translator } from "../common/i18n";
 import { useToast } from "../common/toast";
+import { StatusIcon } from "./StatusIcon";
 import { sourceName } from "./text";
 
 interface Props {
@@ -15,8 +17,23 @@ interface Props {
   onOpen: (session: Session) => void;
 }
 
+/** 読み直しは一瞬で終わる。押したことが分かるように、これだけはインジケーターを出す。 */
+const SPIN_MS = 800;
+
 /** 行のすぐ下に開いたとき、一覧の外に隠れないようにする。 */
 const reveal = (element: HTMLElement | null) => element?.scrollIntoView({ block: "nearest" });
+
+/** 開いた中身が枠の下に隠れないよう、見えるところまで送る。見出しは枠の外に出さない。 */
+const revealBody = (body: HTMLElement | null) => {
+  const area = body?.closest(".context-parts");
+  const head = body?.previousElementSibling;
+  if (!area || !head) return;
+  const frame = area.getBoundingClientRect();
+  const hidden = body.getBoundingClientRect().bottom - frame.bottom;
+  const room = head.getBoundingClientRect().top - frame.top;
+  if (hidden > 0) area.scrollTop += Math.min(hidden, room);
+  area.scrollIntoView({ block: "nearest" });
+};
 
 /** 今エージェントに送られている内容。開いた時点のもので、会話が進んだら読み直せる。 */
 export function ContextPanel({ session, takenAt, home, onOpen }: Props) {
@@ -30,6 +47,13 @@ export function ContextPanel({ session, takenAt, home, onOpen }: Props) {
       return { readAt, context: await api.context(session.id) };
     },
   });
+  const [renewing, setRenewing] = useState(false);
+  const renew = async () => {
+    setRenewing(true);
+    await Promise.all([refetch(), sleep(SPIN_MS)]);
+    setRenewing(false);
+  };
+  const isBusy = isFetching || renewing;
   const context = error ? undefined : data?.context;
   /** 読んだ後に会話が進んだ */
   const isOld = data && session.lastIo > data.readAt;
@@ -41,13 +65,15 @@ export function ContextPanel({ session, takenAt, home, onOpen }: Props) {
       : t("context.loading");
   };
 
+  const title = session.title ?? t("session.untitled");
   return (
     <section
       key={context ? "read" : "reading"}
       ref={reveal}
       className="context-panel"
-      aria-label={t("context.show", { title: session.title ?? t("session.untitled") })}
+      aria-label={t("context.show", { title })}
     >
+      <p className="context-title">{title}</p>
       {context && <Parts context={context} now={takenAt} home={home} />}
       <div className="context-foot">
         <p>
@@ -58,11 +84,11 @@ export function ContextPanel({ session, takenAt, home, onOpen }: Props) {
               className={isOld ? "context-refresh old" : "context-refresh"}
               aria-label={t("context.refresh")}
               title={t("context.refresh")}
-              aria-busy={isFetching}
-              disabled={isFetching}
-              onClick={() => refetch()}
+              aria-busy={isBusy}
+              disabled={isBusy}
+              onClick={renew}
             >
-              <RotateCw size={13} aria-hidden />
+              {isBusy ? <StatusIcon status="running" /> : <RotateCw size={13} aria-hidden />}
             </button>
           )}
         </p>
@@ -124,14 +150,14 @@ const HINTS: Partial<Record<ContextPart["kind"], Key>> = {
 function Part({ part, largest, ...shown }: Shown & { part: ContextPart; largest: number }) {
   const t = useT();
   const hint = HINTS[part.kind];
+  const notes = [partNote(part, t), hint && t(hint)].filter(Boolean);
   const isSent = part.count > 0 && part.kind !== "past-summaries";
   const head = (
     <>
       <span className="context-name">
         {t(`context.part.${part.kind}`)}
-        <small>{partNote(part, shown.now, t)}</small>
+        <small>{notes.join(" · ")}</small>
       </span>
-      <span className="context-hint">{hint && t(hint)}</span>
       <span className="context-bar">
         {isSent && <i style={{ width: `${Math.max(2, (part.tokens / largest) * 100)}%` }} />}
       </span>
@@ -142,7 +168,7 @@ function Part({ part, largest, ...shown }: Shown & { part: ContextPart; largest:
   );
   if (!part.entries.length) return <div className="context-head">{head}</div>;
   // 数が多く、1つずつも長いものは、見出しだけを並べる。
-  const isListed = ["tools", "results", "past-summaries"].includes(part.kind);
+  const isListed = ["tools", "results", "messages", "past-summaries"].includes(part.kind);
   return (
     <Disclosure className="context-head" head={head}>
       <ul className="context-entries">
@@ -168,15 +194,9 @@ function Part({ part, largest, ...shown }: Shown & { part: ContextPart; largest:
   );
 }
 
-function partNote({ kind, count, entries }: ContextPart, now: number, t: Translator): string {
+function partNote({ count }: ContextPart, t: Translator): string {
   if (count === 0) return t("context.missing");
-  const number = t("context.count", { count });
-  if (kind === "messages") return `${number} · ${t("context.messages")}`;
-  const at = entries.at(-1)?.at;
-  if (kind === "summary" && at) {
-    return t("context.compactedAt", { time: formatTime(at, now, t.language) });
-  }
-  return count > 1 ? number : "";
+  return count > 1 ? t("context.count", { count }) : "";
 }
 
 interface DisclosureProps {
@@ -198,7 +218,11 @@ function Disclosure({ className, head, children }: DisclosureProps) {
         <ChevronDown size={14} aria-hidden />
         {head}
       </button>
-      {open && children}
+      {open && (
+        <div ref={revealBody} className="context-body">
+          {children}
+        </div>
+      )}
     </>
   );
 }
@@ -206,10 +230,12 @@ function Disclosure({ className, head, children }: DisclosureProps) {
 function EntryTitle({ entry, now, home }: Shown & { entry: ContextEntry }) {
   const t = useT();
   // 指示ファイルでは、パスが並ぶ。
-  const title = entry.title?.split(", ").map((one) => shortenHome(one, home));
+  const paths = entry.title?.split(", ").map((one) => shortenHome(one, home));
+  const title = paths?.join(", ") ?? (entry.author && entry.text?.trimStart().split("\n", 1)[0]);
   return (
     <>
-      {title && <span>{title.join(", ")}</span>}
+      {entry.author && <b>{t(`context.author.${entry.author}`)}</b>}
+      {title && <span>{title}</span>}
       {entry.at !== null && <time>{formatTime(entry.at, now, t.language)}</time>}
     </>
   );

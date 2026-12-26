@@ -7,16 +7,24 @@
   background: var(--code);
   font-size: 12px;
 }
+/* 一覧では行のすぐ下に開く。グリッドでは、同じ段のカードを2枚開くと、どれのものか分からなくなる。 */
+.context-title {
+  display: none;
+  margin: 0;
+  padding: 8px var(--inset);
+  border-bottom: 1px solid var(--border);
+  font-weight: 550;
+}
+.grid .context-title {
+  display: block;
+}
 .context-parts {
-  max-height: 330px;
+  max-height: max(330px, 50vh);
   overflow-y: auto;
 }
 .context-head {
   display: grid;
-  /* 名前の列の幅を決めて、説明の始まりを縦に揃える。 */
-  grid-template-columns:
-    14px minmax(max-content, clamp(160px, 26vw, 230px)) minmax(0, 1fr)
-    clamp(60px, 9vw, 110px) 64px;
+  grid-template-columns: 14px minmax(0, 1fr) 110px 64px;
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -41,12 +49,7 @@ div.context-head > .context-name {
   font-size: 11px;
 }
 .context-name {
-  white-space: nowrap;
-}
-.context-hint {
   overflow: hidden;
-  color: var(--sub);
-  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -93,6 +96,11 @@ div.context-head > .context-name {
 .context-entry > svg {
   flex: none;
 }
+.context-entry > b {
+  flex: none;
+  color: var(--fg);
+  font-weight: 550;
+}
 .context-entry > span {
   min-width: 0;
   overflow: hidden;
@@ -117,7 +125,7 @@ div.context-head > .context-name {
   -webkit-user-select: text;
   user-select: text;
 }
-.context-entries button + pre {
+.context-entries .context-body > * {
   padding-left: 22px;
 }
 .context-note {
@@ -152,8 +160,8 @@ div.context-head > .context-name {
   height: 24px;
   border-radius: 5px;
 }
-/* 開いた後に会話が進んだら、目立たせる。 */
-.context-refresh.old {
+/* 開いた後に会話が進んだときと、読んでいる間は、目立たせる。 */
+.context-refresh:is(.old, [aria-busy="true"]) {
   color: var(--fg);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -175,16 +183,10 @@ div.context-head > .context-name {
   }
   .context-head {
     grid-template-columns: 14px minmax(0, 1fr) 60px;
-    row-gap: 2px;
   }
   .context-name {
     white-space: normal;
   }
-  /* 名前の下に置く。 */
-  .context-hint {
-    grid-area: 2 / 2 / 3 / -1;
-  }
-  .context-hint:empty,
   .context-bar {
     display: none;
   }

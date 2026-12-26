@@ -117,6 +117,8 @@ export interface ContextPart {
 
 export interface ContextEntry {
   id: string;
+  /** メッセージだけにある */
+  author: "user" | "agent" | null;
   title: string | null;
   at: number | null;
   /** `null` なら、暗号化されていて読めない */

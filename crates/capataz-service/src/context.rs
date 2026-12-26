@@ -104,15 +104,15 @@ impl Service {
 
     /// 中身を出せない理由。
     fn missing(&self, part: &ContextPart) -> Option<String> {
-        if part.kind == PartKind::Messages {
-            return Some(self.message("context.messages"));
-        }
         (part.count == 0).then(|| self.message("context.missing"))
     }
 
     fn write_entry(&self, text: &mut String, entry: &ContextEntry) {
+        let author =
+            (entry.author).map(|one| self.message(&format!("context.author.{}", one.key())));
         let title = entry.title.as_ref().map(|title| title.replace('\n', " "));
-        let heading: Vec<_> = title.into_iter().chain(entry.at.and_then(time)).collect();
+        let names = author.into_iter().chain(title);
+        let heading: Vec<_> = names.chain(entry.at.and_then(time)).collect();
         if !heading.is_empty() {
             let _ = write!(text, "\n### {}\n", heading.join(" · "));
         }

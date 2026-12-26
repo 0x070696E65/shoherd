@@ -25,3 +25,5 @@ const stay = () => () => {};
 export function useNow(ticking: boolean): number {
   return useSyncExternalStore(ticking ? subscribe : stay, () => now);
 }
+
+export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

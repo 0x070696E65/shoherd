@@ -13,23 +13,16 @@ test("行を押すと、送られている内容が項目ごとに開き、も�
 }) => {
   await expand(page, "run");
   await expect(panel(page).locator(".context-name")).toHaveText([
-    /^要約.* の圧縮$/,
-    "システムプロンプト",
+    "要約長くなった会話の代わりに送る、これまでのまとめ",
+    "システムプロンプトエージェントの役割や動き方を決める、最初の指示",
     "ツールの定義2 件",
-    "指示ファイル",
+    "指示ファイルCLAUDE.md や AGENTS.md に書かれた決まり",
     "スキルと追加の指示",
     "途中で足された文",
     "ツールの実行結果2 件",
-    "メッセージ1 件 · 本文は出しません",
+    "メッセージあなたの指示と、エージェントの返事",
     "過去の要約",
   ]);
-  // 説明は、名前の右に左端を揃えて並べる。
-  const hints = panel(page).locator(".context-hint:not(:empty)");
-  await expect(hints).toHaveCount(4);
-  const lefts = await hints.evaluateAll((all) =>
-    all.map((one) => one.getBoundingClientRect().left),
-  );
-  expect(new Set(lefts).size).toBe(1);
   // 量は、行の経過時間やトークン数と右端を揃える。
   const right = async (area: Locator) => {
     const box = (await area.boundingBox())!;
@@ -57,21 +50,24 @@ test("行を押すと、送られている内容が項目ごとに開き、も�
   await part(page, "Read: ").click();
   await expect(panel(page)).toContainText("長いので途中まで");
 
-  // 過去の要約は、圧縮した時刻だけを並べる。
+  await part(page, "メッセージ").click();
+  await part(page, "あなた 一覧の並べ替えを直して").click();
+  await expect(panel(page).locator("pre", { hasText: /^一覧の並べ替えを直して$/ })).toBeVisible();
+
+  // 過去の要約は、圧縮した時刻だけを並べる。一番下にあっても、開いた中身が見えるところまで送る。
   await part(page, "過去の要約").click();
   const past = panel(page).locator(".context-entry", { hasNot: page.locator("span") });
   await expect(past).toHaveText([/^\d{2}:\d{2}:\d{2}$/]);
+  await expect(past).toBeInViewport({ ratio: 1 });
   await past.click();
   await expect(panel(page)).toContainText("一覧の表示を作り始めた。");
 
-  // 開けるのは1つだけ。
+  // ほかの行を開いても、閉じない。
   await expand(page, "wait");
-  await expect(panel(page)).toHaveCount(1);
-  await expect(row(page, "run").locator(".session-title")).toHaveAttribute(
-    "aria-expanded",
-    "false",
-  );
+  await expect(panel(page)).toHaveCount(2);
+  await expect(panel(page).getByText("一覧の表示を作り始めた。")).toBeAttached();
   await expand(page, "wait");
+  await expand(page, "run");
   await expect(panel(page)).toHaveCount(0);
   expect((await app.control("state")).opened).toEqual([]);
 });
@@ -84,6 +80,7 @@ test("コンテキストはエディタで、セッションは元のツール�
   const [file] = (await opened())[0].match(/\/.*\.md/)!;
   expect(readFileSync(file, "utf8")).toContain("一覧の表示を作り始めた。");
 
+  await expand(page, "run");
   await expand(page, "t3");
   await button(page, "セッションを開く").click();
   await expect.poll(async () => (await opened()).at(-1)).toBe('Url("t3code://threads/env-1/t")');
@@ -94,25 +91,28 @@ test("会話が進むと更新のアイコンが目立ち、押すと読み直�
   app,
 }) => {
   await expand(page, "run");
-  await expect(panel(page)).toContainText("メッセージ1 件");
   await part(page, "要約").click();
   const refresh = button(page, "更新");
   await expect(refresh).not.toHaveClass(/old/);
   await app.control("complete", { session: "run" });
   await expect(refresh).toHaveClass(/old/);
   await refresh.click();
+  await expect(refresh).toHaveAttribute("aria-busy", "true");
   await expect(refresh).not.toHaveClass(/old/);
+  await expect(refresh).toHaveAttribute("aria-busy", "false");
   await expect(part(page, "要約")).toHaveAttribute("aria-expanded", "true");
   await expect(row(page, "run").locator(".unread")).toBeVisible();
 });
 
 test("読めないものは、そのことを示す", async ({ page }) => {
-  await row(page, "00000000-0000-0000-0000-000000000001").locator(".session-title").click();
+  const codex = "00000000-0000-0000-0000-000000000001";
+  await expand(page, codex);
   await part(page, "要約").click();
   await expect(panel(page)).toContainText("暗号化されていて読めません");
   await expect(panel(page)).toContainText("ツールの定義記録にありません");
   await expect(panel(page)).toContainText("合計 83k / 272k tokens");
 
+  await expand(page, codex);
   await expand(page, "grok");
   await expect(panel(page)).toContainText("Grok CLI のコンテキストは、まだ表示できません");
   await expect(panel(page).getByRole("button")).toHaveText(["セッションを開く"]);
@@ -135,6 +135,18 @@ test("グリッドでは、カードの段の下に一覧の幅で開く。選�
     .locator(".session-item")
     .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
   expect(tops.filter((top) => Math.abs(top - card.y) < 1)).toHaveLength(4);
+
+  // 同じ段のもう1枚を開くと、下に並ぶ。どのカードのものかは、作業名で分かる。
+  const next = await page
+    .locator(".session-item:not(.expanded)")
+    .evaluateAll(
+      (items, top) =>
+        items.find((item) => Math.abs(item.getBoundingClientRect().top - top) < 1)!.dataset.id!,
+      card.y,
+    );
+  await page.locator(`[data-id="${next}"] .session-title`).click();
+  await expect(panel(page)).toHaveCount(2);
+  await expect(panel(page).locator(".context-title").first()).toBeVisible();
 
   await button(page, "選択").click();
   await expect(panel(page)).toHaveCount(0);

@@ -44,6 +44,10 @@ const isColumns = (value: unknown): value is Record<Screen, number> =>
 
 const MB = 1024 * 1024;
 
+/** あれば外し、なければ加える。 */
+const flip = (all: string[], one: string) =>
+  all.includes(one) ? all.filter((other) => other !== one) : [...all, one];
+
 interface Props {
   snapshot: Snapshot;
   settings: Settings;
@@ -72,7 +76,7 @@ export function SessionsPanel(props: Props) {
   const [selected, setSelected] = useState<string[]>([]);
   const [open, setOpen] = useState<Open>();
   /** コンテキストを開いている行 */
-  const [expanded, setExpanded] = useState<string>();
+  const [expanded, setExpanded] = useState<string[]>([]);
 
   // 監視していないアプリでは絞り込まない。
   const apps = watchedApps(settings, info.platform);
@@ -151,9 +155,8 @@ export function SessionsPanel(props: Props) {
   const actions = useMemo<RowActions>(
     () => ({
       open: openSource,
-      expand: (id) => setExpanded((now) => (now === id ? undefined : id)),
-      toggle: (id) =>
-        setSelected((now) => (now.includes(id) ? now.filter((one) => one !== id) : [...now, id])),
+      expand: (id) => setExpanded((now) => flip(now, id)),
+      toggle: (id) => setSelected((now) => flip(now, id)),
       showMenu: (session, event, fromButton) => {
         const rect = event.currentTarget.getBoundingClientRect();
         const anchor = fromButton
@@ -178,7 +181,7 @@ export function SessionsPanel(props: Props) {
             takenAt={snapshot.takenAt}
             icon={info.appIcons[session.origin]}
             peers={session.conflicts.map((id) => titleOf(byId.get(id))).join(", ")}
-            expanded={!selecting && expanded === session.id}
+            expanded={!selecting && expanded.includes(session.id)}
             selecting={selecting}
             selected={chosen.includes(session.id)}
             lifted={lifted === session.id}
@@ -187,7 +190,7 @@ export function SessionsPanel(props: Props) {
             memoryWarning={settings.memoryWarningMb * MB}
             actions={actions}
           />
-          {!selecting && expanded === session.id && (
+          {!selecting && expanded.includes(session.id) && (
             <ContextPanel
               session={session}
               takenAt={snapshot.takenAt}
@@ -212,10 +215,7 @@ export function SessionsPanel(props: Props) {
       </button>
     </div>
   ));
-  const toggleGroup = (name: string) =>
-    setCollapsed(
-      collapsed.includes(name) ? collapsed.filter((one) => one !== name) : [...collapsed, name],
-    );
+  const toggleGroup = (name: string) => setCollapsed(flip(collapsed, name));
 
   /** 並ぶ行が変わるので、一覧の先頭から見せる。 */
   const relist = (apply: () => void) => {

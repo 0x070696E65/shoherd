@@ -6,7 +6,7 @@
 use std::collections::{HashMap, HashSet};
 use std::io::{self, BufRead};
 
-use capataz_core::{Context, ContextDraft, IMAGE_TOKENS, Millis, PartKind, estimate};
+use capataz_core::{Author, Context, ContextDraft, IMAGE_TOKENS, Millis, PartKind, estimate};
 use memchr::memmem;
 use serde::Deserialize;
 use serde_json::Value;
@@ -65,6 +65,11 @@ struct Attachment {
     #[serde(rename = "type")]
     kind: String,
     command_mode: Option<String>,
+    /// 処理中に送った指示の、足された文を除いたもの
+    #[serde(default)]
+    prompt: Value,
+    #[serde(default)]
+    is_meta: bool,
     #[serde(default)]
     files: Vec<InstructionFile>,
     #[serde(default)]
@@ -269,7 +274,7 @@ fn gather(rows: &[Row], mut draft: ContextDraft) -> Context {
                 // 応答がなかったときの行では、量が 0 になる。
                 let used = message.usage.as_ref().map(Usage::context);
                 tokens = used.filter(|used| *used > 0).or(tokens);
-                calls.extend(reply(message, &mut draft).map(|call| (call, row.at)));
+                calls.extend(reply(message, row.at, &mut draft).map(|call| (call, row.at)));
             }
             Body::User { is_meta, content } => {
                 for (text, is_text) in user(content, &mut draft, &mut results) {
@@ -298,9 +303,10 @@ fn gather(rows: &[Row], mut draft: ContextDraft) -> Context {
     draft.finish(tokens, None)
 }
 
-/// 返答の文を数え、ツールの呼び出しを返す。
+/// 返答の文を加え、ツールの呼び出しを返す。
 fn reply<'a>(
     message: &'a Message,
+    at: Option<Millis>,
     draft: &mut ContextDraft,
 ) -> impl Iterator<Item = Call> + use<'a> {
     let blocks = message
@@ -311,10 +317,12 @@ fn reply<'a>(
     for block in blocks {
         match block["type"].as_str() {
             Some("text") => {
-                draft.count_message(1, estimate(block["text"].as_str().unwrap_or_default()));
+                let text = block["text"].as_str().unwrap_or_default();
+                draft.add_message(Author::Agent, None, at, text);
             }
             Some("thinking") => {
-                draft.count_message(0, estimate(block["thinking"].as_str().unwrap_or_default()));
+                let text = block["thinking"].as_str().unwrap_or_default();
+                draft.weigh(PartKind::Messages, estimate(text));
             }
             _ => {}
         }
@@ -350,7 +358,7 @@ fn user(
         } else if let Some(text) = block["text"].as_str() {
             texts.push((text.to_owned(), true));
         } else {
-            draft.count_message(0, IMAGE_TOKENS);
+            draft.weigh(PartKind::Messages, IMAGE_TOKENS);
         }
     }
     texts
@@ -381,7 +389,7 @@ fn said(text: &str, is_added: bool, at: Option<Millis>, draft: &mut ContextDraft
     } else if is_added || name.is_some() {
         draft.add(PartKind::Added, name.map(str::to_owned), at, own);
     } else {
-        draft.count_message(1, estimate(own));
+        draft.add_message(Author::User, None, at, own);
     }
 }
 
@@ -399,9 +407,13 @@ fn note(attachment: &Attachment, text: &str, at: Option<Millis>, draft: &mut Con
         | "mcp_instructions_delta"
         | "deferred_tools_delta"
         | "invoked_skills" => PartKind::Skills,
-        // 処理中に送った指示も、ここに記録される。
-        "queued_command" if attachment.command_mode.as_deref() == Some("prompt") => {
-            draft.count_message(1, estimate(text));
+        // 処理中に送った指示も、ここに記録される。ほかのエージェントからのものは、利用者の発言にしない。
+        "queued_command"
+            if attachment.command_mode.as_deref() == Some("prompt") && !attachment.is_meta =>
+        {
+            let (prompt, _) = body(&attachment.prompt);
+            let title = prompt.lines().find(|line| !line.trim().is_empty());
+            draft.add_message(Author::User, title.map(str::to_owned), at, text);
             return;
         }
         _ => PartKind::Added,
@@ -537,14 +549,16 @@ mod tests {
     }
 
     #[test]
-    fn only_what_was_sent_is_shown_and_messages_are_only_counted() {
+    fn only_what_was_sent_is_shown() {
         let snapshot = json!({"type": "attachment", "attachment": {"type": "prompt_snapshot",
             "systemPrompt": ["一", "二"],
             "tools": [{"name": "Read", "description": "読む", "schema": {}}]}});
         let hook =
             json!({"type": "attachment", "attachment": {"type": "hook_success", "stdout": "x"}});
-        let queued = json!({"type": "attachment", "rendered": [{"content": "急いで"}],
-            "attachment": {"type": "queued_command", "commandMode": "prompt"}});
+        let queued = json!({"type": "attachment", "rendered": [{"content": "届いた: 急いで"}],
+            "attachment": {"type": "queued_command", "commandMode": "prompt", "prompt": "急いで"}});
+        let peer = json!({"type": "attachment", "rendered": [{"content": "別の会話から"}],
+            "attachment": {"type": "queued_command", "commandMode": "prompt", "isMeta": true}});
         let files = json!({"type": "attachment", "rendered": [{"content": [{"text": "規約"}]}],
             "attachment": {"type": "instructions", "files": [{"path": "/w/CLAUDE.md"}]}});
         let context = log(&[
@@ -562,6 +576,7 @@ mod tests {
                 5,
                 prompt("<task-notification>終わり</task-notification>"),
             ),
+            (7, 6, peer),
         ]);
         assert_eq!(shown(&context, PartKind::System), [("", "一\n\n二")]);
         assert_eq!(shown(&context, PartKind::Tools), [("Read", "読む\n\n{}")]);
@@ -576,11 +591,14 @@ mod tests {
                 (
                     "task-notification",
                     "<task-notification>終わり</task-notification>"
-                )
+                ),
+                ("queued_command", "別の会話から")
             ]
         );
-        let messages = part(&context, PartKind::Messages);
-        assert_eq!((messages.count, messages.entries.len()), (2, 0));
+        assert_eq!(
+            shown(&context, PartKind::Messages),
+            [("", "直して"), ("急いで", "届いた: 急いで")]
+        );
         assert_eq!(context.tokens, None);
     }
 }

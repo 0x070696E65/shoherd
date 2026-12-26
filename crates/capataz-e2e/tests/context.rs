@@ -54,7 +54,7 @@ fn counts(context: &Context) -> Vec<(PartKind, usize)> {
 }
 
 #[test]
-fn the_file_has_everything_except_messages_and_is_removed_at_the_end() {
+fn the_file_has_everything_and_is_removed_at_the_end() {
     let scene = scene();
     let context = scene.service.context("claude-code:run").unwrap().unwrap();
     assert_eq!(
@@ -88,19 +88,20 @@ fn the_file_has_everything_except_messages_and_is_removed_at_the_end() {
         "## 過去の要約",
         "一覧の表示を作り始めた。",
         "### Bash",
-        "本文は出しません",
+        "### あなた",
+        "一覧の並べ替えを直して",
     ] {
         assert!(text.contains(part), "{part} がない");
     }
     assert!(!text.contains("abc123"), "秘密の値を伏せる");
-    assert!(!text.contains("一覧の並べ替えを直して"), "発言は出さない");
     // 画面では途中までにする結果も、ファイルには全文を書く。
     assert_eq!(text.matches("src/list.ts の行").count(), 500);
 
     let log = scene.world.claude_log(&scene.world.repo("web-ui"), "run");
     let more = claude::chain(vec![claude::reply(0, "直しました。")]);
     scene.world.append(&log, &more, 0);
-    scene.open("claude-code:run");
+    let (_, text) = scene.open("claude-code:run");
+    assert!(text.contains("### エージェント") && text.contains("直しました。"));
     assert_eq!(scene.files(), 1, "開き直しても、ファイルは増えない");
     scene.service.forget_contexts();
     assert_eq!(scene.files(), 0);
