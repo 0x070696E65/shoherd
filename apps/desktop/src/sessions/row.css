@@ -1,4 +1,8 @@
 /* セッションの行 */
+.session-list {
+  /* 行の右端に置く矢印とメニューの幅。下に開くコンテキストの数字も、ここで揃える。 */
+  --row-end: calc(var(--inset) + 24px);
+}
 .session-item {
   cursor: pointer;
   border-top: 1px solid var(--border);
@@ -31,7 +35,7 @@
   align-items: center;
   gap: 14px;
   grid-template-columns: 108px minmax(0, 1fr) 108px 148px 150px;
-  padding: 14px var(--inset);
+  padding: 14px var(--row-end) 14px var(--inset);
   font-size: 12px;
 }
 .ws-wrap {
@@ -225,15 +229,12 @@
 .expanded .session-chevron {
   transform: rotate(180deg);
 }
-.session-row {
-  padding-right: calc(var(--inset) + 24px);
-}
 .session-more {
   display: none;
 }
 @media (hover: hover) and (pointer: fine) {
-  .session-row {
-    padding-right: 60px;
+  .session-list {
+    --row-end: 60px;
   }
   .session-more {
     display: block;

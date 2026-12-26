@@ -2,7 +2,7 @@
 (* Claude Code の会話ログから、今エージェントに送られている行を選ぶ規則。      *)
 (* 実装は crates/capataz-adapters/src/context/claude.rs                       *)
 (* ログは追記だけで、行は親の行を指す。指示をやり直すと、古い枝も残る。        *)
-(* 道具を同時に呼んだ返答は、同じ ID の行に分かれ、結果はそれぞれの行に付く。  *)
+(* ツールを同時に呼んだ返答は、同じ ID の行に分かれ、結果はそれぞれの行に付く。  *)
 EXTENDS Naturals, Sequences, FiniteSets
 
 CONSTANTS
@@ -33,7 +33,7 @@ Prompt == /\ Room(1) /\ waiting = {}
           /\ rows' = Append(rows, Row("prompt", head, 0, {}))
           /\ head' = Size + 1 /\ real' = real \cup {Size + 1} /\ known' = TRUE
           /\ UNCHANGED waiting
-\* 1回の返答で、道具を1つか2つ呼ぶ。
+\* 1回の返答で、ツールを1つか2つ呼ぶ。
 Reply(count) ==
   /\ Room(count) /\ waiting = {} /\ head # 0 /\ known
   /\ rows' = rows \o [n \in 1..count |->

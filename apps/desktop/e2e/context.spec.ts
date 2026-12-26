@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { button, expect, row, test } from "./app";
 
 const panel = (page: Page) => page.locator(".context-panel");
@@ -15,16 +15,35 @@ test("行を押すと、送られている内容が項目ごとに開き、も�
   await expect(panel(page).locator(".context-name")).toHaveText([
     /^要約.* の圧縮$/,
     "システムプロンプト",
-    "道具の定義2 件",
+    "ツールの定義2 件",
     "指示ファイル",
     "スキルと追加の指示",
     "途中で足された文",
-    "道具の実行結果2 件",
+    "ツールの実行結果2 件",
     "メッセージ1 件 · 本文は出しません",
     "過去の要約",
   ]);
-  // 要約だけは、始めから開いている。
+  // 説明は、名前の右に左端を揃えて並べる。
+  const hints = panel(page).locator(".context-hint:not(:empty)");
+  await expect(hints).toHaveCount(4);
+  const lefts = await hints.evaluateAll((all) =>
+    all.map((one) => one.getBoundingClientRect().left),
+  );
+  expect(new Set(lefts).size).toBe(1);
+  // 量は、行の経過時間やトークン数と右端を揃える。
+  const right = async (area: Locator) => {
+    const box = (await area.boundingBox())!;
+    return box.x + box.width;
+  };
+  expect(await right(panel(page).locator(".context-size").first())).toBeCloseTo(
+    await right(row(page, "run").locator(".metrics")),
+    0,
+  );
+  // 始めは、どれも閉じている。
+  await expect(panel(page).locator("pre")).toHaveCount(0);
+  await part(page, "要約").click();
   await expect(panel(page).locator("pre")).toHaveText([/^一覧の表示が終わった。/]);
+  await part(page, "要約").click();
   await expect(panel(page)).toContainText("合計 42k tokens · 項目ごとの量は目安");
   // もう送られていないものには、量を出さない。
   await expect(panel(page).locator(".context-size").last()).toHaveText("");
@@ -33,10 +52,17 @@ test("行を押すと、送られている内容が項目ごとに開き、も�
   await expect(panel(page)).toContainText("~/web-ui/CLAUDE.md");
   await expect(panel(page)).toContainText("変更したら確認する");
 
-  await part(page, "道具の実行結果").click();
+  await part(page, "ツールの実行結果").click();
   await expect(panel(page).getByText("pnpm test --token ***")).toBeVisible();
   await part(page, "Read: ").click();
   await expect(panel(page)).toContainText("長いので途中まで");
+
+  // 過去の要約は、圧縮した時刻だけを並べる。
+  await part(page, "過去の要約").click();
+  const past = panel(page).locator(".context-entry", { hasNot: page.locator("span") });
+  await expect(past).toHaveText([/^\d{2}:\d{2}:\d{2}$/]);
+  await past.click();
+  await expect(panel(page)).toContainText("一覧の表示を作り始めた。");
 
   // 開けるのは1つだけ。
   await expand(page, "wait");
@@ -63,21 +89,28 @@ test("コンテキストはエディタで、セッションは元のツール�
   await expect.poll(async () => (await opened()).at(-1)).toBe('Url("t3code://threads/env-1/t")');
 });
 
-test("会話が進むと「更新」が出て、押すと読み直す。未確認の点は残る", async ({ page, app }) => {
+test("会話が進むと更新のアイコンが目立ち、押すと読み直す。未確認の点は残る", async ({
+  page,
+  app,
+}) => {
   await expand(page, "run");
   await expect(panel(page)).toContainText("メッセージ1 件");
-  await expect(button(page, "更新")).toHaveCount(0);
+  await part(page, "要約").click();
+  const refresh = button(page, "更新");
+  await expect(refresh).not.toHaveClass(/old/);
   await app.control("complete", { session: "run" });
-  await button(page, "更新").click();
-  await expect(button(page, "更新")).toHaveCount(0);
+  await expect(refresh).toHaveClass(/old/);
+  await refresh.click();
+  await expect(refresh).not.toHaveClass(/old/);
   await expect(part(page, "要約")).toHaveAttribute("aria-expanded", "true");
   await expect(row(page, "run").locator(".unread")).toBeVisible();
 });
 
 test("読めないものは、そのことを示す", async ({ page }) => {
   await row(page, "00000000-0000-0000-0000-000000000001").locator(".session-title").click();
+  await part(page, "要約").click();
   await expect(panel(page)).toContainText("暗号化されていて読めません");
-  await expect(panel(page)).toContainText("道具の定義記録にありません");
+  await expect(panel(page)).toContainText("ツールの定義記録にありません");
   await expect(panel(page)).toContainText("合計 83k / 272k tokens");
 
   await expand(page, "grok");
@@ -113,7 +146,7 @@ test.describe("狭い画面", () => {
   test.use({ viewport: { width: 360, height: 760 } });
   test("コンテキストを開いても、横にはみ出さない", async ({ page }) => {
     await expand(page, "run");
-    await part(page, "道具の実行結果").click();
+    await part(page, "ツールの実行結果").click();
     await part(page, "Read: ").click();
     await expect(button(page, "コンテキストを開く")).toBeAttached();
     const list = page.locator(".session-list");

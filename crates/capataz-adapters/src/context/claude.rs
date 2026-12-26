@@ -206,7 +206,7 @@ fn chosen(rows: &[Row]) -> Vec<bool> {
         next = parent(&rows[at]);
     }
 
-    // 道具を同時に呼んだ返答は、同じ ID の行に分かれる。枝は、そのうちの1つしか通らない。
+    // ツールを同時に呼んだ返答は、同じ ID の行に分かれる。枝は、そのうちの1つしか通らない。
     let replies: HashSet<_> = rows_of(rows, &chosen)
         .filter_map(|row| reply_id(row))
         .collect();
@@ -298,7 +298,7 @@ fn gather(rows: &[Row], mut draft: ContextDraft) -> Context {
     draft.finish(tokens, None)
 }
 
-/// 返答の文を数え、道具の呼び出しを返す。
+/// 返答の文を数え、ツールの呼び出しを返す。
 fn reply<'a>(
     message: &'a Message,
     draft: &mut ContextDraft,
@@ -332,7 +332,7 @@ fn reply<'a>(
         })
 }
 
-/// 道具の結果を分け、残りの文を返す。
+/// ツールの結果を分け、残りの文を返す。
 fn user(
     content: &Value,
     draft: &mut ContextDraft,

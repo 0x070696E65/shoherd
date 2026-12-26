@@ -307,7 +307,7 @@ mod tests {
                 "developer",
                 &[
                     ("host_skills.instructions", "スキル"),
-                    ("unknown", "<tools>\n道具"),
+                    ("unknown", "<tools>\nツール"),
                 ],
             ),
             message(
@@ -357,7 +357,7 @@ mod tests {
             "# AGENTS.md\n規約",
         ),
         (PartKind::Skills, "host_skills.instructions", "スキル"),
-        (PartKind::Skills, "tools", "<tools>\n道具"),
+        (PartKind::Skills, "tools", "<tools>\nツール"),
         (
             PartKind::Added,
             "environments.environment_context",

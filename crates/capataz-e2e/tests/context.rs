@@ -118,7 +118,7 @@ fn what_cannot_be_read_is_said_so() {
     let (_, text) = scene.open(&id);
     assert!(text.contains("## 要約\n\n### "));
     assert!(text.contains("暗号化されていて読めません"));
-    assert!(text.contains("- 道具の定義: 記録にありません"));
+    assert!(text.contains("- ツールの定義: 記録にありません"));
 
     assert_eq!(scene.service.context("grok:grok"), Ok(None));
     assert_eq!(

@@ -179,7 +179,7 @@ pub mod claude {
                "content": [{"type": "text", "text": text}]}})
     }
 
-    /// 道具の呼び出し1つと、その結果。
+    /// ツールの呼び出し1つと、その結果。
     pub fn called(at: Millis, id: &str, tool: &str, input: &Value, result: &str) -> [Value; 2] {
         let mut call = call(at, tool, input);
         call["message"]["id"] = json!(format!("call-{id}"));
@@ -201,7 +201,7 @@ pub mod claude {
         row
     }
 
-    /// システムプロンプトと道具の定義。
+    /// システムプロンプトとツールの定義。
     pub fn snapshot(at: Millis, system: &str, tools: &[(&str, &str)]) -> Value {
         let tools = tools.iter().map(|(name, description)| {
             json!({"name": name, "description": description, "schema": {"type": "object"}})

@@ -7,7 +7,7 @@ use serde::Serialize;
 use crate::mask::mask;
 use crate::session::Millis;
 
-/// 画面に出す、道具の結果1件の長さ。全文はファイルに書き出して見せる。
+/// 画面に出す、ツールの結果1件の長さ。全文はファイルに書き出して見せる。
 const SHOWN: usize = 4000;
 /// 画像1枚の目安。大きさによって変わるが、記録からは分からない。
 pub const IMAGE_TOKENS: u64 = 1500;
@@ -26,7 +26,7 @@ pub enum PartKind {
     Skills,
     /// リマインダーなど、会話の途中で足された文
     Added,
-    /// 道具の呼び出しと、その結果
+    /// ツールの呼び出しと、その結果
     Results,
     /// 利用者とエージェントの発言。中身は持たず、量だけを数える
     Messages,
@@ -71,7 +71,7 @@ impl PartKind {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Context {
-    /// ツールが記録した合計のトークン数。圧縮の直後などは分からない
+    /// ハーネスが記録した合計のトークン数。圧縮の直後などは分からない
     pub tokens: Option<u64>,
     /// 送れる上限。記録がなければ `None`
     pub limit: Option<u64>,

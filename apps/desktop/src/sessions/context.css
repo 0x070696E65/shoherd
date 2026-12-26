@@ -13,11 +13,14 @@
 }
 .context-head {
   display: grid;
-  grid-template-columns: 14px minmax(0, 1fr) 110px 64px;
+  /* 名前の列の幅を決めて、説明の始まりを縦に揃える。 */
+  grid-template-columns:
+    14px minmax(max-content, clamp(160px, 26vw, 230px)) minmax(0, 1fr)
+    clamp(60px, 9vw, 110px) 64px;
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 8px var(--inset);
+  padding: 8px var(--row-end) 8px var(--inset);
   text-align: left;
 }
 .context-parts > .context-head:not(:first-child) {
@@ -37,14 +40,27 @@ div.context-head > .context-name {
   margin-left: 8px;
   font-size: 11px;
 }
+.context-name {
+  white-space: nowrap;
+}
+.context-hint {
+  overflow: hidden;
+  color: var(--sub);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .context-bar {
   height: 5px;
   border-radius: 3px;
   background: var(--hover);
   overflow: hidden;
 }
+.context-head:hover > .context-bar {
+  background: var(--border);
+}
 /* 量のない項目 */
-.context-bar:empty {
+.context-head > .context-bar:empty {
   background: none;
 }
 .context-bar i {
@@ -61,7 +77,7 @@ div.context-head > .context-name {
 }
 .context-entries {
   margin: 0;
-  padding: 0 var(--inset) 4px calc(var(--inset) + 24px);
+  padding: 0 var(--row-end) 4px calc(var(--inset) + 24px);
   list-style: none;
 }
 .context-entry {
@@ -85,9 +101,12 @@ div.context-head > .context-name {
 }
 .context-entry > time {
   flex: none;
-  margin-left: auto;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+}
+/* 名前がなければ、時刻を見出しにする。 */
+.context-entry > span + time {
+  margin-left: auto;
 }
 .context-entries pre {
   margin: 0 0 8px;
@@ -109,19 +128,38 @@ div.context-head > .context-name {
 .context-foot {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
   gap: 8px;
-  padding: 10px var(--inset);
+  padding: 8px var(--inset) 12px;
 }
 .context-parts + .context-foot {
   border-top: 1px solid var(--border);
 }
-.context-foot > span {
-  flex: 1;
-  min-width: 190px;
+.context-foot > p {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 24px;
+  margin: 0;
   color: var(--sub);
   font-size: 11px;
+}
+.context-refresh {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+}
+/* 開いた後に会話が進んだら、目立たせる。 */
+.context-refresh.old {
+  color: var(--fg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .context-refresh[aria-busy="true"] svg {
+    animation: rotate 1s linear infinite;
+  }
 }
 .btn.main {
   border-color: var(--primary);
@@ -132,9 +170,21 @@ div.context-head > .context-name {
   opacity: 0.9;
 }
 @media (max-width: 640px) {
+  .context-panel {
+    --row-end: var(--inset);
+  }
   .context-head {
     grid-template-columns: 14px minmax(0, 1fr) 60px;
+    row-gap: 2px;
   }
+  .context-name {
+    white-space: normal;
+  }
+  /* 名前の下に置く。 */
+  .context-hint {
+    grid-area: 2 / 2 / 3 / -1;
+  }
+  .context-hint:empty,
   .context-bar {
     display: none;
   }

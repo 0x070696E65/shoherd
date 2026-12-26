@@ -20,7 +20,7 @@ pub fn read_context(harness: Harness, log: &Path) -> io::Result<Option<Context>>
     }
 }
 
-/// 道具の呼び出しと、その結果。
+/// ツールの呼び出しと、その結果。
 struct Call {
     id: String,
     title: String,

@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, RotateCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { api, type Context, type ContextEntry, type ContextPart, type Session } from "../api";
 import { describeError } from "../common/errors";
 import { formatTime, formatTokens, shortenHome } from "../common/format";
-import { useT, type Translator } from "../common/i18n";
+import { useT, type Key, type Translator } from "../common/i18n";
 import { useToast } from "../common/toast";
 import { sourceName } from "./text";
 
@@ -31,7 +31,8 @@ export function ContextPanel({ session, takenAt, home, onOpen }: Props) {
     },
   });
   const context = error ? undefined : data?.context;
-  const isOld = error !== null || (data?.context && session.lastIo > data.readAt);
+  /** 読んだ後に会話が進んだ */
+  const isOld = data && session.lastIo > data.readAt;
   const note = () => {
     if (error) return t("context.failed", { reason: describeError(error, t) });
     if (context) return totalText(context, t);
@@ -49,12 +50,22 @@ export function ContextPanel({ session, takenAt, home, onOpen }: Props) {
     >
       {context && <Parts context={context} now={takenAt} home={home} />}
       <div className="context-foot">
-        <span role="status">{note()}</span>
-        {isOld && (
-          <button type="button" className="btn" disabled={isFetching} onClick={() => refetch()}>
-            {t("context.refresh")}
-          </button>
-        )}
+        <p>
+          <span role="status">{note()}</span>
+          {context !== null && (
+            <button
+              type="button"
+              className={isOld ? "context-refresh old" : "context-refresh"}
+              aria-label={t("context.refresh")}
+              title={t("context.refresh")}
+              aria-busy={isFetching}
+              disabled={isFetching}
+              onClick={() => refetch()}
+            >
+              <RotateCw size={13} aria-hidden />
+            </button>
+          )}
+        </p>
         {context && (
           <button
             type="button"
@@ -102,8 +113,17 @@ function Parts({ context, ...shown }: Shown & { context: Context }) {
   );
 }
 
+/** 名前と件数だけでは中身が分からない項目の説明。 */
+const HINTS: Partial<Record<ContextPart["kind"], Key>> = {
+  summary: "context.hint.summary",
+  system: "context.hint.system",
+  instructions: "context.hint.instructions",
+  messages: "context.hint.messages",
+};
+
 function Part({ part, largest, ...shown }: Shown & { part: ContextPart; largest: number }) {
   const t = useT();
+  const hint = HINTS[part.kind];
   const isSent = part.count > 0 && part.kind !== "past-summaries";
   const head = (
     <>
@@ -111,6 +131,7 @@ function Part({ part, largest, ...shown }: Shown & { part: ContextPart; largest:
         {t(`context.part.${part.kind}`)}
         <small>{partNote(part, shown.now, t)}</small>
       </span>
+      <span className="context-hint">{hint && t(hint)}</span>
       <span className="context-bar">
         {isSent && <i style={{ width: `${Math.max(2, (part.tokens / largest) * 100)}%` }} />}
       </span>
@@ -120,10 +141,10 @@ function Part({ part, largest, ...shown }: Shown & { part: ContextPart; largest:
     </>
   );
   if (!part.entries.length) return <div className="context-head">{head}</div>;
-  // 道具は数が多く、1つずつも長いので、名前だけを並べる。
-  const isListed = part.kind === "tools" || part.kind === "results";
+  // 数が多く、1つずつも長いものは、見出しだけを並べる。
+  const isListed = ["tools", "results", "past-summaries"].includes(part.kind);
   return (
-    <Disclosure className="context-head" head={head} initially={part.kind === "summary"}>
+    <Disclosure className="context-head" head={head}>
       <ul className="context-entries">
         {part.entries.map((entry) => {
           const title = <EntryTitle entry={entry} {...shown} />;
@@ -161,12 +182,11 @@ function partNote({ kind, count, entries }: ContextPart, now: number, t: Transla
 interface DisclosureProps {
   className: string;
   head: ReactNode;
-  initially?: boolean;
   children: ReactNode;
 }
 
-function Disclosure({ className, head, initially = false, children }: DisclosureProps) {
-  const [open, setOpen] = useState(initially);
+function Disclosure({ className, head, children }: DisclosureProps) {
+  const [open, setOpen] = useState(false);
   return (
     <>
       <button
