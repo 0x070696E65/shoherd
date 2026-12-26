@@ -291,6 +291,8 @@ pub struct Session {
     pub worktree: Option<PathBuf>,
     /// リポジトリ名。別の作業ツリーでも同じ名前になる
     pub project: String,
+    /// プロジェクトを選ばずに始めた。場所がないのは、読めなかったからではない
+    pub has_no_project: bool,
     pub process: ProcessView,
     /// 同じ作業ツリーを変更しているセッションの ID
     pub conflicts: Vec<String>,

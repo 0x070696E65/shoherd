@@ -168,6 +168,7 @@ mod tests {
             cwd: None,
             worktree: None,
             project: "app".into(),
+            has_no_project: false,
             process: ProcessView {
                 state: ProcessState::Alive,
                 pid: None,

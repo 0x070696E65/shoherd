@@ -4,6 +4,7 @@ import { Dialog } from "../common/Dialog";
 import { shortenHome } from "../common/format";
 import { useT } from "../common/i18n";
 import type { Opened } from "../effects/useNotices";
+import { placeName } from "./text";
 
 /** 元のツールを開く。開けなければ案内を出す。 */
 export function useOpenSession(refresh: () => Promise<Snapshot | undefined>, home: string | null) {
@@ -60,7 +61,7 @@ function Guide({ session, isUnknown, home, onClose }: GuideProps) {
       <dl>
         <dt>{t("kill.path")}</dt>
         <dd className="mono">
-          {session.cwd ? shortenHome(session.cwd, home) : t("row.noWorkspace")}
+          {session.cwd ? shortenHome(session.cwd, home) : placeName(session, t)}
         </dd>
         <dt>{t("open.sessionId")}</dt>
         <dd className="mono">{session.sessionId}</dd>

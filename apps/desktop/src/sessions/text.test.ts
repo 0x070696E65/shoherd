@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Origin, Session } from "../api";
 import { translator } from "../common/i18n";
-import { conversationNote, momentOf } from "./text";
+import { conversationNote, momentOf, placeName } from "./text";
 
 test("会話をゴミ箱に移すとき、一覧に残るアプリの名前を添える", () => {
   const note = (origin: Origin) => conversationNote({ origin } as Session, translator("ja"));
@@ -32,4 +32,12 @@ test("行を描き直すのは、時刻によって行の内容が変わると�
   expect(isSame(limited, 5 * minute + 9_999, 5 * minute + 10_000)).toBe(false);
   // 監視を止めている間は、一覧の時刻がそのまま経過時間になる。
   expect(isSame(plain, 5 * minute, 5 * minute + 1_000, true)).toBe(false);
+});
+
+test("プロジェクトを選ばずに始めた会話と、場所を読めなかった会話を見分ける", () => {
+  const name = (project: string, hasNoProject: boolean) =>
+    placeName({ project, hasNoProject } as Session, translator("ja"));
+  expect(name("app", false)).toBe("app");
+  expect(name("", true)).toBe("プロジェクト\u200bなし");
+  expect(name("", false)).toBe("（場所不明）");
 });

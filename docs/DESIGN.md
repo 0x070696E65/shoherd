@@ -75,7 +75,7 @@
 | データ | 使い道 |
 |---|---|
 | `brain/<会話 ID>/.system_generated/logs/transcript.jsonl` | 会話ログ。手順が終わるたびに1行増える |
-| `conversation_summaries.db` | 作業名、フォルダ、処理中か、裏の処理を待っているか、サブエージェントか。アプリの DB には CLI から取り込んだ会話も並ぶので、`app_data_dir` で除く |
+| `conversation_summaries.db` | 作業名、フォルダ、処理中か、裏の処理を待っているか、サブエージェントか。アプリでプロジェクトを選ばずに始めた会話は、`project_id` が `outside-of-project` で、フォルダが空になる。アプリの DB には CLI から取り込んだ会話も並ぶので、`app_data_dir` で除く |
 | `conversations/<会話 ID>.db` の `steps` | 最後の手順の `status` が 9 なら、承認か答えを待っている。会話ログにも一覧の DB にも出ない |
 | `presence/<会話 ID>.lock` | 会話を開いているプロセスが、開いたままにする。どのプロセスがどの会話かを、これで決める。T3 Code の下にはロックがないので、開いている `conversations/<会話 ID>.db` で決める。アプリは起動すると CLI の過去の会話の DB もすべて読み取り専用で開くため、ロックがある場所では DB を使わない。macOS では `proc_pidfdinfo`、Linux では `/proc/<pid>/fd` で調べる |
 

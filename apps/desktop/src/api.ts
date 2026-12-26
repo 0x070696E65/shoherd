@@ -72,6 +72,8 @@ export interface Session {
   cwd: string | null;
   worktree: string | null;
   project: string;
+  /** プロジェクトを選ばずに始めた。場所がないのは、読めなかったからではない */
+  hasNoProject: boolean;
   process: {
     state: "alive" | "shared" | "ended" | "unknown";
     pid: number | null;

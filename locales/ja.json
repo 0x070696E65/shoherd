@@ -99,6 +99,7 @@
   "color.gray": "グレー",
   "row.conflict": "{status} · {peers} と同じ作業ツリーを変更中",
   "row.noWorkspace": "（場所不明）",
+  "row.noProject": "プロジェクト\u200bなし",
   "context.show": "{title} のコンテキスト",
   "context.part.summary": "要約",
   "context.part.system": "システムプロンプト",

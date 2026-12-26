@@ -65,6 +65,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 「プロジェクトなし」は、途中で切ると意味が変わるので折り返す。
+   日本語は、訳文に入れた幅のない空白（U+200B）でだけ折る。 */
+.ws-tag.missing {
+  text-align: left;
+  white-space: normal;
+  word-break: keep-all;
+}
 .ws-wrap button:hover:not(:disabled) {
   background: var(--border);
 }

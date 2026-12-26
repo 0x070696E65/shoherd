@@ -99,6 +99,7 @@
   "color.gray": "灰色",
   "row.conflict": "{status} · 正在与 {peers} 修改同一工作树",
   "row.noWorkspace": "（未知文件夹）",
+  "row.noProject": "无项目",
   "context.show": "{title} 的上下文",
   "context.part.summary": "摘要",
   "context.part.system": "系统提示词",

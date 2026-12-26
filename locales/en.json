@@ -99,6 +99,7 @@
   "color.gray": "Gray",
   "row.conflict": "{status} · changing the same worktree as {peers}",
   "row.noWorkspace": "(Unknown folder)",
+  "row.noProject": "No project",
   "context.show": "Context of {title}",
   "context.part.summary": "Summary",
   "context.part.system": "System prompt",

@@ -26,6 +26,8 @@ use crate::{HarnessHomes, ProcessInfo};
 const TRANSCRIPT: &str = ".system_generated/logs/transcript.jsonl";
 /// `steps.status` のうち、利用者の承認か答えを待っているもの
 const WAITING: i64 = 9;
+/// アプリでプロジェクトを選ばずに始めた会話の `project_id`。フォルダは記録されない
+const NO_PROJECT: &str = "outside-of-project";
 /// 会話ログに書いてから DB が変わるまでの時間（1秒ほど）より、十分に長い時間
 const LAG: Millis = 5_000;
 
@@ -349,6 +351,8 @@ fn request(content: &str) -> &str {
 pub struct AgyConversation {
     pub title: Option<String>,
     pub cwd: Option<PathBuf>,
+    /// プロジェクトを選ばずに始めた
+    pub has_no_project: bool,
     pub is_subagent: bool,
     /// 処理中か。前のプロセスが途中で終わると、`true` のまま残る
     pub running: bool,
@@ -437,13 +441,14 @@ fn read_summaries(
     // アプリの DB には、CLI から取り込んだ会話も並ぶ。
     let mut query = db.prepare(
         "SELECT conversation_id, title, workspace_uris, status, not_fully_idle,
-                parent_conversation_id <> '' OR nesting_depth > 0
+                parent_conversation_id <> '' OR nesting_depth > 0, project_id
          FROM conversation_summaries WHERE app_data_dir IN ('', ?)",
     )?;
     let rows = query.query_map([app], |row| {
         let title: String = row.get(1)?;
         let folders: String = row.get(2)?;
         let status: String = row.get(3)?;
+        let project: String = row.get(6)?;
         let running = !matches!(
             status.as_str(),
             "" | "CASCADE_RUN_STATUS_IDLE" | "CASCADE_RUN_STATUS_UNSPECIFIED"
@@ -451,6 +456,7 @@ fn read_summaries(
         let conversation = AgyConversation {
             title: (!title.trim().is_empty()).then_some(title),
             cwd: first_folder(&folders),
+            has_no_project: project == NO_PROJECT,
             is_subagent: row.get(5)?,
             running,
             background: !running && row.get(4)?,
@@ -597,11 +603,11 @@ mod tests {
         let db = database(
             &app.join("conversation_summaries.db"),
             "CREATE TABLE conversation_summaries (conversation_id, title, workspace_uris, status,
-               not_fully_idle, parent_conversation_id, nesting_depth, app_data_dir);
+               not_fully_idle, parent_conversation_id, nesting_depth, app_data_dir, project_id);
              INSERT INTO conversation_summaries VALUES
-               ('c1', '一覧を直す', '[\"file:///w/a%20b\"]', 'CASCADE_RUN_STATUS_RUNNING', 1, '', 0, 'antigravity-cli'),
-               ('c2', '', '', 'CASCADE_RUN_STATUS_IDLE', 1, 'c1', 1, ''),
-               ('c3', '', '', '', 0, '', 0, 'antigravity');",
+               ('c1', '一覧を直す', '[\"file:///w/a%20b\"]', 'CASCADE_RUN_STATUS_RUNNING', 1, '', 0, 'antigravity-cli', 'default-cli-project'),
+               ('c2', '', '', 'CASCADE_RUN_STATUS_IDLE', 1, 'c1', 1, '', 'outside-of-project'),
+               ('c3', '', '', '', 0, '', 0, 'antigravity', '');",
         );
         let steps = database(
             &app.join("conversations/c1.db"),
@@ -614,9 +620,11 @@ mod tests {
         assert_eq!(first.title.as_deref(), Some("一覧を直す"));
         assert_eq!(first.cwd.as_deref(), Some(Path::new("/w/a b")));
         assert!(first.running && first.waiting && !first.background);
+        assert!(!first.has_no_project);
         let second = reader.conversation(&log("c2")).unwrap();
         assert!(second.is_subagent && second.background && !second.running);
         assert_eq!((&second.title, &second.cwd), (&None, &None));
+        assert!(second.has_no_project);
         // ほかのアプリから取り込んだ行は使わない。
         assert_eq!(reader.conversation(&log("c3")), None);
 

@@ -580,12 +580,12 @@ fn agy_databases(app: &Path, repo: &Path) -> (rusqlite::Connection, rusqlite::Co
     list.execute_batch(
         "PRAGMA journal_mode = WAL;
          CREATE TABLE conversation_summaries (conversation_id, title, workspace_uris, status,
-           not_fully_idle, parent_conversation_id, nesting_depth, app_data_dir);",
+           not_fully_idle, parent_conversation_id, nesting_depth, app_data_dir, project_id);",
     )
     .unwrap();
     list.execute(
         "INSERT INTO conversation_summaries VALUES
-           ('c1', '一覧の修正', ?, 'CASCADE_RUN_STATUS_IDLE', 0, '', 0, 'antigravity-cli')",
+           ('c1', '一覧の修正', ?, 'CASCADE_RUN_STATUS_IDLE', 0, '', 0, 'antigravity-cli', '')",
         [json!([format!("file://{}", repo.display())]).to_string()],
     )
     .unwrap();

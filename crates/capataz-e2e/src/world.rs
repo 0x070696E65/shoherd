@@ -270,13 +270,14 @@ pub mod agy {
         let list = Connection::open(app.join("conversation_summaries.db")).unwrap();
         list.execute_batch(
             "CREATE TABLE IF NOT EXISTS conversation_summaries (conversation_id, title,
-               workspace_uris, status, not_fully_idle, parent_conversation_id, nesting_depth, app_data_dir);",
+               workspace_uris, status, not_fully_idle, parent_conversation_id, nesting_depth, app_data_dir,
+               project_id);",
         )
         .unwrap();
         let folders = json!([format!("file://{}", cwd.display())]).to_string();
         list.execute(
             "INSERT INTO conversation_summaries VALUES
-               (?, '一覧の修正', ?, 'CASCADE_RUN_STATUS_IDLE', 0, ?, ?, '')",
+               (?, '一覧の修正', ?, 'CASCADE_RUN_STATUS_IDLE', 0, ?, ?, '', '')",
             (id, folders, parent, i64::from(!parent.is_empty())),
         )
         .unwrap();

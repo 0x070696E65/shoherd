@@ -141,6 +141,7 @@ impl Round<'_> {
             worktree: place.map(|worktree| worktree.root),
             cwd: log.cwd.clone(),
             project,
+            has_no_project: agy.is_some_and(|conversation| conversation.has_no_project),
             process,
             conflicts: Vec::new(),
             delegation: thread.and_then(|(id, _)| delegation(self.t3, id, started_at)),

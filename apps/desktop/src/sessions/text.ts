@@ -57,6 +57,10 @@ function summaryText(summary: Summary, now: number, t: Translator): string {
   }
 }
 
+/** 行に出す場所の名前。 */
+export const placeName = (session: Session, t: Translator) =>
+  session.project || t(session.hasNoProject ? "row.noProject" : "row.noWorkspace");
+
 /** 委譲の状況を前に付けたサマリー。 */
 export function rowSummary(session: Session, now: number, t: Translator): string {
   const parts = [];

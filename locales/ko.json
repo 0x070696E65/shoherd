@@ -99,6 +99,7 @@
   "color.gray": "회색",
   "row.conflict": "{status} · {peers}와(과) 같은 워크트리를 변경 중",
   "row.noWorkspace": "(알 수 없는 폴더)",
+  "row.noProject": "프로젝트 없음",
   "context.show": "{title}의 컨텍스트",
   "context.part.summary": "요약",
   "context.part.system": "시스템 프롬프트",

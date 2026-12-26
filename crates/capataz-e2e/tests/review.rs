@@ -7,8 +7,9 @@ use std::time::Duration;
 
 use capataz_adapters::ProcessInfo;
 use capataz_core::{DiskView, InUse, Load, Origin, ProcessState, Status, TerminateBlock};
-use capataz_e2e::world::{MINUTE, World, ago, claude, codex, grok, now};
+use capataz_e2e::world::{MINUTE, World, ago, agy, claude, codex, grok, now};
 use capataz_service::{DesignError, Destination, Error, Maker, Service, Settings, TerminateResult};
+use rusqlite::Connection;
 use serde_json::json;
 
 const A: &str = "00000000-0000-0000-0000-00000000000a";
@@ -1034,4 +1035,26 @@ fn a_session_of_antigravity_opens_the_app() {
     scene.service.open_session(&session.id).unwrap();
     let app = Destination::App("com.google.antigravity");
     assert_eq!(scene.world.fake.state().opened, [app]);
+}
+
+/// アプリでプロジェクトを選ばずに始めると、フォルダは記録されない。読めなかったときとは区別する。
+#[test]
+fn a_conversation_outside_projects_is_told_from_an_unknown_place() {
+    let scene = scene();
+    let app = scene.world.root.join("gemini/antigravity");
+    for id in [A, B] {
+        agy::finished(&scene.world, &app, &scene.repo, id, MINUTE, "");
+    }
+    let list = Connection::open(app.join("conversation_summaries.db")).unwrap();
+    list.execute_batch("UPDATE conversation_summaries SET workspace_uris = ''")
+        .unwrap();
+    let query = "UPDATE conversation_summaries SET project_id = 'outside-of-project'
+                 WHERE conversation_id = ?";
+    list.execute(query, [A]).unwrap();
+    scene.service.step();
+    for session in &scene.service.snapshot().sessions {
+        assert_eq!((&session.cwd, session.project.as_str()), (&None, ""));
+        assert_eq!(session.has_no_project, session.session_id == A);
+    }
+    assert_eq!(scene.service.snapshot().sessions.len(), 2);
 }

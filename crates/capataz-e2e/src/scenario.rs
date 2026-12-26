@@ -254,12 +254,12 @@ fn agy(world: &World) -> [Connection; 2] {
     list.execute_batch(
         "PRAGMA journal_mode = WAL;
          CREATE TABLE conversation_summaries (conversation_id, title, workspace_uris, status,
-           not_fully_idle, parent_conversation_id, nesting_depth, app_data_dir);",
+           not_fully_idle, parent_conversation_id, nesting_depth, app_data_dir, project_id);",
     )
     .unwrap();
     list.execute(
         "INSERT INTO conversation_summaries VALUES
-           (?, '検索の速さを計測', ?, 'CASCADE_RUN_STATUS_RUNNING', 1, '', 0, 'antigravity-cli')",
+           (?, '検索の速さを計測', ?, 'CASCADE_RUN_STATUS_RUNNING', 1, '', 0, 'antigravity-cli', '')",
         [
             AGY.to_owned(),
             json!([format!("file://{}", repo.display())]).to_string(),

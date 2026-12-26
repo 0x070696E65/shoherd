@@ -237,6 +237,7 @@ mod tests {
             cwd: None,
             worktree: Some("/w\n\u{1b}[2J".into()),
             project: "p".into(),
+            has_no_project: false,
             process: ProcessView {
                 state: ProcessState::Unknown,
                 pid: None,

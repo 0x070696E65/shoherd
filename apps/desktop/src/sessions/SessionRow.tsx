@@ -6,7 +6,7 @@ import { formatCpu, formatDuration, formatMemory, formatTime } from "../common/f
 import { useT } from "../common/i18n";
 import { Tip } from "../common/Tip";
 import { StatusIcon } from "./StatusIcon";
-import { currentUsage, limitTitle, momentOf, rowSummary, sourceName } from "./text";
+import { currentUsage, limitTitle, momentOf, placeName, rowSummary, sourceName } from "./text";
 import { isProcessing, isWarning } from "./view";
 
 export interface RowActions {
@@ -180,7 +180,7 @@ interface SourceProps extends Props {
 /** フォルダのアイコンは作業フォルダのメニューを、名前は元のツールを開く。 */
 function Workspace({ session, selecting, actions, label, onOpen }: SourceProps) {
   const t = useT();
-  const name = session.project || t("row.noWorkspace");
+  const name = placeName(session, t);
   const path = session.cwd ?? undefined;
   return (
     <span className="ws-wrap">
@@ -200,7 +200,7 @@ function Workspace({ session, selecting, actions, label, onOpen }: SourceProps) 
       </button>
       <button
         type="button"
-        className="ws-tag"
+        className={session.project ? "ws-tag" : "ws-tag missing"}
         aria-label={`${name} · ${label}`}
         title={path}
         disabled={selecting}

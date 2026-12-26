@@ -99,6 +99,7 @@
   "color.gray": "Gris",
   "row.conflict": "{status} · modificando el mismo worktree que {peers}",
   "row.noWorkspace": "(Carpeta desconocida)",
+  "row.noProject": "Sin proyecto",
   "context.show": "Contexto de {title}",
   "context.part.summary": "Resumen",
   "context.part.system": "Prompt del sistema",

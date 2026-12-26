@@ -99,6 +99,7 @@
   "color.gray": "Grigio",
   "row.conflict": "{status} · sta modificando lo stesso worktree di {peers}",
   "row.noWorkspace": "(Cartella sconosciuta)",
+  "row.noProject": "Nessun progetto",
   "context.show": "Contesto di {title}",
   "context.part.summary": "Riepilogo",
   "context.part.system": "Prompt di sistema",
