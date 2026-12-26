@@ -220,10 +220,36 @@ test("ログインしていないツールに、ブラウザでログインで�
   await expect(login).toHaveCount(0);
   await expect(cancel).toHaveCount(0);
 
+  // ログアウトは、開いた中の一番下から、確認してからする。
+  const logout = button(page, "Codex からログアウト");
+  await expect(logout).toHaveCount(0);
+  await codex.locator(".provider-head").click();
+  const dialog = page.getByRole("dialog", { name: "Codex からログアウトしますか？" });
+  await logout.click();
+  await expect(dialog).toContainText("このアカウントを使っているところもログアウトされます");
+  await button(dialog, "キャンセル").click();
+  await expect(codex).toContainText("ログイン済み");
+  await logout.click();
+  await button(dialog, "ログアウト").click();
+  await expect(codex).toContainText("未ログイン");
+  await expect(dialog).toHaveCount(0);
+  await expect(logout).toHaveCount(0);
+  await login.click();
+  await app.control("login", { success: true });
+  await expect(codex).toContainText("ログイン済み");
+
+  // できなければ、知らせて元のままにする。
+  const agy = provider(page, "Antigravity");
+  await agy.locator(".provider-head").click();
+  await button(page, "Antigravity からログアウト").click();
+  await button(page.getByRole("dialog"), "ログアウト").click();
+  await expect(page.locator(".toast")).toContainText("Antigravity からログアウトできませんでした");
+  await expect(agy).toContainText("ログイン済み");
+
   // 入っていないツールと、済んでいるツールには出さない。
   await expect(page.getByRole("button", { name: /にログイン$/ })).toHaveCount(0);
   const { logins } = await app.control("state");
-  expect(logins.map(([tool]) => tool)).toEqual(["codex", "codex", "codex"]);
+  expect(logins.map(([tool]) => tool)).toEqual(["codex", "codex", "codex", "codex"]);
 });
 
 test("加えたばかりのアカウントに、その場でログインして使える", async ({ page, app }) => {
@@ -233,10 +259,14 @@ test("加えたばかりのアカウントに、その場でログインして�
   await app.control("pick", { folder: "work/work-account" });
   await saveSettings(page, () => button(page, "別のアカウントの保存先").click());
   await expect(account).toContainText("未ログイン");
+  const logouts = page.getByRole("button", { name: /からログアウト$/ });
+  await expect(logouts).toHaveAccessibleName("Claude Code からログアウト");
   await button(page, "work-account にログイン").click();
   await expect(account).toContainText("ブラウザでログインしてください");
   await app.control("login", { success: true });
   await expect(account).toContainText("ログイン済み");
+  // 「ログアウト」は2つ並べない。
+  await expect(logouts).toHaveAccessibleName("work-account からログアウト");
   const { logins } = await app.control("state");
   expect(logins).toEqual([["claude-code", `${root}/work/work-account`]]);
 
@@ -303,10 +333,10 @@ test("監視するアプリと、一覧に出す期間を選べる", async ({ pa
   // オフにしたアプリは、行も、絞り込みの選択肢も出ない。
   await openSettings(page, "監視");
   const apps = page.locator(".card", { has: page.getByRole("heading", { name: "アプリ" }) });
-  await expect(apps.getByRole("switch")).toHaveCount(7);
+  await expect(apps.getByRole("switch")).toHaveCount(6);
   // 入っているアプリはアイコン、ほかは頭文字
   await expect(apps.locator("img.tool-icon")).toHaveCount(1);
-  await expect(apps.locator("span.tool-icon")).toHaveText(["A", "T", "O", "c", "H", "V"]);
+  await expect(apps.locator("span.tool-icon")).toHaveText(["A", "T", "O", "c", "H"]);
   await saveSettings(page, () => apps.getByLabel("ChatGPT").click());
   await button(page, "セッション").click();
   await expect(tools.locator("option", { hasText: "ChatGPT" })).toHaveCount(0);

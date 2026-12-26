@@ -279,6 +279,13 @@ fn an_added_account_can_be_signed_in_through_the_browser() {
     assert_eq!(signed_in(), [Some(false), Some(true)]);
     assert_eq!(fake.state().logins[1].home, Some(scene.codex.clone()));
 
+    // ログアウトは、そのアカウントだけにする。
+    let logout = |home| scene.service.logout(Harness::Codex, home);
+    assert_eq!(logout(Some(Path::new("/other"))), Err(Error::NotFound));
+    assert_eq!(logout(Some(&scene.codex)), Ok(true));
+    assert_eq!(signed_in(), [Some(false), Some(false)]);
+    assert_eq!(logout(Some(&scene.codex)), Ok(false));
+
     // ブラウザに出たコードを渡しても終わる。写したときの改行は除く。
     let enter = |code| {
         let home = Some(scene.codex.as_path());
@@ -314,4 +321,5 @@ fn an_added_account_can_be_signed_in_through_the_browser() {
 
     let service = scene.world.service("ja", Duration::ZERO, true);
     assert_eq!(service.login(Harness::Codex, None), Err(Error::ReadOnly));
+    assert_eq!(service.logout(Harness::Codex, None), Err(Error::ReadOnly));
 }

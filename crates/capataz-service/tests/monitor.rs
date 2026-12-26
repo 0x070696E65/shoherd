@@ -546,13 +546,6 @@ fn sessions_of_an_app_that_is_turned_off_are_not_listed() {
                 ..on()
             },
         ),
-        (
-            "codex_vscode",
-            Settings {
-                vs_code: false,
-                ..on()
-            },
-        ),
     ];
     for (launcher, _) in &cases {
         let meta =
@@ -574,7 +567,7 @@ fn sessions_of_an_app_that_is_turned_off_are_not_listed() {
     for (launcher, settings) in cases {
         world.store.update_settings(settings).unwrap();
         let sessions = world.sessions(0);
-        assert_eq!(sessions.len(), 3);
+        assert_eq!(sessions.len(), 2);
         assert!(sessions.iter().all(|one| one.session_id != launcher));
     }
 }

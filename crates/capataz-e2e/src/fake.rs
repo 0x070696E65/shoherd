@@ -266,6 +266,23 @@ impl Agent for Fake {
             tool: tool.clone(),
         }))
     }
+
+    /// ログインで作ったファイルを消す。なければ失敗する。
+    fn logout(&self, tool: &Tool) -> bool {
+        let home = tool.home.as_ref();
+        let Some(home) = home.filter(|home| home.starts_with(&self.root)) else {
+            return false;
+        };
+        let name = login_file(tool.harness);
+        fs::remove_file(home.join(name)).is_ok()
+    }
+}
+
+fn login_file(harness: Harness) -> &'static str {
+    match harness {
+        Harness::ClaudeCode => ".claude.json",
+        _ => "auth.json",
+    }
 }
 
 fn is_signed_in(home: &Path) -> bool {
@@ -283,11 +300,7 @@ impl LoginRun for FakeLogin {
         let result = self.fake.state().login_result.take()?;
         let home = self.tool.home.as_ref().filter(|_| result);
         if let Some(home) = home.filter(|home| home.starts_with(&self.fake.root)) {
-            let name = match self.tool.harness {
-                Harness::ClaudeCode => ".claude.json",
-                _ => "auth.json",
-            };
-            fs::write(home.join(name), "{}").unwrap();
+            fs::write(home.join(login_file(self.tool.harness)), "{}").unwrap();
         }
         Some(result)
     }

@@ -91,6 +91,10 @@ pub enum Request {
     CancelLogin {
         harness: Harness,
     },
+    Logout {
+        harness: Harness,
+        home: Option<PathBuf>,
+    },
     PickLogFolder {
         harness: Harness,
     },
@@ -135,13 +139,12 @@ pub struct Info {
 }
 
 /// アイコンで示すアプリ。ほかは名前を出す。
-const WITH_ICON: [Origin; 6] = [
+const WITH_ICON: [Origin; 5] = [
     Origin::T3Code,
     Origin::ChatGpt,
     Origin::Orca,
     Origin::Cmux,
     Origin::Antigravity,
-    Origin::VsCode,
 ];
 
 /// 各ツールの、アイコンを借りるアプリ。Grok Build にはアプリがない。
@@ -195,6 +198,7 @@ impl Service {
                 code,
             } => json(&self.enter_login_code(harness, home.as_deref(), &code)?),
             Request::CancelLogin { harness } => json(&self.cancel_login(harness)),
+            Request::Logout { harness, home } => json(&self.logout(harness, home.as_deref())?),
             Request::PickLogFolder { harness } => json(&self.pick_log_folder(harness)?),
             Request::PickCommand { harness } => json(&self.pick_command(harness)?),
             Request::Autostart => json(&self.ports.desktop.autostart()?),

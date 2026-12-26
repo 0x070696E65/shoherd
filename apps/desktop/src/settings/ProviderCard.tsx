@@ -14,7 +14,7 @@ import { shortenHome } from "../common/format";
 import { useT, type Key } from "../common/i18n";
 import { useToast } from "../common/toast";
 import { Card, DraftInput } from "./fields";
-import { LoginButton, LoginCode, useIsLoggingIn } from "./LoginButton";
+import { LoginButton, LoginCode, LogoutButton, useIsLoggingIn } from "./LoginButton";
 import { PROVIDER_NAMES, useProviders } from "./providers";
 import { ToolIcon } from "./ToolIcon";
 
@@ -172,8 +172,11 @@ function Details({ tool, accounts, settings, info, change }: RowProps) {
   const name = PROVIDER_NAMES[harness];
   const source = info.sources.find((one) => one.harness === harness)?.path ?? "";
   // ログのフォルダ（`projects` など）でなく、その上のフォルダを出す。
-  const usual = accounts?.[0]?.path ?? source.replace(/\/(projects|sessions)$/, "");
-  const found = accounts?.[0]?.foundCommand;
+  const main = accounts?.[0];
+  const usual = main?.path ?? source.replace(/\/(projects|sessions)$/, "");
+  const found = main?.foundCommand;
+  // 「ログアウト」を2つ並べない。別のアカウントの行に出ている間は、そちらだけにする。
+  const canLogOut = main?.signedIn && !accounts?.slice(1).some((one) => one.signedIn);
   return (
     <>
       {home ? (
@@ -206,6 +209,11 @@ function Details({ tool, accounts, settings, info, change }: RowProps) {
         pick={() => api.pickCommand(harness)}
         onChange={(path) => change({ [command]: path })}
       />
+      {canLogOut && !info.readOnly && (
+        <div className="provider-field provider-logout">
+          <LogoutButton account={main} />
+        </div>
+      )}
     </>
   );
 }
@@ -243,6 +251,7 @@ function Accounts({ harness, accounts, info, paths, onChange }: AccountsProps) {
               </span>
               <span className="provider-actions">
                 {account && !info.readOnly && <LoginButton account={account} />}
+                {account && !info.readOnly && <LogoutButton account={account} />}
                 <button
                   type="button"
                   className="btn icon-button"

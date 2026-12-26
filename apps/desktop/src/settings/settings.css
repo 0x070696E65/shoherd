@@ -37,7 +37,7 @@
   max-width: 770px;
   margin: 0 auto;
 }
-.card h2 {
+.card > h2 {
   margin: 0 0 12px;
   padding: 0 14px;
   font-size: 14px;
@@ -339,6 +339,25 @@ img.tool-icon {
   justify-self: start;
   gap: 5px;
 }
+/* 枠を付けず、文字だけにする。 */
+.logout {
+  height: 30px;
+  padding: 0;
+  color: var(--alert);
+  font-size: 12px;
+}
+.logout:hover {
+  background: none;
+  color: var(--alert);
+  text-decoration: underline;
+}
+.provider-actions > .logout {
+  padding: 0 6px;
+}
+.provider-logout > .logout {
+  grid-column: 2;
+  justify-self: start;
+}
 .icon-button {
   display: grid;
   place-items: center;
@@ -445,7 +464,8 @@ svg.icon-picture {
   .provider-field > span:first-child {
     grid-column: 1 / -1;
   }
-  .provider-add {
+  .provider-add,
+  .provider-logout > .logout {
     grid-column: 1;
   }
 }

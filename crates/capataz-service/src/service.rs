@@ -74,7 +74,7 @@ pub struct Ports {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", content = "detail", rename_all = "kebab-case")]
 pub enum Error {
-    /// `CAPATAZ_READ_ONLY` が付いているため、削除、終了、ログインをしない
+    /// `CAPATAZ_READ_ONLY` が付いているため、削除、終了、ログイン、ログアウトをしない
     ReadOnly,
     /// 対象が見つからない。一覧を開いた後に消えたか、変わっている
     NotFound,

@@ -34,7 +34,6 @@ export const APPS = [
   { tool: "orca", origin: "orca", setting: "orca", name: "Orca" },
   { tool: "cmux", origin: "cmux", setting: "cmux", name: "cmux" },
   { tool: "herdr", origin: "herdr", setting: "herdr", name: "Herdr" },
-  { tool: "vscode", origin: "vs-code", setting: "vsCode", name: "VS Code" },
 ] as const satisfies App[];
 
 /** この OS で使えるアプリ。cmux は macOS にしかない。 */

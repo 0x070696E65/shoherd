@@ -111,7 +111,6 @@ export interface Settings {
   orca: boolean;
   cmux: boolean;
   herdr: boolean;
-  vsCode: boolean;
   /** 一覧に出す、最後に動きがあってからの時間 */
   listedHours: number;
   claudeHome: string | null;
@@ -352,6 +351,8 @@ export const api = {
   enterLoginCode: (harness: Harness, home: string | null, code: string) =>
     call<boolean>("enter-login-code", { harness, home, code }),
   cancelLogin: (harness: Harness) => call<null>("cancel-login", { harness }),
+  /** できなければ `false` */
+  logout: (harness: Harness, home: string | null) => call<boolean>("logout", { harness, home }),
   pickLogFolder: (harness: Harness) => call<string | null>("pick-log-folder", { harness }),
   pickCommand: (harness: Harness) => call<string | null>("pick-command", { harness }),
   autostart: () => call<boolean>("autostart"),

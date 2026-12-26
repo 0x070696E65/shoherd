@@ -95,6 +95,8 @@ pub trait Agent: Send + Sync {
     ) -> Result<Answer, AskError>;
     /// ブラウザでのログインを始める。コマンドがなければ `None`
     fn login(&self, tool: &Tool) -> Option<Box<dyn LoginRun>>;
+    /// ログアウトし、できたかを返す。
+    fn logout(&self, tool: &Tool) -> bool;
 }
 
 pub struct SystemAgent;
@@ -126,6 +128,10 @@ impl Agent for SystemAgent {
 
     fn login(&self, tool: &Tool) -> Option<Box<dyn LoginRun>> {
         login::start(tool)
+    }
+
+    fn logout(&self, tool: &Tool) -> bool {
+        login::end(tool)
     }
 }
 

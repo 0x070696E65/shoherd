@@ -1,4 +1,4 @@
-//! 各ツールの CLI に、ブラウザでログインさせる。決まりは specs/Login.tla
+//! 各ツールの CLI に、ブラウザでログインさせる。決まりは specs/Login.tla。ログアウトも CLI にさせる。
 //!
 //! パスワードはブラウザで入力し、ログインの情報は CLI が自分の保存先に書く。Capataz はどちらも読まない。
 //! ブラウザに出るコードを求める CLI には、利用者が貼り付けたものを渡す。どこにも残さない。
@@ -16,7 +16,7 @@ use capataz_core::Harness;
 use serde::Serialize;
 
 use crate::agent::Tool;
-use crate::command::prepare;
+use crate::command::{prepare, run};
 use crate::service::{Error, Service, lock};
 
 /// ブラウザでのログインを待つ時間。ページを閉じられても、CLI には伝わらない。
@@ -26,6 +26,7 @@ const POLL: Duration = Duration::from_millis(100);
 const GRACE: Duration = Duration::from_secs(1);
 /// コードを渡してから、CLI が確かめ終わるのを待つ時間
 const CODE_LIMIT: Duration = Duration::from_secs(15);
+const LOGOUT_LIMIT: Duration = Duration::from_secs(20);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -138,15 +139,26 @@ impl Logins {
 impl Service {
     /// ブラウザでログインが終わるまで待つ。`home` は別のアカウントの場所
     pub fn login(&self, harness: Harness, home: Option<&Path>) -> Result<LoginResult, Error> {
+        let tool = self.login_tool(harness, home)?;
+        let start = || self.ports.agent.login(&tool);
+        let result = self.logins.run(harness, home, start, LIMIT);
+        result.ok_or(Error::NotFound)
+    }
+
+    /// 同じアカウントを使っている、ターミナルやほかのアプリもログアウトする。できたかを返す。
+    pub fn logout(&self, harness: Harness, home: Option<&Path>) -> Result<bool, Error> {
+        let tool = self.login_tool(harness, home)?;
+        Ok(self.ports.agent.logout(&tool))
+    }
+
+    fn login_tool(&self, harness: Harness, home: Option<&Path>) -> Result<Tool, Error> {
         self.refuse_if_read_only()?;
         let tool = self.account(harness, home).ok_or(Error::NotFound)?;
         // 外したディスクの中などに、フォルダを作り直させない。
         if tool.home.as_ref().is_some_and(|home| !home.is_dir()) {
             return Err(Error::NotFound);
         }
-        let start = || self.ports.agent.login(&tool);
-        let result = self.logins.run(harness, home, start, LIMIT);
-        result.ok_or(Error::NotFound)
+        Ok(tool)
     }
 
     /// ブラウザに出たコードを渡す。CLI が受け付けずに待ち続けていれば `false`
@@ -182,6 +194,18 @@ pub(crate) fn start(tool: &Tool) -> Option<Box<dyn LoginRun>> {
         Harness::Grok => &["login", "--oauth"],
     });
     Some(Box::new(Cli::start(command)?))
+}
+
+/// CLI にログアウトさせる。どの CLI も、確認を求めずに終わる。
+pub(crate) fn end(tool: &Tool) -> bool {
+    let Some(mut command) = prepare(tool) else {
+        return false;
+    };
+    command.args(match tool.harness {
+        Harness::ClaudeCode => &["auth", "logout"][..],
+        Harness::Codex | Harness::Agy | Harness::Grok => &["logout"],
+    });
+    run(command, "", LOGOUT_LIMIT).is_ok()
 }
 
 struct Cli {
@@ -436,6 +460,36 @@ mod tests {
         cli.enter(&code);
         wait_until(|| cli.finished().is_some());
         assert_eq!(cli.finished(), Some(true));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn logging_out_is_left_to_the_command_of_the_tool() {
+        use std::fs::{Permissions, set_permissions, write};
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let command = dir.path().join("tool");
+        // 引数と、データの場所を見る。
+        let script =
+            "#!/bin/sh\n[ \"$*:$CLAUDE_CONFIG_DIR$CODEX_HOME\" = \"$(cat \"$0.want\")\" ]\n";
+        write(&command, script).unwrap();
+        set_permissions(&command, Permissions::from_mode(0o755)).unwrap();
+        let home = dir.path().to_str().unwrap();
+        for (harness, want) in [
+            (Harness::ClaudeCode, format!("auth logout:{home}")),
+            (Harness::Codex, format!("logout:{home}")),
+            (Harness::Agy, "logout:".into()),
+        ] {
+            let tool = Tool {
+                harness,
+                command: Some(command.clone()),
+                home: Some(home.into()),
+            };
+            write(dir.path().join("tool.want"), &want).unwrap();
+            assert!(end(&tool), "{want}");
+            write(dir.path().join("tool.want"), "").unwrap();
+            assert!(!end(&tool));
+        }
     }
 
     #[cfg(unix)]

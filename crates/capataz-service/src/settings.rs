@@ -39,7 +39,6 @@ pub struct Settings {
     pub orca: bool,
     pub cmux: bool,
     pub herdr: bool,
-    pub vs_code: bool,
     /// 一覧に出す、最後に動きがあってからの時間
     pub listed_hours: u32,
     /// ログの場所。空なら自動で見つける
@@ -95,7 +94,6 @@ impl Default for Settings {
             orca: true,
             cmux: true,
             herdr: true,
-            vs_code: true,
             listed_hours: 24,
             claude_home: None,
             codex_home: None,
@@ -192,8 +190,8 @@ impl Settings {
             Origin::Orca => self.orca,
             Origin::Cmux => self.cmux,
             Origin::Herdr => self.herdr,
-            Origin::VsCode => self.vs_code,
-            Origin::ClaudeCli
+            Origin::VsCode
+            | Origin::ClaudeCli
             | Origin::CodexCli
             | Origin::AgyCli
             | Origin::GrokCli
