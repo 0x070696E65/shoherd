@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, Settings as SettingsIcon } from "lucide-react";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, type Info, type LogSource, type Settings } from "./api";
@@ -12,6 +12,7 @@ import { useDocumentLanguage } from "./effects/useDocumentLanguage";
 import { useNotices } from "./effects/useNotices";
 import { SessionsPanel } from "./sessions/SessionsPanel";
 import { useOpenSession } from "./sessions/useOpenSession";
+import { PROVIDERS } from "./settings/providers";
 import { SettingsPanel } from "./settings/SettingsPanel";
 
 const TABS = ["sessions", "history", "memory", "storage"] as const;
@@ -19,6 +20,17 @@ const SCREENS = [...TABS, "settings"] as const;
 type Screen = (typeof SCREENS)[number];
 
 const INTERVAL = 2000;
+/** 変えると、ツールを調べ直す設定 */
+const PLACES: (keyof Settings)[] = [
+  "claudeHome",
+  "codexHome",
+  "claudeOthers",
+  "codexOthers",
+  "claudeCommand",
+  "codexCommand",
+  "agyCommand",
+  "grokCommand",
+];
 
 export default function App() {
   const start = useQuery({
@@ -86,6 +98,7 @@ interface MainProps {
 function Main({ info, setInfo, settings, setSettings }: MainProps) {
   const t = useT();
   const toast = useToast();
+  const client = useQueryClient();
   const [screen, setScreen] = useStored<Screen>("screen", "sessions", oneOf(SCREENS));
   const { snapshot, failure, refresh } = useSnapshot(screen === "sessions");
   const { open: openSource, onOpened, guide } = useOpenSession(refresh, info.home);
@@ -104,10 +117,14 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
     const save = async () => {
       try {
         const saved = await api.updateSettings(next);
-        if (latest.current !== next) return;
-        latest.current = saved;
-        setSettings(saved);
-        if ("claudeHome" in patch || "codexHome" in patch) setInfo(await api.info());
+        if (latest.current === next) {
+          latest.current = saved;
+          setSettings(saved);
+        }
+        if (PLACES.some((place) => place in patch)) {
+          void client.invalidateQueries({ queryKey: PROVIDERS });
+          setInfo(await api.info());
+        }
       } catch (error) {
         toast(t("settings.failed", { reason: describeError(error, t) }));
         const saved = await api.settings();

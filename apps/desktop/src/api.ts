@@ -108,6 +108,14 @@ export interface Settings {
   cmux: boolean;
   claudeHome: string | null;
   codexHome: string | null;
+  /** 別のアカウントで使う、ログの場所 */
+  claudeOthers: string[];
+  codexOthers: string[];
+  /** コマンドの場所。なければ自動で見つける */
+  claudeCommand: string | null;
+  codexCommand: string | null;
+  agyCommand: string | null;
+  grokCommand: string | null;
   stalledMinutes: number;
   orphanSeconds: number;
   repeatMinutes: number;
@@ -119,13 +127,55 @@ export interface Settings {
   useCustomSound: boolean;
   /** 作った効果音の名前 */
   customSound: string | null;
+  soundMaker: Maker | null;
   language: string;
   showInDock: boolean;
   trayAnimation: boolean;
   useCustomIcon: boolean;
   /** 作ったアイコンの名前 */
   customIcon: string | null;
+  iconMaker: Maker | null;
   welcomed: boolean;
+}
+
+/** 考える深さ。浅い順 */
+export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+
+/** 効果音やアイコンを頼む相手 */
+export interface Maker {
+  harness: Harness;
+  /** 別のアカウントの場所。ふだん使うものなら `null` */
+  home: string | null;
+  /** モデルの ID。`null` なら、ツールの標準のもの */
+  model: string | null;
+  effort: Effort | null;
+}
+
+export interface Model {
+  id: string;
+  name: string;
+  efforts: Effort[];
+  defaultEffort: Effort | null;
+  /** 前の世代のモデルか */
+  older: boolean;
+  /** まだ選んでいないときに使うモデルか */
+  suggested: boolean;
+}
+
+/** ツールと、その1つのアカウント */
+export interface Provider {
+  harness: Harness;
+  home: string | null;
+  path: string;
+  /** `path` があるか */
+  exists: boolean;
+  /** コマンドが見つかったか */
+  installed: boolean;
+  version: string | null;
+  /** 分からなければ `null` */
+  signedIn: boolean | null;
+  canCreate: boolean;
+  models: Model[];
 }
 
 export interface LogSource {
@@ -146,6 +196,7 @@ export interface Info {
   sources: LogSource[];
   /** ツールのアイコン。この PC に入っているアプリの分だけある */
   appIcons: Partial<Record<Origin, string>>;
+  toolIcons: Partial<Record<Harness, string>>;
 }
 
 export type DiskView = "storage" | "memory" | "history";
@@ -234,8 +285,13 @@ export interface IconPreview {
   still: string;
 }
 
-interface CreatedIcon {
+export interface Created {
   name: string;
+  /** 実際に作ったモデルの ID */
+  model: string | null;
+}
+
+interface CreatedIcon extends Created {
   preview: IconPreview;
 }
 
@@ -273,17 +329,17 @@ export const api = {
   cleanup: (planId: number) => call<CleanupResult>("cleanup", { planId }),
   openDisk: (view: DiskView, entryId: string, openWith: OpenWith, place: DiskPlace) =>
     call<null>("open-disk", { view, entryId, with: openWith, place }),
+  providers: () => call<Provider[]>("providers"),
   pickLogFolder: (harness: Harness) => call<string | null>("pick-log-folder", { harness }),
+  pickCommand: (harness: Harness) => call<string | null>("pick-command", { harness }),
   autostart: () => call<boolean>("autostart"),
   setAutostart: (enabled: boolean) => call<null>("set-autostart", { enabled }),
   previewSound: () => call<null>("preview-sound"),
-  designers: () => call<Harness[]>("designers"),
-  createSound: (harness: Harness, request: string) =>
-    call<{ name: string }>("create-sound", { harness, request }),
+  createSound: (maker: Maker, request: string) => call<Created>("create-sound", { maker, request }),
   previewCreatedSound: () => call<null>("preview-created-sound"),
   adoptSound: () => call<null>("adopt-sound"),
-  createIcon: (harness: Harness, request: string, refine: boolean) =>
-    call<CreatedIcon>("create-icon", { harness, request, refine }),
+  createIcon: (maker: Maker, request: string, refine: boolean) =>
+    call<CreatedIcon>("create-icon", { maker, request, refine }),
   customIcon: () => call<IconPreview | null>("custom-icon"),
   adoptIcon: () => call<null>("adopt-icon"),
 };

@@ -18,6 +18,8 @@ interface Happened {
   soundFile: string | null;
   /** AI に頼んだ文 */
   asked: string[];
+  /** 最後に頼んだツール、別のアカウントの保存先、モデル、深さ */
+  askedTo: [string, string | null, string | null, string | null] | null;
   tray: string;
   /** 匿名のデータを置いた一時フォルダ */
   root: string;

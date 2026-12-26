@@ -247,7 +247,8 @@ pub struct DiskScanner {
 impl DiskScanner {
     pub fn memories(&mut self, homes: &HarnessHomes) -> Vec<Memory> {
         let mut found = Vec::new();
-        for (project, _) in entries(&homes.claude.join("projects"), true) {
+        let projects = homes.folders(Harness::ClaudeCode, "projects");
+        for (project, _) in projects.iter().flat_map(|folder| entries(folder, true)) {
             let location = project.join("memory");
             let parts = parts_of(&location);
             if !parts.is_empty() {
@@ -259,8 +260,8 @@ impl DiskScanner {
                 });
             }
         }
-        for name in ["memories", "memories_v2"] {
-            let location = homes.codex.join(name);
+        let folders = ["memories", "memories_v2"].map(|name| homes.folders(Harness::Codex, name));
+        for location in folders.into_iter().flatten() {
             let parts = parts_of(&location);
             if !parts.is_empty() {
                 found.push(Memory {
@@ -276,15 +277,26 @@ impl DiskScanner {
 
     pub fn conversations(&mut self, homes: &HarnessHomes) -> Vec<ConversationGroup> {
         let mut groups = Vec::new();
-        for (project, _) in entries(&homes.claude.join("projects"), true) {
+        let projects = homes.folders(Harness::ClaudeCode, "projects");
+        let projects = projects.iter().flat_map(|root| {
+            let projects = entries(root, true);
+            projects.map(move |(project, _)| (root, project))
+        });
+        for (root, project) in projects {
             let conversations: Vec<_> = entries(&project, false)
                 .filter(|(path, _)| path.extension().is_some_and(|kind| kind == "jsonl"))
-                .filter_map(|(path, _)| claude_conversation(homes, path))
+                .filter_map(|(path, _)| claude_conversation(root, path))
                 .collect();
             if !conversations.is_empty() {
+                let is_main = homes.holding(Harness::ClaudeCode, root) == homes.claude;
                 groups.push(ConversationGroup {
                     harness: Harness::ClaudeCode,
-                    key: name_of(&project),
+                    // 同じディレクトリの会話が、別のアカウントにもあることがある。
+                    key: if is_main {
+                        name_of(&project)
+                    } else {
+                        project.display().to_string()
+                    },
                     cwd: self.claude_cwd(&project),
                     location: project,
                     conversations,
@@ -292,27 +304,34 @@ impl DiskScanner {
             }
         }
 
-        let mut codex: BTreeMap<Option<PathBuf>, Vec<Conversation>> = BTreeMap::new();
+        // 保存先を写して分けたアカウントには、同じ名前の会話があるので、まとめない。
+        let mut codex: BTreeMap<(PathBuf, Option<PathBuf>), Vec<Conversation>> = BTreeMap::new();
         for root in ["sessions", "archived_sessions"] {
-            let folder = homes.codex.join(root);
-            walk(&folder, &[], &mut |path, metadata| {
-                if let Some(conversation) = codex_conversation(homes, &folder, path, metadata) {
-                    let cwd = self.cwd(path, codex_cwd);
-                    codex.entry(cwd).or_default().push(conversation);
-                }
-            });
+            for folder in homes.folders(Harness::Codex, root) {
+                let home = homes.holding(Harness::Codex, &folder);
+                walk(&folder, &[], &mut |path, metadata| {
+                    if let Some(conversation) = codex_conversation(home, &folder, path, metadata) {
+                        let key = (home.to_owned(), self.cwd(path, codex_cwd));
+                        codex.entry(key).or_default().push(conversation);
+                    }
+                });
+            }
         }
-        groups.extend(
-            codex
-                .into_iter()
-                .map(|(cwd, conversations)| ConversationGroup {
-                    harness: Harness::Codex,
-                    key: key_of(cwd.as_deref()),
-                    cwd,
-                    location: homes.codex.join("sessions"),
-                    conversations,
-                }),
-        );
+        groups.extend(codex.into_iter().map(|((home, cwd), conversations)| {
+            let key = key_of(cwd.as_deref());
+            let is_main = home == homes.codex;
+            ConversationGroup {
+                harness: Harness::Codex,
+                key: if is_main {
+                    key
+                } else {
+                    format!("{}:{key}", home.display())
+                },
+                cwd,
+                location: home.join("sessions"),
+                conversations,
+            }
+        }));
         groups.extend(agy_groups(homes));
         groups.extend(grok_groups(homes));
         groups
@@ -417,10 +436,14 @@ fn parts_of(dir: &Path) -> Vec<(String, Size)> {
 /// 会話ログ1つから、一緒に移すものをまとめる。
 pub fn conversation_at(homes: &HarnessHomes, harness: Harness, log: &Path) -> Option<Conversation> {
     let (folder, id, stored) = match harness {
-        Harness::ClaudeCode => return claude_conversation(homes, log.to_owned()),
+        Harness::ClaudeCode => {
+            let root = homes.holding(harness, log).join("projects");
+            return claude_conversation(&root, log.to_owned());
+        }
         Harness::Codex => {
             let metadata = fs::symlink_metadata(log).ok()?;
-            return codex_conversation(homes, &homes.codex, log, &metadata);
+            let home = homes.holding(harness, log);
+            return codex_conversation(home, home, log, &metadata);
         }
         Harness::Agy => {
             let folder = agy::folder_of(log)?;
@@ -436,7 +459,7 @@ pub fn conversation_at(homes: &HarnessHomes, harness: Harness, log: &Path) -> Op
     Some(found.conversation)
 }
 
-fn claude_conversation(homes: &HarnessHomes, path: PathBuf) -> Option<Conversation> {
+fn claude_conversation(root: &Path, path: PathBuf) -> Option<Conversation> {
     let session_id = path.file_stem()?.to_str()?.to_owned();
     let folder = path.with_extension("");
     let mut size = size_of(&path);
@@ -455,13 +478,13 @@ fn claude_conversation(homes: &HarnessHomes, path: PathBuf) -> Option<Conversati
         children: Vec::new(),
         name,
         paths,
-        root: homes.claude.join("projects"),
+        root: root.to_owned(),
         size,
     })
 }
 
 fn codex_conversation(
-    homes: &HarnessHomes,
+    home: &Path,
     folder: &Path,
     path: &Path,
     metadata: &Metadata,
@@ -483,7 +506,7 @@ fn codex_conversation(
         children: Vec::new(),
         name: path.strip_prefix(folder).ok()?.display().to_string(),
         paths: vec![path.to_owned()],
-        root: homes.codex.clone(),
+        root: home.to_owned(),
         size,
     })
 }
@@ -560,6 +583,7 @@ pub(crate) mod tests {
             cmux: dir.join("cmux"),
             gemini: dir.join("gemini"),
             grok: dir.join("grok"),
+            others: Vec::new(),
         }
     }
 

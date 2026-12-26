@@ -6,7 +6,7 @@ English | [日本語](README.ja.md)
 
 Capataz is a local app for keeping an eye on AI coding agents such as Claude Code, Codex, Antigravity, and Grok. It shows their sessions, disk usage, agent memory, and conversation history in one place. The name is Spanish for "foreman" and is pronounced "kah-pah-TAHS".
 
-It targets macOS and Linux. Monitoring only reads each tool's data. It never modifies that data or sends it anywhere. If you ask Capataz to create a completion sound, only the description you type goes to the Claude Code or Codex CLI you choose.
+It targets macOS and Linux. Monitoring only reads each tool's data. It never modifies that data or sends it anywhere. If you ask Capataz to create a completion sound or a menu bar icon, only the description you type (and the current draft when you refine an icon) goes to the CLI you choose: Claude Code, Codex, or Antigravity.
 
 ## What it does today
 

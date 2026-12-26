@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 /** 見出しと、項目を1行ずつ並べた箱。 */
 export function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -56,5 +56,30 @@ export function Toggle({ label, note, checked, onChange, children }: ToggleProps
         </>
       )}
     </Row>
+  );
+}
+
+interface DraftProps extends Omit<React.ComponentProps<"input">, "value"> {
+  value: string;
+  /** 確定した文字列を保存する */
+  commit: (text: string) => void;
+}
+
+export function DraftInput({ value, commit, ...rest }: DraftProps) {
+  // 打っている間だけ持つ。確定したら、保存されている値を見せる。
+  const [draft, setDraft] = useState<string>();
+  return (
+    <input
+      {...rest}
+      value={draft ?? value}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => {
+        if (draft !== undefined) commit(draft);
+        setDraft(undefined);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
+      }}
+    />
   );
 }

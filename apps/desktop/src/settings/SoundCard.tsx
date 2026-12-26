@@ -1,4 +1,4 @@
-import { api, type Settings } from "../api";
+import { api, type Info, type Settings } from "../api";
 import { describeError } from "../common/errors";
 import { useT } from "../common/i18n";
 import { useToast } from "../common/toast";
@@ -7,10 +7,13 @@ import { Card, Row, Toggle } from "./fields";
 
 interface Props {
   settings: Settings;
+  info: Info;
+  /** この項目を開いているか */
+  isShown: boolean;
   change: (patch: Partial<Settings>) => void;
 }
 
-export function SoundCard({ settings, change }: Props) {
+export function SoundCard({ settings, info, isShown, change }: Props) {
   const t = useT();
   const toast = useToast();
   const fail = (error: unknown) => toast(t("sound.failed", { reason: describeError(error, t) }));
@@ -44,6 +47,10 @@ export function SoundCard({ settings, change }: Props) {
       </Row>
       <Creator
         kind="sound"
+        icons={info.toolIcons}
+        isShown={isShown}
+        saved={settings.soundMaker}
+        onSelect={(soundMaker) => change({ soundMaker })}
         create={async (maker, request) => {
           const created = await api.createSound(maker, request);
           // 鳴らせなくても、作った音は使える。

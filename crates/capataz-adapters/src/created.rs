@@ -72,16 +72,14 @@ impl RecordStore {
     ) {
         let mut logs = Vec::new();
         for harness in harnesses {
-            match harness {
-                Harness::ClaudeCode => {
-                    find_logs(&homes.claude.join("projects"), *harness, &mut logs)
-                }
-                Harness::Codex => {
-                    find_logs(&homes.codex.join("sessions"), *harness, &mut logs);
-                    find_logs(&homes.codex.join("archived_sessions"), *harness, &mut logs);
-                }
+            let names = match harness {
+                Harness::ClaudeCode => &["projects"][..],
+                Harness::Codex => &["sessions", "archived_sessions"],
                 // 作ったファイルは、まだ集めない。
-                Harness::Agy | Harness::Grok => {}
+                Harness::Agy | Harness::Grok => &[],
+            };
+            for folder in names.iter().flat_map(|name| homes.folders(*harness, name)) {
+                find_logs(&folder, *harness, &mut logs);
             }
         }
 

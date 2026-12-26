@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type IconPreview, type Settings } from "../api";
+import { api, type IconPreview, type Info, type Settings } from "../api";
 import { describeError } from "../common/errors";
 import { useT } from "../common/i18n";
 import { useToast } from "../common/toast";
@@ -8,11 +8,13 @@ import { Card, Row, Toggle } from "./fields";
 
 interface Props {
   settings: Settings;
-  platform: string;
+  info: Info;
+  /** この項目を開いているか */
+  isShown: boolean;
   change: (patch: Partial<Settings>) => void;
 }
 
-export function IconCard({ settings, platform, change }: Props) {
+export function IconCard({ settings, info, isShown, change }: Props) {
   const t = useT();
   const toast = useToast();
   const client = useQueryClient();
@@ -28,7 +30,7 @@ export function IconCard({ settings, platform, change }: Props) {
   return (
     <Card title={t("icon.card")}>
       {/* Linux では、アイコンを動かせない。 */}
-      {platform === "macos" && (
+      {info.platform === "macos" && (
         <Toggle
           label={t("settings.trayAnimation")}
           note={t("settings.trayAnimationNote")}
@@ -54,6 +56,10 @@ export function IconCard({ settings, platform, change }: Props) {
       </Row>
       <Creator
         kind="icon"
+        icons={info.toolIcons}
+        isShown={isShown}
+        saved={settings.iconMaker}
+        onSelect={(iconMaker) => change({ iconMaker })}
         create={api.createIcon}
         canRefine
         adopt={() =>

@@ -340,7 +340,8 @@ mod tests {
                 "nav.settings",
                 "tray.quit",
                 "monitor.paused",
-                "settings.logFolder",
+                "providers.homeOf",
+                "providers.commandOf",
                 "settings.choose",
             ] {
                 assert_ne!(message(language, key), key, "{language}");

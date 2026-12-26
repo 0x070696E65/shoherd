@@ -1,14 +1,15 @@
-//! メニューバーのアイコン。標準の波か、Claude Code か Codex に設計してもらった絵を出す。
+//! メニューバーのアイコン。標準の波か、AI に設計してもらった絵を出す。
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use base64::{Engine, prelude::BASE64_STANDARD};
-use capataz_core::{Harness, IconArt, IconDesign, icon_png, icon_schema};
+use capataz_core::{IconArt, IconDesign, icon_png, icon_schema};
 use serde::Serialize;
 
 use crate::design::{DesignError, begin};
+use crate::provider::Maker;
 use crate::service::{Error, Service, lock};
 
 const GUIDE: &str = include_str!("icon_guide.md");
@@ -29,6 +30,8 @@ pub struct IconPreview {
 pub struct CreatedIcon {
     pub name: String,
     pub preview: IconPreview,
+    /// 実際に作ったモデルの ID
+    pub model: Option<String>,
 }
 
 impl Service {
@@ -37,7 +40,7 @@ impl Service {
     /// `refine` なら、直前に作ったものを説明文のとおりに直す。
     pub fn create_icon(
         &self,
-        harness: Harness,
+        maker: &Maker,
         request: &str,
         refine: bool,
     ) -> Result<CreatedIcon, Error> {
@@ -55,8 +58,8 @@ impl Service {
             guide.push('\n');
         }
         guide.push_str(REQUEST);
-        let design: IconDesign = self
-            .ask_design(harness, &guide, request, &icon_schema())
+        let (design, model): (IconDesign, _) = self
+            .ask_design(maker, &guide, request, &icon_schema())
             .map_err(Error::Icon)?;
         let preview = preview(&design).ok_or(Error::Icon(DesignError::Unusable))?;
 
@@ -66,6 +69,7 @@ impl Service {
         Ok(CreatedIcon {
             name: design.title(),
             preview,
+            model,
         })
     }
 

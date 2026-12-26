@@ -1,0 +1,150 @@
+//! 設定の「プロバイダー」に出す、各ツールの状態。
+
+use std::path::{Path, PathBuf};
+use std::thread;
+
+use capataz_core::Harness;
+use serde::{Deserialize, Serialize};
+
+use crate::agent::{Effort, Tool};
+use crate::command::unusual;
+use crate::inspect::Model;
+use crate::service::{Error, PathPrompt, Service};
+
+/// 効果音やアイコンを頼む相手。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Maker {
+    pub harness: Harness,
+    /// 別のアカウントの場所。`None` なら、ふだん使うもの
+    pub home: Option<PathBuf>,
+    /// モデルの ID。`None` なら、ツールの標準のもの
+    pub model: Option<String>,
+    pub effort: Option<Effort>,
+}
+
+impl Default for Maker {
+    fn default() -> Self {
+        Self {
+            harness: Harness::ClaudeCode,
+            home: None,
+            model: None,
+            effort: None,
+        }
+    }
+}
+
+/// ツールと、その1つのアカウント。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Provider {
+    pub harness: Harness,
+    /// 利用者が加えた、別のアカウントの場所。ふだん使うものなら `None`
+    pub home: Option<PathBuf>,
+    /// データを置いている場所
+    pub path: PathBuf,
+    /// `path` があるか
+    pub exists: bool,
+    /// コマンドが見つかったか
+    pub installed: bool,
+    pub version: Option<String>,
+    /// 分からなければ `None`
+    pub signed_in: Option<bool>,
+    /// 効果音やアイコンを頼めるか
+    pub can_create: bool,
+    pub models: Vec<Model>,
+}
+
+const ALL: [Harness; 4] = [
+    Harness::ClaudeCode,
+    Harness::Codex,
+    Harness::Agy,
+    Harness::Grok,
+];
+
+/// `path` に、そのツールが作るものがあるか。
+fn is_used(harness: Harness, path: &Path) -> bool {
+    let made: &[&str] = match harness {
+        Harness::ClaudeCode => &[".claude.json", "projects"],
+        Harness::Codex => &["auth.json", "config.toml", "sessions"],
+        Harness::Agy | Harness::Grok => return true,
+    };
+    made.iter().any(|name| path.join(name).exists())
+}
+
+impl Service {
+    /// すべてのツールを、同時に調べる。
+    pub fn providers(&self) -> Vec<Provider> {
+        let homes = self.homes();
+        let places = ALL.iter().flat_map(|harness| {
+            let of = homes.of(*harness).enumerate();
+            of.map(|(index, path)| (*harness, (index > 0).then_some(path), path))
+        });
+        thread::scope(|scope| {
+            let all: Vec<_> = places
+                .map(|(harness, other, path)| {
+                    scope.spawn(move || self.provider(harness, other, path))
+                })
+                .collect();
+            all.into_iter().filter_map(|one| one.join().ok()).collect()
+        })
+    }
+
+    fn provider(&self, harness: Harness, other: Option<&Path>, path: &Path) -> Provider {
+        let exists = path.is_dir();
+        let tool = self.tool(harness, path);
+        // 使われていない場所で動かすと、ツールがそこに設定のファイルを作ってしまう。
+        let is_ready = tool.home.is_none() || is_used(harness, path);
+        let found = self.ports.agent.inspect(&tool, is_ready);
+        Provider {
+            harness,
+            home: other.map(Path::to_owned),
+            path: path.to_owned(),
+            exists,
+            installed: found.is_some(),
+            version: found.as_ref().and_then(|found| found.version.clone()),
+            signed_in: found.as_ref().and_then(|found| found.signed_in),
+            // Grok には、道具を使わせず履歴も残さない呼び方がない。
+            can_create: harness != Harness::Grok,
+            models: found.map(|found| found.models).unwrap_or_default(),
+        }
+    }
+
+    fn tool(&self, harness: Harness, path: &Path) -> Tool {
+        Tool {
+            harness,
+            command: self.settings().command(harness).map(Path::to_owned),
+            home: unusual(harness, path, self.ports.home.as_deref()),
+        }
+    }
+
+    /// `maker` のツール。設定にない場所や、頼めないツールなら `None`
+    pub(crate) fn tool_of(&self, maker: &Maker) -> Option<Tool> {
+        let homes = self.homes();
+        let path = match &maker.home {
+            Some(home) => homes.of(maker.harness).find(|path| path == home)?,
+            None => homes.main(maker.harness),
+        };
+        // ID は引数として渡すので、別の引数に見えるものを通さない。
+        let is_plain = maker
+            .model
+            .as_deref()
+            .is_none_or(|model| model.starts_with(|first: char| first.is_ascii_alphanumeric()));
+        (maker.harness != Harness::Grok && is_plain).then(|| self.tool(maker.harness, path))
+    }
+
+    /// ツールのコマンドを、利用者に選ばせる。選んだだけでは、設定は変えない。
+    pub fn pick_command(&self, harness: Harness) -> Result<Option<PathBuf>, Error> {
+        let settings = self.settings();
+        let current = settings.command(harness).and_then(Path::parent);
+        let usual = self.ports.home.as_ref().map(|home| home.join(".local/bin"));
+        let start = [current.map(Path::to_owned), usual, self.ports.home.clone()];
+        let message = self.message("providers.commandOf");
+        Ok(self.ports.desktop.pick_path(&PathPrompt {
+            message: message.replace("{tool}", harness.label()),
+            choose: self.message("settings.choose"),
+            start: (start.into_iter().flatten().find(|path| path.is_dir())).unwrap_or_default(),
+            files: true,
+        })?)
+    }
+}

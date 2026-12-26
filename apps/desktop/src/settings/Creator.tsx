@@ -1,15 +1,21 @@
-import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { api, type Harness } from "../api";
+import type { Created, Info, Maker, Provider } from "../api";
 import { useT } from "../common/i18n";
 import { useToast } from "../common/toast";
-import { HARNESS_NAMES } from "../sessions/text";
+import { ModelPicker } from "./ModelPicker";
+import { makerOf, select, useProviders } from "./providers";
 
 interface Props<T> {
   /** 文の種類。`sound.*` か `icon.*` を使う */
   kind: "sound" | "icon";
+  icons: Info["toolIcons"];
+  /** この項目を開いているか */
+  isShown: boolean;
+  /** 前に選んだツールとモデル */
+  saved: Maker | null;
+  onSelect: (maker: Maker) => void;
   /** `refine` なら、今の案を直す */
-  create: (maker: Harness, request: string, refine: boolean) => Promise<T>;
+  create: (maker: Maker, request: string, refine: boolean) => Promise<T>;
   canRefine?: boolean;
   /** できたものを試す部品 */
   children: (created: T, title: string) => ReactNode;
@@ -19,28 +25,23 @@ interface Props<T> {
 }
 
 /** 言葉で頼んで、AI に作ってもらう。使うと決めるまで、今のものは変わらない。 */
-export function Creator<T extends { name: string }>(props: Props<T>) {
+export function Creator<T extends Created>(props: Props<T>) {
   const { kind, create, canRefine = false, children, adopt, onAdopt, fail } = props;
   const t = useT();
   const toast = useToast();
-  const { data, isError } = useQuery({
-    queryKey: ["designers"],
-    queryFn: api.designers,
-    gcTime: 0,
-  });
-  const makers = isError ? [] : data;
-  const [chosen, setChosen] = useState<Harness>();
+  const { data, isError } = useProviders(props.isShown);
+  const providers = isError ? [] : data;
+  const selection = providers && select(providers, props.saved);
   const [request, setRequest] = useState("");
   const [working, setWorking] = useState(false);
   const [created, setCreated] = useState<T>();
 
-  const maker = chosen ?? makers?.[0];
-  const isReady = !working && maker !== undefined && request.trim() !== "";
+  const isReady = !working && selection !== undefined && request.trim() !== "";
   const make = async (refine: boolean) => {
     if (!isReady) return;
     setWorking(true);
     try {
-      setCreated(await create(maker, request, refine));
+      setCreated(await create(makerOf(selection), request, refine));
     } catch (error) {
       fail(error);
     }
@@ -54,7 +55,7 @@ export function Creator<T extends { name: string }>(props: Props<T>) {
       toast(t(`${kind}.adopted`, { name: title }));
     }, fail);
 
-  if (makers?.length === 0) return <p className="setting-note">{t(`${kind}.noMaker`)}</p>;
+  if (providers && !selection) return <p className="setting-note">{t(`${kind}.noMaker`)}</p>;
   const field = `${kind}-request`;
   return (
     <form
@@ -79,19 +80,17 @@ export function Creator<T extends { name: string }>(props: Props<T>) {
         onChange={(event) => setRequest(event.target.value)}
       />
       <div className="creator-actions">
-        <select
-          className="field"
-          aria-label={t("creator.maker")}
-          value={maker}
-          disabled={working || !makers}
-          onChange={(event) => setChosen(event.target.value as Harness)}
-        >
-          {makers?.map((harness) => (
-            <option key={harness} value={harness}>
-              {HARNESS_NAMES[harness]}
-            </option>
-          ))}
-        </select>
+        {selection ? (
+          <ModelPicker
+            providers={providers}
+            value={selection}
+            icons={props.icons}
+            disabled={working}
+            onSelect={props.onSelect}
+          />
+        ) : (
+          <span className="setting-note">{t("providers.checking")}</span>
+        )}
         {canRefine && created && (
           <button type="button" className="btn" disabled={!isReady} onClick={() => make(true)}>
             {t("creator.refine")}
@@ -103,7 +102,10 @@ export function Creator<T extends { name: string }>(props: Props<T>) {
       </div>
       {created && (
         <div className="creator-result" role="status">
-          <span>{t("creator.created", { name: title })}</span>
+          <span>
+            {t("creator.created", { name: title })}
+            <span className="setting-note">{modelName(providers, created.model)}</span>
+          </span>
           {children(created, title)}
           <button type="button" className="btn" disabled={working} onClick={use}>
             {t(`${kind}.adopt`)}
@@ -112,4 +114,10 @@ export function Creator<T extends { name: string }>(props: Props<T>) {
       )}
     </form>
   );
+}
+
+/** 実際に作ったモデルの名前。一覧になければ ID で示す。 */
+function modelName(providers: Provider[] | undefined, id: string | null) {
+  const models = providers?.flatMap((provider) => provider.models);
+  return models?.find((model) => model.id === id)?.name ?? id;
 }

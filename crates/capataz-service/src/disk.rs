@@ -207,13 +207,14 @@ impl Service {
             }
         });
         // エージェントメモリと会話履歴は別の画面で扱う。各ツールの設定も移動の対象にしない。
-        let skip = [
-            homes.claude.clone(),
-            homes.codex.clone(),
-            homes.t3.clone(),
-            homes.gemini.clone(),
-            homes.grok.clone(),
+        let tools = [
+            Harness::ClaudeCode,
+            Harness::Codex,
+            Harness::Agy,
+            Harness::Grok,
         ];
+        let skip = tools.iter().flat_map(|harness| homes.of(*harness));
+        let skip: Vec<_> = skip.chain([&*homes.t3]).map(Path::to_owned).collect();
         // Git で管理しているものと、別のファイルに置き換わったものは、片付ける対象ではない。
         let created = records
             .created(&skip)
@@ -311,10 +312,10 @@ impl Service {
                 }
             }
             Target::Folder(folder) => {
-                let root = if folder.starts_with(&homes.claude) {
-                    homes.claude.join("projects")
-                } else {
-                    homes.codex.clone()
+                let mut claude = homes.of(Harness::ClaudeCode);
+                let root = match claude.find(|home| folder.starts_with(home)) {
+                    Some(home) => home.join("projects"),
+                    None => homes.holding(Harness::Codex, &folder).to_owned(),
                 };
                 units.push((None, None, vec![folder], Some(root)));
             }

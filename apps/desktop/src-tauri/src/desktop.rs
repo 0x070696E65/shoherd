@@ -9,7 +9,7 @@ use std::sync::Mutex;
 use std::thread;
 
 use capataz_core::{Badge, IconArt, Status, painted};
-use capataz_service::{Desktop, FolderPrompt, Tray, TraySession, TrayState};
+use capataz_service::{Desktop, PathPrompt, Tray, TraySession, TrayState};
 use tauri::image::Image;
 use tauri::menu::{IconMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
@@ -373,12 +373,12 @@ impl Desktop for SystemDesktop {
     }
 
     #[cfg(target_os = "macos")]
-    fn pick_folder(&self, prompt: &FolderPrompt) -> io::Result<Option<PathBuf>> {
-        crate::folder_panel::pick(&self.app, prompt)
+    fn pick_path(&self, prompt: &PathPrompt) -> io::Result<Option<PathBuf>> {
+        crate::path_panel::pick(&self.app, prompt)
     }
 
     #[cfg(not(target_os = "macos"))]
-    fn pick_folder(&self, prompt: &FolderPrompt) -> io::Result<Option<PathBuf>> {
+    fn pick_path(&self, prompt: &PathPrompt) -> io::Result<Option<PathBuf>> {
         use tauri_plugin_dialog::DialogExt;
         let mut dialog = (self.app.dialog().file())
             .set_title(&prompt.message)
@@ -386,7 +386,11 @@ impl Desktop for SystemDesktop {
         if let Some(window) = crate::window::get(&self.app) {
             dialog = dialog.set_parent(&window);
         }
-        let picked = dialog.blocking_pick_folder();
+        let picked = if prompt.files {
+            dialog.blocking_pick_file()
+        } else {
+            dialog.blocking_pick_folder()
+        };
         picked
             .map(|path| path.into_path().map_err(io::Error::other))
             .transpose()

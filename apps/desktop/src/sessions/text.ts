@@ -99,7 +99,7 @@ const ORIGIN_NAMES: Record<Exclude<Origin, "unknown">, string> = {
   "vs-code": "VS Code",
 };
 
-export const HARNESS_NAMES: Record<Harness, string> = {
+const HARNESS_NAMES: Record<Harness, string> = {
   "claude-code": "Claude Code",
   codex: "Codex",
   agy: "agy",

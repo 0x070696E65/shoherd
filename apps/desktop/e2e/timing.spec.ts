@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { button, expect, openMenu, row, test } from "./app";
+import { button, openSettings, expect, openMenu, row, test } from "./app";
 
 /** 画面から届いた頼みごとを、種類ごとに数える。 */
 function countCalls(page: Page) {
@@ -34,8 +34,9 @@ test("進行中の経過時間は、一覧を取り直さなくても進む", as
 });
 
 test("知らせは、しばらくすると消える", async ({ page }) => {
-  await button(page, "設定").click();
-  await page.getByLabel("Claude Code のログの場所", { exact: true }).fill("work");
+  await openSettings(page, "プロバイダー");
+  await page.getByRole("button", { name: /^Claude Code/ }).click();
+  await page.getByLabel("Claude Code の保存先", { exact: true }).fill("work");
   await page.keyboard.press("Enter");
   await expect(page.locator(".toast")).toBeVisible();
   await expect(page.locator(".toast")).toBeHidden();

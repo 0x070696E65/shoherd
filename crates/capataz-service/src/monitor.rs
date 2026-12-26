@@ -56,20 +56,38 @@ pub struct Monitor {
 
 #[derive(Default)]
 struct ThreadNames {
-    stamp: Option<(PathBuf, std::time::SystemTime)>,
+    stamps: Vec<(PathBuf, std::time::SystemTime)>,
     names: HashMap<String, String>,
 }
 
 impl ThreadNames {
-    fn refresh(&mut self, codex_home: &Path) {
-        let index = codex_home.join("session_index.jsonl");
-        let modified = std::fs::metadata(&index).and_then(|metadata| metadata.modified());
-        let stamp = modified.ok().map(|modified| (index, modified));
-        if stamp != self.stamp {
-            self.names = codex_thread_names(codex_home).unwrap_or_default();
-            self.stamp = stamp;
+    fn refresh(&mut self, homes: &HarnessHomes) {
+        let stamp = |home: &Path| {
+            let index = home.join("session_index.jsonl");
+            let modified = std::fs::metadata(&index).and_then(|metadata| metadata.modified());
+            Some((index, modified.ok()?))
+        };
+        let stamps: Vec<_> = homes.of(Harness::Codex).filter_map(stamp).collect();
+        if stamps != self.stamps {
+            let names = homes.of(Harness::Codex).map(codex_thread_names);
+            self.names = names.flat_map(Result::unwrap_or_default).collect();
+            self.stamps = stamps;
         }
     }
+}
+
+/// 動いている Claude Code の記録。読めない場所があれば、動いているか分からないので `None`
+fn all_claude_processes(homes: &HarnessHomes) -> Option<Vec<ClaudeProcess>> {
+    let mut found = Vec::new();
+    for home in homes.of(Harness::ClaudeCode) {
+        match claude_processes(home) {
+            Ok(processes) => found.extend(processes),
+            // 会話もなければ、調べるものがない。
+            Err(_) if !home.join("projects").exists() => {}
+            Err(_) => return None,
+        }
+    }
+    Some(found)
 }
 
 impl Monitor {
@@ -113,7 +131,7 @@ impl Monitor {
         let grok = self.logs.iter().filter(|(_, watched)| is_grok(watched));
         let grok = grok.map(|(path, watched)| (path.as_path(), watched.tail.facts()));
         self.grok.refresh(grok, now);
-        self.names.refresh(&homes.codex);
+        self.names.refresh(&homes);
         let scan = self.match_codex_cli(scan);
         let empty = T3Data::default();
         let t3 = if settings.t3_code {
@@ -242,7 +260,7 @@ impl Monitor {
         let homes = settings.homes(&self.detected);
         let claude = settings
             .claude_code
-            .then(|| claude_processes(&homes.claude).ok())
+            .then(|| all_claude_processes(&homes))
             .flatten();
         Scan {
             claude,
@@ -257,7 +275,7 @@ impl Monitor {
     pub fn running(&mut self, homes: &HarnessHomes) -> Running {
         Running {
             table: self.source.list(),
-            claude: claude_processes(&homes.claude).ok(),
+            claude: all_claude_processes(homes),
         }
     }
 
@@ -323,6 +341,12 @@ impl Monitor {
             if is_on {
                 found.extend(recent_logs(homes, harness, keep));
             }
+        }
+        if !homes.others.is_empty() {
+            // 保存先を写して分けたアカウントには、同じ会話がある。新しいほうだけを見る。
+            found.sort_by_key(|log| std::cmp::Reverse(log.modified_at));
+            let mut seen = HashSet::new();
+            found.retain(|log| seen.insert((log.harness, log.stem().to_owned())));
         }
 
         let paths: HashSet<_> = found.iter().map(|log| log.path.clone()).collect();

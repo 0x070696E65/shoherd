@@ -61,7 +61,8 @@ pub fn recent_logs(
 
     match harness {
         Harness::ClaudeCode => {
-            for (project, _) in entries(&homes.claude.join("projects"), true) {
+            let projects = homes.folders(harness, "projects");
+            for (project, _) in projects.iter().flat_map(|folder| entries(folder, true)) {
                 for (path, modified_at) in entries(&project, false) {
                     if is_jsonl(&path) {
                         push(path, modified_at);
@@ -71,7 +72,8 @@ pub fn recent_logs(
         }
         Harness::Codex => {
             // sessions/<年>/<月>/<日>/rollout-*.jsonl
-            for (year, _) in entries(&homes.codex.join("sessions"), true) {
+            let sessions = homes.folders(harness, "sessions");
+            for (year, _) in sessions.iter().flat_map(|folder| entries(folder, true)) {
                 for (month, _) in entries(&year, true) {
                     for (day, _) in entries(&month, true) {
                         for (path, modified_at) in entries(&day, false) {
@@ -147,6 +149,7 @@ mod tests {
             cmux: dir.path().join("cmux"),
             gemini: dir.path().join("gemini"),
             grok: dir.path().join("grok"),
+            others: Vec::new(),
         };
         let project = homes.claude.join("projects/-w-app");
         write(project.join("s1.jsonl"));

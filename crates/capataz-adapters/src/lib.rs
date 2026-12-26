@@ -18,6 +18,7 @@ mod sqlite;
 mod t3;
 mod tool_data;
 
+use std::collections::HashSet;
 use std::env;
 use std::ffi::OsString;
 use std::fs;
@@ -50,6 +51,8 @@ pub struct HarnessHomes {
     pub cmux: PathBuf,
     pub gemini: PathBuf,
     pub grok: PathBuf,
+    /// 別のアカウントで使う、Claude Code と Codex の場所
+    pub others: Vec<(Harness, PathBuf)>,
 }
 
 impl HarnessHomes {
@@ -86,7 +89,44 @@ impl HarnessHomes {
             cmux: home.join(".cmuxterm"),
             gemini: home.join(".gemini"),
             grok: pick(grok, ".grok"),
+            others: Vec::new(),
         }
+    }
+
+    /// `harness` のデータを置く場所。最初が、ふだん使うもの。
+    pub fn of(&self, harness: Harness) -> impl Iterator<Item = &Path> {
+        let others = self.others.iter().filter(move |(one, _)| *one == harness);
+        std::iter::once(self.main(harness)).chain(others.map(|(_, path)| path.as_path()))
+    }
+
+    /// ふだん使う場所。
+    pub fn main(&self, harness: Harness) -> &Path {
+        match harness {
+            Harness::ClaudeCode => &self.claude,
+            Harness::Codex => &self.codex,
+            Harness::Agy => &self.gemini,
+            Harness::Grok => &self.grok,
+        }
+    }
+
+    /// それぞれの場所の中の `name`。
+    ///
+    /// アカウントを分けても、会話のフォルダはリンクで共有していることがある。同じものは1度だけ返す。
+    pub fn folders(&self, harness: Harness, name: &str) -> Vec<PathBuf> {
+        let mut folders: Vec<_> = self.of(harness).map(|home| home.join(name)).collect();
+        if folders.len() > 1 {
+            let mut seen = HashSet::new();
+            folders.retain(|folder| seen.insert(folder.canonicalize().unwrap_or(folder.clone())));
+        }
+        folders
+    }
+
+    /// `path` が入っている場所。どこにも入っていなければ、ふだん使うもの。
+    pub fn holding(&self, harness: Harness, path: &Path) -> &Path {
+        let holding = self.of(harness).filter(|home| path.starts_with(home));
+        // 場所の中に、別の場所が入っていることもある。
+        let nearest = holding.max_by_key(|home| home.components().count());
+        nearest.unwrap_or_else(|| self.main(harness))
     }
 }
 

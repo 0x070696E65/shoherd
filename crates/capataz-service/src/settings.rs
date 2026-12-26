@@ -7,8 +7,10 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use capataz_adapters::HarnessHomes;
-use capataz_core::{MarkColor, Millis, Thresholds};
+use capataz_core::{Harness, MarkColor, Millis, Thresholds};
 use serde::{Deserialize, Serialize};
+
+use crate::provider::Maker;
 
 /// アプリのバンドル ID。設定のフォルダの名前にも使う
 pub const APP_ID: &str = "com.hukusuke1007.capataz";
@@ -30,6 +32,14 @@ pub struct Settings {
     /// ログの場所。空なら自動で見つける
     pub claude_home: Option<PathBuf>,
     pub codex_home: Option<PathBuf>,
+    /// 別のアカウントで使う、ログの場所
+    pub claude_others: Vec<PathBuf>,
+    pub codex_others: Vec<PathBuf>,
+    /// コマンドの場所。空なら `PATH` から見つける
+    pub claude_command: Option<PathBuf>,
+    pub codex_command: Option<PathBuf>,
+    pub agy_command: Option<PathBuf>,
+    pub grok_command: Option<PathBuf>,
     pub stalled_minutes: u32,
     pub orphan_seconds: u32,
     pub repeat_minutes: u32,
@@ -42,6 +52,8 @@ pub struct Settings {
     pub use_custom_sound: bool,
     /// 作った音の名前。まだなければ `None`
     pub custom_sound: Option<String>,
+    /// 効果音を頼む相手。まだ選んでいなければ `None`
+    pub sound_maker: Option<Maker>,
     /// `auto` か、画面の言語のコード
     pub language: String,
     pub show_in_dock: bool,
@@ -51,6 +63,8 @@ pub struct Settings {
     pub use_custom_icon: bool,
     /// 作ったアイコンの名前。まだなければ `None`
     pub custom_icon: Option<String>,
+    /// アイコンを頼む相手。まだ選んでいなければ `None`
+    pub icon_maker: Option<Maker>,
     pub welcomed: bool,
 }
 
@@ -66,6 +80,12 @@ impl Default for Settings {
             cmux: true,
             claude_home: None,
             codex_home: None,
+            claude_others: Vec::new(),
+            codex_others: Vec::new(),
+            claude_command: None,
+            codex_command: None,
+            agy_command: None,
+            grok_command: None,
             stalled_minutes: 10,
             orphan_seconds: 30,
             repeat_minutes: 15,
@@ -76,11 +96,13 @@ impl Default for Settings {
             completion_sound: true,
             use_custom_sound: false,
             custom_sound: None,
+            sound_maker: None,
             language: "auto".into(),
             show_in_dock: false,
             tray_animation: true,
             use_custom_icon: false,
             custom_icon: None,
+            icon_maker: None,
             welcomed: false,
         }
     }
@@ -94,13 +116,51 @@ impl Settings {
         self.repeat_minutes = self.repeat_minutes.clamp(1, 120);
         self.cpu_warning = self.cpu_warning.clamp(1, 10_000);
         self.memory_warning_mb = self.memory_warning_mb.clamp(1, 1_048_576);
-        for home in [&mut self.claude_home, &mut self.codex_home] {
-            // 相対パスは、起動した場所によって意味が変わる。
-            if home.as_ref().is_some_and(|path| !path.is_absolute()) {
-                *home = None;
+        // 相対パスは、起動した場所によって意味が変わる。
+        for path in self.single_paths() {
+            if path.as_ref().is_some_and(|path| !path.is_absolute()) {
+                *path = None;
             }
         }
+        for paths in [&mut self.claude_others, &mut self.codex_others] {
+            let mut seen = BTreeSet::new();
+            paths.retain(|path| path.is_absolute() && seen.insert(path.clone()));
+        }
         self
+    }
+
+    fn single_paths(&mut self) -> [&mut Option<PathBuf>; 6] {
+        [
+            &mut self.claude_home,
+            &mut self.codex_home,
+            &mut self.claude_command,
+            &mut self.codex_command,
+            &mut self.agy_command,
+            &mut self.grok_command,
+        ]
+    }
+
+    /// `~` で始まるパスを、`home` の下のパスに直す。
+    pub fn expand(&mut self, home: &Path) {
+        let expand = |path: &mut PathBuf| {
+            if let Ok(rest) = path.strip_prefix("~") {
+                *path = home.join(rest);
+            }
+        };
+        self.single_paths().into_iter().flatten().for_each(expand);
+        let others = self.claude_others.iter_mut();
+        others.chain(&mut self.codex_others).for_each(expand);
+    }
+
+    /// 利用者が指定したコマンド。
+    pub fn command(&self, harness: Harness) -> Option<&Path> {
+        let command = match harness {
+            Harness::ClaudeCode => &self.claude_command,
+            Harness::Codex => &self.codex_command,
+            Harness::Agy => &self.agy_command,
+            Harness::Grok => &self.grok_command,
+        };
+        command.as_deref()
     }
 
     pub fn thresholds(&self) -> Thresholds {
@@ -115,14 +175,22 @@ impl Settings {
     }
 
     pub fn homes(&self, detected: &HarnessHomes) -> HarnessHomes {
-        HarnessHomes {
+        let mut homes = HarnessHomes {
             claude: self.claude_home.clone().unwrap_or(detected.claude.clone()),
             codex: self.codex_home.clone().unwrap_or(detected.codex.clone()),
-            t3: detected.t3.clone(),
-            cmux: detected.cmux.clone(),
-            gemini: detected.gemini.clone(),
-            grok: detected.grok.clone(),
-        }
+            ..detected.clone()
+        };
+        let claude = self
+            .claude_others
+            .iter()
+            .map(|at| (Harness::ClaudeCode, at));
+        let codex = self.codex_others.iter().map(|at| (Harness::Codex, at));
+        let others = claude.chain(codex);
+        homes.others = others
+            .filter(|(harness, at)| homes.main(*harness) != *at)
+            .map(|(harness, at)| (harness, at.clone()))
+            .collect();
+        homes
     }
 }
 

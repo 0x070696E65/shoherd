@@ -1,0 +1,249 @@
+//! 同じツールを、保存先を分けて2つのアカウントで使うとき。
+
+use std::fs;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use capataz_core::{DiskView, Harness, Status};
+use capataz_e2e::world::{MINUTE, World, claude, codex, now};
+use capataz_service::{DesignError, Destination, Effort, Error, Maker, Service, Settings};
+use serde_json::json;
+
+const A: &str = "00000000-0000-0000-0000-00000000000a";
+const B: &str = "00000000-0000-0000-0000-00000000000b";
+
+struct Scene {
+    world: World,
+    service: Service,
+    repo: PathBuf,
+    /// 加えたアカウントの保存先
+    claude: PathBuf,
+    codex: PathBuf,
+    _dir: tempfile::TempDir,
+}
+
+/// ふだんのアカウントで A を、加えたアカウントで B を終えている。
+fn scene() -> Scene {
+    let dir = tempfile::tempdir().unwrap();
+    let world = World::new(dir.path()).unwrap();
+    let service = world.service("ja", Duration::from_millis(300), false);
+    let repo = world.repo("app");
+    let (claude, codex) = (
+        world.root.join("claude-work"),
+        world.root.join("codex-work"),
+    );
+    for (id, home) in [(A, "claude"), (B, "claude-work")] {
+        let log = world.claude_log(&repo, id);
+        let log = world
+            .root
+            .join(home)
+            .join(log.strip_prefix(world.root.join("claude")).unwrap());
+        let lines = [
+            claude::prompt(61 * MINUTE, &repo, id, "直して"),
+            claude::reply(60 * MINUTE, "直しました。"),
+        ];
+        world.append(&log, &lines, 60 * MINUTE);
+        fs::create_dir_all(world.root.join(home).join("sessions")).unwrap();
+    }
+    let settings = Settings {
+        claude_others: vec![claude.clone(), claude.clone(), "relative".into()],
+        codex_others: vec![codex.clone()],
+        ..service.settings()
+    };
+    service.update_settings(settings).unwrap();
+    service.step();
+    Scene {
+        world,
+        service,
+        repo,
+        claude,
+        codex,
+        _dir: dir,
+    }
+}
+
+impl Scene {
+    fn listed(&self) -> Vec<String> {
+        let snapshot = self.service.snapshot();
+        let ids = snapshot.sessions.iter().map(|one| one.session_id.clone());
+        let mut ids: Vec<_> = ids.collect();
+        ids.sort();
+        ids
+    }
+
+    fn write_codex(&self, home: &str, id: &str) {
+        let path = self.world.codex_log(id);
+        let path = path.strip_prefix(self.world.root.join("codex")).unwrap();
+        let mut lines = codex::start(61 * MINUTE, id, &self.repo, "codex-tui", "直して");
+        lines.push(codex::complete(60 * MINUTE, "直しました。"));
+        let path = self.world.root.join(home).join(path);
+        self.world.append(&path, &lines, 60 * MINUTE);
+    }
+}
+
+#[test]
+fn sessions_of_every_account_are_watched() {
+    let scene = scene();
+    assert_eq!(scene.service.settings().claude_others.len(), 1);
+    assert_eq!(scene.listed(), [A, B]);
+
+    // 加えたほうで動いているものも、進行中になる。
+    let record = json!({"pid": 10, "sessionId": B, "startedAt": now() - MINUTE, "status": "busy"});
+    fs::write(scene.claude.join("sessions/10.json"), record.to_string()).unwrap();
+    scene.world.fake.start(10, 1, now() - MINUTE, &["claude"]);
+    let folder = scene.world.claude_log(&scene.repo, B);
+    let folder = folder
+        .strip_prefix(scene.world.root.join("claude"))
+        .unwrap();
+    let prompt = claude::prompt(0, &scene.repo, B, "続けて");
+    scene.world.append(&scene.claude.join(folder), &[prompt], 0);
+    scene.service.step();
+    let snapshot = scene.service.snapshot();
+    let found = snapshot.sessions.iter().find(|one| one.session_id == B);
+    assert_eq!(found.unwrap().status, Status::Running);
+
+    // 保存先が外れても、ふだんのアカウントの監視は続く。
+    fs::remove_dir_all(&scene.claude).unwrap();
+    scene.service.step();
+    assert_eq!(scene.listed(), [A]);
+}
+
+#[test]
+fn a_conversation_kept_in_both_places_is_listed_once() {
+    let scene = scene();
+    scene.write_codex("codex", A);
+    scene.write_codex("codex-work", A);
+    scene.service.step();
+    let snapshot = scene.service.snapshot();
+    let codex = |one: &&capataz_core::Session| one.harness == Harness::Codex;
+    assert_eq!(snapshot.sessions.iter().filter(codex).count(), 1);
+}
+
+#[test]
+fn history_and_memory_of_every_account_are_measured_and_can_be_moved() {
+    let scene = scene();
+    scene.write_codex("codex", A);
+    scene.write_codex("codex-work", A);
+    let note = scene.codex.join("memories/note.md");
+    scene.world.write(&note, "x", MINUTE);
+
+    let memory = scene.service.measure(DiskView::Memory);
+    assert!(
+        memory
+            .entries
+            .iter()
+            .any(|one| one.location == scene.codex.join("memories"))
+    );
+
+    let history = scene.service.measure(DiskView::History);
+    assert_eq!(history.entries.len(), 4);
+    let mut ids: Vec<_> = history.entries.iter().map(|one| &one.id).collect();
+    ids.sort();
+    ids.dedup();
+    assert_eq!(ids.len(), 4);
+
+    // 写した会話でも、選んだほうだけを移す。
+    for home in [&scene.codex, &scene.claude] {
+        let mut entries = history.entries.iter();
+        let entry = entries.find(|one| one.location.starts_with(home)).unwrap();
+        let plan = scene
+            .service
+            .plan_cleanup(DiskView::History, &entry.id, None)
+            .unwrap();
+        let result = scene.service.cleanup(plan.plan_id).unwrap();
+        assert_eq!(result.moved, 1, "{plan:?} {result:?}");
+        let trashed = scene.world.fake.state().trashed.last().unwrap().clone();
+        assert!(trashed.starts_with(home), "{trashed:?}");
+    }
+    assert!(scene.world.codex_log(A).exists());
+}
+
+#[test]
+fn a_session_is_resumed_with_its_own_account() {
+    let scene = scene();
+    let settings = Settings {
+        claude_command: Some("/opt/claude".into()),
+        ..scene.service.settings()
+    };
+    scene.service.update_settings(settings).unwrap();
+    scene
+        .service
+        .open_session(&format!("claude-code:{B}"))
+        .unwrap();
+    let data = format!("CLAUDE_CONFIG_DIR={}", scene.claude.display());
+    let opened = Destination::Run {
+        folder: scene.repo.clone(),
+        command: ["env", &data, "/opt/claude", "--resume", B]
+            .map(str::to_owned)
+            .into(),
+    };
+    assert_eq!(scene.world.fake.state().opened, [opened]);
+}
+
+#[test]
+fn a_design_is_asked_with_the_chosen_account_model_and_effort() {
+    let scene = scene();
+    scene.world.fake.state().answer = Some(json!({"name": "鐘", "notes": [
+        {"wave": "sine", "frequency": 440, "endFrequency": 440, "start": 0, "duration": 0.3,
+         "attack": 0.01, "volume": 1},
+    ]}));
+    let maker = Maker {
+        harness: Harness::ClaudeCode,
+        home: Some(scene.claude.clone()),
+        model: Some("claude-opus-5-6".into()),
+        effort: Some(Effort::High),
+    };
+    let made = scene.service.create_sound(&maker, "鐘").unwrap();
+    assert_eq!(made.model.as_deref(), Some("claude-opus-5-6"));
+    let (tool, choice) = scene.world.fake.state().asked_to.clone().unwrap();
+    assert_eq!(tool.home, Some(scene.claude.clone()));
+    assert_eq!(choice.effort, Some(Effort::High));
+
+    // 設定にない場所、引数に見えるモデル、頼めないツールには頼まない。
+    let refused = Err(Error::Sound(DesignError::Refused));
+    for maker in [
+        Maker {
+            home: Some("/other".into()),
+            ..maker.clone()
+        },
+        Maker {
+            model: Some("--dangerous".into()),
+            ..maker.clone()
+        },
+        Maker {
+            harness: Harness::Grok,
+            home: None,
+            ..maker
+        },
+    ] {
+        assert_eq!(scene.service.create_sound(&maker, "鐘"), refused);
+    }
+    assert_eq!(scene.world.fake.state().asked.len(), 1);
+}
+
+#[test]
+fn providers_show_every_account_and_do_not_make_missing_folders() {
+    let scene = scene();
+    let all = scene.service.providers();
+    let shown: Vec<_> = all
+        .iter()
+        .map(|one| (one.harness, one.home.is_some()))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            (Harness::ClaudeCode, false),
+            (Harness::ClaudeCode, true),
+            (Harness::Codex, false),
+            (Harness::Codex, true),
+            (Harness::Agy, false),
+            (Harness::Grok, false),
+        ]
+    );
+    // まだない場所では、ツールを動かさない。
+    assert!(!all[3].exists && all[3].models.is_empty());
+    assert_eq!(all[3].signed_in, Some(false));
+    assert!(!scene.codex.exists());
+    assert_eq!(all[2].signed_in, Some(false));
+    assert!(!all[5].installed);
+}

@@ -53,6 +53,7 @@ impl World {
             cmux: self.root.join("cmux"),
             gemini: self.root.join("gemini"),
             grok: self.root.join("grok"),
+            others: Vec::new(),
         }
     }
 

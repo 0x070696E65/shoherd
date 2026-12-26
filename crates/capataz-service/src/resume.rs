@@ -4,10 +4,11 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use capataz_adapters::{HarnessHomes, ProcessTable};
+use capataz_adapters::ProcessTable;
 use capataz_core::{Harness, Origin, ProcessState, Session};
 
 use crate::codex_cli::is_cli;
+use crate::command::{name_of, variable};
 
 /// 開いた CLI が、監視で見つかるようになるまでの時間
 const STARTUP: Duration = Duration::from_secs(10);
@@ -34,12 +35,13 @@ impl Resumed {
 
 /// 続きから開くコマンド。CLI のセッションでないか、まだどこかで動いているかもしれなければ `None`
 ///
-/// 指示は送らないので、開いただけでは処理は始まらない。
+/// 指示は送らないので、開いただけでは処理は始まらない。`program` は利用者が指定したコマンド、
+/// `data` はふだんと違う場所にあるログの場所。
 pub fn command(
     session: &Session,
     table: &ProcessTable,
-    homes: &HarnessHomes,
-    home: Option<&Path>,
+    program: Option<&Path>,
+    data: Option<&Path>,
 ) -> Option<Vec<String>> {
     let is_cli = matches!(
         session.origin,
@@ -49,24 +51,21 @@ pub fn command(
     if !is_cli || !is_plain(id) || !has_ended(session, table) {
         return None;
     }
-    let (name, data, flag, usual) = match session.harness {
-        Harness::ClaudeCode => (
-            "CLAUDE_CONFIG_DIR",
-            &homes.claude,
-            ["claude", "--resume"],
-            ".claude",
-        ),
-        Harness::Codex => ("CODEX_HOME", &homes.codex, ["codex", "resume"], ".codex"),
-        Harness::Grok => ("GROK_HOME", &homes.grok, ["grok", "--resume"], ".grok"),
-        Harness::Agy => return Some(vec!["agy".into(), "--conversation".into(), id.clone()]),
+    let flag = match session.harness {
+        Harness::ClaudeCode | Harness::Grok => "--resume",
+        Harness::Codex => "resume",
+        Harness::Agy => "--conversation",
     };
     let mut command = Vec::new();
     // ふだんと違う場所のログは、CLI にも場所を伝えないと見つからない。
-    if home.is_none_or(|home| home.join(usual) != *data) {
+    if let (Some(name), Some(data)) = (variable(session.harness), data) {
         command.extend(["env".into(), format!("{name}={}", data.to_str()?)]);
     }
-    command.extend(flag.map(str::to_owned));
-    command.push(id.clone());
+    let program = match program {
+        Some(program) => program.to_str()?,
+        None => name_of(session.harness),
+    };
+    command.extend([program, flag, id].map(str::to_owned));
     Some(command)
 }
 

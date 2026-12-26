@@ -1,4 +1,14 @@
+import type { Page } from "@playwright/test";
 import { button, expect, openMenu, openSettings, row, saveSettings, tell, test } from "./app";
+
+/** ツールの行。 */
+const provider = (page: Page, name: string) => page.locator(".provider", { hasText: name });
+const modelButton = (page: Page) => page.getByRole("button", { name: /^モデル: / });
+
+async function openProvider(page: Page, name: string) {
+  await openSettings(page, "プロバイダー");
+  await provider(page, name).locator(".provider-head").click();
+}
 
 test("初回の案内は、閉じると起動し直しても出ない", async ({ page, app }) => {
   const welcome = page.getByRole("complementary", { name: "監視を始めました" });
@@ -83,9 +93,9 @@ test("監視を止めると、変化を取り込まない", async ({ page, app }
   await expect(page.locator(".session-item")).toHaveCount(14);
 });
 
-test("ログの場所は、使えない書き方なら前の値に戻す", async ({ page }) => {
-  await button(page, "設定").click();
-  const place = page.getByLabel("Claude Code のログの場所", { exact: true });
+test("保存先は、使えない書き方なら前の値に戻す", async ({ page }) => {
+  await openProvider(page, "Claude Code");
+  const place = page.getByLabel("Claude Code の保存先", { exact: true });
   await place.fill("~/logs");
   await place.press("Enter");
   await expect(place).toHaveValue(/^\/.*\/work\/logs$/);
@@ -96,10 +106,10 @@ test("ログの場所は、使えない書き方なら前の値に戻す", async
   await expect(place).toHaveValue(saved);
 });
 
-test("ログの場所を、フォルダを選ぶ画面で決められる", async ({ page, app }) => {
-  await button(page, "設定").click();
-  const place = page.getByLabel("Claude Code のログの場所", { exact: true });
-  const browse = button(page, "Claude Code のログの場所: 選択");
+test("保存先を、フォルダを選ぶ画面で決められる", async ({ page, app }) => {
+  await openProvider(page, "Claude Code");
+  const place = page.getByLabel("Claude Code の保存先", { exact: true });
+  const browse = button(page, "Claude Code の保存先: 選択");
   await browse.click();
   await expect(browse).toBeEnabled();
   await expect(place).toHaveValue("");
@@ -111,7 +121,125 @@ test("ログの場所を、フォルダを選ぶ画面で決められる", async
   await app.control("pick", { folder: "work" });
   await saveSettings(page, () => browse.click());
   await expect(place).toHaveValue(`${root}/work`);
-  await expect(page.getByText("~/projects")).toBeVisible();
+  await expect(place).toHaveAttribute("placeholder", "~");
+});
+
+test("プロバイダーに、ログインの状態と版が出て、監視するツールを選べる", async ({ page, app }) => {
+  await openSettings(page, "プロバイダー");
+  await expect(provider(page, "Claude Code")).toContainText("ログイン済み · v2.1.358");
+  await expect(provider(page, "Codex")).toContainText("未ログイン · v0.180.0");
+  await expect(provider(page, "Antigravity")).toContainText("ログイン済み · v1.6.4");
+  await expect(provider(page, "Grok Build")).toContainText("コマンドが見つかりません");
+
+  // スイッチを押しても開かず、ほかのところはどこを押しても開閉する。
+  const watched = page.getByLabel("Codex を監視");
+  await saveSettings(page, () => watched.click());
+  const place = page.getByLabel("Codex の保存先", { exact: true });
+  await expect(place).toHaveCount(0);
+  const head = provider(page, "Codex").locator(".provider-head");
+  const { width } = (await head.boundingBox())!;
+  await head.click({ position: { x: width - 12, y: 20 } });
+  await expect(place).toBeVisible();
+  await head.click({ position: { x: width / 2, y: 20 } });
+  await expect(place).toHaveCount(0);
+
+  await app.control("restart");
+  await page.reload();
+  await openSettings(page, "プロバイダー");
+  await expect(watched).not.toBeChecked();
+});
+
+test("別のアカウントの保存先を加え、そのモデルに頼める", async ({ page, app }) => {
+  await openProvider(page, "Claude Code");
+  const add = button(page, "別のアカウントの保存先");
+  const account = page.locator(".provider-field", { hasText: "claude-work" });
+
+  // まだ使っていない場所では、ログインしていないことにする。
+  await app.control("pick", { folder: "work/claude-work" });
+  await saveSettings(page, () => add.click());
+  await expect(account).toContainText("~/claude-work");
+  await expect(account).toContainText("フォルダがありません");
+  await saveSettings(page, () => button(page, "~/claude-work を外す").click());
+  await expect(account).toHaveCount(0);
+
+  // ふだんの保存先は、別のアカウントにできない。
+  await app.control("pick", { folder: "claude" });
+  await add.click();
+  await expect(page.locator(".toast")).toContainText("すでに登録している保存先です");
+
+  const { root } = await app.control("account", { folder: "claude-work" });
+  await app.control("pick", { folder: "claude-work" });
+  await saveSettings(page, () => add.click());
+  await expect(account).toContainText("ログイン済み");
+
+  await button(page, "効果音").click();
+  await modelButton(page).click();
+  const picker = page.getByRole("dialog", { name: "モデル" });
+  await saveSettings(page, () => picker.getByRole("button", { name: "claude-work" }).click());
+  await saveSettings(page, () => picker.getByRole("button", { name: "Opus 5.6" }).click());
+  await page.keyboard.press("Escape");
+  await expect(modelButton(page)).toHaveText("COpus 5.6低claude-work");
+  await page.getByLabel("AI に作ってもらう").fill("鈴の音");
+  await button(page, "作る").click();
+  await expect(page.locator(".toast")).toContainText("ログインの状態と利用枠を確認");
+  const { askedTo } = await app.control("state");
+  expect(askedTo).toEqual(["claude-code", `${root}/claude-work`, "claude-opus-5-6", "low"]);
+});
+
+test("コマンドの場所を決められ、agy と Grok の保存先は変えられない", async ({ page, app }) => {
+  await openProvider(page, "Antigravity");
+  await expect(page.getByLabel("Antigravity の保存先", { exact: true })).toHaveCount(0);
+  const command = page.getByLabel("Antigravity のコマンド", { exact: true });
+  await expect(command).toHaveAttribute("placeholder", "自動で見つける");
+  const { root } = await app.control("pick", { folder: "bin/agy" });
+  await saveSettings(page, () => button(page, "Antigravity のコマンド: 選択").click());
+  await expect(command).toHaveValue(`${root}/bin/agy`);
+  await command.fill("");
+  await saveSettings(page, () => command.press("Enter"));
+  await expect(command).toHaveValue("");
+});
+
+test("モデルと考える深さを、アイコンと効果音で別々に選べる", async ({ page, app }) => {
+  await openSettings(page, "アイコン");
+  await expect(modelButton(page)).toHaveAccessibleName("モデル: Sonnet 5.6 低");
+  await modelButton(page).click();
+  const picker = page.getByRole("dialog", { name: "モデル" });
+  const pick = (name: string) => picker.getByRole("button", { name, exact: true });
+  // ログインしていないツールと、頼めないツールは出さない。
+  await expect(picker.getByRole("group", { name: "頼むツール" }).getByRole("button")).toHaveText([
+    /Claude Code/,
+    /Antigravity/,
+  ]);
+  await expect(pick("Sonnet 5.6")).toHaveAttribute("aria-pressed", "true");
+  await expect(pick("Sonnet 5.6")).toBeFocused();
+  await expect(picker.getByText("以前のモデル")).toBeVisible();
+
+  // 続けて選べるよう、選んでも閉じない。
+  await saveSettings(page, () => pick("Opus 5.5").click());
+  await saveSettings(page, () => pick("最大").click());
+  await expect(modelButton(page)).toHaveText(/Opus 5\.5最大/);
+  // 選べない深さは、そのモデルの標準に替わる。
+  const box = (await picker.boundingBox())!;
+  await saveSettings(page, () => pick("Haiku 4.5").click());
+  await expect(pick("選べません")).toBeDisabled();
+  await saveSettings(page, () => pick("Antigravity").click());
+  await saveSettings(page, () => pick("Gemini 4 Hydrogen").click());
+  await saveSettings(page, () => pick("高").click());
+  expect((await picker.boundingBox())!.height).toBe(box.height);
+  await page.mouse.click(5, 5);
+  await expect(picker).toHaveCount(0);
+
+  await button(page, "効果音").click();
+  await expect(modelButton(page)).toHaveAccessibleName("モデル: Sonnet 5.6 低");
+  await app.control("restart");
+  await page.reload();
+  await openSettings(page, "アイコン");
+  await expect(modelButton(page)).toHaveAccessibleName("モデル: Gemini 4 Hydrogen 高");
+  await page.getByLabel("AI に描いてもらう").fill("猿");
+  await button(page, "描いてもらう").click();
+  await expect(page.locator(".toast")).toContainText("ログインの状態と利用枠を確認");
+  const { askedTo, root } = await app.control("state");
+  expect(askedTo).toEqual(["agy", `${root}/gemini`, "gemini-4-hydrogen", "high"]);
 });
 
 test("言語を選ぶと、すぐに切り替わる", async ({ page }) => {
@@ -152,7 +280,9 @@ test("効果音を言葉で頼んで作り、使う音を選べる", async ({ pa
 
   await app.control("answer", { answer });
   await button(page, "作る").click();
-  await expect(page.getByText("「ころりん」ができました。")).toBeVisible();
+  await expect(page.locator(".creator-result")).toContainText(
+    "「ころりん」ができました。Sonnet 5.6",
+  );
   let state = await app.control("state");
   expect(state.asked.at(-1)).toContain("木琴のような音");
   expect(state.soundFile).toBe("candidate.wav");
@@ -228,7 +358,7 @@ test("アイコンを言葉で頼んで描いてもらい、直してから使�
 test("設定の左のメニューで項目を切り替え、頼みかけの文は残る", async ({ page }) => {
   await button(page, "設定").click();
   const menu = page.getByRole("navigation", { name: "設定の項目" });
-  const names = ["常時監視", "通知", "言語", "起動", "効果音", "アイコン"];
+  const names = ["常時監視", "プロバイダー", "通知", "言語", "起動", "効果音", "アイコン"];
   await expect(menu.getByRole("button")).toHaveText(names);
   await expect(page.getByLabel("応答なし")).toBeVisible();
 
@@ -237,6 +367,7 @@ test("設定の左のメニューで項目を切り替え、頼みかけの文�
   await expect(page.getByLabel("常時監視を有効にする")).toBeHidden();
   await page.getByLabel("AI に作ってもらう").fill("鈴の音");
   for (const [name, item] of [
+    ["プロバイダー", "Grok Build を監視"],
     ["通知", "完了時の OS 通知"],
     ["言語", "表示言語"],
     ["アイコン", "表示するアイコン"],
@@ -282,6 +413,7 @@ test("横に並ぶボタンと選択欄は、高さが揃う", async ({ page }) 
   ]) {
     await openSettings(page, section);
     await expect(button(page, item)).toBeVisible();
+    await modelButton(page).waitFor();
     expect(new Set(await heights(".settings-section:not([hidden])"))).toEqual(new Set([30]));
   }
   await button(page, "会話履歴").click();

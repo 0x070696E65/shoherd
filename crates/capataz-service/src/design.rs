@@ -1,13 +1,13 @@
-//! 効果音とアイコンの設計図を、Claude Code か Codex に頼む。
+//! 効果音とアイコンの設計図を、選んだツールとモデルに頼む。
 
 use std::sync::{Mutex, MutexGuard, TryLockError};
 
-use capataz_core::Harness;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::agent::AskError;
+use crate::agent::{AskError, Choice};
+use crate::provider::Maker;
 use crate::service::Service;
 
 /// 説明文の長さの上限（文字数）
@@ -35,29 +35,27 @@ pub(crate) fn begin(creating: &Mutex<()>) -> Result<MutexGuard<'_, ()>, DesignEr
 }
 
 impl Service {
-    /// 設計を頼めるツール。agy には、道具を使わせず履歴も残さない呼び方がない。
-    pub fn designers(&self) -> Vec<Harness> {
-        let all = [Harness::ClaudeCode, Harness::Codex];
-        all.into_iter()
-            .filter(|harness| self.ports.agent.is_available(*harness))
-            .collect()
-    }
-
-    /// `guide` に続けて、利用者の説明文を渡す。
+    /// `guide` に続けて、利用者の説明文を渡す。答えと、実際に答えたモデルを返す。
     pub(crate) fn ask_design<T: DeserializeOwned>(
         &self,
-        harness: Harness,
+        maker: &Maker,
         guide: &str,
         request: &str,
         schema: &Value,
-    ) -> Result<T, DesignError> {
+    ) -> Result<(T, Option<String>), DesignError> {
         let request: String = request.trim().chars().take(MAX_REQUEST).collect();
         let prompt = format!("{guide}\n{request}\n");
-        let answer = self.ports.agent.ask(harness, &prompt, schema);
+        let tool = self.tool_of(maker).ok_or(DesignError::Refused)?;
+        let choice = Choice {
+            model: maker.model.clone(),
+            effort: maker.effort,
+        };
+        let answer = self.ports.agent.ask(&tool, &choice, &prompt, schema);
         let answer = answer.map_err(|error| match error {
             AskError::Timeout => DesignError::Timeout,
             AskError::Failed => DesignError::Refused,
         })?;
-        serde_json::from_value(answer).map_err(|_| DesignError::Unusable)
+        let made = serde_json::from_value(answer.value).map_err(|_| DesignError::Unusable)?;
+        Ok((made, answer.model))
     }
 }

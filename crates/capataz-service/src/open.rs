@@ -85,7 +85,7 @@ pub trait Opener: Send + Sync {
 }
 
 /// ツールのデスクトップアプリの、macOS のバンドル ID。
-pub fn bundle_id(origin: Origin) -> Option<&'static str> {
+pub const fn bundle_id(origin: Origin) -> Option<&'static str> {
     match origin {
         Origin::T3Code => Some("com.t3tools.t3code"),
         Origin::Orca => Some("com.stablyai.orca"),

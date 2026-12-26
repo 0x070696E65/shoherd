@@ -15,6 +15,7 @@ use capataz_core::{
 use serde::Serialize;
 
 use crate::agent::Agent;
+use crate::command::unusual;
 use crate::design::DesignError;
 use crate::disk::Disk;
 use crate::icon;
@@ -27,13 +28,15 @@ use crate::terminate::{Sent, Signals};
 use crate::trash::Trash;
 use crate::unread::Fronts;
 
-/// フォルダを選ぶ画面に出す内容。
+/// フォルダかファイルを選ぶ画面に出す内容。
 #[derive(Debug, Clone)]
-pub struct FolderPrompt {
+pub struct PathPrompt {
     pub message: String,
     pub choose: String,
     /// 最初に開いておく場所
     pub start: PathBuf,
+    /// フォルダでなく、ファイルを選ばせる
+    pub files: bool,
 }
 
 /// デスクトップアプリだけが持つ機能。
@@ -44,8 +47,8 @@ pub trait Desktop: Send + Sync {
     fn play_sound(&self, file: Option<&Path>) -> io::Result<()>;
     fn notify(&self, title: &str, body: &str) -> io::Result<()>;
     fn show_tray(&self, tray: &Tray) -> io::Result<()>;
-    /// フォルダを選ばせ、終わるまで待つ。取り消されたら `None`
-    fn pick_folder(&self, prompt: &FolderPrompt) -> io::Result<Option<PathBuf>>;
+    /// フォルダかファイルを選ばせ、終わるまで待つ。取り消されたら `None`
+    fn pick_path(&self, prompt: &PathPrompt) -> io::Result<Option<PathBuf>>;
     /// 手前にあるアプリのバンドル ID。分からなければ `None`
     fn frontmost_app(&self) -> Option<String>;
     /// この PC に入っているアプリのアイコン（PNG）。なければ `None`
@@ -174,11 +177,8 @@ impl Service {
     }
 
     pub fn update_settings(&self, mut settings: Settings) -> Result<Settings, Error> {
-        let homes = [&mut settings.claude_home, &mut settings.codex_home];
-        for path in homes.into_iter().flatten() {
-            if let (Ok(rest), Some(home)) = (path.strip_prefix("~"), &self.ports.home) {
-                *path = home.join(rest);
-            }
+        if let Some(home) = &self.ports.home {
+            settings.expand(home);
         }
         lock(&self.store).update_settings(settings)?;
         self.reflect();
@@ -210,12 +210,13 @@ impl Service {
             Harness::Agy | Harness::Grok => return Err(Error::NotFound),
         };
         let start = [Some(current), self.ports.home.clone()];
-        let prompt = FolderPrompt {
-            message: self.message("settings.logFolder").replace("{tool}", tool),
+        let prompt = PathPrompt {
+            message: self.message("providers.homeOf").replace("{tool}", tool),
             choose: self.message("settings.choose"),
             start: (start.into_iter().flatten().find(|path| path.is_dir())).unwrap_or_default(),
+            files: false,
         };
-        let picked = self.ports.desktop.pick_folder(&prompt)?;
+        let picked = self.ports.desktop.pick_path(&prompt)?;
         // 画面にはログそのもののフォルダを出しているので、そちらを選んでも通じるようにする。
         Ok(picked.map(|path| match path.parent() {
             Some(home) if path.ends_with(logs) && !path.join(logs).is_dir() => home.to_owned(),
@@ -260,7 +261,16 @@ impl Service {
             return Err(Error::NotFound);
         }
         let home = self.ports.home.as_deref();
-        let command = resume::command(session, table, &self.homes(), home);
+        let homes = self.homes();
+        let log = self.lock_monitor().logs_of(&session.id).pop();
+        let data = match &log {
+            Some(log) => homes.holding(session.harness, log),
+            None => homes.main(session.harness),
+        };
+        let data = unusual(session.harness, data, home);
+        let settings = self.settings();
+        let program = settings.command(session.harness);
+        let command = resume::command(session, table, program, data.as_deref());
         let folder = session.cwd.clone().filter(|folder| folder.is_dir());
         let (Some(command), Some(folder)) = (command, folder) else {
             return Err(Error::NotFound);

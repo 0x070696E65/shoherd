@@ -1,6 +1,7 @@
 //! 画面からの依頼。アプリと E2E 用のサーバーが、同じ入口を使う。
 
 use std::collections::HashMap;
+use std::hash::Hash;
 use std::path::PathBuf;
 
 use base64::Engine;
@@ -10,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::open::{DiskPlace, OpenWith, bundle_id};
+use crate::provider::Maker;
 use crate::service::{Error, Service};
 use crate::settings::Settings;
 
@@ -25,7 +27,7 @@ pub enum Request {
     Info,
     Settings,
     UpdateSettings {
-        settings: Settings,
+        settings: Box<Settings>,
     },
     SetExcluded {
         ids: Vec<String>,
@@ -74,7 +76,12 @@ pub enum Request {
         with: OpenWith,
         place: DiskPlace,
     },
+    /// 各ツールの版、ログインしているか、使えるモデル
+    Providers,
     PickLogFolder {
+        harness: Harness,
+    },
+    PickCommand {
         harness: Harness,
     },
     Autostart,
@@ -82,16 +89,14 @@ pub enum Request {
         enabled: bool,
     },
     PreviewSound,
-    /// 効果音とアイコンを頼めるツール
-    Designers,
     CreateSound {
-        harness: Harness,
+        maker: Maker,
         request: String,
     },
     PreviewCreatedSound,
     AdoptSound,
     CreateIcon {
-        harness: Harness,
+        maker: Maker,
         request: String,
         refine: bool,
     },
@@ -112,6 +117,8 @@ pub struct Info {
     pub sources: Vec<LogSource>,
     /// ツールのアイコン（`data:` の URL）。各社のロゴは配布物に含めず、入っているアプリから読む
     pub app_icons: HashMap<Origin, String>,
+    /// 設定の「プロバイダー」に出すアイコン
+    pub tool_icons: HashMap<Harness, String>,
 }
 
 /// 一覧にアイコンで示すツール。ほかは名前を出す。
@@ -121,6 +128,13 @@ const WITH_ICON: [Origin; 5] = [
     Origin::Orca,
     Origin::Cmux,
     Origin::Antigravity,
+];
+
+/// 各ツールの、アイコンを借りるアプリ。Grok Build にはアプリがない。
+const TOOL_APPS: [(Harness, Option<&str>); 3] = [
+    (Harness::ClaudeCode, Some("com.anthropic.claudefordesktop")),
+    (Harness::Codex, bundle_id(Origin::ChatGpt)),
+    (Harness::Agy, bundle_id(Origin::Antigravity)),
 ];
 
 impl Service {
@@ -133,10 +147,11 @@ impl Service {
                 read_only: self.is_read_only(),
                 system_language: crate::language::supported(&self.ports.system_language),
                 sources: self.log_sources(),
-                app_icons: self.app_icons(),
+                app_icons: self.icons(WITH_ICON.map(|origin| (origin, bundle_id(origin)))),
+                tool_icons: self.icons(TOOL_APPS),
             }),
             Request::Settings => json(&self.settings()),
-            Request::UpdateSettings { settings } => json(&self.update_settings(settings)?),
+            Request::UpdateSettings { settings } => json(&self.update_settings(*settings)?),
             Request::SetExcluded { ids, excluded } => json(&self.set_excluded(&ids, excluded)?),
             Request::SetColor { id, color } => json(&self.set_color(&id, color)?),
             Request::OpenSession { id } => json(&self.open_session(&id)?),
@@ -158,33 +173,35 @@ impl Service {
                 with,
                 place,
             } => json(&self.open_disk(view, &entry_id, with, &place)?),
+            Request::Providers => json(&self.providers()),
             Request::PickLogFolder { harness } => json(&self.pick_log_folder(harness)?),
+            Request::PickCommand { harness } => json(&self.pick_command(harness)?),
             Request::Autostart => json(&self.ports.desktop.autostart()?),
             Request::SetAutostart { enabled } => json(&self.ports.desktop.set_autostart(enabled)?),
             Request::PreviewSound => json(&self.play_completion_sound()?),
-            Request::Designers => json(&self.designers()),
-            Request::CreateSound { harness, request } => {
-                json(&self.create_sound(harness, &request)?)
-            }
+            Request::CreateSound { maker, request } => json(&self.create_sound(&maker, &request)?),
             Request::PreviewCreatedSound => json(&self.preview_created_sound()?),
             Request::AdoptSound => json(&self.adopt_sound()?),
             Request::CreateIcon {
-                harness,
+                maker,
                 request,
                 refine,
-            } => json(&self.create_icon(harness, &request, refine)?),
+            } => json(&self.create_icon(&maker, &request, refine)?),
             Request::CustomIcon => json(&self.custom_icon_preview()),
             Request::AdoptIcon => json(&self.adopt_icon()?),
         }
     }
 
-    fn app_icons(&self) -> HashMap<Origin, String> {
-        let icon = |origin| {
-            let png = self.ports.desktop.app_icon(bundle_id(origin)?)?;
+    fn icons<K: Eq + Hash, const N: usize>(
+        &self,
+        apps: [(K, Option<&str>); N],
+    ) -> HashMap<K, String> {
+        let icon = |(key, app): (K, Option<&str>)| {
+            let png = self.ports.desktop.app_icon(app?)?;
             let url = format!("data:image/png;base64,{}", BASE64_STANDARD.encode(png));
-            Some((origin, url))
+            Some((key, url))
         };
-        WITH_ICON.into_iter().filter_map(icon).collect()
+        apps.into_iter().filter_map(icon).collect()
     }
 }
 

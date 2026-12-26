@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use capataz_core::{DiskKind, DiskSource, Millis};
+use capataz_core::{DiskKind, DiskSource, Harness, Millis};
 
 use crate::HarnessHomes;
 use crate::disk::{conversation_folders, size_without};
@@ -60,6 +60,15 @@ pub fn tool_data(homes: &HarnessHomes, home: &Path, sources: &[DiskSource]) -> V
         (DiskSource::Agy, data("Antigravity")),
         (DiskSource::Grok, homes.grok.clone()),
     ];
+    let others = homes.others.iter().filter_map(|(harness, path)| {
+        let source = match harness {
+            Harness::ClaudeCode => DiskSource::ClaudeCode,
+            Harness::Codex => DiskSource::Codex,
+            Harness::Agy | Harness::Grok => return None,
+        };
+        Some((source, path.clone()))
+    });
+    let opened: Vec<_> = opened.into_iter().chain(others).collect();
 
     let mut places = Vec::new();
     for (source, root) in &opened {
@@ -215,6 +224,7 @@ mod tests {
             cmux: home.join(".cmuxterm"),
             gemini: home.join(".gemini"),
             grok: home.join(".grok"),
+            others: Vec::new(),
         };
         let write = |path: PathBuf, size: usize| {
             fs::create_dir_all(path.parent().unwrap()).unwrap();

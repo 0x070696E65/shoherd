@@ -50,6 +50,7 @@ impl World {
             cmux: dir.path().join("cmux"),
             gemini: dir.path().join("gemini"),
             grok: dir.path().join("grok"),
+            others: Vec::new(),
         };
         fs::create_dir_all(homes.claude.join("sessions")).unwrap();
         let processes = FakeProcesses::default();

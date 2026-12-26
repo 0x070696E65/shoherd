@@ -239,6 +239,11 @@ impl App {
                 let folder = body["folder"].as_str().unwrap_or_default();
                 world.fake.state().picked = Some(world.root.join(folder));
             }
+            // 使っている、別のアカウントの保存先を作る。
+            "account" => {
+                let folder = body["folder"].as_str().unwrap_or_default();
+                let _ = fs::create_dir_all(world.root.join(folder).join("projects"));
+            }
             "front" => {
                 let front = body["app"].as_str().map(str::to_owned);
                 world.fake.state().frontmost = front;
@@ -262,6 +267,9 @@ impl App {
             "sounds": state.sounds,
             "soundFile": state.sound_file.as_ref().and_then(|file| file.file_name()?.to_str().map(str::to_owned)),
             "asked": state.asked,
+            "askedTo": state.asked_to.as_ref().map(|(tool, choice)| {
+                json!([tool.harness, tool.home, choice.model, choice.effort])
+            }),
             "root": world.root,
             "trayIcon": state.tray.as_ref().and_then(|tray| tray.icon.as_ref().map(|icon| icon.title())),
             "tray": state.tray.as_ref().map(|tray| format!("{:?} {}", tray.state, tray.summary)),

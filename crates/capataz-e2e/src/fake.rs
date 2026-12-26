@@ -9,7 +9,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use capataz_adapters::{ProcessInfo, ProcessSource, ProcessTable};
 use capataz_core::{Harness, Machine, Millis};
 use capataz_service::{
-    Agent, AskError, Desktop, Destination, FolderPrompt, Opener, Signals, Trash, Tray,
+    Agent, Answer, AskError, Choice, Desktop, Destination, Effort, Inspection, Model, Opener,
+    PathPrompt, Signals, Tool, Trash, Tray,
 };
 use serde_json::Value;
 
@@ -39,9 +40,11 @@ pub struct State {
     /// AI に頼んだ文と、次に返す答え（なければ失敗する）
     pub asked: Vec<String>,
     pub answer: Option<Value>,
+    /// 最後に頼んだツールとモデル
+    pub asked_to: Option<(Tool, Choice)>,
     pub autostart: bool,
     /// 最後に出した、フォルダを選ぶ画面
-    pub folder_prompt: Option<FolderPrompt>,
+    pub path_prompt: Option<PathPrompt>,
     /// 次に選ぶフォルダ。なければ取り消す
     pub picked: Option<PathBuf>,
     pub tray: Option<Tray>,
@@ -165,14 +168,71 @@ impl Opener for Fake {
 }
 
 impl Agent for Fake {
-    fn is_available(&self, harness: Harness) -> bool {
-        harness == Harness::ClaudeCode
+    /// Claude Code と agy は使え、Codex はログインしておらず、Grok は入っていない。
+    fn inspect(&self, tool: &Tool, is_used: bool) -> Option<Inspection> {
+        let model = |id: &str, name: &str, efforts: &[Effort], older| Model {
+            id: id.into(),
+            name: name.into(),
+            efforts: efforts.into(),
+            default_effort: efforts.first().copied(),
+            older,
+            suggested: false,
+        };
+        let suggested = |model| Model {
+            suggested: true,
+            ..model
+        };
+        let (version, signed_in, models) = match tool.harness {
+            _ if !is_used && tool.harness != Harness::Grok => ("1.0.0", false, Vec::new()),
+            Harness::ClaudeCode => {
+                let all = [
+                    Effort::Low,
+                    Effort::Medium,
+                    Effort::High,
+                    Effort::Xhigh,
+                    Effort::Max,
+                ];
+                let models = vec![
+                    model("claude-opus-5-6", "Opus 5.6", &all, false),
+                    suggested(model("claude-sonnet-5-6", "Sonnet 5.6", &all, false)),
+                    model("claude-haiku-4-5", "Haiku 4.5", &[], false),
+                    model("claude-opus-5-5", "Opus 5.5", &all, true),
+                ];
+                ("2.1.358", true, models)
+            }
+            Harness::Codex => ("0.180.0", false, Vec::new()),
+            Harness::Agy => {
+                let all = [Effort::Low, Effort::High];
+                let models = vec![
+                    suggested(model("gemini-helium", "Gemini Helium", &all, false)),
+                    model("gemini-4-hydrogen", "Gemini 4 Hydrogen", &all, false),
+                ];
+                ("1.6.4", true, models)
+            }
+            Harness::Grok => return None,
+        };
+        Some(Inspection {
+            version: Some(version.into()),
+            signed_in: Some(signed_in),
+            models,
+        })
     }
 
-    fn ask(&self, _: Harness, prompt: &str, _: &Value) -> Result<Value, AskError> {
+    fn ask(
+        &self,
+        tool: &Tool,
+        choice: &Choice,
+        prompt: &str,
+        _: &Value,
+    ) -> Result<Answer, AskError> {
         let mut state = self.state();
         state.asked.push(prompt.into());
-        state.answer.clone().ok_or(AskError::Failed)
+        state.asked_to = Some((tool.clone(), choice.clone()));
+        let value = state.answer.clone().ok_or(AskError::Failed)?;
+        Ok(Answer {
+            value,
+            model: choice.model.clone(),
+        })
     }
 }
 
@@ -207,9 +267,9 @@ impl Desktop for Fake {
         Ok(())
     }
 
-    fn pick_folder(&self, prompt: &FolderPrompt) -> io::Result<Option<PathBuf>> {
+    fn pick_path(&self, prompt: &PathPrompt) -> io::Result<Option<PathBuf>> {
         let mut state = self.state();
-        state.folder_prompt = Some(prompt.clone());
+        state.path_prompt = Some(prompt.clone());
         Ok(state.picked.take())
     }
 

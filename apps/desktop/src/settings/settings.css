@@ -125,6 +125,208 @@ select.field {
   flex: 1;
   min-width: 160px;
 }
+.creator-result .setting-note {
+  display: block;
+}
+/* 頼むツールとモデル */
+.tool-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  background: var(--active);
+  font-size: 10px;
+  font-weight: 700;
+}
+img.tool-icon {
+  background: none;
+}
+.model-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.model-button .sub {
+  color: var(--sub);
+  font-weight: 400;
+}
+.menu:has(.model-choices) {
+  max-width: min(372px, 95vw);
+}
+.model-choices {
+  /* 選んだツールの名前が太くなっても、幅が変わらないようにする。 */
+  width: max-content;
+  min-width: min(312px, 88vw);
+  max-width: 100%;
+  padding: 3px;
+  font-size: 12px;
+}
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--code);
+}
+.segments button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 27px;
+  padding: 0 9px;
+  border-radius: 6px;
+  color: var(--sub);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.segments button[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--fg);
+  font-weight: 600;
+}
+/* ツールを切り替えても、下の段の位置を変えない。 */
+.models {
+  height: 196px;
+  margin: 6px 0;
+  overflow-y: auto;
+}
+.models > .setting-note {
+  margin: 8px 10px 3px;
+}
+.model {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 31px;
+  padding: 0 10px;
+  border-radius: 6px;
+}
+/* 一覧の端で、フォーカスの枠が欠けないようにする。 */
+.model:focus-visible {
+  outline-offset: -2px;
+}
+.model[aria-pressed="true"] {
+  background: var(--active);
+  font-weight: 600;
+}
+.efforts {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.efforts > .setting-note {
+  margin: 0 3px 6px;
+}
+/* プロバイダー。スイッチを除き、行のどこを押しても開閉する。 */
+.card-rows > .provider {
+  padding: 0;
+}
+.provider-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+}
+.provider-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  text-align: left;
+}
+.provider-toggle:hover {
+  background: none;
+}
+.provider-toggle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.provider-toggle > span:last-child > span {
+  display: block;
+}
+.provider-toggle .tool-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.provider-watch {
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--sub);
+  font-size: 11px;
+}
+.provider-mark {
+  flex: none;
+  color: var(--sub);
+  transition: transform 0.15s;
+}
+.provider-head:has([aria-expanded="true"]) .provider-mark {
+  transform: rotate(180deg);
+}
+.provider-state::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--sub);
+  vertical-align: 1px;
+}
+.provider-state.in::before {
+  background: var(--done);
+}
+.provider-state.out::before {
+  background: var(--warn);
+}
+.provider-details {
+  display: grid;
+  gap: 8px;
+  padding: 2px 14px 14px 51px;
+}
+.provider-field {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  min-height: 30px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.provider-field > span:first-child {
+  color: var(--sub);
+}
+.provider-field .field {
+  min-width: 0;
+}
+.provider-account .setting-note {
+  display: block;
+  margin: 0;
+}
+.provider-add {
+  display: inline-flex;
+  grid-column: 2;
+  align-items: center;
+  justify-self: start;
+  gap: 5px;
+}
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  padding: 0;
+}
 .icon-preview {
   display: inline-flex;
   align-items: center;
@@ -166,9 +368,6 @@ select.field {
   font-family: var(--mono);
   text-align: right;
 }
-.field.path {
-  width: 260px;
-}
 .switch {
   position: relative;
   flex: none;
@@ -199,18 +398,6 @@ select.field {
   transform: translateX(14px);
   background: var(--primary-fg);
 }
-@media (max-width: 860px) {
-  .setting-row:has(.path) {
-    flex-wrap: wrap;
-  }
-  .setting-row:has(.path) .setting-control {
-    width: 100%;
-  }
-  .field.path {
-    flex: 1;
-    min-width: 0;
-  }
-}
 @media (max-width: 640px) {
   .settings-panel {
     flex-direction: column;
@@ -224,5 +411,18 @@ select.field {
   }
   .settings-body {
     padding: 12px var(--inset);
+  }
+  .provider-details {
+    padding-left: 14px;
+  }
+  .provider-field {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .provider-field > span[aria-hidden],
+  .provider-field > span:first-child {
+    grid-column: 1 / -1;
+  }
+  .provider-add {
+    grid-column: 1;
   }
 }

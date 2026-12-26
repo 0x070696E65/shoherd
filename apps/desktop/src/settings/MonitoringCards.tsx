@@ -1,10 +1,6 @@
-import { useState } from "react";
-import { api, type Harness, type Info, type Settings } from "../api";
-import { describeError } from "../common/errors";
-import { shortenHome } from "../common/format";
+import type { Info, Settings } from "../api";
 import { useT } from "../common/i18n";
-import { useToast } from "../common/toast";
-import { Card, Row, Toggle } from "./fields";
+import { Card, DraftInput, Row, Toggle } from "./fields";
 
 interface Props {
   settings: Settings;
@@ -12,11 +8,9 @@ interface Props {
   change: (patch: Partial<Settings>) => void;
 }
 
-/** 監視するツールと、異常とみなすしきい値。 */
+/** 監視するアプリと、異常とみなすしきい値。 */
 export function MonitoringCards({ settings, info, change }: Props) {
   const t = useT();
-  const pathOf = (harness: Harness) =>
-    shortenHome(info.sources.find((one) => one.harness === harness)?.path ?? "", info.home);
 
   return (
     <>
@@ -26,47 +20,6 @@ export function MonitoringCards({ settings, info, change }: Props) {
           note={t("settings.enableNote")}
           checked={settings.monitoring}
           onChange={(monitoring) => change({ monitoring })}
-        />
-      </Card>
-
-      <Card title={t("settings.harness")}>
-        <Toggle
-          label={t("settings.claude")}
-          note={<span className="mono">{pathOf("claude-code")}</span>}
-          checked={settings.claudeCode}
-          onChange={(claudeCode) => change({ claudeCode })}
-        />
-        <PathInput
-          harness="claude-code"
-          label={t("settings.logFolder", { tool: "Claude Code" })}
-          placeholder="/path/to/.claude"
-          value={settings.claudeHome}
-          onChange={(claudeHome) => change({ claudeHome })}
-        />
-        <Toggle
-          label={t("settings.codex")}
-          note={<span className="mono">{pathOf("codex")}</span>}
-          checked={settings.codex}
-          onChange={(codex) => change({ codex })}
-        />
-        <PathInput
-          harness="codex"
-          label={t("settings.logFolder", { tool: "Codex" })}
-          placeholder="/path/to/.codex"
-          value={settings.codexHome}
-          onChange={(codexHome) => change({ codexHome })}
-        />
-        <Toggle
-          label={t("settings.agy")}
-          note={<span className="mono">{pathOf("agy")}</span>}
-          checked={settings.agy}
-          onChange={(agy) => change({ agy })}
-        />
-        <Toggle
-          label={t("settings.grok")}
-          note={<span className="mono">{pathOf("grok")}</span>}
-          checked={settings.grok}
-          onChange={(grok) => change({ grok })}
         />
       </Card>
 
@@ -167,87 +120,5 @@ function NumberInput({ label, note, unit, range: [min, max], value, onChange }: 
         </>
       )}
     </Row>
-  );
-}
-
-interface PathInputProps {
-  harness: Harness;
-  label: string;
-  placeholder: string;
-  value: string | null;
-  onChange: (value: string | null) => void;
-}
-
-function PathInput({ harness, label, placeholder, value, onChange }: PathInputProps) {
-  const t = useT();
-  const toast = useToast();
-  const commit = (text: string) => {
-    const next = text.trim() || null;
-    if (next && !/^(\/|~\/|~$)/.test(next)) {
-      toast(t("settings.badPath"));
-      return;
-    }
-    if (next !== value) onChange(next);
-  };
-  const [picking, setPicking] = useState(false);
-  const pick = async () => {
-    setPicking(true);
-    try {
-      const picked = await api.pickLogFolder(harness);
-      if (picked !== null) commit(picked);
-    } catch (error) {
-      toast(t("settings.pickFailed", { reason: describeError(error, t) }));
-    }
-    setPicking(false);
-  };
-  return (
-    <Row label={label} note={t("settings.logFolderNote")}>
-      {(id) => (
-        <>
-          <DraftInput
-            id={id}
-            className="field path mono"
-            placeholder={placeholder}
-            spellCheck={false}
-            value={value ?? ""}
-            commit={commit}
-          />
-          <button
-            type="button"
-            className="btn"
-            aria-label={`${label}: ${t("settings.browse")}`}
-            disabled={picking}
-            onClick={pick}
-          >
-            {t("settings.browse")}
-          </button>
-        </>
-      )}
-    </Row>
-  );
-}
-
-interface DraftProps extends Omit<React.ComponentProps<"input">, "value"> {
-  value: string;
-  /** 確定した文字列を保存する */
-  commit: (text: string) => void;
-}
-
-function DraftInput({ value, commit, ...rest }: DraftProps) {
-  // 打っている間だけ持つ。確定したら、保存されている値を見せる。
-  const [draft, setDraft] = useState<string>();
-  return (
-    <input
-      {...rest}
-      value={draft ?? value}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => {
-        if (draft !== undefined) commit(draft);
-        setDraft(undefined);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
-      }}
-    />
   );
 }

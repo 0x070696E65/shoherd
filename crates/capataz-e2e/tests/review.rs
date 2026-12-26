@@ -6,9 +6,9 @@ use std::process::Command;
 use std::time::Duration;
 
 use capataz_adapters::ProcessInfo;
-use capataz_core::{DiskView, Harness, InUse, Load, Origin, ProcessState, Status, TerminateBlock};
+use capataz_core::{DiskView, InUse, Load, Origin, ProcessState, Status, TerminateBlock};
 use capataz_e2e::world::{MINUTE, World, ago, claude, codex, grok, now};
-use capataz_service::{DesignError, Destination, Error, Service, Settings, TerminateResult};
+use capataz_service::{DesignError, Destination, Error, Maker, Service, Settings, TerminateResult};
 use serde_json::json;
 
 const A: &str = "00000000-0000-0000-0000-00000000000a";
@@ -487,7 +487,7 @@ fn an_icon_is_shown_only_after_it_is_adopted() {
     let create = |answer, refine| {
         scene.world.fake.state().answer = answer;
         let service = &scene.service;
-        service.create_icon(Harness::ClaudeCode, "走る猫", refine)
+        service.create_icon(&Maker::default(), "走る猫", refine)
     };
     let shown = |scene: &Scene| scene.service.tray().icon.map(|icon| icon.title());
     let asked = || scene.world.fake.state().asked.last().unwrap().clone();

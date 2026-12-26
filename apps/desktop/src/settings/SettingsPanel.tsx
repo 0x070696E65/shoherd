@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Eye, Image, Languages, Power, Volume2 } from "lucide-react";
+import { Bell, Blocks, Eye, Image, Languages, Power, Volume2 } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { api, type Info, type Settings } from "../api";
 import { describeError } from "../common/errors";
@@ -8,10 +8,12 @@ import { useToast } from "../common/toast";
 import { Card, Row, Toggle } from "./fields";
 import { IconCard } from "./IconCard";
 import { MonitoringCards } from "./MonitoringCards";
+import { ProviderCard } from "./ProviderCard";
 import { SoundCard } from "./SoundCard";
 
 const SECTIONS = [
   ["monitoring", Eye],
+  ["providers", Blocks],
   ["notifications", Bell],
   ["language", Languages],
   ["startup", Power],
@@ -36,11 +38,12 @@ export function SettingsPanel({ settings, info, change }: Props) {
   };
   const cards: Record<Section, ReactNode> = {
     monitoring: <MonitoringCards {...{ settings, info, change }} />,
+    providers: <ProviderCard {...{ settings, info, change }} isShown={current === "providers"} />,
     notifications: <NotificationCard {...{ settings, change }} />,
     language: <LanguageCard {...{ settings, change }} />,
     startup: <StartupCard {...{ settings, change }} platform={info.platform} />,
-    icon: <IconCard {...{ settings, change }} platform={info.platform} />,
-    sound: <SoundCard {...{ settings, change }} />,
+    icon: <IconCard {...{ settings, info, change }} isShown={current === "icon"} />,
+    sound: <SoundCard {...{ settings, info, change }} isShown={current === "sound"} />,
   };
 
   return (
