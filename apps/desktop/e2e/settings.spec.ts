@@ -50,16 +50,20 @@ test("画面が動き始める前に選ばれた「設定」も、動き始め�
 
 test("設定は起動し直しても残る", async ({ page, app }) => {
   await button(page, "設定").click();
-  await page.getByLabel("CPU の警告色").fill("5");
+  await page.getByLabel("CPU の警告色").fill("1");
   await saveSettings(page, () => page.getByLabel("CPU の警告色").press("Enter"));
   await saveSettings(page, () => page.getByLabel("T3 Code").click());
   await expect(page.getByLabel("T3 Code")).not.toBeChecked();
   await app.control("restart");
   await page.reload();
-  await expect(page.getByLabel("CPU の警告色")).toHaveValue("5");
+  await expect(page.getByLabel("CPU の警告色")).toHaveValue("1");
   await expect(page.getByLabel("T3 Code")).not.toBeChecked();
   await button(page, "セッション").click();
   await expect(row(page, "run").locator(".resource.high")).toHaveCount(1);
+  // ChatGPT の値はアプリ全体のものなので、基準を超えても警告色にしない。
+  const shared = page.locator(".session-item", { hasText: "検索の結果を絞り込む" });
+  await expect(shared.locator(".resource")).toContainText("%");
+  await expect(shared.locator(".resource.high")).toHaveCount(0);
   await expect(page.getByLabel("ツール").getByText("T3 Code")).toHaveCount(0);
 });
 

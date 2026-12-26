@@ -244,7 +244,9 @@ fn load(snapshot: &Snapshot, settings: &Settings) -> Load {
     let cpu_warning = f64::from(settings.cpu_warning);
     let memory_warning = f64::from(settings.memory_warning_mb) * f64::from(1 << 20);
     let watched = snapshot.sessions.iter().filter(|session| !session.excluded);
-    let rows = watched.flat_map(|session| {
+    // 共有のプロセスの値はアプリ全体のもので、1つのセッションの基準とは比べられない。
+    let own = watched.filter(|session| session.process.state != ProcessState::Shared);
+    let rows = own.flat_map(|session| {
         let cpu = session.process.cpu.map(f64::from);
         let memory = session.process.memory.map(|memory| memory as f64);
         let cpu = cpu.map(|cpu| Load::over(cpu, cpu_warning));

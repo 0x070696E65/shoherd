@@ -299,8 +299,9 @@ function Resource({ session, cpuWarning, memoryWarning }: Props) {
       </small>
     );
   }
-  const high = cpu >= cpuWarning || memory >= memoryWarning;
   const shared = state === "shared" ? t("usage.sharedNote") : undefined;
+  // 共有のプロセスの値はアプリ全体のもので、1つのセッションの基準とは比べられない。
+  const high = !shared && (cpu >= cpuWarning || memory >= memoryWarning);
   return (
     <small className={high ? "resource high" : "resource"}>
       <Metric

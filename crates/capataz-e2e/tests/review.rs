@@ -475,6 +475,32 @@ fn the_tray_animation_starts_when_a_row_turns_to_the_warning_color() {
     assert_eq!(load(&scene), Load::Calm);
 }
 
+/// 共有のサーバーの値はアプリ全体のものなので、行の基準とは比べない。合計には入れる。
+#[test]
+fn a_shared_server_moves_the_tray_icon_only_through_the_total() {
+    let scene = scene();
+    let app = "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT";
+    scene.start_codex(50, 10 * MINUTE, &[app]);
+    scene
+        .world
+        .fake
+        .start(51, 50, now() - 10 * MINUTE, &["codex", "app-server"]);
+    scene.finished_codex(A, 5 * MINUTE, MINUTE, "Codex Desktop");
+    // PC のメモリは 32 GiB。
+    for (gib, expected) in [(9, Load::Calm), (10, Load::Light)] {
+        {
+            let mut state = scene.world.fake.state();
+            let server = state.processes.get_mut(&51).unwrap();
+            (server.cpu, server.memory) = (700.0, gib << 30);
+        }
+        scene.service.step();
+        let state = scene.service.snapshot().sessions[0].process.state;
+        assert_eq!(state, ProcessState::Shared);
+        let load = scene.world.fake.state().tray.as_ref().unwrap().load;
+        assert_eq!(load, expected, "{gib} GiB");
+    }
+}
+
 #[test]
 fn an_icon_is_shown_only_after_it_is_adopted() {
     let scene = scene();
