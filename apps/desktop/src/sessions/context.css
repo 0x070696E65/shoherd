@@ -18,10 +18,6 @@
 .grid .context-title {
   display: block;
 }
-.context-parts {
-  max-height: max(330px, 50vh);
-  overflow-y: auto;
-}
 .context-head {
   display: grid;
   grid-template-columns: 14px minmax(0, 1fr) 110px 64px;
@@ -128,6 +124,9 @@ div.context-head > .context-name {
 }
 .context-entries pre {
   margin: 0 0 8px;
+  /* 長い文は、その中だけでスクロールする。閉じるときに、見出しまで戻らなくて済む。 */
+  max-height: 50vh;
+  overflow-y: auto;
   color: #d3d6dd;
   font: 11.5px/1.65 var(--mono);
   overflow-wrap: anywhere;

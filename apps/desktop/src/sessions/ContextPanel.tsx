@@ -21,20 +21,8 @@ interface Props {
 /** 読み直しは一瞬で終わる。押したことが分かるように、これだけはインジケーターを出す。 */
 const SPIN_MS = 800;
 
-/** 行のすぐ下に開いたとき、一覧の外に隠れないようにする。 */
-const reveal = (element: HTMLElement | null) => element?.scrollIntoView({ block: "nearest" });
-
-/** 開いた中身が枠の下に隠れないよう、見えるところまで送る。見出しは枠の外に出さない。 */
-const revealBody = (body: HTMLElement | null) => {
-  const area = body?.closest(".context-parts");
-  const head = body?.previousElementSibling;
-  if (!area || !head) return;
-  const frame = area.getBoundingClientRect();
-  const hidden = body.getBoundingClientRect().bottom - frame.bottom;
-  const room = head.getBoundingClientRect().top - frame.top;
-  if (hidden > 0) area.scrollTop += Math.min(hidden, room);
-  area.scrollIntoView({ block: "nearest" });
-};
+/** 閉じた後も、これだけの間は内容を残す。開き直したときは、読み直す間も前の内容を見せる。 */
+const KEEP_MS = 10 * 60_000;
 
 /** 今エージェントに送られている内容。開いた時点のもので、会話が進んだら読み直せる。 */
 export function ContextPanel({ session, takenAt, home, onOpen }: Props) {
@@ -42,7 +30,8 @@ export function ContextPanel({ session, takenAt, home, onOpen }: Props) {
   const toast = useToast();
   const { data, error, isFetching, refetch } = useQuery({
     queryKey: ["context", session.id],
-    gcTime: 0,
+    gcTime: KEEP_MS,
+    refetchOnMount: "always",
     queryFn: async () => {
       const readAt = Date.now();
       return { readAt, context: await api.context(session.id) };
@@ -67,12 +56,7 @@ export function ContextPanel({ session, takenAt, home, onOpen }: Props) {
 
   const title = session.title ?? t("session.untitled");
   return (
-    <section
-      key={context ? "read" : "reading"}
-      ref={reveal}
-      className="context-panel"
-      aria-label={t("context.show", { title })}
-    >
+    <section className="context-panel" aria-label={t("context.show", { title })}>
       <p className="context-title">{title}</p>
       {!data && !error ? (
         <PartsSkeleton />
@@ -248,11 +232,7 @@ function Disclosure({ className, head, children }: DisclosureProps) {
         <ChevronDown size={14} aria-hidden />
         {head}
       </button>
-      {open && (
-        <div ref={revealBody} className="context-body">
-          {children}
-        </div>
-      )}
+      {open && <div className="context-body">{children}</div>}
     </>
   );
 }

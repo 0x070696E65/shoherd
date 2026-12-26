@@ -59,11 +59,10 @@ test("行を押すと、送られている内容が項目ごとに開き、も�
   await part(page, "あなた 一覧の並べ替えを直して").click();
   await expect(panel(page).locator("pre", { hasText: /^一覧の並べ替えを直して$/ })).toBeVisible();
 
-  // 過去の要約は、圧縮した時刻だけを並べる。一番下にあっても、開いた中身が見えるところまで送る。
+  // 過去の要約は、圧縮した時刻だけを並べる。
   await part(page, "過去の要約").click();
   const past = panel(page).locator(".context-entry", { hasNot: page.locator("span") });
   await expect(past).toHaveText([/^\d{2}:\d{2}:\d{2}$/]);
-  await expect(past).toBeInViewport({ ratio: 1 });
   await past.click();
   await expect(panel(page)).toContainText("一覧の表示を作り始めた。");
 
@@ -75,6 +74,44 @@ test("行を押すと、送られている内容が項目ごとに開き、も�
   await expand(page, "run");
   await expect(panel(page)).toHaveCount(0);
   expect((await app.control("state")).opened).toEqual([]);
+});
+
+test("開いても閉じても、押した見出しの位置は動かない", async ({ page }) => {
+  const list = page.locator(".session-list");
+  const top = async (area: Locator) => (await area.boundingBox())!.y;
+  // 中身が画面の下にはみ出す場所で確かめる。
+  const title = row(page, "run").locator(".session-title");
+  await title.scrollIntoViewIfNeeded();
+  const before = await top(title);
+  await title.click();
+  await expect(button(page, "セッションを開く")).toBeAttached();
+  expect(await top(title)).toBe(before);
+
+  const head = part(page, "過去の要約");
+  await head.scrollIntoViewIfNeeded();
+  const [at, scrolled] = [await top(head), await list.evaluate((area) => area.scrollTop)];
+  await head.click();
+  await expect(head).toHaveAttribute("aria-expanded", "true");
+  expect(await top(head)).toBe(at);
+  await head.click();
+  await expect(head).toHaveAttribute("aria-expanded", "false");
+  expect(await top(head)).toBe(at);
+  expect(await list.evaluate((area) => area.scrollTop)).toBe(scrolled);
+});
+
+test("開き直すと、読み直す間も前の内容を見せる", async ({ page }) => {
+  await expand(page, "run");
+  await expect(part(page, "要約")).toBeVisible();
+  await expand(page, "run");
+  await expect(panel(page)).toHaveCount(0);
+
+  const answer = await hold(page, "context");
+  await expand(page, "run");
+  await expect(part(page, "要約")).toBeVisible();
+  await expect(panel(page).locator(".skeleton")).toHaveCount(0);
+  await expect(button(page, "更新")).toHaveAttribute("aria-busy", "true");
+  answer();
+  await expect(button(page, "更新")).toHaveAttribute("aria-busy", "false");
 });
 
 test("読み込み中は、項目の形だけを仮に出す", async ({ page }) => {
