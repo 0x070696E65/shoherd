@@ -152,7 +152,7 @@
   "menu.open": "Open in the original app",
   "menu.terminate": "End process",
   "menu.exclude": "Stop watching",
-  "menu.trash": "Move conversation to Trash",
+  "menu.trash": "Delete",
   "menu.terminal": "Open in Terminal",
   "menu.files": "Open in {app}",
   "menu.reveal": "Show in {app}",

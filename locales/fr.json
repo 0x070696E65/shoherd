@@ -152,7 +152,7 @@
   "menu.open": "Ouvrir dans l’application d’origine",
   "menu.terminate": "Arrêter le processus",
   "menu.exclude": "Ne plus surveiller",
-  "menu.trash": "Placer la conversation dans la corbeille",
+  "menu.trash": "Supprimer",
   "menu.terminal": "Ouvrir dans Terminal",
   "menu.files": "Ouvrir dans {app}",
   "menu.reveal": "Afficher dans {app}",

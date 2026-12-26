@@ -152,7 +152,7 @@
   "menu.open": "Abrir en la aplicación original",
   "menu.terminate": "Finalizar proceso",
   "menu.exclude": "Dejar de supervisar",
-  "menu.trash": "Mover la conversación a la papelera",
+  "menu.trash": "Eliminar",
   "menu.terminal": "Abrir en Terminal",
   "menu.files": "Abrir en {app}",
   "menu.reveal": "Mostrar en {app}",

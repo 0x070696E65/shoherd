@@ -152,7 +152,7 @@
   "menu.open": "在原应用中打开",
   "menu.terminate": "结束进程",
   "menu.exclude": "停止监视",
-  "menu.trash": "将对话移到废纸篓",
+  "menu.trash": "删除",
   "menu.terminal": "在终端中打开",
   "menu.files": "在{app}中打开",
   "menu.reveal": "在{app}中显示",

@@ -95,12 +95,17 @@ pub fn shell_line(command: &[String]) -> String {
 }
 
 /// 1度だけ動く、macOS のターミナルに渡すスクリプト。`PATH` を設定に合わせるため、利用者のシェルで動かす。
+/// `command` が空なら、そのフォルダでシェルを開くだけにする。
 #[cfg(any(target_os = "macos", test))]
 fn script(folder: &str, command: &[String]) -> String {
+    let run = if command.is_empty() {
+        String::new()
+    } else {
+        format!(" -i -c {}", quoted(&shell_line(command)))
+    };
     format!(
-        "#!/bin/sh\nrm -f -- \"$0\"\ncd -- {} || exit\nexec \"$SHELL\" -l -i -c {}\n",
-        quoted(folder),
-        quoted(&shell_line(command))
+        "#!/bin/sh\nrm -f -- \"$0\"\ncd -- {} || exit\nexec \"$SHELL\" -l{run}\n",
+        quoted(folder)
     )
 }
 
@@ -170,6 +175,14 @@ mod tests {
             "{output}"
         );
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn without_a_command_the_script_opens_a_shell_in_the_folder() {
+        assert_eq!(
+            script("/a b", &[]),
+            "#!/bin/sh\nrm -f -- \"$0\"\ncd -- '/a b' || exit\nexec \"$SHELL\" -l\n"
+        );
     }
 
     #[test]

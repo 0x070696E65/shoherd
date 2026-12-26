@@ -68,7 +68,7 @@ test("ゴミ箱の確認は開くたびに調べ直し、調べられなけれ�
   const calls = countCalls(page);
   const open = async () => {
     await openMenu(page, "run");
-    await button(page, "会話をゴミ箱に移す").click();
+    await button(page, "削除").click();
   };
   await open();
   await expect(page.getByRole("dialog")).toContainText("使用中の可能性がある会話 1 件");

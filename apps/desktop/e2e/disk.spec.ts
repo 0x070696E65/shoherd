@@ -361,7 +361,7 @@ test("画面を見ても操作しても、ツールのファイルは変わら�
   await expect(row(page, "stop")).toHaveClass(/marked/);
   await page.keyboard.press("Escape");
   await openMenu(page, "broken");
-  await button(page, "会話をゴミ箱に移す").click();
+  await button(page, "削除").click();
   await button(page, "キャンセル").click();
   await openMenu(page, "stop");
   await button(page, "監視対象から外す").click();
@@ -381,7 +381,7 @@ test.describe("読み取り専用", () => {
     await page.locator('[data-id="claude-code:run"]').hover();
     await page.locator('[data-id="claude-code:run"] .session-more').click();
     await expect(button(page, "プロセスを終了する")).toHaveCount(0);
-    await expect(button(page, "会話をゴミ箱に移す")).toHaveCount(0);
+    await expect(button(page, "削除")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await button(page, "会話履歴").click();
     // 押せない理由を、押したときに伝える。

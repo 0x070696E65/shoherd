@@ -152,7 +152,7 @@
   "menu.open": "元のツールで開く",
   "menu.terminate": "プロセスを終了する",
   "menu.exclude": "監視対象から外す",
-  "menu.trash": "会話をゴミ箱に移す",
+  "menu.trash": "削除",
   "menu.terminal": "ターミナルで開く",
   "menu.files": "{app} で開く",
   "menu.reveal": "{app} で表示",

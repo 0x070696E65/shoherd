@@ -152,7 +152,7 @@
   "menu.open": "在原應用程式中打開",
   "menu.terminate": "結束程序",
   "menu.exclude": "停止監看",
-  "menu.trash": "將對話移到垃圾桶",
+  "menu.trash": "刪除",
   "menu.terminal": "在終端機中打開",
   "menu.files": "在{app}中打開",
   "menu.reveal": "在{app}中顯示",

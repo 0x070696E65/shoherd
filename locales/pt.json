@@ -152,7 +152,7 @@
   "menu.open": "Abrir no app original",
   "menu.terminate": "Encerrar processo",
   "menu.exclude": "Parar de monitorar",
-  "menu.trash": "Mover a conversa para a Lixeira",
+  "menu.trash": "Excluir",
   "menu.terminal": "Abrir no Terminal",
   "menu.files": "Abrir no {app}",
   "menu.reveal": "Mostrar no {app}",

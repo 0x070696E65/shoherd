@@ -152,7 +152,7 @@
   "menu.open": "원래 앱에서 열기",
   "menu.terminate": "프로세스 종료",
   "menu.exclude": "감시 중지",
-  "menu.trash": "대화를 휴지통으로 이동",
+  "menu.trash": "삭제",
   "menu.terminal": "터미널에서 열기",
   "menu.files": "{app}에서 열기",
   "menu.reveal": "{app}에서 보기",

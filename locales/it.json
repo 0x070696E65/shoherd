@@ -152,7 +152,7 @@
   "menu.open": "Apri nell’app originale",
   "menu.terminate": "Termina processo",
   "menu.exclude": "Non monitorare più",
-  "menu.trash": "Sposta la conversazione nel Cestino",
+  "menu.trash": "Elimina",
   "menu.terminal": "Apri nel Terminale",
   "menu.files": "Apri in {app}",
   "menu.reveal": "Mostra in {app}",

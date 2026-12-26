@@ -12,6 +12,9 @@
   color: var(--fg);
   box-shadow: 0 8px 28px #0006;
 }
+.menu[data-quiet] :focus-visible {
+  outline: none;
+}
 .menu::backdrop {
   background: transparent;
 }

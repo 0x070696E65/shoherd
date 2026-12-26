@@ -181,7 +181,8 @@ fn open_on_mac(destination: &Destination) -> io::Result<()> {
         Destination::AppAt(path) => run(open().arg("-a").arg(path)),
         Destination::Reveal(path) => run(open().arg("-R").arg(path)),
         Destination::Folder(path) => run(open().args(["-a", "Finder"]).arg(path)),
-        Destination::Terminal(path) => run(open().args(["-a", "Terminal"]).arg(path)),
+        // フォルダを渡すと、ターミナルの設定にある起動時のコマンドで、別の場所へ移ることがある。
+        Destination::Terminal(path) => run_on_mac(path, &[]),
         Destination::Run { folder, command } => run_on_mac(folder, command),
         // 種類ごとの既定のアプリでは、`.command` などが実行されてしまう。
         Destination::Text(path) => run(open().arg("-t").arg(path)),

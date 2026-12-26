@@ -85,7 +85,7 @@ test("agy の承認待ちを示し、使っている間は会話を移さない"
   await agy.hover();
   await agy.locator(".session-more").click();
   await expect(button(page, "プロセスを終了する")).toBeVisible();
-  await button(page, "会話をゴミ箱に移す").click();
+  await button(page, "削除").click();
   const dialog = page.getByRole("dialog", { name: "ゴミ箱に移しますか？" });
   await expect(dialog).toContainText("使用中の可能性がある会話 1 件は移動しません");
   await expect(dialog).toContainText("移動できるものがありません。");
@@ -333,6 +333,7 @@ test("キーボードだけで開け、閉じるとフォーカスが元の場�
   await more.focus();
   await page.keyboard.press("Enter");
   await expect(button(page, "元のツールで開く")).toBeFocused();
+  await expect(button(page, "元のツールで開く")).toHaveCSS("outline-style", "solid");
   await page.keyboard.press("Escape");
   await expect(more).toBeFocused();
   await page.keyboard.press("Enter");
@@ -644,7 +645,7 @@ test("キーボードだけで色を付けられる", async ({ page }) => {
 test("行のメニューから会話をゴミ箱に移す前に、対象と影響を確かめられる", async ({ page, app }) => {
   const dialog = page.getByRole("dialog", { name: "ゴミ箱に移しますか？" });
   await openMenu(page, "broken");
-  await button(page, "会話をゴミ箱に移す").click();
+  await button(page, "削除").click();
   await expect(dialog).toContainText("batch / 依存を更新");
   await expect(dialog).toContainText("この会話は再開できなくなります");
   await expect(dialog).not.toContainText("一覧には残ることがあります");
@@ -655,7 +656,7 @@ test("行のメニューから会話をゴミ箱に移す前に、対象と影�
 
   // 使用中なら、理由を出して押せなくする。
   await openMenu(page, "run");
-  await button(page, "会話をゴミ箱に移す").click();
+  await button(page, "削除").click();
   await expect(dialog).toContainText("使用中の可能性がある会話 1 件は移動しません");
   await expect(button(page, "ゴミ箱に移す")).toBeDisabled();
   await button(page, "キャンセル").click();
@@ -670,6 +671,9 @@ test("フォルダのアイコンと行のメニューから、作業フォル�
   await row(page, "run").locator(".ws-folder").click();
   await expect(page.locator(".context-panel")).toHaveCount(0);
   await expect(page.locator(".menu")).toHaveAccessibleName("web-ui");
+  // マウスで開いたときは、どの項目にも枠を出さない。
+  await expect(button(page, "ターミナルで開く")).toBeFocused();
+  await expect(button(page, "ターミナルで開く")).toHaveCSS("outline-style", "none");
   await button(page, "Finder で開く").click();
   await expect
     .poll(async () => (await app.control("state")).opened.join())
