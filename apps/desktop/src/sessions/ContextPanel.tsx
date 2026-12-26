@@ -1,7 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, RotateCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { api, type Context, type ContextEntry, type ContextPart, type Session } from "../api";
+import {
+  api,
+  type Context,
+  type ContextEntry,
+  type ContextPart,
+  type ContextReading,
+  type Session,
+} from "../api";
 import { Bone } from "../common/Bone";
 import { sleep } from "../common/clock";
 import { describeError } from "../common/errors";
@@ -15,6 +22,8 @@ interface Props {
   session: Session;
   takenAt: number;
   home: string | null;
+  /** 監視を止めている */
+  paused: boolean;
   onOpen: (session: Session) => void;
 }
 
@@ -24,29 +33,47 @@ const SPIN_MS = 800;
 /** 閉じた後も、これだけの間は内容を残す。開き直したときは、読み直す間も前の内容を見せる。 */
 const KEEP_MS = 10 * 60_000;
 
-/** 今エージェントに送られている内容。開いた時点のもので、会話が進んだら読み直せる。 */
-export function ContextPanel({ session, takenAt, home, onOpen }: Props) {
-  const t = useT();
-  const toast = useToast();
-  const { data, error, isFetching, refetch } = useQuery({
-    queryKey: ["context", session.id],
+/** 開いている間は、一覧と同じ間隔でログを見て、変わっていれば読み直す。 */
+const FOLLOW_MS = 2000;
+
+/** 大きなログは、読むのに時間がかかる。次に読むまで、かかった時間のこれだけ倍は空ける。 */
+const REST = 20;
+
+interface Content extends ContextReading {
+  /** 読むのにかかった時間（ミリ秒） */
+  took: number;
+}
+
+function useContent(id: string, paused: boolean) {
+  return useQuery({
+    queryKey: ["context", id],
     gcTime: KEEP_MS,
     refetchOnMount: "always",
-    queryFn: async () => {
-      const readAt = Date.now();
-      return { readAt, context: await api.context(session.id) };
+    refetchInterval: ({ state: { data } }: { state: { data?: Content } }) =>
+      !paused && data?.context ? Math.max(FOLLOW_MS, data.took * REST) : false,
+    queryFn: async ({ client, queryKey }): Promise<Content> => {
+      const last = client.getQueryData<Content>(queryKey);
+      const startedAt = performance.now();
+      const reading = await api.context(id, last?.mark);
+      return reading ? { ...reading, took: performance.now() - startedAt } : last!;
     },
   });
+}
+
+/** 今エージェントに送られている内容。会話が進むと、ひとりでに読み直す。 */
+export function ContextPanel({ session, takenAt, home, paused, onOpen }: Props) {
+  const t = useT();
+  const toast = useToast();
+  const { data, error, isFetchedAfterMount, refetch } = useContent(session.id, paused);
   const [renewing, setRenewing] = useState(false);
   const renew = async () => {
     setRenewing(true);
     await Promise.all([refetch(), sleep(SPIN_MS)]);
     setRenewing(false);
   };
-  const isBusy = isFetching || renewing;
+  // ひとりでに読み直すときは、何も出さない。
+  const isBusy = renewing || !isFetchedAfterMount;
   const context = error ? undefined : data?.context;
-  /** 読んだ後に会話が進んだ */
-  const isOld = data && session.lastIo > data.readAt;
   const note = () => {
     if (error) return t("context.failed", { reason: describeError(error, t) });
     return context
@@ -69,7 +96,7 @@ export function ContextPanel({ session, takenAt, home, onOpen }: Props) {
               {context !== null && (
                 <button
                   type="button"
-                  className={isOld ? "context-refresh old" : "context-refresh"}
+                  className="context-refresh"
                   aria-label={t("context.refresh")}
                   title={t("context.refresh")}
                   aria-busy={isBusy}

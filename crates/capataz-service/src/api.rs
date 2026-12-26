@@ -47,6 +47,8 @@ pub enum Request {
     /// 今エージェントに送られている内容。まだ読めないツールなら `null`
     Context {
         id: String,
+        /// 前に読んだときの印
+        seen: Option<String>,
     },
     /// 同じ内容の全文を、テキストエディタで開く
     OpenContext {
@@ -181,7 +183,7 @@ impl Service {
             Request::SetColor { id, color } => json(&self.set_color(&id, color)?),
             Request::OpenSession { id } => json(&self.open_session(&id)?),
             Request::OpenWorkspace { id, with } => json(&self.open_workspace(&id, with)?),
-            Request::Context { id } => json(&self.context(&id)?),
+            Request::Context { id, seen } => json(&self.context(&id, seen.as_deref())?),
             Request::OpenContext { id } => json(&self.open_context(&id)?),
             Request::TerminateTargets { id } => json(&self.terminate_targets(&id)?),
             Request::Terminate { id, force } => json(&self.terminate(&id, force)?),

@@ -215,6 +215,7 @@ export function SessionsPanel(props: Props) {
           session={session}
           takenAt={snapshot.takenAt}
           home={info.home}
+          paused={!settings.monitoring}
           onOpen={openSource}
         />
       )}

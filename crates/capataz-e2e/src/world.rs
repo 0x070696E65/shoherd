@@ -104,6 +104,19 @@ impl World {
         touch(path, ago);
     }
 
+    /// Claude Code の会話の最後に、返答を続ける。
+    pub fn reply(&self, log: &Path, text: &str) {
+        let written = fs::read_to_string(log).unwrap_or_default();
+        let last = written.lines().rev().find_map(|line| {
+            let line: Value = serde_json::from_str(line).ok()?;
+            line["uuid"].is_string().then(|| line["uuid"].clone())
+        });
+        let mut line = claude::reply(0, text);
+        line["parentUuid"] = json!(last);
+        line["uuid"] = json!(format!("row-{}", written.lines().count()));
+        self.append(log, &[line], 0);
+    }
+
     /// Claude Code の会話ログの場所。
     pub fn claude_log(&self, cwd: &Path, id: &str) -> PathBuf {
         let folder = cwd.to_str().unwrap().replace(['/', '.', '_'], "-");

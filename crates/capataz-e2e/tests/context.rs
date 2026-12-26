@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use capataz_core::{Context, PartKind};
 use capataz_e2e::scenario::{self, CODEX, Scenario};
-use capataz_e2e::world::{World, claude};
+use capataz_e2e::world::World;
 use capataz_service::{Destination, Error, Service};
 
 struct Scene {
@@ -32,6 +32,10 @@ fn scene() -> Scene {
 }
 
 impl Scene {
+    fn context(&self, id: &str) -> Option<Context> {
+        self.service.context(id, None).unwrap().unwrap().context
+    }
+
     /// 開いたファイルと、その中身。
     fn open(&self, id: &str) -> (PathBuf, String) {
         self.service.open_context(id).unwrap();
@@ -56,7 +60,7 @@ fn counts(context: &Context) -> Vec<(PartKind, usize)> {
 #[test]
 fn the_file_has_everything_and_is_removed_at_the_end() {
     let scene = scene();
-    let context = scene.service.context("claude-code:run").unwrap().unwrap();
+    let context = scene.context("claude-code:run").unwrap();
     assert_eq!(
         counts(&context),
         [
@@ -98,8 +102,7 @@ fn the_file_has_everything_and_is_removed_at_the_end() {
     assert_eq!(text.matches("src/list.ts の行").count(), 500);
 
     let log = scene.world.claude_log(&scene.world.repo("web-ui"), "run");
-    let more = claude::chain(vec![claude::reply(0, "直しました。")]);
-    scene.world.append(&log, &more, 0);
+    scene.world.reply(&log, "直しました。");
     let (_, text) = scene.open("claude-code:run");
     assert!(text.contains("### エージェント") && text.contains("直しました。"));
     assert_eq!(scene.files(), 1, "開き直しても、ファイルは増えない");
@@ -108,10 +111,24 @@ fn the_file_has_everything_and_is_removed_at_the_end() {
 }
 
 #[test]
+fn it_is_read_again_only_when_the_log_has_grown() {
+    let scene = scene();
+    let read = |seen: Option<&str>| scene.service.context("claude-code:run", seen).unwrap();
+    let first = read(None).unwrap();
+    assert_eq!(read(Some(&first.mark)), None);
+
+    let log = scene.world.claude_log(&scene.world.repo("web-ui"), "run");
+    scene.world.reply(&log, "直しました。");
+    let second = read(Some(&first.mark)).unwrap();
+    assert_ne!(second.context, first.context);
+    assert_eq!(read(Some(&second.mark)), None);
+}
+
+#[test]
 fn what_cannot_be_read_is_said_so() {
     let scene = scene();
     let id = format!("codex:{CODEX}");
-    let context = scene.service.context(&id).unwrap().unwrap();
+    let context = scene.context(&id).unwrap();
     assert_eq!(
         (context.tokens, context.limit),
         (Some(83_120), Some(272_000))
@@ -121,11 +138,14 @@ fn what_cannot_be_read_is_said_so() {
     assert!(text.contains("暗号化されていて読めません"));
     assert!(text.contains("- ツールの定義: 記録にありません"));
 
-    assert_eq!(scene.service.context("grok:grok"), Ok(None));
+    assert_eq!(scene.context("grok:grok"), None);
     assert_eq!(
         scene.service.open_context("grok:grok"),
         Err(Error::NotFound)
     );
-    assert_eq!(scene.service.context("codex:none"), Err(Error::NotFound));
+    assert_eq!(
+        scene.service.context("codex:none", None),
+        Err(Error::NotFound)
+    );
     assert_eq!(scene.files(), 1);
 }

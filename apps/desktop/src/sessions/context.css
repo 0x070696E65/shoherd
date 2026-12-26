@@ -169,8 +169,8 @@ div.context-head > .context-name {
   height: 24px;
   border-radius: 5px;
 }
-/* 開いた後に会話が進んだときと、読んでいる間は、目立たせる。 */
-.context-refresh:is(.old, [aria-busy="true"]) {
+/* 読んでいる間は、目立たせる。 */
+.context-refresh[aria-busy="true"] {
   color: var(--fg);
 }
 @media (prefers-reduced-motion: no-preference) {

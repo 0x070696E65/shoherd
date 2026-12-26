@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import type { Locator, Page } from "@playwright/test";
-import { button, expect, hold, row, test } from "./app";
+import type { Locator, Page, Request } from "@playwright/test";
+import { button, expect, hold, row, saveSettings, test } from "./app";
 
 const panel = (page: Page) => page.locator(".context-panel");
 const part = (page: Page, name: string) =>
@@ -144,22 +144,59 @@ test("コンテキストはエディタで、セッションは元のツール�
   await expect.poll(async () => (await opened()).at(-1)).toBe('Url("t3code://threads/env-1/t")');
 });
 
-test("会話が進むと更新のアイコンが目立ち、押すと読み直す。未確認の点は残る", async ({
+test("会話が進むと、開いたまま読み直す。更新のアイコンと未確認の点は変わらない", async ({
   page,
   app,
 }) => {
   await expand(page, "run");
-  await part(page, "要約").click();
+  await part(page, "メッセージ").click();
+  await part(page, "あなた 一覧の並べ替えを直して").click();
   const refresh = button(page, "更新");
-  await expect(refresh).not.toHaveClass(/old/);
+  await expect(refresh).toHaveAttribute("aria-busy", "false");
+  const spun = await refresh.evaluateHandle((icon) => {
+    const seen = { count: 0 };
+    new MutationObserver(() => seen.count++).observe(icon, { attributes: true, childList: true });
+    return seen;
+  });
+
   await app.control("complete", { session: "run" });
-  await expect(refresh).toHaveClass(/old/);
+  await expect(part(page, "エージェント 直しました。")).toBeVisible();
+  expect(await spun.evaluate((seen) => seen.count)).toBe(0);
+  await expect(part(page, "あなた 一覧の並べ替えを直して")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(row(page, "run").locator(".unread")).toBeVisible();
+
   await refresh.click();
   await expect(refresh).toHaveAttribute("aria-busy", "true");
-  await expect(refresh).not.toHaveClass(/old/);
   await expect(refresh).toHaveAttribute("aria-busy", "false");
-  await expect(part(page, "要約")).toHaveAttribute("aria-expanded", "true");
-  await expect(row(page, "run").locator(".unread")).toBeVisible();
+});
+
+test("ログが変わらない間と、監視を止めている間は、読み直さない", async ({ page, app }) => {
+  let asked = 0;
+  const answers: unknown[] = [];
+  const isAsked = (request: Request) => request.postDataJSON()?.type === "context";
+  page.on("request", (request) => void (asked += Number(isAsked(request))));
+  page.on("response", async (response) => {
+    if (isAsked(response.request())) answers.push(await response.json());
+  });
+  await expand(page, "run");
+  await expect.poll(() => answers.length, { timeout: 10_000 }).toBe(3);
+  expect(answers.slice(1)).toEqual([{ ok: null }, { ok: null }]);
+
+  await button(page, "設定").click();
+  await saveSettings(page, () => page.getByLabel("監視を有効にする").click());
+  await button(page, "セッション").click();
+  await expand(page, "run");
+  await expect(button(page, "更新")).toHaveAttribute("aria-busy", "false");
+  const before = asked;
+  await app.control("complete", { session: "run" });
+  await page.waitForTimeout(3000);
+  expect(asked).toBe(before);
+  // 自分で押したときは読む。
+  await button(page, "更新").click();
+  await expect(part(page, "メッセージ")).toContainText("2 件");
 });
 
 test("読めないものは、そのことを示す", async ({ page }) => {

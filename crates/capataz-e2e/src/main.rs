@@ -209,7 +209,7 @@ impl App {
         let log = |repo: &str| world.claude_log(&world.root.join("work").join(repo), session);
         let repo = body["repo"].as_str().unwrap_or("web-ui");
         match body["do"].as_str().unwrap_or_default() {
-            "complete" => world.append(&log(repo), &[claude::reply(0, "直しました。")], 0),
+            "complete" => world.reply(&log(repo), "直しました。"),
             "prompt" => {
                 let cwd = world.root.join("work").join(repo);
                 let line = claude::prompt(0, &cwd, session, "続けて");

@@ -93,6 +93,13 @@ export interface Session {
 /** 利用者が行に付ける印の色 */
 export type MarkColor = "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "gray";
 
+export interface ContextReading {
+  /** 読んだログの印。次に渡すと、ログが変わったときだけ読む */
+  mark: string;
+  /** まだ読めないツールなら `null` */
+  context: Context | null;
+}
+
 /** 今エージェントに送られている内容 */
 export interface Context {
   tokens: number | null;
@@ -373,8 +380,8 @@ export const api = {
   openSession: (id: string) => call<null>("open-session", { id }),
   openWorkspace: (id: string, openWith: OpenWith) =>
     call<null>("open-workspace", { id, with: openWith }),
-  /** まだ読めないツールなら `null` */
-  context: (id: string) => call<Context | null>("context", { id }),
+  /** `seen` の印を取ったときからログが変わっていなければ `null` */
+  context: (id: string, seen?: string) => call<ContextReading | null>("context", { id, seen }),
   /** 全文を、既定のテキストエディタで開く */
   openContext: (id: string) => call<null>("open-context", { id }),
   terminateTargets: (id: string) => call<Target[]>("terminate-targets", { id }),
