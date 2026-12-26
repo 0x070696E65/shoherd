@@ -64,6 +64,11 @@
   gap: 10px 24px;
   overflow-wrap: anywhere;
 }
+.setting-name {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
 .setting-label {
   font-size: 12.5px;
   font-weight: 600;
@@ -252,6 +257,7 @@ img.tool-icon {
 .provider-toggle > span:last-child > span {
   display: block;
 }
+.setting-name > .tool-icon,
 .provider-toggle .tool-icon {
   width: 26px;
   height: 26px;
@@ -275,6 +281,8 @@ img.tool-icon {
 }
 .provider-mark {
   flex: none;
+  /* 回すと開閉のボタンより手前に描かれ、押しても閉じなくなる。 */
+  pointer-events: none;
   color: var(--sub);
   transition: transform 0.15s;
 }

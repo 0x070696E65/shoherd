@@ -138,10 +138,15 @@ test("プロバイダーに、ログインの状態と版が出て、監視す�
   await expect(place).toHaveCount(0);
   const head = provider(page, "Codex").locator(".provider-head");
   const { width } = (await head.boundingBox())!;
-  await head.click({ position: { x: width - 12, y: 20 } });
-  await expect(place).toBeVisible();
-  await head.click({ position: { x: width / 2, y: 20 } });
-  await expect(place).toHaveCount(0);
+  const mark = { position: { x: width - 22, y: 29 } };
+  for (const at of [mark, { position: { x: width / 2, y: 20 } }]) {
+    await head.click(at);
+    await expect(place).toBeVisible();
+    // 開いた後の矢印でも閉じられる。
+    await page.waitForTimeout(200);
+    await head.click(mark);
+    await expect(place).toHaveCount(0);
+  }
 
   await app.control("restart");
   await page.reload();
@@ -264,6 +269,9 @@ test("監視するアプリと、一覧に出す期間を選べる", async ({ pa
   await openSettings(page, "監視");
   const apps = page.locator(".card", { has: page.getByRole("heading", { name: "アプリ" }) });
   await expect(apps.getByRole("switch")).toHaveCount(7);
+  // 入っているアプリはアイコン、ほかは頭文字
+  await expect(apps.locator("img.tool-icon")).toHaveCount(1);
+  await expect(apps.locator("span.tool-icon")).toHaveText(["A", "T", "O", "c", "H", "V"]);
   await saveSettings(page, () => apps.getByLabel("ChatGPT").click());
   await button(page, "セッション").click();
   await expect(tools.locator("option", { hasText: "ChatGPT" })).toHaveCount(0);

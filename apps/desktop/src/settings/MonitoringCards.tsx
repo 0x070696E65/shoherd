@@ -3,6 +3,7 @@ import { formatRange } from "../common/format";
 import { useT } from "../common/i18n";
 import { appsOn } from "../sessions/view";
 import { Card, DraftInput, Row, Toggle } from "./fields";
+import { ToolIcon } from "./ToolIcon";
 
 interface Props {
   settings: Settings;
@@ -47,10 +48,11 @@ export function MonitoringCards({ settings, info, change }: Props) {
       </Card>
 
       <Card title={t("tool.app")}>
-        {appsOn(info.platform).map(({ setting, name }) => (
+        {appsOn(info.platform).map(({ setting, origin, name }) => (
           <Toggle
             key={setting}
             label={name}
+            icon={<ToolIcon name={name} icon={info.appIcons[origin]} />}
             checked={settings[setting]}
             onChange={(checked) => change({ [setting]: checked })}
           />

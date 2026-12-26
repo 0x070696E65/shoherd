@@ -98,7 +98,7 @@ function Row({ tool, accounts, settings, info, change }: RowProps) {
           aria-controls={details}
           onClick={() => setIsOpen(!isOpen)}
         >
-          <ToolIcon harness={tool.harness} icons={info.toolIcons} />
+          <ToolIcon name={name} icon={info.toolIcons[tool.harness]} />
           <span>
             <span className="setting-label">{name}</span>
             <State account={main} showsVersion />

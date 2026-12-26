@@ -12,36 +12,39 @@ export function Card({ title, children }: { title: string; children: ReactNode }
 
 interface RowProps {
   label: string;
+  /** 名前の左に出すもの */
+  icon?: ReactNode;
   note?: ReactNode;
   children: (id: string) => ReactNode;
 }
 
-export function Row({ label, note, children }: RowProps) {
+export function Row({ label, icon, note, children }: RowProps) {
   const id = useId();
   return (
     <div className="setting-row">
-      <div>
-        <label className="setting-label" htmlFor={id}>
-          {label}
-        </label>
-        {note && <div className="setting-note">{note}</div>}
+      <div className="setting-name">
+        {icon}
+        <div>
+          <label className="setting-label" htmlFor={id}>
+            {label}
+          </label>
+          {note && <div className="setting-note">{note}</div>}
+        </div>
       </div>
       <div className="setting-control">{children(id)}</div>
     </div>
   );
 }
 
-interface ToggleProps {
-  label: string;
-  note?: ReactNode;
+interface ToggleProps extends Omit<RowProps, "children"> {
   checked: boolean;
   onChange: (checked: boolean) => void;
   children?: ReactNode;
 }
 
-export function Toggle({ label, note, checked, onChange, children }: ToggleProps) {
+export function Toggle({ checked, onChange, children, ...row }: ToggleProps) {
   return (
-    <Row label={label} note={note}>
+    <Row {...row}>
       {(id) => (
         <>
           {children}

@@ -44,7 +44,7 @@ export function ModelPicker(props: Props) {
           setAnchor({ x: right, y: bottom + 6, top: top - 6, alignRight: true });
         }}
       >
-        <ToolIcon harness={provider.harness} icons={icons} />
+        <ToolIcon name={PROVIDER_NAMES[provider.harness]} icon={icons[provider.harness]} />
         {name}
         {depth && <span className="sub">{depth}</span>}
         {provider.home && <span className="sub">{accountName(provider.home)}</span>}
@@ -99,7 +99,7 @@ function Choices({ providers, value, icons, onSelect }: Props) {
                 if (next && !isChosen) onSelect(makerOf(next));
               }}
             >
-              <ToolIcon harness={one.harness} icons={icons} />
+              <ToolIcon name={PROVIDER_NAMES[one.harness]} icon={icons[one.harness]} />
               {one.home ? accountName(one.home) : PROVIDER_NAMES[one.harness]}
             </button>
           );

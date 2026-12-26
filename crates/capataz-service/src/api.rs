@@ -129,13 +129,14 @@ pub struct Info {
     pub tool_icons: HashMap<Harness, String>,
 }
 
-/// 一覧にアイコンで示すツール。ほかは名前を出す。
-const WITH_ICON: [Origin; 5] = [
+/// アイコンで示すアプリ。ほかは名前を出す。
+const WITH_ICON: [Origin; 6] = [
     Origin::T3Code,
     Origin::ChatGpt,
     Origin::Orca,
     Origin::Cmux,
     Origin::Antigravity,
+    Origin::VsCode,
 ];
 
 /// 各ツールの、アイコンを借りるアプリ。Grok Build にはアプリがない。
