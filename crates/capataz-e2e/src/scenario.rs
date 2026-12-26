@@ -81,6 +81,7 @@ fn long_talk(web: &Path) -> Vec<Value> {
         claude::note(9 * MINUTE, "skill_listing", "- review: 差分を読む"),
         claude::prompt(6 * MINUTE, web, "run", "一覧の並べ替えを直して"),
         claude::note(6 * MINUTE, "date_change", "日付が変わりました"),
+        claude::note(6 * MINUTE, "todo_reminder", "残りの作業を確かめる"),
         claude::title("一覧の並べ替えを修正"),
     ]);
     lines.extend(claude::called(MINUTE, "read", "Read", &read, &long));

@@ -65,7 +65,7 @@ fn the_file_has_everything_and_is_removed_at_the_end() {
             (PartKind::Tools, 2),
             (PartKind::Instructions, 1),
             (PartKind::Skills, 1),
-            (PartKind::Added, 1),
+            (PartKind::Added, 2),
             (PartKind::Results, 2),
             (PartKind::Messages, 1),
             (PartKind::PastSummaries, 1),

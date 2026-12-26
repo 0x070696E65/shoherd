@@ -72,6 +72,16 @@ div.context-head > .context-name {
   border-radius: 3px;
   background: #8b8b94;
 }
+/* 読んでいる間の仮の形。行の高さは、結果と揃える。 */
+.context-head > .bone {
+  margin-block: 3px;
+}
+.context-head > .bone:last-child {
+  justify-self: end;
+}
+.skeleton .context-bar i {
+  background: var(--active);
+}
 .context-size {
   color: var(--sub);
   font-variant-numeric: tabular-nums;

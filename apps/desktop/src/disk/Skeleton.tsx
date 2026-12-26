@@ -1,3 +1,5 @@
+import { Bone } from "../common/Bone";
+
 /** 行ごとの、パスと補足の長さ（%）。揃いすぎないようにする。 */
 const ROWS = [
   [46, 30],
@@ -41,8 +43,4 @@ export function TotalSkeleton() {
       <Bone width="180px" />
     </div>
   );
-}
-
-function Bone({ width, height = "12px" }: { width: string; height?: string }) {
-  return <i className="bone" style={{ width, height }} />;
 }

@@ -240,16 +240,7 @@ button.disk-icon:hover:not(:disabled) {
   margin: 4px 0 0;
 }
 
-/* 計測中の仮の形。すぐ終わるときにちらつかないよう、少し待ってから出す。 */
-.skeleton {
-  animation: skeleton-in 0.2s 0.15s both;
-}
-.bone {
-  display: block;
-  flex: none;
-  border-radius: 4px;
-  background: var(--active);
-}
+/* 計測中の仮の形 */
 .skeleton-total {
   display: flex;
   align-items: center;
@@ -283,19 +274,8 @@ button.disk-icon:hover:not(:disabled) {
   visibility: hidden;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .bone,
   .skeleton .disk-track,
   .renewing :is(.disk-total, .disk-body > b, .disk-body > span, .disk-track) {
     animation: skeleton-pulse 1.4s ease-in-out infinite;
-  }
-}
-@keyframes skeleton-in {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes skeleton-pulse {
-  50% {
-    opacity: 0.45;
   }
 }

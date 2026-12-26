@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import type { Page } from "@playwright/test";
-import { button, expect, openMenu, row, test } from "./app";
+import { button, expect, hold, openMenu, row, test } from "./app";
 
 const entry = (name: string) => `.disk-row:has(code:text("${name}"))`;
 
@@ -103,20 +102,9 @@ test("画面を開いている間は5分ごとに調べ直し、その間も一�
   await expect(page.locator(".disk-row")).toHaveCount(rows);
 });
 
-/** 計測の返事を止めておく。返った関数を呼ぶと、止めていた分を返す。 */
-async function holdMeasuring(page: Page) {
-  let answer = () => {};
-  const held = new Promise<void>((resolve) => (answer = resolve));
-  await page.route("**/call", async (route) => {
-    if (route.request().postDataJSON().type === "measure") await held;
-    await route.continue();
-  });
-  return answer;
-}
-
 for (const name of ["会話履歴", "エージェントメモリ", "ストレージ"]) {
   test(`${name}を初めて計測している間は、行の形を仮に出す`, async ({ page }) => {
-    const answer = await holdMeasuring(page);
+    const answer = await hold(page, "measure");
     await button(page, name).click();
     const panel = page.getByRole("region", { name, exact: true });
     await expect(panel).toHaveAttribute("aria-busy", "true");
@@ -145,7 +133,7 @@ test("再計測を押すと、一覧を残したまま、測り直す数字だ�
   const color = () => size.evaluate((item) => getComputedStyle(item).color);
   const shown = await color();
 
-  const answer = await holdMeasuring(page);
+  const answer = await hold(page, "measure");
   await button(page, "再計測").click();
   await expect.poll(color).not.toBe(shown);
   await expect(page.locator(".disk-row")).toHaveCount(rows);

@@ -137,3 +137,14 @@ export async function openMenu(page: Page, id: string) {
 }
 
 export const titles = (page: Page) => page.locator(".session-title").allTextContents();
+
+/** `type` の返事を止めておく。返った関数を呼ぶと、止めていた分を返す。 */
+export async function hold(page: Page, type: string) {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/call", async (route) => {
+    if (route.request().postDataJSON().type === type) await held;
+    await route.continue();
+  });
+  return answer;
+}

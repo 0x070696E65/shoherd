@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, RotateCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { api, type Context, type ContextEntry, type ContextPart, type Session } from "../api";
+import { Bone } from "../common/Bone";
 import { sleep } from "../common/clock";
 import { describeError } from "../common/errors";
 import { formatTime, formatTokens, shortenHome } from "../common/format";
@@ -59,10 +60,9 @@ export function ContextPanel({ session, takenAt, home, onOpen }: Props) {
   const isOld = data && session.lastIo > data.readAt;
   const note = () => {
     if (error) return t("context.failed", { reason: describeError(error, t) });
-    if (context) return totalText(context, t);
-    return context === null
-      ? t("context.unsupported", { tool: sourceName(session) })
-      : t("context.loading");
+    return context
+      ? totalText(context, t)
+      : t("context.unsupported", { tool: sourceName(session) });
   };
 
   const title = session.title ?? t("session.untitled");
@@ -74,41 +74,49 @@ export function ContextPanel({ session, takenAt, home, onOpen }: Props) {
       aria-label={t("context.show", { title })}
     >
       <p className="context-title">{title}</p>
-      {context && <Parts context={context} now={takenAt} home={home} />}
-      <div className="context-foot">
-        <p>
-          <span role="status">{note()}</span>
-          {context !== null && (
-            <button
-              type="button"
-              className={isOld ? "context-refresh old" : "context-refresh"}
-              aria-label={t("context.refresh")}
-              title={t("context.refresh")}
-              aria-busy={isBusy}
-              disabled={isBusy}
-              onClick={renew}
-            >
-              {isBusy ? <StatusIcon status="running" /> : <RotateCw size={13} aria-hidden />}
+      {!data && !error ? (
+        <PartsSkeleton />
+      ) : (
+        <>
+          {context && <Parts context={context} now={takenAt} home={home} />}
+          <div className="context-foot">
+            <p>
+              <span role="status">{note()}</span>
+              {context !== null && (
+                <button
+                  type="button"
+                  className={isOld ? "context-refresh old" : "context-refresh"}
+                  aria-label={t("context.refresh")}
+                  title={t("context.refresh")}
+                  aria-busy={isBusy}
+                  disabled={isBusy}
+                  onClick={renew}
+                >
+                  {isBusy ? <StatusIcon status="running" /> : <RotateCw size={13} aria-hidden />}
+                </button>
+              )}
+            </p>
+            {context && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() =>
+                  api
+                    .openContext(session.id)
+                    .catch((reason) =>
+                      toast(t("open.failed", { reason: describeError(reason, t) })),
+                    )
+                }
+              >
+                {t("context.open")}
+              </button>
+            )}
+            <button type="button" className="btn main" onClick={() => onOpen(session)}>
+              {t("context.openSession")}
             </button>
-          )}
-        </p>
-        {context && (
-          <button
-            type="button"
-            className="btn"
-            onClick={() =>
-              api
-                .openContext(session.id)
-                .catch((reason) => toast(t("open.failed", { reason: describeError(reason, t) })))
-            }
-          >
-            {t("context.open")}
-          </button>
-        )}
-        <button type="button" className="btn main" onClick={() => onOpen(session)}>
-          {t("context.openSession")}
-        </button>
-      </div>
+          </div>
+        </>
+      )}
     </section>
   );
 }
@@ -134,6 +142,28 @@ function Parts({ context, ...shown }: Shown & { context: Context }) {
     <div className="context-parts">
       {context.parts.map((part) => (
         <Part key={part.kind} part={part} largest={largest} {...shown} />
+      ))}
+    </div>
+  );
+}
+
+/** 項目ごとの、名前と説明の長さ（px）。揃いすぎないようにする。 */
+const NAMES = [250, 270, 110, 240, 150, 160, 130, 220, 100];
+
+/** 読んでいる間に、項目と同じ場所へ出す形。 */
+function PartsSkeleton() {
+  const t = useT();
+  return (
+    <div className="context-parts skeleton" role="status" aria-label={t("context.loading")}>
+      {NAMES.map((name) => (
+        <div key={name} className="context-head">
+          <Bone width="14px" />
+          <Bone width={`min(${name}px, 100%)`} />
+          <span className="context-bar">
+            <Bone width="100%" height="5px" />
+          </span>
+          <Bone width="44px" />
+        </div>
       ))}
     </div>
   );
@@ -167,8 +197,8 @@ function Part({ part, largest, ...shown }: Shown & { part: ContextPart; largest:
     </>
   );
   if (!part.entries.length) return <div className="context-head">{head}</div>;
-  // 数が多く、1つずつも長いものは、見出しだけを並べる。
-  const isListed = ["tools", "results", "messages", "past-summaries"].includes(part.kind);
+  // いくつもあるものは、見出しだけを並べる。
+  const isListed = part.count > 1 || ["messages", "past-summaries"].includes(part.kind);
   return (
     <Disclosure className="context-head" head={head}>
       <ul className="context-entries">
@@ -182,7 +212,7 @@ function Part({ part, largest, ...shown }: Shown & { part: ContextPart; largest:
                 </Disclosure>
               ) : (
                 <>
-                  {(entry.title || part.count > 1) && <div className="context-entry">{title}</div>}
+                  {entry.title && <div className="context-entry">{title}</div>}
                   <EntryText entry={entry} />
                 </>
               )}

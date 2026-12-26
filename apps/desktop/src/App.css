@@ -3,6 +3,7 @@
 @import "./common/base.css";
 @import "./common/layout.css";
 @import "./common/group.css";
+@import "./common/skeleton.css";
 @import "./sessions/toolbar.css";
 @import "./sessions/row.css";
 @import "./sessions/context.css";

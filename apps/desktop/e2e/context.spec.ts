@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
-import { button, expect, row, test } from "./app";
+import { button, expect, hold, row, test } from "./app";
 
 const panel = (page: Page) => page.locator(".context-panel");
 const part = (page: Page, name: string) =>
@@ -18,7 +18,7 @@ test("行を押すと、送られている内容が項目ごとに開き、も�
     "ツールの定義2 件",
     "指示ファイルCLAUDE.md や AGENTS.md に書かれた決まり",
     "スキルと追加の指示",
-    "途中で足された文",
+    "途中で足された文2 件",
     "ツールの実行結果2 件",
     "メッセージあなたの指示と、エージェントの返事",
     "過去の要約",
@@ -45,6 +45,11 @@ test("行を押すと、送られている内容が項目ごとに開き、も�
   await expect(panel(page)).toContainText("~/web-ui/CLAUDE.md");
   await expect(panel(page)).toContainText("変更したら確認する");
 
+  // いくつもあるものは、見出しだけを並べる。
+  await part(page, "途中で足された文").click();
+  await expect(panel(page)).not.toContainText("残りの作業を確かめる");
+  await part(page, "todo_reminder").click();
+  await expect(panel(page)).toContainText("残りの作業を確かめる");
   await part(page, "ツールの実行結果").click();
   await expect(panel(page).getByText("pnpm test --token ***")).toBeVisible();
   await part(page, "Read: ").click();
@@ -70,6 +75,21 @@ test("行を押すと、送られている内容が項目ごとに開き、も�
   await expand(page, "run");
   await expect(panel(page)).toHaveCount(0);
   expect((await app.control("state")).opened).toEqual([]);
+});
+
+test("読み込み中は、項目の形だけを仮に出す", async ({ page }) => {
+  const answer = await hold(page, "context");
+  await expand(page, "run");
+  await expect(panel(page).getByRole("status")).toHaveClass(/skeleton/);
+  await expect(panel(page).getByRole("button")).toHaveCount(0);
+  const height = async () =>
+    (await panel(page).locator(".context-head").first().boundingBox())!.height;
+  const drawn = await height();
+
+  answer();
+  await expect(button(page, "セッションを開く")).toBeVisible();
+  await expect(panel(page).locator(".skeleton")).toHaveCount(0);
+  expect(Math.abs((await height()) - drawn)).toBeLessThanOrEqual(1);
 });
 
 test("コンテキストはエディタで、セッションは元のツールで開く", async ({ page, app }) => {

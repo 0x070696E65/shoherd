@@ -1,0 +1,25 @@
+/* 読み込み中の仮の形。すぐ終わるときにちらつかないよう、少し待ってから出す。 */
+.skeleton {
+  animation: skeleton-in 0.2s 0.15s both;
+}
+.bone {
+  display: block;
+  flex: none;
+  border-radius: 4px;
+  background: var(--active);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bone {
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+  }
+}
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
