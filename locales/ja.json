@@ -29,6 +29,7 @@
   "tool.all": "全ツール",
   "tool.harness": "ハーネス",
   "tool.app": "アプリ",
+  "tool.terminal": "ターミナルなど",
   "sort.label": "並び替え",
   "sort.recent": "新しい順",
   "sort.project": "プロジェクト順",

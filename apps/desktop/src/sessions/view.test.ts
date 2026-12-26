@@ -4,14 +4,14 @@ import {
   arrangeManual,
   comparator,
   finishedLast,
+  flipTool,
   matchesState,
-  matchesTool,
+  matchesTools,
   mergeManualOrder,
   moveNextTo,
   totalUsage,
   type Manual,
   type Sort,
-  type Tool,
 } from "./view";
 
 type Changes = Partial<Omit<Session, "process">> & { process?: Partial<Session["process"]> };
@@ -152,7 +152,7 @@ test("行を動かす先は、相手の前か後ろ", () => {
   expect(moveNextTo(ids, "a", "a", true)).toBe(ids);
 });
 
-test("ハーネスで絞ると、どのアプリから動かしたものも入る", () => {
+test("チェックを外したハーネスとアプリのものを除く", () => {
   const app = session("app", { harness: "codex", origin: "chat-gpt" });
   const cli = session("cli", { harness: "codex", origin: "codex-cli" });
   const herdr = session("herdr", { origin: "herdr" });
@@ -160,14 +160,26 @@ test("ハーネスで絞ると、どのアプリから動かしたものも入�
   const antigravity = session("antigravity", { harness: "agy", origin: "antigravity" });
   const grok = session("grok", { harness: "grok", origin: "grok-cli" });
   const all = [app, cli, herdr, agy, antigravity, grok];
-  const shown = (tool: Tool) => all.filter((one) => matchesTool(one, tool)).map((one) => one.id);
-  expect(shown("codex")).toEqual(["app", "cli"]);
-  expect(shown("claude")).toEqual(["herdr"]);
-  expect(shown("chatgpt")).toEqual(["app"]);
-  expect(shown("herdr")).toEqual(["herdr"]);
-  expect(shown("agy")).toEqual(["agy", "antigravity"]);
-  expect(shown("grok")).toEqual(["grok"]);
-  expect(shown("antigravity")).toEqual(["antigravity"]);
+  const shown = (...off: string[]) =>
+    all.filter((one) => matchesTools(one, off)).map((one) => one.id);
+  expect(shown()).toEqual(["app", "cli", "herdr", "agy", "antigravity", "grok"]);
+  expect(shown("codex")).toEqual(["herdr", "agy", "antigravity", "grok"]);
+  expect(shown("chat-gpt")).toEqual(["cli", "herdr", "agy", "antigravity", "grok"]);
+  expect(shown("terminal")).toEqual(["app", "herdr", "antigravity"]);
+  expect(shown("agy", "herdr")).toEqual(["app", "cli", "grok"]);
+});
+
+test("すべて外してから1つ選ぶと、もう一方の欄はすべて選び直す", () => {
+  const groups = [
+    ["codex", "grok"],
+    ["cmux", "terminal"],
+  ];
+  expect(flipTool(groups, [], "codex")).toEqual(["codex"]);
+  expect(flipTool(groups, ["codex", "cmux"], "codex")).toEqual(["cmux"]);
+  expect(flipTool(groups, groups.flat(), "codex")).toEqual(["grok"]);
+  expect(flipTool(groups, groups.flat(), "cmux")).toEqual(["terminal"]);
+  // 片方の欄だけを空にしても、もう一方は変えない。
+  expect(flipTool(groups, ["codex"], "grok")).toEqual(["codex", "grok"]);
 });
 
 test("停止は「完了」に、圧縮中は「進行中」に入る", () => {

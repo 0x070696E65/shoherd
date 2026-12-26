@@ -29,6 +29,7 @@
   "tool.all": "所有工具",
   "tool.harness": "Harness",
   "tool.app": "應用程式",
+  "tool.terminal": "終端機等",
   "sort.label": "排序",
   "sort.recent": "最新",
   "sort.project": "專案",

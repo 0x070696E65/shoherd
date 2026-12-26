@@ -1,5 +1,16 @@
 import type { Locator, Page } from "@playwright/test";
-import { button, expect, openMenu, openSettings, row, saveSettings, tell, test } from "./app";
+import {
+  button,
+  expect,
+  openMenu,
+  openSettings,
+  openTools,
+  pickTool,
+  row,
+  saveSettings,
+  tell,
+  test,
+} from "./app";
 
 /** ツールの行。 */
 const provider = (page: Page, name: string) => page.locator(".provider", { hasText: name });
@@ -64,7 +75,9 @@ test("設定は起動し直しても残る", async ({ page, app }) => {
   const shared = page.locator(".session-item", { hasText: "検索の結果を絞り込む" });
   await expect(shared.locator(".resource")).toContainText("%");
   await expect(shared.locator(".resource.high")).toHaveCount(0);
-  await expect(page.getByLabel("ツール").getByText("T3 Code")).toHaveCount(0);
+  const tools = await openTools(page);
+  await expect(tools.getByLabel("ChatGPT")).toBeVisible();
+  await expect(tools.getByLabel("T3 Code")).toHaveCount(0);
 });
 
 test("メニューバーのアイコンの動きは最初からオンで、止めると起動し直しても残る", async ({
@@ -328,8 +341,7 @@ test("ブラウザに出たコードを貼り付けて、ログインを終え�
 test("監視するアプリと、一覧に出す期間を選べる", async ({ page }) => {
   const range = page.locator(".topbar .session-range");
   await expect(range).toHaveText("直近24時間");
-  const tools = page.getByLabel("ツール");
-  await tools.selectOption("Antigravity");
+  await pickTool(page, "Antigravity");
   await expect(page.getByText("該当するセッションはありません。")).toBeVisible();
 
   // 古い会話は、期間を延ばすと出る。
@@ -337,11 +349,11 @@ test("監視するアプリと、一覧に出す期間を選べる", async ({ pa
   await saveSettings(page, () => page.getByLabel("一覧に出す期間").selectOption("7日"));
   await button(page, "セッション").click();
   await expect(range).toHaveText("直近7日");
-  await tools.selectOption("Antigravity");
   await expect(page.locator(".session-row")).toHaveCount(1);
-  await tools.selectOption("ChatGPT");
+  await pickTool(page, "ChatGPT");
   await expect(page.locator(".session-row")).toHaveCount(1);
-  await tools.selectOption("全ツール");
+  await (await openTools(page)).getByLabel("全ツール").check();
+  await page.keyboard.press("Escape");
   const count = Number(await page.locator(".session-count").textContent());
 
   // オフにしたアプリは、行も、絞り込みの選択肢も出ない。
@@ -353,8 +365,8 @@ test("監視するアプリと、一覧に出す期間を選べる", async ({ pa
   await expect(apps.locator("span.tool-icon")).toHaveText(["A", "T", "O", "c", "H"]);
   await saveSettings(page, () => apps.getByLabel("ChatGPT").click());
   await button(page, "セッション").click();
-  await expect(tools.locator("option", { hasText: "ChatGPT" })).toHaveCount(0);
   await expect(page.locator(".session-count")).toHaveText(String(count - 1));
+  await expect((await openTools(page)).getByLabel("ChatGPT")).toHaveCount(0);
 });
 
 test("コマンドの場所を決められ、agy と Grok の保存先は変えられない", async ({ page, app }) => {

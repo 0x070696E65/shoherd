@@ -136,6 +136,22 @@ export async function openMenu(page: Page, id: string) {
   await row(page, id).locator(".session-more").click();
 }
 
+/** ツールの絞り込みを開く。 */
+export async function openTools(page: Page) {
+  await page.getByRole("button", { name: /^ツール: / }).click();
+  return page.getByRole("dialog", { name: "ツール", exact: true });
+}
+
+/** すべてのチェックを外してから1つだけ選び、そのツールで絞り込む。 */
+export async function pickTool(page: Page, name: string) {
+  const menu = await openTools(page);
+  const all = menu.getByLabel("全ツール");
+  await all.check();
+  await all.uncheck();
+  await menu.getByLabel(name, { exact: true }).check();
+  await page.keyboard.press("Escape");
+}
+
 export const titles = (page: Page) => page.locator(".session-title").allTextContents();
 
 /** `type` の返事を止めておく。返った関数を呼ぶと、止めていた分を返す。 */

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { button, expect, openMenu, row, tell, test, titles } from "./app";
+import { button, expect, openMenu, openTools, pickTool, row, tell, test, titles } from "./app";
 
 test("画面の切り替えは、セッション、会話履歴、エージェントメモリ、ストレージの順に並ぶ", async ({
   page,
@@ -70,15 +70,54 @@ test("状態とツールで絞り込める", async ({ page }) => {
   await page.locator(".state-tab", { hasText: "衝突警告" }).click();
   expect((await titles(page)).sort()).toEqual(["テストを追加", "型定義を整理"]);
   await page.locator(".state-tab", { hasText: "すべて" }).click();
-  await page.getByLabel("ツール").selectOption("ChatGPT");
+  await pickTool(page, "ChatGPT");
   expect(await titles(page)).toEqual(["検索の結果を絞り込む"]);
   await page.locator(".state-tab", { hasText: "中断" }).click();
   await expect(page.getByText("該当するセッションはありません。")).toBeVisible();
 });
 
+test("ツールは最初からすべて選んであり、チェックを外したものを一覧から除く", async ({ page }) => {
+  const filter = page.getByRole("button", { name: /^ツール: / });
+  const count = page.locator(".session-count");
+  const total = Number(await count.textContent());
+  await expect(filter).toHaveText("全ツール");
+  const menu = await openTools(page);
+  const boxes = menu.getByRole("checkbox");
+  await expect(boxes).toHaveCount(process.platform === "darwin" ? 12 : 11);
+  expect(
+    await boxes.evaluateAll((all: HTMLInputElement[]) => all.every((box) => box.checked)),
+  ).toBe(true);
+
+  // 続けて外せるよう、押しても閉じない。
+  await menu.getByLabel("Grok").uncheck();
+  await menu.getByLabel("ChatGPT").uncheck();
+  await expect(count).toHaveText(String(total - 2));
+  await expect(menu.getByLabel("全ツール")).toBeChecked({ indeterminate: true });
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(row(page, "grok")).toHaveCount(0);
+
+  // 選んだ内容は、開き直しても残る。
+  await page.reload();
+  await expect(count).toHaveText(String(total - 2));
+  await expect(filter).toHaveText(process.platform === "darwin" ? "ツール 9/11" : "ツール 8/10");
+  await openTools(page);
+  await menu.getByLabel("全ツール").check();
+  await expect(count).toHaveText(String(total));
+
+  // すべて外すと何も出ず、1つ選ぶとそのツールだけになる。
+  await menu.getByLabel("全ツール").uncheck();
+  await expect(page.getByText("該当するセッションはありません。")).toBeVisible();
+  await menu.getByLabel("Grok").check();
+  await expect(menu.getByLabel("T3 Code")).toBeChecked();
+  await expect(menu.getByLabel("Codex")).not.toBeChecked();
+  await expect(filter).toHaveText("Grok");
+  await expect(count).toHaveText("1");
+});
+
 test("agy の承認待ちを示し、使っている間は会話を移さない", async ({ page }) => {
   const agy = row(page, "00000000-0000-0000-0000-0000000000a9");
-  await page.getByLabel("ツール").selectOption("agy");
+  await pickTool(page, "agy");
   expect(await titles(page)).toEqual(["検索の速さを計測"]);
   await expect(agy).toContainText("cargo bench");
   await expect(agy.locator(".source")).toContainText("agy");
@@ -90,12 +129,12 @@ test("agy の承認待ちを示し、使っている間は会話を移さない"
   await expect(dialog).toContainText("使用中の可能性があるため、会話 1 件は削除できません");
   await expect(dialog).not.toContainText("再開できなくなります");
   await page.keyboard.press("Escape");
-  await page.getByLabel("ツール").selectOption("Antigravity");
+  await pickTool(page, "Antigravity");
   await expect(page.getByText("該当するセッションはありません。")).toBeVisible();
 });
 
 test("終わった Grok の会話は、アイコンを押すとターミナルで続きから開く", async ({ page, app }) => {
-  await page.getByLabel("ツール").selectOption("Grok");
+  await pickTool(page, "Grok");
   expect(await titles(page)).toEqual(["テストの重複を整理"]);
   await expect(row(page, "grok").locator(".source")).toContainText("Grok CLI");
   await row(page, "grok").locator(".source-open").click();

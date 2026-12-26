@@ -29,6 +29,7 @@
   "tool.all": "모든 도구",
   "tool.harness": "하네스",
   "tool.app": "앱",
+  "tool.terminal": "터미널 등",
   "sort.label": "정렬",
   "sort.recent": "최신순",
   "sort.project": "프로젝트순",

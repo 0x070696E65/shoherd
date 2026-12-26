@@ -15,11 +15,15 @@ export const STATE_TABS = [
 ] as const;
 export type StateTab = (typeof STATE_TABS)[number];
 
-const HARNESSES = ["claude", "codex", "agy", "grok"] as const;
+/** 実際に作業するエージェント。 */
+const HARNESSES = [
+  { harness: "claude-code", setting: "claudeCode", name: "Claude Code" },
+  { harness: "codex", setting: "codex", name: "Codex" },
+  { harness: "agy", setting: "agy", name: "agy" },
+  { harness: "grok", setting: "grok", name: "Grok" },
+] as const;
 
 interface App {
-  /** 絞り込みでの値 */
-  tool: string;
   origin: Origin;
   /** 監視するかの設定 */
   setting: SwitchKey;
@@ -27,25 +31,42 @@ interface App {
 }
 
 /** セッションを始めたアプリ。 */
-export const APPS = [
-  { tool: "chatgpt", origin: "chat-gpt", setting: "chatGpt", name: "ChatGPT" },
-  { tool: "antigravity", origin: "antigravity", setting: "antigravity", name: "Antigravity" },
-  { tool: "t3", origin: "t3-code", setting: "t3Code", name: "T3 Code" },
-  { tool: "orca", origin: "orca", setting: "orca", name: "Orca" },
-  { tool: "cmux", origin: "cmux", setting: "cmux", name: "cmux" },
-  { tool: "herdr", origin: "herdr", setting: "herdr", name: "Herdr" },
+const APPS = [
+  { origin: "chat-gpt", setting: "chatGpt", name: "ChatGPT" },
+  { origin: "antigravity", setting: "antigravity", name: "Antigravity" },
+  { origin: "t3-code", setting: "t3Code", name: "T3 Code" },
+  { origin: "orca", setting: "orca", name: "Orca" },
+  { origin: "cmux", setting: "cmux", name: "cmux" },
+  { origin: "herdr", setting: "herdr", name: "Herdr" },
 ] as const satisfies App[];
 
 /** この OS で使えるアプリ。cmux は macOS にしかない。 */
 export const appsOn = (platform: Info["platform"]) =>
-  APPS.filter((app) => app.tool !== "cmux" || platform === "macos");
+  APPS.filter((app) => app.origin !== "cmux" || platform === "macos");
 
-/** 監視しているアプリ。 */
-export const watchedApps = (settings: Settings, platform: Info["platform"]) =>
-  appsOn(platform).filter((app) => settings[app.setting]);
+/** 監視しているハーネスとアプリ。 */
+export const watchedTools = (settings: Settings, platform: Info["platform"]) => ({
+  harnesses: HARNESSES.filter((one) => settings[one.setting]),
+  apps: appsOn(platform).filter((app) => settings[app.setting]),
+});
 
-export type Tool = "all" | (typeof HARNESSES)[number] | (typeof APPS)[number]["tool"];
-export const TOOLS: Tool[] = ["all", ...HARNESSES, ...APPS.map((app) => app.tool)];
+/** 絞り込みで、アプリを通さずに動かしたものを指す値 */
+export const TERMINAL = "terminal";
+
+/** あれば外し、なければ加える。 */
+export const flip = (all: string[], one: string) =>
+  all.includes(one) ? all.filter((other) => other !== one) : [...all, one];
+
+/**
+ * ツールのチェックを付け外しした後の、外してあるもの。`groups` は欄ごとの選択肢。
+ *
+ * 一覧には、どちらの欄でも選んであるものだけが出る。すべて外してから1つ選んだときに何も出ないと
+ * 困るので、もう一方の欄はすべて選び直す。
+ */
+export function flipTool(groups: string[][], off: string[], tool: string): string[] {
+  if (groups.flat().some((one) => !off.includes(one))) return flip(off, tool);
+  return groups.filter((group) => group.includes(tool)).flatMap((group) => flip(group, tool));
+}
 
 export const SORTS = ["recent", "project", "status", "cpu", "memory", "manual"] as const;
 export type Sort = (typeof SORTS)[number];
@@ -56,11 +77,10 @@ const isFinished = (s: Session) => s.status === "completed" || s.status === "sto
 export const isWarning = (s: Session) =>
   s.status === "orphan" || s.status === "stalled" || s.status === "interrupted";
 
-export function matchesTool(session: Session, tool: Tool): boolean {
-  if (tool === "all") return true;
-  const app = APPS.find((one) => one.tool === tool);
-  if (app) return session.origin === app.origin;
-  return session.harness === (tool === "claude" ? "claude-code" : tool);
+/** チェックを外したツール（`off`）のものでないか。 */
+export function matchesTools({ harness, origin }: Session, off: string[]): boolean {
+  const app = APPS.some((one) => one.origin === origin) ? origin : TERMINAL;
+  return !off.includes(harness) && !off.includes(app);
 }
 
 export function matchesState(session: Session, tab: StateTab): boolean {

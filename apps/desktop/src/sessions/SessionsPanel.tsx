@@ -1,4 +1,4 @@
-import { ArrowDownUp, LayoutGrid, List, ListFilter, SquareCheck } from "lucide-react";
+import { ArrowDownUp, LayoutGrid, List, SquareCheck } from "lucide-react";
 import { Fragment, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import {
   api,
@@ -24,22 +24,21 @@ import { SessionMenu, WorkspaceMenu } from "./SessionMenus";
 import { Metric, SessionRow, type RowActions } from "./SessionRow";
 import { TerminateDialog } from "./TerminateDialog";
 import { conversationNote, placeName } from "./text";
+import { ToolFilter } from "./ToolFilter";
 import { useDragSort } from "./useDragSort";
 import { useManualOrder } from "./useManualOrder";
 import {
-  APPS,
   comparator,
   finishedLast,
+  flip,
   matchesState,
-  matchesTool,
+  matchesTools,
   SORTS,
   STATE_TABS,
-  TOOLS,
   totalUsage,
-  watchedApps,
+  watchedTools,
   type Sort,
   type StateTab,
-  type Tool,
 } from "./view";
 
 const COLUMNS = { pc: [2, 3, 4, 5, 6], tablet: [2, 3, 4], mobile: [2] };
@@ -51,10 +50,6 @@ const isColumns = (value: unknown): value is Record<Screen, number> =>
   (Object.keys(COLUMNS) as Screen[]).every((size) => COLUMNS[size].includes(value[size]));
 
 const MB = 1024 * 1024;
-
-/** あれば外し、なければ加える。 */
-const flip = (all: string[], one: string) =>
-  all.includes(one) ? all.filter((other) => other !== one) : [...all, one];
 
 interface Props {
   snapshot: Snapshot;
@@ -74,7 +69,8 @@ export function SessionsPanel(props: Props) {
   const t = useT();
   const toast = useToast();
   const [tab, setTab] = useStored<StateTab>("tab", "all", oneOf(STATE_TABS));
-  const [storedTool, setTool] = useStored<Tool>("tool", "all", oneOf(TOOLS));
+  /** チェックを外したツール。新しく対応したツールは、選んだ状態で加わる。 */
+  const [toolsOff, setToolsOff] = useStored<string[]>("toolsOff", [], isStrings);
   const [sort, setSort] = useStored<Sort>("sort", "recent", oneOf(SORTS));
   const [collapsed, setCollapsed] = useStored<string[]>("collapsed", ["excluded"], isStrings);
   const [mode, setMode] = useStored<"list" | "grid">("view", "list", oneOf(["list", "grid"]));
@@ -86,10 +82,7 @@ export function SessionsPanel(props: Props) {
   /** コンテキストを開いている行 */
   const [expanded, setExpanded] = useState<string[]>([]);
 
-  // 監視していないアプリでは絞り込まない。
-  const apps = watchedApps(settings, info.platform);
-  const isApp = APPS.some((app) => app.tool === storedTool);
-  const tool = isApp && !apps.some((app) => app.tool === storedTool) ? "all" : storedTool;
+  const { harnesses, apps } = watchedTools(settings, info.platform);
   const range = t("range.latest", { range: formatRange(settings.listedHours, t) });
 
   const { sessions } = snapshot;
@@ -99,10 +92,10 @@ export function SessionsPanel(props: Props) {
     () => sessions.filter((session) => !session.excluded).sort(compare),
     [sessions, compare],
   );
-  const available = watched.filter((session) => matchesTool(session, tool));
+  const available = watched.filter((session) => matchesTools(session, toolsOff));
   const matching = available.filter((session) => matchesState(session, tab));
   const excluded = sessions
-    .filter((session) => session.excluded && matchesTool(session, tool))
+    .filter((session) => session.excluded && matchesTools(session, toolsOff))
     .sort(compare);
   const byId = new Map(sessions.map((session) => [session.id, session]));
   const titleOf = (session?: Session) => session?.title ?? t("session.untitled");
@@ -240,8 +233,7 @@ export function SessionsPanel(props: Props) {
     Object.entries(columns).map(([size, count]) => [`--cols-${size}`, count]),
   ) as CSSProperties;
   const listClass = [mode === "grid" && "grid", selecting && "selecting"].filter(Boolean).join(" ");
-  const harnesses = [settings.claudeCode, settings.codex, settings.agy, settings.grok];
-  const sources = harnesses.filter(Boolean).length + apps.length;
+  const sources = harnesses.length + apps.length;
 
   return (
     <section className="panel sessions-panel" aria-label={t("nav.sessions")}>
@@ -251,29 +243,12 @@ export function SessionsPanel(props: Props) {
             {t("nav.sessions")} <span className="session-count">{matching.length}</span>
             <span className="session-range">{range}</span>
           </h2>
-          <label className="tool">
-            <ListFilter size={16} strokeWidth={1.7} aria-hidden />
-            <select
-              aria-label={t("tool.label")}
-              value={tool}
-              onChange={(event) => relist(() => setTool(event.target.value as Tool))}
-            >
-              <option value="all">{t("tool.all")}</option>
-              <optgroup label={t("tool.harness")}>
-                <option value="claude">Claude Code</option>
-                <option value="codex">Codex</option>
-                <option value="agy">agy</option>
-                <option value="grok">Grok</option>
-              </optgroup>
-              <optgroup label={t("tool.app")}>
-                {apps.map((app) => (
-                  <option key={app.tool} value={app.tool}>
-                    {app.name}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-          </label>
+          <ToolFilter
+            harnesses={harnesses}
+            apps={apps}
+            off={toolsOff}
+            onChange={(off) => relist(() => setToolsOff(off))}
+          />
           <label className="tool sort">
             <ArrowDownUp size={16} strokeWidth={1.7} aria-hidden />
             <select

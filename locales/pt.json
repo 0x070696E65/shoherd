@@ -29,6 +29,7 @@
   "tool.all": "Todas as ferramentas",
   "tool.harness": "Harnesses",
   "tool.app": "Aplicativos",
+  "tool.terminal": "Terminal e outros",
   "sort.label": "Ordenar",
   "sort.recent": "Mais recentes",
   "sort.project": "Projeto",
