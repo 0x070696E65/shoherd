@@ -1041,9 +1041,10 @@ fn a_session_of_antigravity_opens_the_app() {
 #[test]
 fn a_conversation_outside_projects_is_told_from_an_unknown_place() {
     let scene = scene();
+    scene.service.step();
     let app = scene.world.root.join("gemini/antigravity");
     for id in [A, B] {
-        agy::finished(&scene.world, &app, &scene.repo, id, MINUTE, "");
+        agy::finished(&scene.world, &app, &scene.repo, id, 0, "");
     }
     let list = Connection::open(app.join("conversation_summaries.db")).unwrap();
     list.execute_batch("UPDATE conversation_summaries SET workspace_uris = ''")
@@ -1057,4 +1058,13 @@ fn a_conversation_outside_projects_is_told_from_an_unknown_place() {
         assert_eq!(session.has_no_project, session.session_id == A);
     }
     assert_eq!(scene.service.snapshot().sessions.len(), 2);
+
+    // 通知の題名でも見分ける。
+    let notified = scene.world.fake.state().notified.clone();
+    let titles = notified
+        .iter()
+        .map(|(title, _)| title.replace('\u{200b}', ""));
+    let mut titles: Vec<_> = titles.collect();
+    titles.sort();
+    assert_eq!(titles, ["完了 · プロジェクトなし", "完了 · （場所不明）"]);
 }

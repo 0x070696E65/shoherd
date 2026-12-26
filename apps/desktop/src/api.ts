@@ -287,6 +287,8 @@ export interface DiskEntry {
   source: DiskSource;
   kind: DiskKind;
   path: string | null;
+  /** プロジェクトを選ばずに始めた会話か。`path` がなくても、読めなかったのではない */
+  hasNoProject: boolean;
   location: string;
   title: string | null;
   bytes: number;

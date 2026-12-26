@@ -159,11 +159,16 @@ impl Service {
                     AlertKind::Completed => "status.completed",
                     AlertKind::Question => "status.waiting",
                 });
+                let place = match session.project.as_str() {
+                    "" if session.has_no_project => self.message("row.noProject"),
+                    "" => self.message("row.noWorkspace"),
+                    project => project.to_owned(),
+                };
                 // 通知を出せなくても、監視は続ける。
                 let _ = self
                     .ports
                     .desktop
-                    .notify(&format!("{heading} · {}", session.project), &title);
+                    .notify(&format!("{heading} · {place}"), &title);
             }
         }
         // 同時に複数が終わっても、音は1回だけ鳴らす。
@@ -331,6 +336,8 @@ mod tests {
         ] {
             for key in [
                 "session.untitled",
+                "row.noProject",
+                "row.noWorkspace",
                 "status.stalled",
                 "status.orphan",
                 "status.interrupted",

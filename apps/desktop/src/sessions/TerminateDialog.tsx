@@ -7,7 +7,7 @@ import { formatCpu, formatMemory, shortenHome } from "../common/format";
 import { useT } from "../common/i18n";
 import { useOnOpen } from "../common/request";
 import { useToast } from "../common/toast";
-import { sourceName } from "./text";
+import { placeName, sourceName } from "./text";
 
 interface Props {
   session: Session;
@@ -61,7 +61,7 @@ export function TerminateDialog({ session, home, onClose, onDone }: Props) {
   return (
     <Dialog title={t("kill.title")} onClose={onClose} locked={phase === "working"}>
       <p>
-        {session.project} / {title} ({sourceName(session)})
+        {placeName(session, t)} / {title} ({sourceName(session)})
       </p>
       <dl>
         <dt>{t("kill.pid")}</dt>

@@ -88,11 +88,16 @@ fn render_session(session: &Session, now: Millis) -> String {
         (Some(cpu), Some(memory)) => format!("CPU {cpu:.0}%  メモリ {}", size(memory)),
         _ => String::new(),
     };
+    let place = match session.project.as_str() {
+        "" if session.has_no_project => "プロジェクトなし",
+        "" => "（場所不明）",
+        project => project,
+    };
     let mut lines = vec![
         format!(
             "{}  {}  {}",
             status_label(session.status),
-            session.project,
+            place,
             session.title.as_deref().unwrap_or("（題なし）")
         ),
         format!("  {}", summary(&session.summary, now)),

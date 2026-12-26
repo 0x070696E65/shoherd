@@ -92,6 +92,8 @@ pub struct DiskEntry {
     pub kind: DiskKind,
     /// 表示するパス。全ディレクトリで共通のものと、元のディレクトリが分からないものは `None`
     pub path: Option<PathBuf>,
+    /// プロジェクトを選ばずに始めた会話か。`path` が `None` でも、読めなかったのではない
+    pub has_no_project: bool,
     /// 実際に開く場所
     pub location: PathBuf,
     /// 作成したセッションの作業名

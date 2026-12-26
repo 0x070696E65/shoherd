@@ -175,6 +175,8 @@ pub struct Conversation {
 pub(crate) struct Stored {
     pub id: String,
     pub cwd: Option<PathBuf>,
+    /// プロジェクトを選ばずに始めた
+    pub has_no_project: bool,
     /// 親の会話の ID
     pub parent: Option<String>,
     pub paths: Vec<PathBuf>,
@@ -205,7 +207,9 @@ fn with_children(harness: Harness, root: &Path, stored: Vec<Stored>) -> Vec<Conv
         // 先頭のファイルを会話の名前に使う。フォルダを読む順番は OS によって違う。
         members.sort_by_cached_key(|one| (one.id != session_id, one.id.clone()));
         let is_top = |one: &&Stored| one.id == session_id;
-        let cwd = members.iter().find(is_top).and_then(|top| top.cwd.clone());
+        let top = members.iter().find(is_top);
+        let cwd = top.and_then(|top| top.cwd.clone());
+        let has_no_project = top.is_some_and(|top| top.has_no_project);
         let children = members.iter().map(|one| one.id.clone());
         let children = children.filter(|id| *id != session_id).collect();
         let paths: Vec<_> = members.into_iter().flat_map(|one| one.paths).collect();
@@ -218,7 +222,11 @@ fn with_children(harness: Harness, root: &Path, stored: Vec<Stored>) -> Vec<Conv
             paths,
             root: root.to_owned(),
         };
-        ConversationIn { cwd, conversation }
+        ConversationIn {
+            cwd,
+            has_no_project,
+            conversation,
+        }
     });
     families.collect()
 }
@@ -226,6 +234,7 @@ fn with_children(harness: Harness, root: &Path, stored: Vec<Stored>) -> Vec<Conv
 /// 会話と、その作業ディレクトリ。
 struct ConversationIn {
     cwd: Option<PathBuf>,
+    has_no_project: bool,
     conversation: Conversation,
 }
 
@@ -235,6 +244,8 @@ pub struct ConversationGroup {
     pub harness: Harness,
     pub key: String,
     pub cwd: Option<PathBuf>,
+    /// プロジェクトを選ばずに始めた会話か。`cwd` が `None` でも、読めなかったのではない
+    pub has_no_project: bool,
     pub location: PathBuf,
     pub conversations: Vec<Conversation>,
 }
@@ -299,6 +310,7 @@ impl DiskScanner {
                         project.display().to_string()
                     },
                     cwd: self.claude_cwd(&project),
+                    has_no_project: false,
                     location: project,
                     conversations,
                 });
@@ -329,6 +341,7 @@ impl DiskScanner {
                     format!("{}:{key}", home.display())
                 },
                 cwd,
+                has_no_project: false,
                 location: home.join("sessions"),
                 conversations,
             }
@@ -359,28 +372,36 @@ impl DiskScanner {
 
 /// CLI、アプリ、T3 Code のどれで動かしたものも、同じディレクトリなら1つにまとめる。
 fn agy_groups(homes: &HarnessHomes) -> Vec<ConversationGroup> {
-    let mut groups: BTreeMap<Option<PathBuf>, Vec<Conversation>> = BTreeMap::new();
+    let mut groups: BTreeMap<_, Vec<Conversation>> = BTreeMap::new();
     for folder in agy::folders(homes) {
         for mut one in with_children(Harness::Agy, &folder, agy::stored(&folder)) {
             // どのアプリの会話か分かるよう、ID でなくファイルの場所で示す。
             if let Some(path) = one.conversation.paths.first() {
                 one.conversation.name = path.display().to_string();
             }
-            groups.entry(one.cwd).or_default().push(one.conversation);
+            let place = (one.cwd, one.has_no_project);
+            groups.entry(place).or_default().push(one.conversation);
         }
     }
-    let groups = groups.into_iter().map(|(cwd, conversations)| {
-        // 1つしか開けないので、いちばん大きい会話のある場所にする。
-        let largest = conversations.iter().max_by_key(|one| one.size.bytes);
-        let location = largest.map(|one| one.root.clone());
-        ConversationGroup {
-            harness: Harness::Agy,
-            key: key_of(cwd.as_deref()),
-            cwd,
-            location: location.unwrap_or_default(),
-            conversations,
-        }
-    });
+    let groups = groups
+        .into_iter()
+        .map(|((cwd, has_no_project), conversations)| {
+            // 1つしか開けないので、いちばん大きい会話のある場所にする。
+            let largest = conversations.iter().max_by_key(|one| one.size.bytes);
+            let location = largest.map(|one| one.root.clone());
+            ConversationGroup {
+                harness: Harness::Agy,
+                key: if has_no_project {
+                    agy::NO_PROJECT.to_owned()
+                } else {
+                    key_of(cwd.as_deref())
+                },
+                cwd,
+                has_no_project,
+                location: location.unwrap_or_default(),
+                conversations,
+            }
+        });
     groups.collect()
 }
 
@@ -393,6 +414,7 @@ fn grok_groups(homes: &HarnessHomes) -> Vec<ConversationGroup> {
             harness: Harness::Grok,
             key: name_of(&folder),
             cwd,
+            has_no_project: false,
             location: folder,
             conversations: found.into_iter().map(|one| one.conversation).collect(),
         }
@@ -647,13 +669,13 @@ pub(crate) mod tests {
         ]
     }
 
-    /// 行は、会話の番号、フォルダ、親の番号。
+    /// 行は、会話の番号、フォルダ、親の番号。フォルダが `NO_PROJECT` なら、プロジェクトなしにする。
     fn agy_app(app: &Path, rows: &[(u32, &str, Option<u32>)]) {
         fs::create_dir_all(app).unwrap();
         let db = rusqlite::Connection::open(app.join("conversation_summaries.db")).unwrap();
         db.execute_batch(
             "CREATE TABLE conversation_summaries (conversation_id, workspace_uris TEXT NOT NULL,
-               parent_conversation_id TEXT, app_data_dir)",
+               parent_conversation_id TEXT, app_data_dir, project_id)",
         )
         .unwrap();
         for (number, folder, parent) in rows {
@@ -661,14 +683,19 @@ pub(crate) mod tests {
             write(&note, "1");
             write(&brain.join(".system_generated/logs/transcript.jsonl"), "12");
             write(&steps, "123");
-            let folders = if folder.is_empty() {
-                "[]".to_owned()
-            } else {
-                format!("[\"file://{folder}\"]")
+            let (folders, project) = match *folder {
+                "" => ("[]".to_owned(), ""),
+                agy::NO_PROJECT => (String::new(), agy::NO_PROJECT),
+                folder => (format!("[\"file://{folder}\"]"), "p"),
             };
             db.execute(
-                "INSERT INTO conversation_summaries VALUES (?, ?, ?, '')",
-                [uuid(*number), folders, parent.map(uuid).unwrap_or_default()],
+                "INSERT INTO conversation_summaries VALUES (?, ?, ?, '', ?)",
+                [
+                    uuid(*number),
+                    folders,
+                    parent.map(uuid).unwrap_or_default(),
+                    project.to_owned(),
+                ],
             )
             .unwrap();
         }
@@ -686,7 +713,12 @@ pub(crate) mod tests {
         let cli = homes.gemini.join("antigravity-cli");
         let t3 = "userdata/providers/antigravity/a/antigravity-acp";
         let t3 = homes.t3.join(t3);
-        agy_app(&cli, &[(1, "/w/api", None), (2, "", None)]);
+        let rows = [
+            (1, "/w/api", None),
+            (2, "", None),
+            (11, agy::NO_PROJECT, None),
+        ];
+        agy_app(&cli, &rows);
         // 3 が始めた 4 と、4 が始めた 5。6 と 7 は、記録が壊れて親が輪になっている。
         let rows = [
             (3, "/w/api", None),
@@ -725,11 +757,17 @@ pub(crate) mod tests {
         assert_eq!(
             rest,
             [
+                // 場所を読めなかったものと、プロジェクトなしのものは、別にする。
                 ("", vec![uuid(2), uuid(10)]),
+                (agy::NO_PROJECT, vec![uuid(11)]),
                 ("/w/api", vec![uuid(1), uuid(3)]),
                 ("/w/gone", vec![uuid(8)]),
             ]
         );
+
+        let no_project = groups.iter().filter(|group| group.has_no_project);
+        let no_project: Vec<_> = no_project.map(|group| group.key.as_str()).collect();
+        assert_eq!(no_project, [agy::NO_PROJECT]);
 
         let api = groups.iter().find(|group| group.key == "/w/api").unwrap();
         assert_eq!(api.location, t3);

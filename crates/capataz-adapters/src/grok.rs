@@ -70,6 +70,7 @@ pub(crate) fn stored(folder: &Path) -> Vec<Stored> {
         let id = name_of(&path);
         Stored {
             cwd: summary.info.cwd,
+            has_no_project: false,
             parent: parents.remove(&id),
             id,
             paths: vec![path],

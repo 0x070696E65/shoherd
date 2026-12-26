@@ -23,7 +23,7 @@ import { ContextPanel } from "./ContextPanel";
 import { SessionMenu, WorkspaceMenu } from "./SessionMenus";
 import { Metric, SessionRow, type RowActions } from "./SessionRow";
 import { TerminateDialog } from "./TerminateDialog";
-import { conversationNote } from "./text";
+import { conversationNote, placeName } from "./text";
 import { useDragSort } from "./useDragSort";
 import { useManualOrder } from "./useManualOrder";
 import {
@@ -444,7 +444,7 @@ export function SessionsPanel(props: Props) {
       {open?.kind === "trash" && (
         <CleanupDialog
           prepare={() => api.planConversation(open.session.id)}
-          target={() => `${open.session.project} / ${titleOf(open.session)}`}
+          target={() => `${placeName(open.session, t)} / ${titleOf(open.session)}`}
           note={conversationNote(open.session, t)}
           onClose={() => setOpen(undefined)}
           onDone={refresh}

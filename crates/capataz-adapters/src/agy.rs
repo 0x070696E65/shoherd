@@ -27,7 +27,7 @@ const TRANSCRIPT: &str = ".system_generated/logs/transcript.jsonl";
 /// `steps.status` のうち、利用者の承認か答えを待っているもの
 const WAITING: i64 = 9;
 /// アプリでプロジェクトを選ばずに始めた会話の `project_id`。フォルダは記録されない
-const NO_PROJECT: &str = "outside-of-project";
+pub(crate) const NO_PROJECT: &str = "outside-of-project";
 /// 会話ログに書いてから DB が変わるまでの時間（1秒ほど）より、十分に長い時間
 const LAG: Millis = 5_000;
 
@@ -96,10 +96,11 @@ pub(crate) fn stored(folder: &Path) -> Vec<Stored> {
     let summaries = folder.join("conversation_summaries.db");
     let mut places = sqlite::read_any(&summaries, |db| read_places(db, &app)).unwrap_or_default();
     let stored = found.into_iter().map(|(id, paths)| {
-        let (cwd, parent) = places.remove(&id).unwrap_or_default();
+        let ((cwd, has_no_project), parent) = places.remove(&id).unwrap_or_default();
         Stored {
             id,
             cwd,
+            has_no_project,
             parent,
             paths,
         }
@@ -107,18 +108,30 @@ pub(crate) fn stored(folder: &Path) -> Vec<Stored> {
     stored.collect()
 }
 
-type Place = (Option<PathBuf>, Option<String>);
+/// フォルダと、プロジェクトを選ばずに始めたか。
+type Place = (Option<PathBuf>, bool);
 
-fn read_places(db: &Connection, app: &str) -> rusqlite::Result<HashMap<String, Place>> {
+fn place_of(folders: &str, project: &str) -> Place {
+    let cwd = first_folder(folders);
+    let has_no_project = cwd.is_none() && project == NO_PROJECT;
+    (cwd, has_no_project)
+}
+
+/// 会話ごとの、場所と親。
+fn read_places(
+    db: &Connection,
+    app: &str,
+) -> rusqlite::Result<HashMap<String, (Place, Option<String>)>> {
     let mut query = db.prepare(
-        "SELECT conversation_id, workspace_uris, parent_conversation_id
+        "SELECT conversation_id, workspace_uris, parent_conversation_id, project_id
          FROM conversation_summaries WHERE app_data_dir IN ('', ?)",
     )?;
     let rows = query.query_map([app], |row| {
         let folders: String = row.get(1)?;
         let parent: Option<String> = row.get(2)?;
-        let place = (first_folder(&folders), parent.filter(|id| !id.is_empty()));
-        Ok((row.get(0)?, place))
+        let project: String = row.get(3)?;
+        let parent = parent.filter(|id| !id.is_empty());
+        Ok((row.get(0)?, (place_of(&folders, &project), parent)))
     })?;
     rows.collect()
 }
@@ -453,10 +466,11 @@ fn read_summaries(
             status.as_str(),
             "" | "CASCADE_RUN_STATUS_IDLE" | "CASCADE_RUN_STATUS_UNSPECIFIED"
         );
+        let (cwd, has_no_project) = place_of(&folders, &project);
         let conversation = AgyConversation {
             title: (!title.trim().is_empty()).then_some(title),
-            cwd: first_folder(&folders),
-            has_no_project: project == NO_PROJECT,
+            cwd,
+            has_no_project,
             is_subagent: row.get(5)?,
             running,
             background: !running && row.get(4)?,

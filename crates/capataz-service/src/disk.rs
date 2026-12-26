@@ -631,6 +631,7 @@ fn memory_entry(memory: Memory) -> (DiskEntry, Option<Target>) {
         source: memory.harness.into(),
         kind: DiskKind::Memory,
         path: memory.cwd,
+        has_no_project: false,
         location: memory.location.clone(),
         title: None,
         bytes,
@@ -661,6 +662,7 @@ fn history_entry(group: ConversationGroup) -> (DiskEntry, Option<Target>) {
         source: group.harness.into(),
         kind: DiskKind::History,
         path: group.cwd,
+        has_no_project: group.has_no_project,
         location: group.location,
         title: None,
         bytes,
@@ -680,6 +682,7 @@ fn created_entry(file: Created) -> DiskEntry {
         source: file.harness.into(),
         kind: DiskKind::CreatedFile,
         path: Some(file.path.clone()),
+        has_no_project: false,
         location: file.path,
         title: file
             .title
@@ -702,6 +705,7 @@ fn worktree_entry((path, title): (PathBuf, Option<String>)) -> Option<DiskEntry>
         source: DiskSource::T3Code,
         kind: DiskKind::CreatedFolder,
         path: Some(path.clone()),
+        has_no_project: false,
         location: path,
         title: title
             .as_deref()
@@ -736,6 +740,7 @@ fn tool_entry(data: ToolData) -> DiskEntry {
         source: data.source,
         kind: data.kind,
         path: None,
+        has_no_project: false,
         location: data.location,
         title: None,
         bytes: data.bytes,

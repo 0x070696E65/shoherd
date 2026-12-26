@@ -41,6 +41,7 @@ export const isFile = (entry: DiskEntry) => entry.kind === "created-file";
 export function entryName(entry: DiskEntry, shorten: (path: string) => string, t: Translator) {
   if (isToolData(entry)) return `${SOURCE_NAMES[entry.source]} · ${t(`disk.kind.${entry.kind}`)}`;
   if (entry.path) return shorten(entry.path);
+  if (entry.hasNoProject) return t("row.noProject");
   if (entry.kind === "memory" && entry.source === "codex") return t("disk.shared");
   // エージェントメモリは `<ディレクトリを表す名前>/memory` に置かれている。
   const names = entry.location.split("/").filter((name) => name && name !== "memory");
