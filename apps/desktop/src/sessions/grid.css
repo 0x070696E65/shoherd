@@ -15,8 +15,20 @@
 .grid .session-grid {
   display: grid;
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  /* 開いたコンテキストは、カードのある段のすぐ下に、一覧の幅いっぱいに出す。 */
+  grid-auto-flow: dense;
   gap: 10px;
   padding: 10px var(--inset) 14px;
+}
+.grid .context-panel {
+  grid-column: 1 / -1;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.grid .session-chevron {
+  right: 12px;
+  bottom: 12px;
 }
 .grid .session-item {
   border: 1px solid var(--border);
@@ -65,5 +77,8 @@
 @media (hover: hover) and (pointer: fine) {
   .grid .session-row {
     padding-right: 38px;
+  }
+  .grid .session-more {
+    right: 4px;
   }
 }

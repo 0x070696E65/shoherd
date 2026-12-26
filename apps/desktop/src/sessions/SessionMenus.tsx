@@ -2,14 +2,16 @@ import type { MarkColor, OpenWith, Session } from "../api";
 import { useT } from "../common/i18n";
 import { Menu, MenuItem, type Anchor } from "../common/Menu";
 import { ColorPicker } from "./ColorPicker";
-import { sourceName } from "./text";
 
 interface SessionMenuProps {
   session: Session;
   anchor: Anchor;
+  fileManager: string;
   readOnly: boolean;
   onClose: () => void;
   onOpen: () => void;
+  onOpenWith: (openWith: OpenWith) => void;
+  onCopy: (text: string) => void;
   onTerminate: () => void;
   onExclude: () => void;
   onTrash: () => void;
@@ -18,12 +20,14 @@ interface SessionMenuProps {
 
 export function SessionMenu(props: SessionMenuProps) {
   const t = useT();
-  const canTerminate = !props.session.process.blocked && !props.readOnly;
+  const { session } = props;
+  const canTerminate = !session.process.blocked && !props.readOnly;
   return (
     <Menu label={t("menu.label")} anchor={props.anchor} onClose={props.onClose}>
       <MenuItem onSelect={props.onOpen}>{t("menu.open")}</MenuItem>
+      <WorkspaceItems {...props} />
       <hr />
-      <ColorPicker value={props.session.color} onSelect={props.onColor} />
+      <ColorPicker value={session.color} onSelect={props.onColor} />
       <hr />
       {canTerminate && (
         <MenuItem danger onSelect={props.onTerminate}>
@@ -42,41 +46,25 @@ export function SessionMenu(props: SessionMenuProps) {
   );
 }
 
-interface WorkspaceMenuProps {
-  session: Session;
-  anchor: Anchor;
-  fileManager: string;
-  onClose: () => void;
-  onOpenWith: (openWith: OpenWith) => void;
-  onOpenSource: () => void;
-  onCopy: (text: string) => void;
-}
-
-export function WorkspaceMenu(props: WorkspaceMenuProps) {
+/** 作業フォルダに対する操作。 */
+function WorkspaceItems({ session, fileManager, onOpenWith, onCopy }: SessionMenuProps) {
   const t = useT();
-  const { session } = props;
-  const isApp = ["t3-code", "orca", "cmux", "herdr"].includes(session.origin);
-  const pids =
-    session.summary.kind === "orphan" ? session.summary.leftovers.map((left) => left.pid) : [];
+  const { cwd, summary } = session;
+  if (!cwd) return null;
+  const pids = summary.kind === "orphan" ? summary.leftovers.map((left) => left.pid) : [];
   return (
-    <Menu label={session.project} anchor={props.anchor} onClose={props.onClose}>
-      <MenuItem onSelect={() => props.onOpenWith("terminal")}>{t("menu.terminal")}</MenuItem>
-      <MenuItem onSelect={() => props.onOpenWith("files")}>
-        {t("menu.files", { app: props.fileManager })}
+    <>
+      <MenuItem onSelect={() => onOpenWith("terminal")}>{t("menu.terminal")}</MenuItem>
+      <MenuItem onSelect={() => onOpenWith("files")}>
+        {t("menu.files", { app: fileManager })}
       </MenuItem>
-      <MenuItem onSelect={() => props.onOpenWith("editor")}>{t("menu.editor")}</MenuItem>
-      {isApp && (
-        <MenuItem onSelect={props.onOpenSource}>
-          {t("menu.openIn", { app: sourceName(session) })}
-        </MenuItem>
-      )}
-      <hr />
-      <MenuItem onSelect={() => props.onCopy(session.cwd ?? "")}>{t("menu.copyPath")}</MenuItem>
+      <MenuItem onSelect={() => onOpenWith("editor")}>{t("menu.editor")}</MenuItem>
+      <MenuItem onSelect={() => onCopy(cwd)}>{t("menu.copyPath")}</MenuItem>
       {pids.length > 0 && (
-        <MenuItem onSelect={() => props.onCopy(`ps -o pid,etime,command -p ${pids.join(",")}`)}>
+        <MenuItem onSelect={() => onCopy(`ps -o pid,etime,command -p ${pids.join(",")}`)}>
           {t("menu.copyPids")}
         </MenuItem>
       )}
-    </Menu>
+    </>
   );
 }

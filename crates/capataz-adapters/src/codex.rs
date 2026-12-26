@@ -320,7 +320,7 @@ impl CodexParser {
 }
 
 /// `exec` などの入力はコードなので、その中のコマンドを取り出す。
-fn tool_call(name: String, body: &str) -> ToolCall {
+pub(crate) fn tool_call(name: String, body: &str) -> ToolCall {
     let from_json = serde_json::from_str::<Value>(body).ok().and_then(|input| {
         ["cmd", "command", "path", "url", "query"]
             .iter()

@@ -104,7 +104,7 @@ export function useDragSort(options: Options) {
     document.body.classList.remove("dragging");
     setLifted(undefined);
     setOrder(undefined);
-    // 離した直後のクリックで、元のツールを開かない。
+    // 離した直後のクリックで、行を開閉しない。
     suppressClick.current = true;
     setTimeout(() => {
       suppressClick.current = false;
@@ -209,7 +209,7 @@ export function useDragSort(options: Options) {
     if (!item?.dataset.id || options.disabled || !event.isPrimary || event.button !== 0) return;
     // macOS では Control を押しながらのクリックがメニューを開く操作になる。
     if (event.ctrlKey) return;
-    if (target.closest(".ws-wrap, .session-more")) return;
+    if (target.closest(".ws-wrap, .source-open, .session-more")) return;
     clearTimeout(press.current?.timer);
     const { pointerId, pointerType: type, clientX: x, clientY: y } = event;
     const pressed: Press = { id: item.dataset.id, type, pointerId, x, y };

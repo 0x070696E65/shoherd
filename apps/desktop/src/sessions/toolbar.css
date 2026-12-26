@@ -141,7 +141,7 @@
 .group-usage .metric {
   margin-left: 9px;
 }
-/* 見出しの合計を、下の行の列に揃える。行の右には「⋯」の場所がある。 */
+/* 見出しの合計を、下の行の列に揃える。行の右には「⋯」と開閉の印の場所がある。 */
 .session-list:not(.grid) .metric > span {
   text-align: right;
 }
@@ -153,7 +153,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .session-list:not(.grid) .group-usage {
-    padding-right: calc(38px - var(--inset));
+    padding-right: calc(60px - var(--inset));
   }
 }
 .live-state {

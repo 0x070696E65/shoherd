@@ -52,6 +52,7 @@
 }
 .ws-tag:hover:not(:disabled) {
   background: var(--border);
+  text-decoration: underline;
 }
 .ws-tag svg {
   flex: none;
@@ -102,7 +103,18 @@
 .source {
   color: var(--sub);
 }
+.source-open {
+  justify-self: start;
+  max-width: 100%;
+  border-radius: 6px;
+  text-align: left;
+}
+.source-open:hover:not(:disabled) {
+  background: none;
+  opacity: 0.8;
+}
 .source-icon {
+  display: block;
   width: 24px;
   height: 24px;
   object-fit: contain;
@@ -205,17 +217,28 @@
   background-image: linear-gradient(to right, var(--mark) 4px, transparent 4px);
   background-repeat: no-repeat;
 }
+.session-chevron {
+  position: absolute;
+  right: var(--inset);
+  color: var(--sub);
+}
+.expanded .session-chevron {
+  transform: rotate(180deg);
+}
+.session-row {
+  padding-right: calc(var(--inset) + 24px);
+}
 .session-more {
   display: none;
 }
 @media (hover: hover) and (pointer: fine) {
   .session-row {
-    padding-right: 38px;
+    padding-right: 60px;
   }
   .session-more {
     display: block;
     position: absolute;
-    right: 4px;
+    right: 30px;
     width: 30px;
     height: 30px;
     border-radius: 5px;
@@ -226,6 +249,9 @@
   .session-row:hover .session-more,
   .session-more:focus-visible {
     opacity: 1;
+  }
+  .session-chevron {
+    right: 14px;
   }
 }
 .excluded-row {

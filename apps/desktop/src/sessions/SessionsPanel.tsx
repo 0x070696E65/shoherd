@@ -1,5 +1,5 @@
 import { ArrowDownUp, LayoutGrid, List, ListFilter, SquareCheck } from "lucide-react";
-import { useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { Fragment, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { api, type Info, type MarkColor, type Session, type Settings, type Snapshot } from "../api";
 import { describeError } from "../common/errors";
 import { formatCpu, formatMemory, formatRange } from "../common/format";
@@ -11,7 +11,8 @@ import { useToast } from "../common/toast";
 import { CleanupDialog } from "../disk/CleanupDialog";
 import { useEventListener } from "../effects/useEventListener";
 import { useStatusAnimation } from "../effects/useStatusAnimation";
-import { SessionMenu, WorkspaceMenu } from "./SessionMenus";
+import { ContextPanel } from "./ContextPanel";
+import { SessionMenu } from "./SessionMenus";
 import { Metric, SessionRow, type RowActions } from "./SessionRow";
 import { TerminateDialog } from "./TerminateDialog";
 import { conversationNote, sourceName } from "./text";
@@ -53,7 +54,7 @@ interface Props {
 }
 
 type Open =
-  | { kind: "menu" | "workspace"; id: string; anchor: Anchor }
+  | { kind: "menu"; id: string; anchor: Anchor }
   | { kind: "terminate" | "trash"; session: Session };
 
 export function SessionsPanel(props: Props) {
@@ -70,6 +71,8 @@ export function SessionsPanel(props: Props) {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [open, setOpen] = useState<Open>();
+  /** コンテキストを開いている行 */
+  const [expanded, setExpanded] = useState<string>();
 
   // 監視していないアプリでは絞り込まない。
   const apps = watchedApps(settings, info.platform);
@@ -148,6 +151,7 @@ export function SessionsPanel(props: Props) {
   const actions = useMemo<RowActions>(
     () => ({
       open: openSource,
+      expand: (id) => setExpanded((now) => (now === id ? undefined : id)),
       toggle: (id) =>
         setSelected((now) => (now.includes(id) ? now.filter((one) => one !== id) : [...now, id])),
       showMenu: (session, event, fromButton) => {
@@ -156,11 +160,6 @@ export function SessionsPanel(props: Props) {
           ? { x: rect.right, y: rect.bottom, top: rect.top, alignRight: true }
           : { x: event.clientX, y: event.clientY };
         setOpen({ kind: "menu", id: session.id, anchor });
-      },
-      showWorkspaceMenu: (session, button) => {
-        const rect = button.getBoundingClientRect();
-        const anchor = { x: rect.left, y: rect.bottom + 4, top: rect.top - 4 };
-        setOpen({ kind: "workspace", id: session.id, anchor });
       },
     }),
     [openSource],
@@ -173,20 +172,30 @@ export function SessionsPanel(props: Props) {
   const grid = (
     <div className="session-grid">
       {rows.map((session) => (
-        <SessionRow
-          key={session.id}
-          session={session}
-          takenAt={snapshot.takenAt}
-          icon={info.appIcons[session.origin]}
-          peers={session.conflicts.map((id) => titleOf(byId.get(id))).join(", ")}
-          selecting={selecting}
-          selected={chosen.includes(session.id)}
-          lifted={lifted === session.id}
-          paused={!settings.monitoring}
-          cpuWarning={settings.cpuWarning}
-          memoryWarning={settings.memoryWarningMb * MB}
-          actions={actions}
-        />
+        <Fragment key={session.id}>
+          <SessionRow
+            session={session}
+            takenAt={snapshot.takenAt}
+            icon={info.appIcons[session.origin]}
+            peers={session.conflicts.map((id) => titleOf(byId.get(id))).join(", ")}
+            expanded={!selecting && expanded === session.id}
+            selecting={selecting}
+            selected={chosen.includes(session.id)}
+            lifted={lifted === session.id}
+            paused={!settings.monitoring}
+            cpuWarning={settings.cpuWarning}
+            memoryWarning={settings.memoryWarningMb * MB}
+            actions={actions}
+          />
+          {!selecting && expanded === session.id && (
+            <ContextPanel
+              session={session}
+              takenAt={snapshot.takenAt}
+              home={info.home}
+              onOpen={openSource}
+            />
+          )}
+        </Fragment>
       ))}
     </div>
   );
@@ -402,22 +411,10 @@ export function SessionsPanel(props: Props) {
         <SessionMenu
           session={menuSession}
           anchor={open.anchor}
+          fileManager={fileManager}
           readOnly={info.readOnly}
           onClose={closeMenu}
           onOpen={() => openSource(menuSession)}
-          onTerminate={() => setOpen({ kind: "terminate", session: menuSession })}
-          onExclude={() => setExcluded([menuSession.id], true)}
-          onTrash={() => setOpen({ kind: "trash", session: menuSession })}
-          onColor={(color) => setColor(menuSession.id, color)}
-        />
-      )}
-      {open?.kind === "workspace" && menuSession && (
-        <WorkspaceMenu
-          session={menuSession}
-          anchor={open.anchor}
-          fileManager={fileManager}
-          onClose={closeMenu}
-          onOpenSource={() => openSource(menuSession)}
           onOpenWith={(openWith) =>
             api
               .openWorkspace(menuSession.id, openWith)
@@ -429,6 +426,10 @@ export function SessionsPanel(props: Props) {
               (error) => toast(String(error)),
             )
           }
+          onTerminate={() => setOpen({ kind: "terminate", session: menuSession })}
+          onExclude={() => setExcluded([menuSession.id], true)}
+          onTrash={() => setOpen({ kind: "trash", session: menuSession })}
+          onColor={(color) => setColor(menuSession.id, color)}
         />
       )}
       {open?.kind === "terminate" && (

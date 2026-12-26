@@ -13,10 +13,10 @@
 .selecting .session-row {
   padding-left: calc(var(--inset) + 26px);
 }
-.selecting .session-more {
+.selecting :is(.session-more, .session-chevron) {
   display: none;
 }
-.selecting .ws-wrap {
+.selecting :is(.ws-wrap, .source-open) {
   pointer-events: none;
 }
 .session-item.selected {

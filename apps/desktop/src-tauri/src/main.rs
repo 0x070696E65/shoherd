@@ -151,6 +151,7 @@ fn main() {
                 window::exit(app);
                 if let Some(state) = app.try_state::<App>() {
                     state.service.cancel_all_logins();
+                    state.service.forget_contexts();
                 }
             }
             #[cfg(target_os = "macos")]
@@ -183,6 +184,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn StdError>> {
         },
         read_only,
     ));
+
+    // 前に強制的に終わらせたときの残りを消す。
+    service.forget_contexts();
 
     let (wake, woken) = channel();
     let in_dock = service.settings().show_in_dock;

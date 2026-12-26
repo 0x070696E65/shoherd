@@ -5,6 +5,7 @@ mod agent;
 pub mod api;
 pub mod codex_cli;
 mod command;
+mod context;
 mod design;
 mod disk;
 mod herdr;

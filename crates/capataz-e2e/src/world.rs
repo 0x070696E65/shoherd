@@ -179,6 +179,60 @@ pub mod claude {
                "content": [{"type": "text", "text": text}]}})
     }
 
+    /// 道具の呼び出し1つと、その結果。
+    pub fn called(at: Millis, id: &str, tool: &str, input: &Value, result: &str) -> [Value; 2] {
+        let mut call = call(at, tool, input);
+        call["message"]["id"] = json!(format!("call-{id}"));
+        call["message"]["content"][0]["id"] = json!(id);
+        let result = json!({"type": "user", "timestamp": ago(at), "message": {"role": "user",
+            "content": [{"type": "tool_result", "tool_use_id": id, "content": result}]}});
+        [call, result]
+    }
+
+    /// 送った文。`kind` は `skill_listing` など
+    pub fn note(at: Millis, kind: &str, text: &str) -> Value {
+        json!({"type": "attachment", "timestamp": ago(at), "attachment": {"type": kind},
+               "rendered": [{"content": text}]})
+    }
+
+    pub fn instructions(at: Millis, path: &Path, text: &str) -> Value {
+        let mut row = note(at, "instructions", text);
+        row["attachment"]["files"] = json!([{"path": path}]);
+        row
+    }
+
+    /// システムプロンプトと道具の定義。
+    pub fn snapshot(at: Millis, system: &str, tools: &[(&str, &str)]) -> Value {
+        let tools = tools.iter().map(|(name, description)| {
+            json!({"name": name, "description": description, "schema": {"type": "object"}})
+        });
+        json!({"type": "attachment", "timestamp": ago(at), "attachment": {
+            "type": "prompt_snapshot", "systemPrompt": [system], "tools": tools.collect::<Vec<_>>()}})
+    }
+
+    /// 会話を圧縮し、要約を入れる。
+    pub fn compacted(at: Millis, summary: &str) -> [Value; 2] {
+        let boundary =
+            json!({"type": "system", "subtype": "compact_boundary", "timestamp": ago(at)});
+        let summary = json!({"type": "user", "timestamp": ago(at), "isCompactSummary": true,
+                             "message": {"role": "user", "content": summary}});
+        [boundary, summary]
+    }
+
+    /// 1本につながった会話にする。
+    pub fn chain(mut lines: Vec<Value>) -> Vec<Value> {
+        let mut last = Value::Null;
+        for (number, line) in lines.iter_mut().enumerate() {
+            // 題名など、会話でない行には付かない。
+            if line["timestamp"].is_string() {
+                line["parentUuid"] = last;
+                line["uuid"] = json!(format!("row-{number}"));
+                last = line["uuid"].clone();
+            }
+        }
+        lines
+    }
+
     /// `kind` は `create` か `update`
     pub fn change(at: Millis, path: &Path, kind: &str) -> Value {
         json!({"type": "user", "timestamp": ago(at), "toolUseResult": {"type": kind, "filePath": path},

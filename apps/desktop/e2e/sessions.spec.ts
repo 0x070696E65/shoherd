@@ -94,11 +94,11 @@ test("agy の承認待ちを示し、使っている間は会話を移さない"
   await expect(page.getByText("該当するセッションはありません。")).toBeVisible();
 });
 
-test("終わった Grok の会話は、行を押すとターミナルで続きから開く", async ({ page, app }) => {
+test("終わった Grok の会話は、アイコンを押すとターミナルで続きから開く", async ({ page, app }) => {
   await page.getByLabel("ツール").selectOption("Grok");
   expect(await titles(page)).toEqual(["テストの重複を整理"]);
   await expect(row(page, "grok").locator(".source")).toContainText("Grok CLI");
-  await row(page, "grok").locator(".session-title").click();
+  await row(page, "grok").locator(".source-open").click();
   await expect
     .poll(async () => (await app.control("state")).opened)
     .toEqual([expect.stringMatching(/^Run .*"grok", "--resume", "grok"/)]);
@@ -145,7 +145,8 @@ test("長押しで並べ替えると手動になり、開き直しても残る",
   expect(after.indexOf("一覧の並べ替えを修正")).toBeGreaterThan(after.indexOf("型定義を整理"));
   // 稼働中の行は上にまとまる。
   expect(await activeRows(page)).toEqual(ACTIVE_FIRST);
-  // 離したときのクリックで、元のツールを開かない。
+  // 離したときのクリックで、行を開かない。
+  await expect(page.locator(".context-panel")).toHaveCount(0);
   expect((await app.control("state")).opened).toEqual([]);
   await page.reload();
   await expect.poll(() => titles(page)).toEqual(after);
@@ -292,7 +293,7 @@ test("並べ替えの間、画面の端で止めていてもスクロールす�
   await expect(page.getByLabel("並び替え")).toHaveValue("manual");
 });
 
-test("文字をなぞって選択でき、元のツールは開かない", async ({ page, app }) => {
+test("文字をなぞって選択でき、行は開かない", async ({ page }) => {
   await row(page, "t3").scrollIntoViewIfNeeded();
   const title = (await row(page, "t3").locator(".session-title").boundingBox())!;
   await page.mouse.move(title.x + 1, title.y + title.height / 2);
@@ -300,7 +301,7 @@ test("文字をなぞって選択でき、元のツールは開かない", async
   await page.mouse.move(title.x + title.width - 1, title.y + title.height / 2, { steps: 4 });
   await page.mouse.up();
   expect((await page.evaluate(() => String(getSelection()))).length).toBeGreaterThan(2);
-  expect((await app.control("state")).opened).toEqual([]);
+  await expect(page.locator(".context-panel")).toHaveCount(0);
 });
 
 test("Control を押しながらのクリックでは、並べ替えを始めない", async ({ page }) => {
@@ -318,6 +319,11 @@ test("キーボードだけで開け、閉じるとフォーカスが元の場�
   const title = row(page, "t3").locator(".session-title");
   await title.focus();
   await page.keyboard.press("Enter");
+  await expect(title).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Enter");
+  await expect(title).toHaveAttribute("aria-expanded", "false");
+  await row(page, "t3").locator(".ws-tag").focus();
+  await page.keyboard.press("Enter");
   await expect.poll(async () => (await app.control("state")).opened.length).toBe(1);
 
   const more = row(page, "run").locator(".session-more");
@@ -333,12 +339,22 @@ test("キーボードだけで開け、閉じるとフォーカスが元の場�
   await expect(more).toBeFocused();
 });
 
-test("すぐ離すと並べ替えず、元のツールのセッションを開く", async ({ page, app }) => {
-  await row(page, "t3").locator(".session-title").click();
+test("パスとツールのアイコンは、元のツールのセッションを開く", async ({ page, app }) => {
   // アプリを前に出すだけでなく、そのスレッドを開く。
-  await expect
-    .poll(async () => (await app.control("state")).opened)
-    .toEqual(['Url("t3code://threads/env-1/t")']);
+  const thread = 'Url("t3code://threads/env-1/t")';
+  for (const [count, place] of [".ws-tag", ".source-open"].entries()) {
+    await row(page, "t3").locator(place).click();
+    await expect
+      .poll(async () => (await app.control("state")).opened)
+      .toEqual(Array(count + 1).fill(thread));
+  }
+  await expect(page.locator(".context-panel")).toHaveCount(0);
+  await expect(page.getByLabel("並び替え")).toHaveValue("recent");
+});
+
+test("すぐ離すと並べ替えず、行を開く", async ({ page }) => {
+  await row(page, "t3").locator(".session-title").click();
+  await expect(page.locator(".context-panel")).toBeVisible();
   await expect(page.getByLabel("並び替え")).toHaveValue("recent");
 });
 
@@ -423,14 +439,14 @@ test("完了すると印が付いて上へ動き、通知と音が1回だけ出�
   expect(sounds).toBe(1);
 
   // 起動したターミナルを特定できないので、案内が出る。
-  await row(page, "run").locator(".session-title").click();
+  await row(page, "run").locator(".ws-tag").click();
   await expect(page.getByRole("dialog", { name: "元のツールを特定できません" })).toBeVisible();
   await expect(page.locator(".unread")).toHaveCount(0);
 });
 
 test("アプリを開けない環境では、案内を出して確認済みにする", async ({ page, app }) => {
   await app.control("cannot-open");
-  await row(page, "t3").locator(".session-title").click();
+  await row(page, "t3").locator(".ws-tag").click();
   const dialog = page.getByRole("dialog", { name: "元のツールを開けません" });
   await expect(dialog).toContainText("セッション ID");
 });
@@ -482,7 +498,7 @@ test("続けて確認しても、未確認の印が戻らない", async ({ page,
   // 1件目の結果が届く前に、2件目を押す。
   await page.evaluate(() => {
     for (const id of ["run", "new"]) {
-      document.querySelector<HTMLElement>(`[data-id="claude-code:${id}"] .session-title`)?.click();
+      document.querySelector<HTMLElement>(`[data-id="claude-code:${id}"] .ws-tag`)?.click();
     }
   });
   await expect(page.locator(".unread")).toHaveCount(0);
@@ -633,7 +649,7 @@ test("行のメニューから会話をゴミ箱に移す前に、対象と影�
 });
 
 test("作業フォルダをターミナルで開ける", async ({ page, app }) => {
-  await row(page, "run").locator(".ws-tag").click();
+  await openMenu(page, "run");
   await button(page, "ターミナルで開く").click();
   await expect
     .poll(async () => (await app.control("state")).opened.join())

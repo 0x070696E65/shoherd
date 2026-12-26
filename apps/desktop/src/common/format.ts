@@ -20,6 +20,12 @@ export function formatCpu(percent: number): string {
   return percent > 0 && percent < 1 ? "<1%" : `${Math.round(percent)}%`;
 }
 
+/** 「5.2k」のような、おおよそのトークン数。 */
+export function formatTokens(tokens: number): string {
+  const count = Math.max(0.1, tokens / 1000);
+  return `${count.toFixed(count < 9.95 ? 1 : 0)}k`;
+}
+
 /** Finder と同じく、1 KB を1000バイトとして数える。 */
 export function formatSize(bytes: number): string {
   if (bytes < 1000) return `${bytes} B`;

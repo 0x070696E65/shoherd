@@ -1,0 +1,192 @@
+//! 今エージェントに送られている内容を、画面とテキストエディタで見せる。
+
+use std::fmt::Write as _;
+use std::fs::{self, DirBuilder, OpenOptions};
+use std::io::{self, Write as _};
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::path::{Path, PathBuf};
+
+use capataz_adapters::read_context;
+use capataz_core::{Context, ContextEntry, ContextPart, Millis, PartKind, Session};
+
+use crate::open::Destination;
+use crate::service::{Error, Service};
+
+/// エディタで開くファイルを置くフォルダ。
+const FOLDER: &str = "contexts";
+
+impl Service {
+    /// 画面に出す内容。まだ読めないツールなら `None`
+    pub fn context(&self, id: &str) -> Result<Option<Context>, Error> {
+        let mut context = self.read(&self.session(id)?)?;
+        if let Some(context) = &mut context {
+            context.shorten();
+        }
+        Ok(context)
+    }
+
+    /// 全文をファイルに書き出し、既定のテキストエディタで開く。
+    pub fn open_context(&self, id: &str) -> Result<(), Error> {
+        let session = self.session(id)?;
+        let context = self.read(&session)?.ok_or(Error::NotFound)?;
+        let path = self.config.join(FOLDER).join(file_name(&session));
+        write_private(&path, &self.document(&session, &context))?;
+        Ok(self.ports.opener.open(&Destination::Text(path))?)
+    }
+
+    /// 書き出したファイルを消す。会話の中身なので、アプリを終えた後に残さない。
+    pub fn forget_contexts(&self) {
+        let _ = fs::remove_dir_all(self.config.join(FOLDER));
+    }
+
+    fn read(&self, session: &Session) -> Result<Option<Context>, Error> {
+        let logs = self.lock_monitor().logs_of(&session.id);
+        let changed_at = |log: &PathBuf| fs::metadata(log).and_then(|file| file.modified()).ok();
+        let log = logs.into_iter().max_by_key(changed_at);
+        Ok(read_context(session.harness, &log.ok_or(Error::NotFound)?)?)
+    }
+
+    fn document(&self, session: &Session, context: &Context) -> String {
+        let title = session.title.as_deref().map_or_else(
+            || self.message("session.untitled"),
+            |title| title.replace('\n', " "),
+        );
+        let mut text = format!("# {title}\n\n{}\n", self.total(context));
+        for part in &context.parts {
+            let _ = writeln!(text, "- {}", self.outline(part));
+        }
+        for part in &context.parts {
+            let _ = write!(text, "\n## {}\n", self.name(part.kind));
+            if let Some(note) = self.missing(part) {
+                let _ = write!(text, "\n{note}\n");
+            }
+            for entry in &part.entries {
+                self.write_entry(&mut text, entry);
+            }
+        }
+        text
+    }
+
+    fn total(&self, context: &Context) -> String {
+        let estimate = self.message("context.estimate");
+        let Some(tokens) = context.tokens else {
+            return format!("{estimate}\n");
+        };
+        let total = match context.limit {
+            Some(limit) => self
+                .message("context.totalOf")
+                .replace("{limit}", &thousands(limit)),
+            None => self.message("context.total"),
+        };
+        let total = total.replace("{count}", &thousands(tokens));
+        format!("{total} · {estimate}\n")
+    }
+
+    /// 始めに並べる、項目の名前と量。
+    fn outline(&self, part: &ContextPart) -> String {
+        let name = self.name(part.kind);
+        if part.count == 0 {
+            return format!("{name}: {}", self.message("context.missing"));
+        }
+        let count = self.message("context.count");
+        let count = count.replace("{count}", &part.count.to_string());
+        if part.kind == PartKind::PastSummaries {
+            return format!("{name}: {count}");
+        }
+        let about = self.message("context.about");
+        let about = about.replace("{count}", &thousands(part.tokens));
+        format!("{name}: {about} ({count})")
+    }
+
+    fn name(&self, kind: PartKind) -> String {
+        self.message(&format!("context.part.{}", kind.key()))
+    }
+
+    /// 中身を出せない理由。
+    fn missing(&self, part: &ContextPart) -> Option<String> {
+        if part.kind == PartKind::Messages {
+            return Some(self.message("context.messages"));
+        }
+        (part.count == 0).then(|| self.message("context.missing"))
+    }
+
+    fn write_entry(&self, text: &mut String, entry: &ContextEntry) {
+        let title = entry.title.as_ref().map(|title| title.replace('\n', " "));
+        let heading: Vec<_> = title.into_iter().chain(entry.at.and_then(time)).collect();
+        if !heading.is_empty() {
+            let _ = write!(text, "\n### {}\n", heading.join(" · "));
+        }
+        let _ = match &entry.text {
+            Some(body) => {
+                let fence = fence(body);
+                write!(text, "\n{fence}text\n{body}\n{fence}\n")
+            }
+            None => write!(text, "\n{}\n", self.message("context.sealed")),
+        };
+    }
+}
+
+/// 同じセッションを何度開いても、ファイルは増やさない。
+fn file_name(session: &Session) -> String {
+    let safe = |text: &str| -> String {
+        let is_safe = |c: char| c.is_alphanumeric() || "-_".contains(c);
+        let safe = text.chars().map(|c| if is_safe(c) { c } else { '-' });
+        safe.take(60).collect()
+    };
+    format!(
+        "{}-{}.md",
+        safe(&session.project),
+        safe(&session.session_id)
+    )
+}
+
+fn write_private(path: &Path, text: &str) -> io::Result<()> {
+    if let Some(folder) = path.parent() {
+        DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(folder)?;
+    }
+    let mut options = OpenOptions::new();
+    options.write(true).create(true).truncate(true).mode(0o600);
+    options.open(path)?.write_all(text.as_bytes())
+}
+
+/// 画面と同じ「5.2k」の形にする。
+fn thousands(tokens: u64) -> String {
+    let count = (tokens as f64 / 1000.0).max(0.1);
+    if count < 9.95 {
+        format!("{count:.1}k")
+    } else {
+        format!("{count:.0}k")
+    }
+}
+
+fn time(at: Millis) -> Option<String> {
+    let at = jiff::Timestamp::from_millisecond(at).ok()?;
+    let at = at.to_zoned_datetime(jiff::tz::TimeZone::system());
+    Some(at.strftime("%Y-%m-%d %H:%M:%S").to_string())
+}
+
+/// 中の文にある囲みより長い囲み。
+fn fence(text: &str) -> String {
+    let longest = text.split(|c| c != '`').map(str::len).max();
+    "`".repeat(longest.unwrap_or_default().max(2) + 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_text_never_closes_its_own_fence() {
+        assert_eq!(fence("なし"), "```");
+        assert_eq!(fence("a\n````md\n````"), "`````");
+    }
+
+    #[test]
+    fn tokens_are_rounded_the_same_way_as_on_the_screen() {
+        let shown = [10, 5240, 9960, 134_200].map(thousands);
+        assert_eq!(shown, ["0.1k", "5.2k", "10k", "134k"]);
+    }
+}

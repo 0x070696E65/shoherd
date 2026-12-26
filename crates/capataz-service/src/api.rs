@@ -44,6 +44,14 @@ pub enum Request {
         id: String,
         with: OpenWith,
     },
+    /// 今エージェントに送られている内容。まだ読めないツールなら `null`
+    Context {
+        id: String,
+    },
+    /// 同じ内容の全文を、テキストエディタで開く
+    OpenContext {
+        id: String,
+    },
     TerminateTargets {
         id: String,
     },
@@ -173,6 +181,8 @@ impl Service {
             Request::SetColor { id, color } => json(&self.set_color(&id, color)?),
             Request::OpenSession { id } => json(&self.open_session(&id)?),
             Request::OpenWorkspace { id, with } => json(&self.open_workspace(&id, with)?),
+            Request::Context { id } => json(&self.context(&id)?),
+            Request::OpenContext { id } => json(&self.open_context(&id)?),
             Request::TerminateTargets { id } => json(&self.terminate_targets(&id)?),
             Request::Terminate { id, force } => json(&self.terminate(&id, force)?),
             Request::DiskReport { view } => json(&self.disk_report(view)),

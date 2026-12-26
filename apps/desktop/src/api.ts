@@ -91,6 +91,40 @@ export interface Session {
 /** 利用者が行に付ける印の色 */
 export type MarkColor = "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "gray";
 
+/** 今エージェントに送られている内容 */
+export interface Context {
+  tokens: number | null;
+  limit: number | null;
+  parts: ContextPart[];
+}
+
+export interface ContextPart {
+  kind:
+    | "summary"
+    | "system"
+    | "tools"
+    | "instructions"
+    | "skills"
+    | "added"
+    | "results"
+    | "messages"
+    | "past-summaries";
+  /** 合計を、文字数から割り振った目安 */
+  tokens: number;
+  count: number;
+  entries: ContextEntry[];
+}
+
+export interface ContextEntry {
+  id: string;
+  title: string | null;
+  at: number | null;
+  /** `null` なら、暗号化されていて読めない */
+  text: string | null;
+  /** 長いので、続きを省いた */
+  cut: boolean;
+}
+
 export interface Snapshot {
   takenAt: number;
   ready: boolean;
@@ -333,6 +367,10 @@ export const api = {
   openSession: (id: string) => call<null>("open-session", { id }),
   openWorkspace: (id: string, openWith: OpenWith) =>
     call<null>("open-workspace", { id, with: openWith }),
+  /** まだ読めないツールなら `null` */
+  context: (id: string) => call<Context | null>("context", { id }),
+  /** 全文を、既定のテキストエディタで開く */
+  openContext: (id: string) => call<null>("open-context", { id }),
   terminateTargets: (id: string) => call<Target[]>("terminate-targets", { id }),
   terminate: (id: string, force: boolean) => call<TerminateResult>("terminate", { id, force }),
   diskReport: (view: DiskView) => call<DiskReport>("disk-report", { view }),

@@ -343,6 +343,16 @@ mod tests {
                 "providers.homeOf",
                 "providers.commandOf",
                 "settings.choose",
+                "context.total",
+                "context.totalOf",
+                "context.estimate",
+                "context.about",
+                "context.count",
+                "context.messages",
+                "context.missing",
+                "context.sealed",
+                "context.part.summary",
+                "context.part.past-summaries",
             ] {
                 assert_ne!(message(language, key), key, "{language}");
             }

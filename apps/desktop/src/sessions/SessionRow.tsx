@@ -1,4 +1,4 @@
-import { Cpu, Folder, MemoryStick } from "lucide-react";
+import { ChevronDown, Cpu, Folder, MemoryStick } from "lucide-react";
 import { memo, type MouseEvent } from "react";
 import type { Session } from "../api";
 import { useNow } from "../common/clock";
@@ -11,9 +11,10 @@ import { isProcessing, isWarning } from "./view";
 
 export interface RowActions {
   open: (session: Session) => void;
+  /** コンテキストを開閉する */
+  expand: (id: string) => void;
   toggle: (id: string) => void;
   showMenu: (session: Session, event: MouseEvent, fromButton: boolean) => void;
-  showWorkspaceMenu: (session: Session, button: HTMLElement) => void;
 }
 
 interface Props {
@@ -23,6 +24,7 @@ interface Props {
   icon: string | undefined;
   /** 衝突している相手の作業名を並べたもの */
   peers: string;
+  expanded: boolean;
   selecting: boolean;
   selected: boolean;
   lifted: boolean;
@@ -46,12 +48,13 @@ const isUnchanged = (last: Props, next: Props) =>
 
 /** 一覧は2秒ごとに届く。変わった行だけを描き直す。 */
 export const SessionRow = memo(function SessionRow(props: Props) {
-  const { session, takenAt, icon, peers, selecting, selected, lifted, actions } = props;
+  const { session, takenAt, peers, expanded, selecting, selected, lifted, actions } = props;
   const t = useT();
   const title = session.title ?? t("session.untitled");
-  const source = sourceName(session);
+  const workspace = session.project || t("row.noWorkspace");
   const summary = rowSummary(session, takenAt, t);
   const classes = ["session-item", stateClass(session)];
+  if (expanded) classes.push("expanded");
   if (selected) classes.push("selected");
   if (lifted) classes.push("lifted");
   if (session.color) classes.push("marked", session.color);
@@ -61,12 +64,17 @@ export const SessionRow = memo(function SessionRow(props: Props) {
       actions.toggle(session.id);
       return;
     }
-    // 文字を選択し終えて離したときは、元のツールを開かない。
+    // 文字を選択し終えて離したときは、開閉しない。
     const selection = getSelection();
     const isSelectingText =
       selection && !selection.isCollapsed && event.currentTarget.contains(selection.anchorNode);
-    if (!isSelectingText) actions.open(session);
+    if (!isSelectingText) actions.expand(session.id);
   };
+  const openSource = (event: MouseEvent) => {
+    event.stopPropagation();
+    actions.open(session);
+  };
+  const openLabel = t("row.open", { title, tool: sourceName(session) });
 
   return (
     // キーボードでは、中にある作業名のボタンで同じ操作をする。
@@ -104,16 +112,13 @@ export const SessionRow = memo(function SessionRow(props: Props) {
           <button
             type="button"
             className="ws-tag"
-            aria-haspopup="dialog"
+            aria-label={`${workspace} · ${openLabel}`}
             title={session.cwd ?? undefined}
-            disabled={selecting || !session.cwd}
-            onClick={(event) => {
-              event.stopPropagation();
-              actions.showWorkspaceMenu(session, event.currentTarget);
-            }}
+            disabled={selecting}
+            onClick={openSource}
           >
             <Folder size={14} aria-hidden />
-            <span>{session.project || t("row.noWorkspace")}</span>
+            <span>{workspace}</span>
           </button>
         </span>
         <div className="work">
@@ -123,9 +128,8 @@ export const SessionRow = memo(function SessionRow(props: Props) {
             tabIndex={0}
             className="session-title"
             aria-pressed={selecting ? selected : undefined}
-            aria-label={
-              selecting ? t("row.select", { title }) : t("row.open", { title, tool: source })
-            }
+            aria-expanded={selecting ? undefined : expanded}
+            aria-label={t(selecting ? "row.select" : "context.show", { title })}
             onKeyDown={(event) => {
               if (event.key !== "Enter" && event.key !== " ") return;
               event.preventDefault();
@@ -147,12 +151,7 @@ export const SessionRow = memo(function SessionRow(props: Props) {
             </span>
           )}
         </div>
-        <span className="source">
-          {icon ? <img className="source-icon" src={icon} alt={source} title={source} /> : source}
-          <time title={t("row.updatedNote")} dateTime={new Date(session.lastIo).toISOString()}>
-            {formatTime(session.lastIo, takenAt, t.language)}
-          </time>
-        </span>
+        <Source {...props} label={openLabel} onOpen={openSource} />
         <span className="state">
           {t(`status.${session.status}`)}
           <StatusIcon status={session.status} />
@@ -166,10 +165,38 @@ export const SessionRow = memo(function SessionRow(props: Props) {
           </small>
           <Resource {...props} />
         </div>
+        <ChevronDown className="session-chevron" size={14} aria-hidden />
       </div>
     </div>
   );
 }, isUnchanged);
+
+interface SourceProps extends Props {
+  label: string;
+  onOpen: (event: MouseEvent) => void;
+}
+
+function Source({ session, takenAt, icon, selecting, label, onOpen }: SourceProps) {
+  const t = useT();
+  const source = sourceName(session);
+  return (
+    <span className="source">
+      <button
+        type="button"
+        className="source-open"
+        aria-label={label}
+        title={t("menu.openIn", { app: source })}
+        disabled={selecting}
+        onClick={onOpen}
+      >
+        {icon ? <img className="source-icon" src={icon} alt={source} /> : source}
+      </button>
+      <time title={t("row.updatedNote")} dateTime={new Date(session.lastIo).toISOString()}>
+        {formatTime(session.lastIo, takenAt, t.language)}
+      </time>
+    </span>
+  );
+}
 
 interface DurationProps {
   session: Session;

@@ -106,13 +106,20 @@ struct Message {
 }
 
 #[derive(Deserialize)]
-struct Usage {
+pub(crate) struct Usage {
     #[serde(default)]
     input_tokens: u64,
     #[serde(default)]
     cache_read_input_tokens: u64,
     #[serde(default)]
     cache_creation_input_tokens: u64,
+}
+
+impl Usage {
+    /// 送った内容の全体。
+    pub(crate) fn context(&self) -> u64 {
+        self.input_tokens + self.cache_read_input_tokens + self.cache_creation_input_tokens
+    }
 }
 
 #[derive(Deserialize)]
@@ -298,11 +305,7 @@ impl ClaudeParser {
         self.facts.last_io = at;
 
         if let Some(usage) = &message.usage {
-            self.facts.context_tokens = Some(
-                usage.input_tokens
-                    + usage.cache_read_input_tokens
-                    + usage.cache_creation_input_tokens,
-            );
+            self.facts.context_tokens = Some(usage.context());
         }
         match message.content {
             Some(Content::Text(text)) => self.facts.last_text = Some(text),
@@ -459,7 +462,7 @@ fn api_error(error: Option<&str>, text: &str) -> TurnEnd {
 }
 
 /// 一覧に出す主な引数。パスは作業ディレクトリからの相対にし、コマンドは1行目だけを使う。
-fn tool_detail(input: &Value, cwd: Option<&Path>) -> Option<String> {
+pub(crate) fn tool_detail(input: &Value, cwd: Option<&Path>) -> Option<String> {
     for key in ["file_path", "notebook_path", "path"] {
         if let Some(path) = input[key].as_str() {
             return Some(relative_to(path, cwd));

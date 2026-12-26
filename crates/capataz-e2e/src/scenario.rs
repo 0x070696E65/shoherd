@@ -39,12 +39,7 @@ fn bash(at: i64, command: &str) -> Value {
 fn running(world: &World) {
     let started_at = now() - 20 * MINUTE;
     let web = world.repo("web-ui");
-    let lines = [
-        claude::prompt(6 * MINUTE, &web, "run", "一覧の並べ替えを直して"),
-        claude::title("一覧の並べ替えを修正"),
-        bash(5000, "pnpm test --token abc123"),
-    ];
-    world.append(&log(world, &web, "run"), &lines, 0);
+    world.append(&log(world, &web, "run"), &long_talk(&web), 0);
     world.run_claude(10, "run", started_at);
     world
         .fake
@@ -64,6 +59,33 @@ fn running(world: &World) {
         world.append(&log(world, &shared, id), &lines, 0);
         world.run_claude(pid, id, started_at);
     }
+}
+
+/// 2回圧縮された、進行中の会話。
+fn long_talk(web: &Path) -> Vec<Value> {
+    let started = claude::prompt(90 * MINUTE, web, "run", "一覧を作って");
+    let first = claude::compacted(60 * MINUTE, "一覧の表示を作り始めた。");
+    let second = claude::compacted(
+        10 * MINUTE,
+        "一覧の表示が終わった。\n残りは並べ替え。金額の丸めは既存の関数を使う。",
+    );
+    let long = "src/list.ts の行\n".repeat(500);
+    let read = json!({"file_path": web.join("src/list.ts")});
+    let tools = [("Bash", "コマンドを動かす"), ("Read", "ファイルを読む")];
+    let mut lines = vec![started];
+    lines.extend(first);
+    lines.extend(second);
+    lines.extend([
+        claude::snapshot(9 * MINUTE, "あなたは開発を手伝うエージェントです。", &tools),
+        claude::instructions(9 * MINUTE, &web.join("CLAUDE.md"), "- 変更したら確認する"),
+        claude::note(9 * MINUTE, "skill_listing", "- review: 差分を読む"),
+        claude::prompt(6 * MINUTE, web, "run", "一覧の並べ替えを直して"),
+        claude::note(6 * MINUTE, "date_change", "日付が変わりました"),
+        claude::title("一覧の並べ替えを修正"),
+    ]);
+    lines.extend(claude::called(MINUTE, "read", "Read", &read, &long));
+    lines.push(bash(5000, "pnpm test --token abc123"));
+    claude::chain(lines)
 }
 
 fn finished(world: &World) {
@@ -146,8 +168,14 @@ fn chatgpt(world: &World) {
     crate::world::agy::finished(world, &folder, &repo, &old, 3 * 24 * 60 * MINUTE, "");
     let at = 4 * MINUTE;
     let mut lines = codex::start(at, CODEX, &repo, "Codex Desktop", "検索の結果を絞り込む");
+    let sealed = json!({"type": "compaction", "encrypted_content": "x".repeat(600)});
+    lines.insert(
+        1,
+        json!({"type": "compacted", "timestamp": ago(at),
+        "payload": {"message": "", "replacement_history": [sealed]}}),
+    );
     lines.push(json!({"type": "event_msg", "timestamp": ago(MINUTE), "payload": {"type": "token_count",
-        "info": {"last_token_usage": {"total_tokens": 83_120}},
+        "info": {"last_token_usage": {"total_tokens": 83_120}, "model_context_window": 272_000},
         "rate_limits": {
             "primary": {"used_percent": 82.0, "window_minutes": 300, "resets_at": (now() + 60 * MINUTE) / 1000},
             "secondary": {"used_percent": 20.0, "window_minutes": 10_080, "resets_at": (now() + 6000 * MINUTE) / 1000}}}}));
