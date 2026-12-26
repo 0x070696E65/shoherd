@@ -1,12 +1,13 @@
 //! レビューで見つかった不具合の再発を防ぐ。
 
 use std::fs;
-use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
 use capataz_adapters::ProcessInfo;
-use capataz_core::{DiskView, InUse, Load, Origin, ProcessState, Status, TerminateBlock};
+use capataz_core::{
+    DiskKind, DiskLock, DiskView, InUse, Load, Origin, ProcessState, Status, TerminateBlock,
+};
 use capataz_e2e::world::{MINUTE, World, ago, agy, claude, codex, grok, now};
 use capataz_service::{DesignError, Destination, Error, Maker, Service, Settings, TerminateResult};
 use rusqlite::Connection;
@@ -332,35 +333,29 @@ fn an_agent_lost_with_its_process_does_not_hold_the_completion() {
     assert_eq!(scene.status(), Status::Completed);
 }
 
-/// 濁点の表し方や大文字と小文字が Git の記録と違っても、管理しているファイルは片付けの対象にしない。
+/// 濁点の表し方や大文字と小文字が Git の記録と違っても、管理しているフォルダは一覧に出さない。
 #[test]
-fn tracked_files_are_not_listed_whatever_their_names_look_like() {
+fn tracked_folders_are_not_listed_whatever_their_names_look_like() {
     let scene = scene();
     fs::remove_dir_all(scene.repo.join(".git")).unwrap();
     scene.git(&["init"]);
-    let folder = scene.repo.join("テ\u{3099}ザイン");
-    fs::create_dir_all(&folder).unwrap();
-    let files = [folder.join("a.md"), scene.repo.join("Readme.md")];
-    let start = claude::prompt(MINUTE, &scene.repo, "s1", "書いて");
-    let log = scene.world.claude_log(&scene.repo, "s1");
-    scene.world.append(&log, &[start], 0);
-    for file in &files {
-        fs::write(file, "a").unwrap();
-        let line = claude::change(0, file, "create");
-        scene.world.append(&log, &[line], 0);
+    for name in ["テ\u{3099}ザイン", "Assets"] {
+        scene.world.folder(&scene.repo.join(name), 1);
     }
+    let lines = claude::command(MINUTE, 0, &scene.repo);
+    let log = scene.world.claude_log(&scene.repo, "s1");
+    scene.world.append(&log, &lines, 0);
     let locks = || {
         let entries = scene.service.measure(DiskView::Storage).entries;
-        let files = entries.into_iter().filter(|entry| {
-            let is_file = |path: &Path| path.is_file();
-            is_file(&entry.location)
-        });
-        files.map(|entry| entry.lock).collect::<Vec<_>>()
+        let made = entries
+            .into_iter()
+            .filter(|entry| entry.kind == DiskKind::CreatedFolder);
+        made.map(|entry| entry.lock).collect::<Vec<_>>()
     };
-    assert_eq!(locks(), [None, None]);
+    assert_eq!(locks(), [Some(DiskLock::NotRebuildable); 2]);
     scene.git(&["add", "."]);
     assert_eq!(locks(), []);
-    scene.git(&["mv", "-f", "Readme.md", "README.md"]);
+    fs::rename(scene.repo.join("Assets"), scene.repo.join("assets")).unwrap();
     assert_eq!(locks(), []);
 }
 

@@ -17,7 +17,6 @@ pub enum DiskView {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum DiskKind {
-    CreatedFile,
     CreatedFolder,
     Sqlite,
     VirtualMachine,
@@ -39,6 +38,7 @@ pub enum DiskSource {
     T3Code,
     ClaudeDesktop,
     Cmux,
+    Orca,
     Agy,
     Grok,
 }
@@ -64,11 +64,9 @@ pub enum DiskLock {
     Managed,
     /// 消すと Git の登録と未コミットの変更が失われる作業ツリー
     Worktree,
-    /// Git で管理されている
-    Tracked,
-    /// 作成の記録より後に、別のファイルに置き換わっている
-    Replaced,
-    /// 作成日時か Git の状態を確かめられない
+    /// コマンドで作り直せると分かっていないフォルダ
+    NotRebuildable,
+    /// Git の状態を確かめられない
     Unverified,
 }
 
@@ -100,8 +98,6 @@ pub struct DiskEntry {
     pub title: Option<String>,
     pub bytes: u64,
     pub modified_at: Option<Millis>,
-    /// `path` が、テキストエディタで開けるファイルか
-    pub editable: bool,
     /// 内訳。多いときは大きいものだけ
     pub parts: Vec<DiskPart>,
     /// 省略する前の内訳の件数
@@ -127,7 +123,7 @@ pub struct DiskReport {
     pub total: Option<u64>,
 }
 
-/// 使用中の可能性があり、移動の対象から外した会話。
+/// 使用中の可能性があり、移動の対象から外した理由。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum InUse {
@@ -135,6 +131,8 @@ pub enum InUse {
     Running,
     /// 動いているか確かめられない
     Unknown,
+    /// フォルダを使うプロジェクトで、プロセスが動いている。確かめられないときも含む
+    Project,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -143,10 +141,8 @@ pub struct CleanupPlan {
     pub plan_id: u64,
     pub count: usize,
     pub bytes: u64,
-    /// 対象から外した会話の件数と理由
+    /// 対象から外したものの理由と件数
     pub in_use: Vec<(InUse, usize)>,
-    /// 作成した後に内容が変わっている
-    pub changed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]

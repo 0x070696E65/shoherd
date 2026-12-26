@@ -1,9 +1,10 @@
 //! エージェントメモリ、会話履歴、データベースの場所と容量。
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, File, Metadata};
 use std::io::{self, BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, UNIX_EPOCH};
 
 use capataz_core::{Harness, Millis};
 use ruzstd::decoding::StreamingDecoder;
@@ -58,6 +59,20 @@ pub(crate) fn size_without(path: &Path, skip: &[PathBuf]) -> Size {
     size
 }
 
+/// フォルダを移すと空く量。同じ実体を指すファイル（ハードリンク）は、1回だけ数える。
+///
+/// Rust のビルド結果などでは、同じ実体が何度も出てくる。
+pub fn usage_of(path: &Path) -> Size {
+    let mut size = Size::default();
+    let mut seen = HashSet::new();
+    walk(path, &[], &mut |_, metadata| {
+        if links(metadata) < 2 || seen.insert(inode(metadata)) {
+            size.add(metadata);
+        }
+    });
+    size
+}
+
 fn size_of_all(paths: &[PathBuf]) -> Size {
     let mut total = Size::default();
     for size in paths.iter().map(|path| size_of(path)) {
@@ -88,6 +103,19 @@ pub fn stamps_of(paths: &[PathBuf]) -> io::Result<Stamps> {
     Ok(stamps)
 }
 
+/// フォルダ全体を1つにまとめた特徴。中のファイルが数十万になるものは、1つずつ覚えない。
+pub fn folder_stamp(path: &Path) -> io::Result<Stamps> {
+    let metadata = fs::symlink_metadata(path)?;
+    let size = usage_of(path);
+    let changed = Duration::from_millis(u64::try_from(size.modified_at).unwrap_or_default());
+    let stamp = FileStamp {
+        len: size.allocated,
+        modified: Some(UNIX_EPOCH + changed),
+        inode: inode(&metadata),
+    };
+    Ok(Stamps::from([(path.to_owned(), stamp)]))
+}
+
 fn collect_stamps(path: &Path, stamps: &mut Stamps) -> io::Result<()> {
     let metadata = fs::symlink_metadata(path)?;
     if metadata.is_dir() {
@@ -113,6 +141,16 @@ fn inode(metadata: &Metadata) -> u64 {
 #[cfg(not(unix))]
 fn inode(_: &Metadata) -> u64 {
     0
+}
+
+#[cfg(unix)]
+fn links(metadata: &Metadata) -> u64 {
+    std::os::unix::fs::MetadataExt::nlink(metadata)
+}
+
+#[cfg(not(unix))]
+fn links(_: &Metadata) -> u64 {
+    1
 }
 
 fn walk(path: &Path, skip: &[PathBuf], each: &mut impl FnMut(&Path, &Metadata)) {

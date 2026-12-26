@@ -192,17 +192,24 @@ fn chatgpt(world: &World) {
 fn storage(world: &World) {
     let repo = world.repo("web-ui");
     let root = &world.root;
-    let mut lines = vec![claude::prompt(
-        90 * MINUTE,
-        &repo,
-        "files",
-        "調査結果をまとめて",
-    )];
-    // 作成の記録と、ファイルの作成日時が同じになるようにする。
-    for number in 0..230 {
-        let path = root.join(format!("work/notes/{number:03}.md"));
-        world.write(&path, &"x".repeat(1000 + number * 10), 0);
-        lines.push(claude::change(0, &path, "create"));
+    let apps = ["photo-app", "map-app"].map(|name| world.git(name));
+    for (path, count) in [
+        (apps[0].join("node_modules"), 4),
+        (apps[0].join("dist"), 3),
+        (apps[0].join("results"), 2),
+        (apps[1].join("node_modules"), 2),
+        (apps[1].join("dist"), 1),
+    ] {
+        world.folder(&path, count);
+    }
+    let title = "調査結果をまとめて";
+    let mut lines = vec![
+        claude::prompt(90 * MINUTE, &repo, "files", title),
+        claude::title(title),
+    ];
+    // フォルダは今できたので、今も動いていたコマンドが作ったことになる。
+    for cwd in &apps {
+        lines.extend(claude::command(30 * MINUTE, 0, cwd));
     }
     lines.push(claude::reply(0, "まとめました。"));
     world.append(&log(world, &repo, "files"), &lines, 70 * MINUTE);

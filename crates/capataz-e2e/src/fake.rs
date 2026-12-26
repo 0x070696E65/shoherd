@@ -6,7 +6,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use capataz_adapters::{ProcessInfo, ProcessSource, ProcessTable};
+use capataz_adapters::{ProcessInfo, ProcessPlace, ProcessSource, ProcessTable};
 use capataz_core::{Harness, Machine, Millis};
 use capataz_service::{
     Agent, Answer, AskError, Choice, Desktop, Destination, Effort, Inspection, LoginRun, Model,
@@ -18,6 +18,8 @@ use serde_json::Value;
 #[derive(Default)]
 pub struct State {
     pub processes: HashMap<u32, ProcessInfo>,
+    /// プロセスの作業フォルダと実行ファイル
+    pub places: Vec<ProcessPlace>,
     /// SIGTERM では終わらないプロセス
     pub stubborn: HashSet<u32>,
     /// 権限がなく、シグナルを送れないプロセス
@@ -117,6 +119,10 @@ impl State {
 impl ProcessSource for Fake {
     fn list(&mut self) -> Option<ProcessTable> {
         Some(ProcessTable::new(self.state().processes.values().cloned()))
+    }
+
+    fn places(&self) -> Vec<ProcessPlace> {
+        self.state().places.clone()
     }
 
     fn machine(&self) -> Machine {

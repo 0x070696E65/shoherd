@@ -25,6 +25,11 @@ pub fn worktree_of(path: &Path) -> Option<Worktree> {
     })
 }
 
+/// `git worktree` で、ほかのリポジトリから作った場所か。
+pub(crate) fn is_linked_worktree(path: &Path) -> bool {
+    main_repository(&path.join(".git")).is_some()
+}
+
 /// `git worktree` で作った場所では、`.git` は元のリポジトリを指すファイルになる。
 fn main_repository(dot_git: &Path) -> Option<PathBuf> {
     if dot_git.is_dir() {

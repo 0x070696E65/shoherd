@@ -7,14 +7,16 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use capataz_adapters::{
-    Conversation, ConversationGroup, Created, DiskScanner, HarnessHomes, Memory, RecordStore,
-    Stamps, ToolData, conversation_at, free_space, is_agy, is_codex, size_of, stamps_of, tool_data,
+    CommandStore, Conversation, ConversationGroup, DiskScanner, HarnessHomes, MadeFolder, Memory,
+    Size, Stamps, ToolData, conversation_at, folder_stamp, free_space, is_agy, is_codex, size_of,
+    stamps_of, tool_data, usage_of,
 };
 use capataz_core::{
     CleanupPlan, CleanupResult, DiskEntry, DiskKind, DiskLock, DiskPart, DiskReport, DiskSource,
     DiskView, Harness, InUse, Millis, ProcessState, Progress, Status, display_line, mask,
 };
 
+use crate::folders::uses_folder;
 use crate::monitor::Running;
 use crate::open::DiskPlace;
 use crate::processes::recorded_process;
@@ -41,8 +43,8 @@ const BINARY: [&str; 54] = [
 #[derive(Clone)]
 enum Target {
     Conversations(Vec<Conversation>),
-    Folder(PathBuf),
-    File(Created),
+    Memory(PathBuf),
+    Made(MadeFolder),
 }
 
 impl Target {
@@ -59,14 +61,19 @@ impl Target {
     }
 }
 
-/// まとめて移す1件。会話なら、ログと同じ名前のフォルダ。
+/// まとめて移す1件。会話なら、ログと同じ名前のフォルダも含む。
 struct Unit {
-    conversation: Option<Conversation>,
-    created: Option<Created>,
+    content: Content,
     paths: Vec<PathBuf>,
     /// `paths` がこの中にあることを、移す直前にも確かめる
     root: Option<PathBuf>,
     stamps: Stamps,
+}
+
+enum Content {
+    Conversation(Conversation),
+    Memory,
+    Made(MadeFolder),
 }
 
 struct Plan {
@@ -86,7 +93,7 @@ struct Measured {
 #[derive(Default)]
 pub struct Disk {
     scanner: Mutex<DiskScanner>,
-    records: Mutex<RecordStore>,
+    commands: Mutex<CommandStore>,
     measured: Mutex<HashMap<DiskView, Measured>>,
     plan: Mutex<Option<Plan>>,
     last_plan: Mutex<u64>,
@@ -175,6 +182,9 @@ impl Service {
         if settings.cmux {
             sources.push(DiskSource::Cmux);
         }
+        if settings.orca {
+            sources.push(DiskSource::Orca);
+        }
         let home = self.ports.home.clone().unwrap_or_default();
         let mut found: Vec<_> = tool_data(homes, &home, &sources)
             .into_iter()
@@ -193,8 +203,8 @@ impl Service {
         .into_iter()
         .filter_map(|(harness, enabled)| enabled.then_some(harness))
         .collect();
-        let mut records = lock(&self.disk.records);
-        records.refresh(homes, &harnesses, |progress| {
+        let mut commands = lock(&self.disk.commands);
+        commands.refresh(homes, &home, &harnesses, |progress| {
             if let Some(measured) = lock(&self.disk.measured).get_mut(&DiskView::Storage) {
                 // 複数のスレッドから届くので、後戻りさせない。
                 let done = measured.report.scanning.map_or(0, |known| known.done);
@@ -213,14 +223,9 @@ impl Service {
         ];
         let skip = tools.iter().flat_map(|harness| homes.of(*harness));
         let skip: Vec<_> = skip.chain([&*homes.t3]).map(Path::to_owned).collect();
-        // Git で管理しているものと、別のファイルに置き換わったものは、片付ける対象ではない。
-        let created = records
-            .created(&skip)
-            .into_iter()
-            .filter(|file| !matches!(file.lock, Some(DiskLock::Tracked | DiskLock::Replaced)));
-        found.extend(created.map(|file| {
-            let target = file.lock.is_none().then(|| Target::File(file.clone()));
-            (created_entry(file), target)
+        found.extend(commands.folders(&skip).into_iter().map(|folder| {
+            let entry = made_entry(&folder);
+            (entry, folder.lock.is_none().then_some(Target::Made(folder)))
         }));
         found
     }
@@ -290,61 +295,55 @@ impl Service {
     /// 移すときに比べるための控えを取る。
     fn plan(&self, target: Target, row: Option<(DiskView, String)>) -> Result<CleanupPlan, Error> {
         let homes = self.homes();
-        let mut in_use: Vec<(InUse, usize)> = Vec::new();
-        let mut changed = false;
-        let mut units = Vec::new();
+        let mut found = Vec::new();
         match target {
             Target::Conversations(conversations) => {
-                let usage = self.usage(&homes);
                 for conversation in conversations {
-                    if let Some(reason) = usage.reason(&conversation) {
-                        match in_use.iter_mut().find(|(known, _)| *known == reason) {
-                            Some((_, count)) => *count += 1,
-                            None => in_use.push((reason, 1)),
-                        }
-                        continue;
-                    }
                     let paths = conversation.paths.clone();
                     let root = Some(conversation.root.clone());
-                    units.push((Some(conversation), None, paths, root));
+                    found.push((Content::Conversation(conversation), paths, root));
                 }
             }
-            Target::Folder(folder) => {
+            Target::Memory(folder) => {
                 let mut claude = homes.of(Harness::ClaudeCode);
                 let root = match claude.find(|home| folder.starts_with(home)) {
                     Some(home) => home.join("projects"),
                     None => homes.holding(Harness::Codex, &folder).to_owned(),
                 };
-                units.push((None, None, vec![folder], Some(root)));
+                found.push((Content::Memory, vec![folder], Some(root)));
             }
-            Target::File(created) => {
-                let created = lock(&self.disk.records)
-                    .recheck(&created)
-                    .filter(|created| created.lock.is_none())
-                    .ok_or(Error::NotFound)?;
-                changed = created.changed;
-                let paths = vec![created.path.clone()];
-                units.push((None, Some(created), paths, None));
+            Target::Made(folder) => {
+                if !folder.is_movable() {
+                    return Err(Error::NotFound);
+                }
+                let paths = vec![folder.path.clone()];
+                found.push((Content::Made(folder), paths, None));
             }
         }
 
-        let units: Vec<_> = units
-            .into_iter()
-            .filter(|(_, _, paths, root)| {
-                let mut paths = paths.iter();
-                paths.all(|path| is_inside(path, root.as_deref()))
-            })
+        let usage = self.usage(&homes);
+        let mut in_use: Vec<(InUse, usize)> = Vec::new();
+        let mut units = Vec::new();
+        for (content, paths, root) in found {
+            if let Some(reason) = usage.reason(&content) {
+                match in_use.iter_mut().find(|(known, _)| *known == reason) {
+                    Some((_, count)) => *count += 1,
+                    None => in_use.push((reason, 1)),
+                }
+                continue;
+            }
             // 計測した後に消えたものは、対象に数えない。
-            .filter_map(|(conversation, created, paths, root)| {
-                Some(Unit {
-                    stamps: stamps_of(&paths).ok()?,
-                    conversation,
-                    created,
+            if paths.iter().all(|path| is_inside(path, root.as_deref()))
+                && let Ok(stamps) = stamps(&content, &paths)
+            {
+                units.push(Unit {
+                    content,
                     paths,
                     root,
-                })
-            })
-            .collect();
+                    stamps,
+                });
+            }
+        }
         let id = {
             let mut last = lock(&self.disk.last_plan);
             *last += 1;
@@ -359,7 +358,6 @@ impl Service {
                 .map(|stamp| stamp.len)
                 .sum(),
             in_use,
-            changed,
         };
         *lock(&self.disk.plan) = Some(Plan { id, row, units });
         Ok(plan)
@@ -380,12 +378,12 @@ impl Service {
             .units
             .into_iter()
             .filter(|unit| {
-                let is_free = usage.is_free(unit);
+                let is_free = usage.reason(&unit.content).is_none();
                 result.skipped += usize::from(!is_free);
                 is_free
             })
             .collect();
-        if !units.iter().all(|unit| self.is_unchanged(unit)) {
+        if !units.iter().all(is_unchanged) {
             result.aborted = true;
             return Ok(result);
         }
@@ -394,8 +392,8 @@ impl Service {
             if usage.taken_at.elapsed() > FRESH {
                 usage = self.usage(&homes);
             }
-            let is_same = usage.is_free(unit)
-                && self.is_unchanged(unit)
+            let is_same = usage.reason(&unit.content).is_none()
+                && is_unchanged(unit)
                 && unit
                     .paths
                     .iter()
@@ -437,15 +435,6 @@ impl Service {
         Ok(result)
     }
 
-    fn is_unchanged(&self, unit: &Unit) -> bool {
-        let is_same_file = unit.created.as_ref().is_none_or(|created| {
-            lock(&self.disk.records)
-                .recheck(created)
-                .is_some_and(|now| now.lock.is_none())
-        });
-        is_same_file && stamps_of(&unit.paths).is_ok_and(|now| now == unit.stamps)
-    }
-
     fn usage(&self, homes: &HarnessHomes) -> Usage {
         let running = self.lock_monitor().running(homes);
         let is_active = |session: &&capataz_core::Session| {
@@ -453,13 +442,13 @@ impl Service {
                 || (session.status == Status::Waiting
                     && session.process.state != ProcessState::Ended)
         };
+        let snapshot = self.snapshot();
+        let active: Vec<_> = snapshot.sessions.iter().filter(is_active).collect();
         Usage {
-            active: self
-                .snapshot()
-                .sessions
+            active: active.iter().map(|session| session.id.clone()).collect(),
+            workplaces: active
                 .iter()
-                .filter(is_active)
-                .map(|session| session.id.clone())
+                .filter_map(|session| session.cwd.as_ref()?.canonicalize().ok())
                 .collect(),
             running,
             now: (self.ports.now)(),
@@ -478,22 +467,46 @@ impl Drop for ClearScanning<'_> {
     }
 }
 
-/// 会話が使用中かを判断する材料。
+fn stamps(content: &Content, paths: &[PathBuf]) -> io::Result<Stamps> {
+    match content {
+        Content::Made(folder) => folder_stamp(&folder.path),
+        Content::Conversation(_) | Content::Memory => stamps_of(paths),
+    }
+}
+
+fn is_unchanged(unit: &Unit) -> bool {
+    let is_same_folder = match &unit.content {
+        Content::Made(folder) => folder.is_movable(),
+        Content::Conversation(_) | Content::Memory => true,
+    };
+    is_same_folder && stamps(&unit.content, &unit.paths).is_ok_and(|now| now == unit.stamps)
+}
+
+/// 使用中かを判断する材料。
 struct Usage {
     active: HashSet<String>,
+    /// 進行中か確認待ちのセッションの、作業フォルダ
+    workplaces: Vec<PathBuf>,
     running: Running,
     now: Millis,
     taken_at: Instant,
 }
 
 impl Usage {
-    fn is_free(&self, unit: &Unit) -> bool {
-        unit.conversation
-            .as_ref()
-            .is_none_or(|conversation| self.reason(conversation).is_none())
+    fn reason(&self, content: &Content) -> Option<InUse> {
+        match content {
+            Content::Conversation(conversation) => self.conversation(conversation),
+            Content::Memory => None,
+            Content::Made(folder) => {
+                let mut workplaces = self.workplaces.iter();
+                let is_used = workplaces.any(|place| place.starts_with(&folder.project))
+                    || uses_folder(&self.running, folder);
+                is_used.then_some(InUse::Project)
+            }
+        }
     }
 
-    fn reason(&self, conversation: &Conversation) -> Option<InUse> {
+    fn conversation(&self, conversation: &Conversation) -> Option<InUse> {
         let mut ids = std::iter::once(&conversation.session_id).chain(&conversation.children);
         let key = conversation.harness.key();
         if ids.any(|id| self.active.contains(&format!("{key}:{id}"))) {
@@ -595,7 +608,7 @@ fn is_inside(path: &Path, root: Option<&Path>) -> bool {
                 let root = root.canonicalize()?;
                 Ok(real != root && real.starts_with(root))
             }
-            // 作成したファイルは、記録したときにリンクを解決してある。
+            // 作ったフォルダは、見つけたときにリンクを解決してある。
             None => Ok(real == path),
         }
     };
@@ -636,12 +649,11 @@ fn memory_entry(memory: Memory) -> (DiskEntry, Option<Target>) {
         title: None,
         bytes,
         modified_at,
-        editable: false,
         parts,
         count,
         lock: None,
     };
-    (entry, Some(Target::Folder(memory.location)))
+    (entry, Some(Target::Memory(memory.location)))
 }
 
 fn history_entry(group: ConversationGroup) -> (DiskEntry, Option<Target>) {
@@ -667,7 +679,6 @@ fn history_entry(group: ConversationGroup) -> (DiskEntry, Option<Target>) {
         title: None,
         bytes,
         modified_at,
-        editable: false,
         parts,
         count,
         lock: None,
@@ -675,49 +686,45 @@ fn history_entry(group: ConversationGroup) -> (DiskEntry, Option<Target>) {
     (entry, Some(Target::Conversations(group.conversations)))
 }
 
-fn created_entry(file: Created) -> DiskEntry {
-    DiskEntry {
-        editable: is_text_file(&file.path),
-        id: format!("file:{}", file.path.display()),
-        source: file.harness.into(),
-        kind: DiskKind::CreatedFile,
-        path: Some(file.path.clone()),
-        has_no_project: false,
-        location: file.path,
-        title: file
-            .title
-            .as_deref()
-            .and_then(display_line)
-            .map(|title| mask(&title)),
-        bytes: file.bytes,
-        modified_at: Some(file.modified_at),
-        parts: Vec::new(),
-        count: 0,
-        lock: file.lock,
-    }
+fn made_entry(folder: &MadeFolder) -> DiskEntry {
+    let title = folder.title.as_deref();
+    folder_entry(
+        &folder.path,
+        title,
+        folder.harness.into(),
+        folder.size,
+        folder.lock,
+    )
 }
 
 /// T3 Code が作った作業ツリー。
 fn worktree_entry((path, title): (PathBuf, Option<String>)) -> Option<DiskEntry> {
-    let size = size_of(&path);
-    (size.files > 0).then(|| DiskEntry {
+    let size = usage_of(&path);
+    let (source, lock) = (DiskSource::T3Code, Some(DiskLock::Worktree));
+    (size.files > 0).then(|| folder_entry(&path, title.as_deref(), source, size, lock))
+}
+
+fn folder_entry(
+    path: &Path,
+    title: Option<&str>,
+    source: DiskSource,
+    size: Size,
+    lock: Option<DiskLock>,
+) -> DiskEntry {
+    DiskEntry {
         id: format!("folder:{}", path.display()),
-        source: DiskSource::T3Code,
+        source,
         kind: DiskKind::CreatedFolder,
-        path: Some(path.clone()),
+        path: Some(path.to_owned()),
         has_no_project: false,
-        location: path,
-        title: title
-            .as_deref()
-            .and_then(display_line)
-            .map(|title| mask(&title)),
-        bytes: size.bytes,
+        location: path.to_owned(),
+        title: title.and_then(display_line).map(|title| mask(&title)),
+        bytes: size.allocated,
         modified_at: Some(size.modified_at),
-        editable: false,
         parts: Vec::new(),
         count: 0,
-        lock: Some(DiskLock::Worktree),
-    })
+        lock,
+    }
 }
 
 /// ツールが自分で管理しているデータ。この画面からは移さない。
@@ -745,7 +752,6 @@ fn tool_entry(data: ToolData) -> DiskEntry {
         title: None,
         bytes: data.bytes,
         modified_at: Some(data.modified_at),
-        editable: false,
         parts: list,
         count,
         lock: Some(if is_database {

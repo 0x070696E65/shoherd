@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, UNIX_EPOCH};
 
-use capataz_adapters::{HarnessHomes, ProcessInfo, ProcessSource, ProcessTable};
+use capataz_adapters::{HarnessHomes, ProcessInfo, ProcessPlace, ProcessSource, ProcessTable};
 use capataz_core::{
     Alert, AlertKind, Machine, Millis, Origin, ProcessState, Session, Snapshot, Status, Summary,
 };
@@ -23,6 +23,10 @@ struct FakeProcesses(Arc<Mutex<Vec<ProcessInfo>>>);
 impl ProcessSource for FakeProcesses {
     fn list(&mut self) -> Option<ProcessTable> {
         Some(ProcessTable::new(self.0.lock().unwrap().clone()))
+    }
+
+    fn places(&self) -> Vec<ProcessPlace> {
+        Vec::new()
     }
 
     fn machine(&self) -> Machine {

@@ -8,6 +8,7 @@ export const SOURCE_NAMES: Record<DiskSource, string> = {
   "t3-code": "T3 Code",
   "claude-desktop": "Claude Desktop",
   cmux: "cmux",
+  orca: "Orca",
   agy: "Antigravity (agy)",
   grok: "Grok",
 };
@@ -33,9 +34,6 @@ const TOOL_DATA: DiskKind[] = [
 /** ツールが自分で管理しているデータをまとめた行か。 */
 export const isToolData = (entry: DiskEntry): entry is DiskEntry & { kind: ToolDataKind } =>
   TOOL_DATA.includes(entry.kind);
-
-/** 1つのファイルを指す行か。フォルダと違い、開かずに場所を示す。 */
-export const isFile = (entry: DiskEntry) => entry.kind === "created-file";
 
 /** 行の見出し。`shorten` はホームを `~` にする。 */
 export function entryName(entry: DiskEntry, shorten: (path: string) => string, t: Translator) {
@@ -63,8 +61,7 @@ export function entryNote(
   } else {
     parts.push(SOURCE_NAMES[entry.source]);
     if (entry.kind === "memory") parts.push(t("disk.files", { count: entry.count }));
-    else if (entry.kind === "history") parts.push(t("disk.conversations", { count: entry.count }));
-    else parts.push(t(`disk.kind.${entry.kind}`));
+    if (entry.kind === "history") parts.push(t("disk.conversations", { count: entry.count }));
   }
   if (entry.title) parts.push(entry.title);
   if (entry.modifiedAt !== null) {
@@ -100,6 +97,6 @@ export function cleanupNote({ entry, part }: Cleanup, t: Translator): string {
     // 一覧の DB は agy が管理していて、Capataz からは変えない。
     return `${note} ${t("cleanup.appNote", { app: SOURCE_NAMES.agy })}`;
   }
-  if (entry.kind !== "memory") return t("cleanup.fileNote");
+  if (entry.kind !== "memory") return t("cleanup.folderNote");
   return t(entry.source === "codex" ? "cleanup.codexMemoryNote" : "cleanup.memoryNote");
 }

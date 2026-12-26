@@ -3,10 +3,10 @@
 //! 偽のゴミ箱は、一時フォルダの中で場所を変えるだけで、何も消さない。
 
 use std::fs;
-use std::path::PathBuf;
-use std::process::Command;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use capataz_adapters::ProcessPlace;
 use capataz_core::{CleanupResult, DiskEntry, DiskKind, DiskLock, DiskSource, DiskView, InUse};
 use capataz_e2e::world::{MINUTE, World, agy, claude, codex, grok, now, touch};
 use capataz_service::{Destination, DiskPlace, Error, OpenWith, Service};
@@ -236,75 +236,159 @@ fn memory_is_moved_as_a_whole_folder() {
     assert!(scene.log("s1").exists());
 }
 
-#[test]
-fn created_files_are_moved_only_while_they_are_the_same_file() {
-    let scene = scene(false);
-    let work = scene.world.root.join("work/out");
-    let files = ["report.txt", "replaced.txt"].map(|name| work.join(name));
-    for file in &files {
-        scene.world.write(file, "x", 0);
+/// `node_modules` と `dist` を作ったコマンドの記録がある、リポジトリ。
+fn made(scene: &Scene) -> PathBuf {
+    let repo = scene.world.git("web");
+    for name in ["node_modules", "dist"] {
+        scene.world.folder(&repo.join(name), 1);
     }
-    let lines = files
-        .each_ref()
-        .map(|file| claude::change(0, file, "create"));
+    let lines = claude::command(OLD / 2, 0, &repo);
     scene.world.append(&scene.log("s1"), &lines, OLD);
+    repo
+}
 
-    let entry = scene.entry(DiskView::Storage, "report.txt");
-    assert_eq!(entry.lock, None);
-    let plan = scene
-        .service
-        .plan_cleanup(DiskView::Storage, &entry.id, None)
-        .unwrap();
-    assert_eq!(scene.service.cleanup(plan.plan_id), Ok(result(1, 0, 0)));
+#[test]
+fn a_made_folder_is_moved_only_while_it_is_the_same() {
+    let scene = scene(false);
+    let repo = made(&scene);
+    let plan = |id: &str| {
+        scene
+            .service
+            .plan_cleanup(DiskView::Storage, id, None)
+            .unwrap()
+    };
+
+    let entry = scene.entry(DiskView::Storage, "web/node_modules");
+    assert_eq!((entry.lock, entry.source), (None, DiskSource::ClaudeCode));
+    let first = plan(&entry.id);
+    assert_eq!((first.count, first.bytes), (1, entry.bytes));
+    assert_eq!(scene.service.cleanup(first.plan_id), Ok(result(1, 0, 0)));
     let left = scene.service.disk_report(DiskView::Storage).entries;
     assert!(left.iter().all(|left| left.id != entry.id));
 
-    // 確認した後に、同じ名前の別のファイルになった。
-    let entry = scene.entry(DiskView::Storage, "replaced.txt");
-    let plan = scene
+    // 確認した後に、中のファイルが増えた。
+    let entry = scene.entry(DiskView::Storage, "web/dist");
+    let second = plan(&entry.id);
+    scene.world.write(&repo.join("dist/more"), "x", 0);
+    assert!(scene.service.cleanup(second.plan_id).unwrap().aborted);
+
+    // 確認した後に、同じ名前の別のフォルダになった。
+    let third = plan(&entry.id);
+    fs::rename(repo.join("dist"), repo.join("old")).unwrap();
+    std::thread::sleep(Duration::from_millis(5));
+    scene.world.folder(&repo.join("dist"), 1);
+    assert!(scene.service.cleanup(third.plan_id).unwrap().aborted);
+    let gone = scene
         .service
-        .plan_cleanup(DiskView::Storage, &entry.id, None)
-        .unwrap();
-    scene.world.write(&work.join("other"), "y", 0);
-    fs::rename(work.join("other"), &files[1]).unwrap();
-    assert!(scene.service.cleanup(plan.plan_id).unwrap().aborted);
+        .plan_cleanup(DiskView::Storage, &entry.id, None);
+    assert_eq!(gone, Err(Error::NotFound));
     assert_eq!(scene.trashed(), 1);
+}
+
+#[test]
+fn a_made_folder_is_left_while_a_process_may_use_it() {
+    let scene = scene(false);
+    let repo = made(&scene);
+    let elsewhere = scene.world.root.join("work");
+    let entry = scene.entry(DiskView::Storage, "web/node_modules");
+    let plan = || {
+        scene
+            .service
+            .plan_cleanup(DiskView::Storage, &entry.id, None)
+            .unwrap()
+    };
+    let start = |pid: u32, parent: u32, command: &[&str], cwd: &Path, program: &Path| {
+        scene.world.fake.start(pid, parent, now() - OLD, command);
+        scene.world.fake.state().places.push(ProcessPlace {
+            pid,
+            cwd: Some(cwd.to_owned()),
+            program: Some(program.to_owned()),
+        });
+    };
+    let bin = Path::new("/usr/bin/a");
+
+    // 開いたままのシェル、ハーネス、MCP サーバーと、別の場所のものは、使っているとは限らない。
+    start(20, 1, &["-zsh"], &repo, bin);
+    start(21, 20, &["claude"], &repo, bin);
+    scene.world.record_claude(21, "other", now() - OLD);
+    start(22, 21, &["npm", "exec", "docs-mcp"], &repo, bin);
+    start(23, 22, &["node", "server.js"], &repo, bin);
+    start(24, 1, &["node", "server.js"], &elsewhere, bin);
+    assert_eq!((plan().count, plan().in_use), (1, Vec::new()));
+
+    let folder = repo.join("node_modules");
+    let written = format!("--root={}", folder.display());
+    let in_use = vec![(InUse::Project, 1)];
+    let cases: [(&[&str], &Path, &Path); 5] = [
+        (&["node", "server.js"], &repo, bin),
+        (&["sh", "watch.sh"], &repo, bin),
+        (&["app"], &elsewhere, &folder.join("app")),
+        (&["node", &written], &elsewhere, bin),
+        (&["mcp", "node_modules/.bin/mcp"], &repo, bin),
+    ];
+    for (command, cwd, program) in cases {
+        start(30, 1, command, cwd, program);
+        let found = plan();
+        assert_eq!((found.count, &found.in_use), (0, &in_use), "{command:?}");
+        scene.world.fake.state().places.pop();
+        scene.world.fake.state().exit(30);
+    }
+
+    // 確認した後に動き始めたもの。
+    let ready = plan();
+    start(30, 1, &["node", "server.js"], &repo, bin);
+    assert_eq!(scene.service.cleanup(ready.plan_id), Ok(result(0, 0, 1)));
+    scene.world.fake.state().exit(30);
+    scene.world.fake.state().places.pop();
+
+    // 進行中のセッションは、これからコマンドを動かすかもしれない。
+    let lines = [claude::prompt(0, &repo, "other", "直して")];
+    let log = scene.world.claude_log(&repo, "other");
+    scene.world.append(&log, &lines, 0);
+    scene.service.step();
+    assert_eq!(plan().in_use, in_use);
+    assert_eq!(scene.trashed(), 0);
 }
 
 #[test]
 fn locked_entries_and_unknown_ids_are_refused() {
     let scene = scene(false);
-    let repo = scene.world.root.join("work/tracked");
-    let file = repo.join("a.txt");
-    scene.world.write(&file, "x", 0);
-    for args in [&["init", "-q"][..], &["add", "a.txt"][..]] {
-        let git = Command::new("git").arg("-C").arg(&repo).args(args).status();
-        assert!(git.unwrap().success());
-    }
-    scene
-        .world
-        .append(&scene.log("s1"), &[claude::change(0, &file, "create")], OLD);
-    scene
-        .world
-        .write(&scene.world.root.join("codex/logs_2.sqlite"), "x", 0);
-    scene
-        .world
-        .write(&scene.world.root.join("codex/logs_2.sqlite-wal"), "xx", 0);
+    let repo = made(&scene);
+    let codex = scene.world.root.join("codex");
+    scene.world.write(&codex.join("logs_2.sqlite"), "x", 0);
+    scene.world.write(&codex.join("logs_2.sqlite-wal"), "xx", 0);
+    // Git が無視していないものと、Git の状態が分からないもの。
+    scene.world.folder(&repo.join("results"), 1);
+    scene.world.write(&scene.repo.join("package.json"), "{}", 0);
+    scene.world.folder(&scene.repo.join("node_modules"), 1);
+    let lines = claude::command(OLD / 2, 0, &scene.repo);
+    scene.world.append(&scene.log("s2"), &lines, OLD);
 
     let entries = scene.service.measure(DiskView::Storage).entries;
-    assert!(
-        entries
-            .iter()
-            .all(|entry| !entry.location.ends_with("a.txt"))
-    );
-    let database = entries.iter().find(|entry| entry.kind == DiskKind::Sqlite);
-    let database = database.unwrap();
-    assert_eq!(database.lock, Some(DiskLock::Database));
+    let find = |kind: DiskKind, name: &str| {
+        let mut entries = entries.iter();
+        let is = |entry: &&DiskEntry| entry.kind == kind && entry.location.ends_with(name);
+        entries.find(is).unwrap()
+    };
+    let database = find(DiskKind::Sqlite, "codex");
     assert_eq!(database.count, 2);
-    let plan = scene
-        .service
-        .plan_cleanup(DiskView::Storage, &database.id, None);
-    assert_eq!(plan, Err(Error::NotFound));
+    for (entry, lock) in [
+        (database, DiskLock::Database),
+        (
+            find(DiskKind::CreatedFolder, "web/results"),
+            DiskLock::NotRebuildable,
+        ),
+        (
+            find(DiskKind::CreatedFolder, "app/node_modules"),
+            DiskLock::Unverified,
+        ),
+    ] {
+        assert_eq!(entry.lock, Some(lock));
+        let plan = scene
+            .service
+            .plan_cleanup(DiskView::Storage, &entry.id, None);
+        assert_eq!(plan, Err(Error::NotFound));
+    }
     let made_up = scene
         .service
         .plan_cleanup(DiskView::History, "/etc/passwd", None);

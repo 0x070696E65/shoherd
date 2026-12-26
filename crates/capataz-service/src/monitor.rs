@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 
 use capataz_adapters::{
     AgyReader, ClaudeProcess, CmuxReader, CmuxSurface, GrokReader, HarnessHomes, LogFile, LogTail,
-    ProcessSource, ProcessTable, T3Reader, claude_processes, codex_thread_names, recent_logs,
+    ProcessPlace, ProcessSource, ProcessTable, T3Reader, claude_processes, codex_thread_names,
+    recent_logs,
 };
 use capataz_core::{
     Alert, AlertKind, AlertTracker, Harness, Millis, Session, Snapshot, TerminateBlock,
@@ -30,6 +31,7 @@ pub struct Owned {
 pub struct Running {
     pub table: Option<ProcessTable>,
     pub claude: Option<Vec<ClaudeProcess>>,
+    pub places: Vec<ProcessPlace>,
 }
 
 pub struct Monitor {
@@ -266,6 +268,7 @@ impl Monitor {
         Running {
             table: self.source.list(),
             claude: all_claude_processes(homes),
+            places: self.source.places(),
         }
     }
 

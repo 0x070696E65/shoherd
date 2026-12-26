@@ -8,6 +8,7 @@ mod command;
 mod context;
 mod design;
 mod disk;
+mod folders;
 mod herdr;
 pub mod icon;
 mod inspect;

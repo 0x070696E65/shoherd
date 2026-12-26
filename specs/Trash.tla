@@ -11,7 +11,7 @@ CONSTANTS
 
 VARIABLES
   version,   \* 今の内容。0 は存在しない
-  inUse,     \* 使用中の会話のファイル
+  inUse,     \* 使用中の会話のファイルと、動いているプロジェクトの作ったフォルダ
   plan,      \* 確認画面に出した内容（ファイルごとの version。0 は対象外）
   phase,     \* idle / dialog / moving
   queue,     \* まだ移していないもの

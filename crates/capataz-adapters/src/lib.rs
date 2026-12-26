@@ -6,10 +6,11 @@ mod agy;
 mod claude;
 mod cmux;
 mod codex;
+mod commands;
 mod context;
-mod created;
 mod discover;
 mod disk;
+mod folders;
 pub mod git;
 mod grok;
 mod lines;
@@ -31,16 +32,19 @@ use capataz_core::{Harness, LogSource, SourceState};
 pub use agy::{AgyConversation, AgyReader, is_agy};
 pub use claude::{ClaudeProcess, claude_processes};
 pub use cmux::{CmuxReader, CmuxSurface};
+pub use commands::CommandStore;
 pub use context::read_context;
-pub use created::{Created, RecordStore};
 pub use discover::{LogFile, recent_logs};
 pub use disk::{
     Conversation, ConversationGroup, DiskScanner, FileStamp, Memory, Size, Stamps, conversation_at,
-    free_space, size_of, stamps_of,
+    folder_stamp, free_space, size_of, stamps_of, usage_of,
 };
+pub use folders::MadeFolder;
 pub use grok::{GrokConversation, GrokReader, is_grok};
 pub use log::{LogTail, codex_thread_names};
-pub use process::{ProcessInfo, ProcessSource, ProcessTable, SystemProcesses, is_codex};
+pub use process::{
+    ProcessInfo, ProcessPlace, ProcessSource, ProcessTable, SystemProcesses, is_codex,
+};
 pub use t3::{T3Child, T3Data, T3Pending, T3Reader, T3Thread, environment_id};
 pub use tool_data::{ToolData, claude_desktop_home, tool_data};
 

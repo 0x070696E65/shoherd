@@ -56,7 +56,6 @@ export function CleanupDialog({ prepare, target, mono, note, onClose, onDone }: 
       {plan?.inUse.map(([reason, count]) => (
         <p key={reason}>{t(`cleanup.inUse.${reason}`, { count })}</p>
       ))}
-      {plan?.changed && <p role="alert">{t("cleanup.changed")}</p>}
       {plan?.count !== 0 && <p className="note">{note}</p>}
       {plan?.count === 0 && !plan.inUse.length && <p className="note">{t("cleanup.nothing")}</p>}
       <div className="dialog-actions">

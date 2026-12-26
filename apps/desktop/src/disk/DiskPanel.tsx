@@ -1,4 +1,4 @@
-import { File, Folder, Lock, SquareArrowOutUpRight, Trash2 } from "lucide-react";
+import { Folder, Lock, SquareArrowOutUpRight, Trash2 } from "lucide-react";
 import { useCallback, useId, useState, type ReactNode } from "react";
 import {
   api,
@@ -26,7 +26,6 @@ import {
   cleanupTarget,
   entryName,
   entryNote,
-  isFile,
   isToolData,
   SOURCE_NAMES,
   sourcesOf,
@@ -34,9 +33,9 @@ import {
 } from "./text";
 import { REFRESH_MINUTES, useDiskReport } from "./useDiskReport";
 
-/** 一度に並べる行数。作成したファイルは数百件になることがある。 */
+/** 一度に並べる行数。作ったフォルダは数百件になることがある。 */
 const MAX_ROWS = 200;
-/** 片付けられるものは、初めはこれだけ見せる。その下にある、大きなデータに気付けるようにする。 */
+/** 作ったフォルダは、初めはこれだけ見せる。その下にある、大きなデータに気付けるようにする。 */
 const FIRST_ROWS = 5;
 
 const TITLES = {
@@ -72,8 +71,8 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
   const openWith = (entry: DiskEntry, target: OpenWith, place: DiskPlace) =>
     api.openDisk(view, entry.id, target, place).catch(showError);
 
-  const movable = entries.filter((entry) => !entry.lock);
-  const managed = entries.filter((entry) => entry.lock);
+  const created = entries.filter((entry) => !isToolData(entry));
+  const managed = entries.filter(isToolData);
   const more = (list: DiskEntry[]) =>
     list.length > MAX_ROWS && <p>{t("disk.more", { count: list.length - MAX_ROWS })}</p>;
   const rows = (list: DiskEntry[]) =>
@@ -156,15 +155,15 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
         {view === "storage" ? (
           report?.measuredAt != null && (
             <>
-              <Section name="movable" entries={movable}>
-                {movable.length === 0 && <p>{t("disk.nothingMovable")}</p>}
-                {rows(movable.slice(0, showAll ? MAX_ROWS : FIRST_ROWS))}
-                {!showAll && movable.length > FIRST_ROWS && (
+              <Section name="created" entries={created}>
+                {created.length === 0 && <p>{t("disk.nothingCreated")}</p>}
+                {rows(created.slice(0, showAll ? MAX_ROWS : FIRST_ROWS))}
+                {!showAll && created.length > FIRST_ROWS && (
                   <button type="button" className="btn disk-all" onClick={() => setShowAll(true)}>
-                    {t("disk.showAll", { count: movable.length - FIRST_ROWS })}
+                    {t("disk.showAll", { count: created.length - FIRST_ROWS })}
                   </button>
                 )}
-                {showAll && more(movable)}
+                {showAll && more(created)}
               </Section>
               <Section name="managed" entries={managed}>
                 {managed.length === 0 && <p>{t("disk.empty")}</p>}
@@ -223,15 +222,12 @@ interface OpenMenuProps {
 
 function OpenMenu({ entry, name, anchor, fileManager, onOpen, onClose }: OpenMenuProps) {
   const t = useT();
-  const file = isFile(entry);
   return (
     <Menu label={t("disk.openLabel", { path: name })} anchor={anchor} onClose={onClose}>
       <MenuItem onSelect={() => onOpen("files", "shown")}>
-        {t(file ? "menu.reveal" : "menu.files", { app: fileManager })}
+        {t("menu.files", { app: fileManager })}
       </MenuItem>
-      <MenuItem onSelect={() => onOpen("terminal", "shown")}>
-        {t(file ? "menu.parentTerminal" : "menu.terminal")}
-      </MenuItem>
+      <MenuItem onSelect={() => onOpen("terminal", "shown")}>{t("menu.terminal")}</MenuItem>
       {["memory", "history"].includes(entry.kind) && entry.path && (
         <>
           <hr />
@@ -292,7 +288,7 @@ function Progress({ measuring, scanning, measuredAt }: ProgressProps) {
 }
 
 interface SectionProps {
-  name: "movable" | "managed";
+  name: "created" | "managed";
   entries: DiskEntry[];
   children: ReactNode;
 }
@@ -337,8 +333,7 @@ function DiskRow(props: RowProps) {
   const { entry, name, note, share, readOnly, onOpen } = props;
   const [isOpen, setIsOpen] = useState(false);
   const detailsId = useId();
-  const hasDetails = entry.parts.length > 0 || entry.kind === "created-folder";
-  const Icon = isFile(entry) ? File : Folder;
+  const hasDetails = entry.parts.length > 0;
   return (
     <div
       className="disk-row"
@@ -358,14 +353,13 @@ function DiskRow(props: RowProps) {
         aria-haspopup="dialog"
         onClick={(event) => props.onMenu(event.currentTarget)}
       >
-        <Icon size={18} strokeWidth={1.7} aria-hidden />
+        <Folder size={18} strokeWidth={1.7} aria-hidden />
       </button>
       <div className="disk-body">
         <div className="disk-name">
           <button type="button" className="disk-path">
             {isToolData(entry) ? <strong>{name}</strong> : <code>{name}</code>}
           </button>
-          {entry.editable && <EditButton path={name} onOpen={() => onOpen("shown", "editor")} />}
         </div>
         <b>{formatSize(entry.bytes)}</b>
         <small>{note}</small>
@@ -500,7 +494,6 @@ function helpKeys(entry: DiskEntry): Key[] {
       isClaudeApp ? "disk.reduce.claude-desktop" : "disk.reduce.other",
     ];
   }
-  if (entry.kind === "created-folder") return ["disk.about.created-folder"];
   // Codex のメモリだけは、ほかのディレクトリにも関わる。
   return entry.kind === "memory" && entry.source === "codex" ? ["disk.codexMemoryHelp"] : [];
 }

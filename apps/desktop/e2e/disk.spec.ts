@@ -5,27 +5,39 @@ import { button, expect, hold, openMenu, row, test } from "./app";
 
 const entry = (name: string) => `.disk-row:has(code:text("${name}"))`;
 
-test("ストレージは、片付けられるものを先に、ツールのデータをその下に出す", async ({ page }) => {
+test("ストレージは、エージェントが作ったフォルダを先に、ツールのデータをその下に出す", async ({
+  page,
+}) => {
   await button(page, "ストレージ").click();
-  const movable = page.getByRole("region", { name: "ゴミ箱に移せるもの" });
+  const created = page.getByRole("region", { name: "エージェントが作ったフォルダ" });
   const managed = page.getByRole("region", { name: "ツールが使っているデータ" });
-  await expect(movable.getByRole("heading")).toContainText("230 件");
-  await expect(movable.locator(".disk-row")).toHaveCount(5);
-  await button(page, "ほか 225 件を表示").click();
-  await expect(movable.locator(".disk-row")).toHaveCount(200);
-  await expect(movable.getByText("ほか 30 件（容量の小さいもの）")).toBeVisible();
+  await expect(created.getByRole("heading")).toContainText("6 件");
+  await expect(created.locator(".disk-row")).toHaveCount(5);
+  await button(page, "ほか 1 件を表示").click();
+  await expect(created.locator(".disk-row")).toHaveCount(6);
+
+  // 大きい順に並び、どの作業で作ったかが分かる。
+  const largest = created.locator(".disk-row").first();
+  await expect(largest).toContainText("~/photo-app/node_modules");
+  await expect(largest).toContainText("Claude Code · 調査結果をまとめて · 最終更新");
+  // 作り直せるか分からないものは移せない。
+  const results = page.locator(entry("~/photo-app/results"));
+  await expect(results.locator(".cleanup")).toHaveCount(0);
+  await results.locator(".disk-lock").click();
+  await expect(page.locator(".toast")).toContainText("作り直せるか分からない");
 
   // 見出しを押すと開閉し、画面を切り替えても残る。
-  await movable.getByRole("button", { name: /^ゴミ箱に移せるもの/ }).click();
-  await expect(movable.locator(".disk-row")).toHaveCount(0);
-  await expect(movable.getByRole("heading")).toContainText("230 件");
+  const heading = created.getByRole("button", { name: /^エージェントが作ったフォルダ/ });
+  await heading.click();
+  await expect(created.locator(".disk-row")).toHaveCount(0);
+  await expect(created.getByRole("heading")).toContainText("6 件");
   await expect(managed.locator(".disk-row").first()).toBeVisible();
   await button(page, "会話履歴").click();
   await button(page, "ストレージ").click();
   await expect(managed.locator(".disk-row").first()).toBeVisible();
-  await expect(movable.locator(".disk-row")).toHaveCount(0);
-  await movable.getByRole("button", { name: /^ゴミ箱に移せるもの/ }).click();
-  await expect(movable.locator(".disk-row")).toHaveCount(5);
+  await expect(created.locator(".disk-row")).toHaveCount(0);
+  await heading.click();
+  await expect(created.locator(".disk-row")).toHaveCount(5);
 
   // いちばん大きいものが先頭に来て、何のデータかと減らし方が分かる。
   const machine = managed.locator(".disk-row").first();
@@ -41,7 +53,7 @@ test("ストレージは、片付けられるものを先に、ツールのデ�
     .locator(".disk-categories")
     .getByRole("button", { name: /^Codex/ })
     .click();
-  await expect(movable).toContainText("片付けられるものはありません。");
+  await expect(created).toContainText("エージェントが作ったフォルダはありません。");
   await expect(managed.locator(".disk-row")).toHaveCount(1);
   await expect(managed).toContainText("Codex · データベース");
 });
@@ -145,9 +157,9 @@ test("再計測を押すと、一覧を残したまま、測り直す数字だ�
 
 test("行を押すと Finder、アイコンからターミナルで開ける", async ({ page, app }) => {
   await button(page, "ストレージ").click();
-  await page.locator(entry("~/notes/229.md")).locator(".disk-path").click();
-  await page.getByLabel("~/notes/229.md の開き方を選択").click();
-  await button(page, "親フォルダをターミナルで開く").click();
+  await page.locator(entry("~/photo-app/dist")).locator(".disk-path").click();
+  await page.getByLabel("~/photo-app/dist の開き方を選択").click();
+  await button(page, "ターミナルで開く").click();
   await expect.poll(async () => (await app.control("state")).opened.length).toBe(2);
 });
 
@@ -204,20 +216,18 @@ test("行を押すと内訳を開閉し、内訳のファイルを押すと Find
 
   // 内訳がない行は、どこを押しても開く。
   await button(page, "ストレージ").click();
-  await page.locator(entry("~/notes/229.md")).locator(".disk-body > small").click();
-  await expect.poll(async () => (await opened()).at(-1)).toMatch(/^Reveal\(".*229\.md"\)$/);
-  const count = (await opened()).length;
-  await page.getByLabel("~/notes/229.md をエディタで開く").click();
-  await expect.poll(opened).toHaveLength(count + 1);
-  expect((await opened()).at(-1)).toMatch(/^Text\(".*229\.md"\)$/);
+  await page.locator(entry("~/photo-app/dist")).locator(".disk-body > small").click();
+  await expect.poll(async () => (await opened()).at(-1)).toMatch(/^Folder\(".*\/dist"\)$/);
 });
 
 // ゴミ箱へ移す操作は、偽の実行部品でも確定しない。
 test("ゴミ箱に移す前に、対象を確かめられる", async ({ page, app }) => {
   await button(page, "ストレージ").click();
-  await page.getByLabel("~/notes/229.md をゴミ箱に移す").click();
+  await page.getByLabel("~/photo-app/dist をゴミ箱に移す").click();
   const dialog = page.getByRole("dialog", { name: "削除しますか？" });
-  await expect(dialog).toContainText("~/notes/229.md");
+  await expect(dialog).toContainText("~/photo-app/dist");
+  await expect(dialog).toContainText("やり直すと、もう一度作られます");
+  await expect(button(page, "削除")).toBeEnabled();
   await expect(button(page, "キャンセル")).toBeFocused();
   await button(page, "キャンセル").click();
   await expect(dialog).toHaveCount(0);

@@ -266,6 +266,7 @@ export type DiskSource =
   | "t3-code"
   | "claude-desktop"
   | "cmux"
+  | "orca"
   | "agy"
   | "grok";
 /** ツールが自分で管理しているデータの種類 */
@@ -277,8 +278,8 @@ export type ToolDataKind =
   | "attachment"
   | "sqlite"
   | "other";
-export type DiskKind = ToolDataKind | "created-file" | "created-folder" | "memory" | "history";
-type DiskLock = "database" | "managed" | "worktree" | "tracked" | "replaced" | "unverified";
+export type DiskKind = ToolDataKind | "created-folder" | "memory" | "history";
+type DiskLock = "database" | "managed" | "worktree" | "not-rebuildable" | "unverified";
 
 export interface DiskPart {
   name: string;
@@ -300,8 +301,6 @@ export interface DiskEntry {
   title: string | null;
   bytes: number;
   modifiedAt: number | null;
-  /** `path` が、テキストエディタで開けるファイルか */
-  editable: boolean;
   parts: DiskPart[];
   count: number;
   lock: DiskLock | null;
@@ -315,14 +314,13 @@ export interface DiskReport {
   total: number | null;
 }
 
-type InUse = "running" | "unknown";
+type InUse = "running" | "unknown" | "project";
 
 export interface CleanupPlan {
   planId: number;
   count: number;
   bytes: number;
   inUse: [InUse, number][];
-  changed: boolean;
 }
 
 interface CleanupResult {

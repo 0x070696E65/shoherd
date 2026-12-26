@@ -3,6 +3,7 @@
 use std::fs::{self, File, FileTimes, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::{Duration, SystemTime};
 
 use capataz_adapters::HarnessHomes;
@@ -83,6 +84,32 @@ impl World {
         let path = self.root.join("work").join(name);
         fs::create_dir_all(path.join(".git")).unwrap();
         path
+    }
+
+    /// 本物の Git のリポジトリ。`node_modules` と `dist` は Git が無視する。
+    pub fn git(&self, name: &str) -> PathBuf {
+        let path = self.root.join("work").join(name);
+        fs::create_dir_all(&path).unwrap();
+        fs::write(path.join(".gitignore"), "node_modules\ndist\n").unwrap();
+        fs::write(path.join("package.json"), "{}").unwrap();
+        for args in [&["init", "-q"][..], &["add", "."]] {
+            let git = Command::new("git").arg("-C").arg(&path).args(args).status();
+            assert!(git.unwrap().success());
+        }
+        path
+    }
+
+    /// 容量の画面に出る大きさのフォルダ。`count` は、中に置く 1 MB あまりのファイルの数
+    pub fn folder(&self, path: &Path, count: usize) {
+        // 複製なら、対応したファイルシステムではディスクに何度も書かない。
+        let source = self.root.join("block");
+        if !source.exists() {
+            fs::write(&source, "x".repeat(1_200_000)).unwrap();
+        }
+        fs::create_dir_all(path).unwrap();
+        for number in 0..count {
+            fs::copy(&source, path.join(number.to_string())).unwrap();
+        }
     }
 
     pub fn write(&self, path: &Path, text: &str, ago: Millis) {
@@ -173,6 +200,14 @@ pub mod claude {
         json!({"type": "assistant", "timestamp": ago(at), "message": {"id": "call", "stop_reason": "tool_use",
                "usage": {"input_tokens": 1000, "cache_read_input_tokens": 41_000},
                "content": [{"type": "tool_use", "id": "t", "name": tool, "input": input}]}})
+    }
+
+    /// `cwd` で動かし、`ended` に終わったコマンド。この間にできたフォルダは、エージェントが作ったものになる。
+    pub fn command(started: Millis, ended: Millis, cwd: &Path) -> [Value; 2] {
+        let [mut call, _] = called(started, "run", "Bash", &json!({"command": "make"}), "");
+        call["cwd"] = json!(cwd);
+        let [_, result] = called(ended, "run", "Bash", &json!({}), "");
+        [call, result]
     }
 
     pub fn reply(at: Millis, text: &str) -> Value {

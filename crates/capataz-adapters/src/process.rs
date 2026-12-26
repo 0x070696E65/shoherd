@@ -58,6 +58,14 @@ fn quoted(arg: &str) -> String {
     }
 }
 
+/// プロセスの作業フォルダと実行ファイル。ほかの利用者のものは分からない。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProcessPlace {
+    pub pid: u32,
+    pub cwd: Option<PathBuf>,
+    pub program: Option<PathBuf>,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct ProcessTable {
     processes: HashMap<u32, ProcessInfo>,
@@ -122,6 +130,8 @@ impl ProcessTable {
 pub trait ProcessSource: Send {
     /// 取れなかったときは `None`
     fn list(&mut self) -> Option<ProcessTable>;
+    /// 全プロセスの場所。要るときにだけ調べる。
+    fn places(&self) -> Vec<ProcessPlace>;
     fn machine(&self) -> Machine;
 }
 
@@ -225,6 +235,24 @@ impl ProcessSource for SystemProcesses {
             info
         });
         Some(ProcessTable::new(processes))
+    }
+
+    /// すべて覚えるとプロセスの数だけメモリを使うので、監視とは別に調べて、すぐに手放す。
+    fn places(&self) -> Vec<ProcessPlace> {
+        let kind = ProcessRefreshKind::nothing()
+            .without_tasks()
+            .with_cwd(UpdateKind::Always)
+            .with_exe(UpdateKind::Always);
+        let mut system = System::new();
+        system.refresh_processes_specifics(ProcessesToUpdate::All, true, kind);
+        let processes = system.processes().values();
+        processes
+            .map(|process| ProcessPlace {
+                pid: process.pid().as_u32(),
+                cwd: process.cwd().map(Path::to_owned),
+                program: process.exe().map(Path::to_owned),
+            })
+            .collect()
     }
 
     fn machine(&self) -> Machine {

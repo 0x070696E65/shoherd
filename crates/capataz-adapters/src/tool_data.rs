@@ -55,6 +55,8 @@ pub fn tool_data(homes: &HarnessHomes, home: &Path, sources: &[DiskSource]) -> V
         (DiskSource::Cmux, homes.cmux.clone()),
         (DiskSource::Cmux, data("cmux")),
         (DiskSource::Cmux, data("com.cmuxterm.app")),
+        (DiskSource::Orca, data("orca")),
+        (DiskSource::Orca, home.join(".orca")),
         (DiskSource::Agy, homes.gemini.join("antigravity-cli")),
         (DiskSource::Agy, homes.gemini.join("antigravity")),
         (DiskSource::Agy, data("Antigravity")),
@@ -125,8 +127,19 @@ fn whole_places(home: &Path) -> Vec<(DiskSource, DiskKind, PathBuf)> {
     vec![
         (
             DiskSource::ClaudeCode,
+            DiskKind::Program,
+            home.join(".local/share/claude"),
+        ),
+        (
+            DiskSource::ClaudeCode,
             DiskKind::Cache,
             cache("claude-cli-nodejs"),
+        ),
+        // macOS でも、ここに置く。
+        (
+            DiskSource::Codex,
+            DiskKind::Program,
+            home.join(".cache/codex-runtimes"),
         ),
         (DiskSource::Codex, DiskKind::Cache, cache("Codex")),
         (
@@ -152,6 +165,12 @@ fn whole_places(home: &Path) -> Vec<(DiskSource, DiskKind, PathBuf)> {
         ),
         (DiskSource::Cmux, DiskKind::Cache, cache("cmux")),
         (DiskSource::Cmux, DiskKind::Cache, cache("com.cmuxterm.app")),
+        (DiskSource::Orca, DiskKind::Cache, cache("orca-updater")),
+        (
+            DiskSource::Orca,
+            DiskKind::Cache,
+            cache("com.stablyai.orca"),
+        ),
         (
             DiskSource::Agy,
             DiskKind::Cache,
@@ -179,16 +198,21 @@ fn is_counted_elsewhere(source: DiskSource, name: &str) -> bool {
         }
         DiskSource::T3Code => ["worktrees", "userdata"].contains(&name),
         // 会話は、フォルダの場所を調べて別に除く。
-        DiskSource::ClaudeDesktop | DiskSource::Cmux | DiskSource::Agy | DiskSource::Grok => false,
+        DiskSource::ClaudeDesktop
+        | DiskSource::Cmux
+        | DiskSource::Orca
+        | DiskSource::Agy
+        | DiskSource::Grok => false,
     }
 }
 
 /// 名前から分かる範囲で分ける。分からないものは「そのほか」にする。
 fn kind_of(name: &str) -> DiskKind {
     let name = name.to_lowercase();
-    if [".sqlite", ".sqlite-wal", ".sqlite-shm"]
+    let database = name.trim_end_matches("-wal").trim_end_matches("-shm");
+    if [".sqlite", ".sqlite3", ".db"]
         .iter()
-        .any(|end| name.ends_with(end))
+        .any(|end| database.ends_with(end))
     {
         return DiskKind::Sqlite;
     }
@@ -196,9 +220,8 @@ fn kind_of(name: &str) -> DiskKind {
         "vm_bundles" | "claude-code-vm" => DiskKind::VirtualMachine,
         ".tmp" | "tmp" | "shared dictionary" => DiskKind::Cache,
         "plugins" | "skills" | "packages" | "vendor_imports" | "computer-use" | "tools"
-        | "runtime" | "bin" | "claude-code" | "claude extensions" | "downloads" | "security" => {
-            DiskKind::Program
-        }
+        | "runtime" | "bin" | "claude-code" | "claude extensions" | "downloads" | "security"
+        | "agent-runtimes" | "speech-models" => DiskKind::Program,
         "attachments" | "generated_images" | "browser-artifacts" | "uploads" => {
             DiskKind::Attachment
         }
@@ -242,6 +265,10 @@ mod tests {
         write(claude_desktop_home(home).join("Code Cache/c"), 9000);
         write(claude_desktop_home(home).join("GPUCache/c"), 90_000);
         write(homes.cmux.join("events.jsonl"), 9000);
+        write(homes.cmux.join("journal.sqlite3-wal"), 9000);
+        write(home.join(".orca/agents.db"), 9000);
+        write(home.join(".cache/codex-runtimes/a"), 9000);
+        write(home.join(".local/share/claude/versions/1"), 9000);
         write(
             homes
                 .t3
@@ -268,6 +295,7 @@ mod tests {
             DiskSource::T3Code,
             DiskSource::ClaudeDesktop,
             DiskSource::Cmux,
+            DiskSource::Orca,
             DiskSource::Agy,
             DiskSource::Grok,
         ];
@@ -279,26 +307,31 @@ mod tests {
         assert_eq!(
             names,
             [
-                (DiskSource::ClaudeCode, DiskKind::Program, 1),
+                (DiskSource::ClaudeCode, DiskKind::Program, 2),
                 (DiskSource::Codex, DiskKind::Sqlite, 2),
+                (DiskSource::Codex, DiskKind::Program, 1),
                 (DiskSource::T3Code, DiskKind::Log, 1),
                 (DiskSource::T3Code, DiskKind::Other, 1),
                 (DiskSource::ClaudeDesktop, DiskKind::VirtualMachine, 1),
                 (DiskSource::ClaudeDesktop, DiskKind::Cache, 2),
+                (DiskSource::Cmux, DiskKind::Sqlite, 1),
                 (DiskSource::Cmux, DiskKind::Other, 1),
+                (DiskSource::Orca, DiskKind::Sqlite, 1),
                 (DiskSource::Agy, DiskKind::Log, 1),
                 (DiskSource::Agy, DiskKind::Other, 1),
                 (DiskSource::Grok, DiskKind::Program, 1),
                 (DiskSource::Grok, DiskKind::Other, 1),
             ]
         );
-        assert_eq!(found[0].location, homes.claude.join("plugins"));
+        // 1か所だけならその場所、2か所以上ならそのツールの代表の場所にする。
+        assert_eq!(found[0].location, homes.claude);
+        assert_eq!(found[2].location, home.join(".cache/codex-runtimes"));
         // 同じフォルダにあっても、会話だけを除く。
-        assert!((9000..90_000).contains(&found[3].bytes));
-        assert_eq!(found[5].location, claude_desktop_home(home));
-        assert!(found[5].parts[0].0.ends_with("GPUCache"));
-        assert!(found[5].bytes >= 99_000);
-        assert_eq!(tool_data(&homes, home, &[DiskSource::Codex]).len(), 1);
+        assert!((9000..90_000).contains(&found[4].bytes));
+        assert_eq!(found[6].location, claude_desktop_home(home));
+        assert!(found[6].parts[0].0.ends_with("GPUCache"));
+        assert!(found[6].bytes >= 99_000);
+        assert_eq!(tool_data(&homes, home, &[DiskSource::Codex]).len(), 2);
     }
 
     /// 仮想マシンのファイルは、見かけの大きさの一部しかディスクを使っていないことがある。
