@@ -224,7 +224,7 @@ test("ゴミ箱に移す前に、対象を確かめられる", async ({ page, ap
 
   await button(page, "会話履歴").click();
   await page.getByLabel("~/web-ui をゴミ箱に移す").click();
-  await expect(dialog).toContainText("使用中の可能性がある会話 1 件は削除しません");
+  await expect(dialog).toContainText("使用中の可能性があるため、会話 1 件は削除できません");
   await page.keyboard.press("Escape");
 
   await button(page, "エージェントメモリ").click();
@@ -264,7 +264,7 @@ test("会話履歴は、agy と Grok の会話も出し、まだ会話がない�
   await expect(agy).toContainText("gemini/antigravity-cli/");
   await page.getByLabel("~/search-api をゴミ箱に移す").click();
   const dialog = page.getByRole("dialog", { name: "削除しますか？" });
-  await expect(dialog).toContainText("使用中の可能性がある会話 1 件は削除しません");
+  await expect(dialog).toContainText("使用中の可能性があるため、会話 1 件は削除できません");
   await expect(dialog).toContainText("Antigravity (agy) の一覧には残ることがあります");
   await page.keyboard.press("Escape");
   await agent.selectOption("Grok");

@@ -282,7 +282,6 @@
   "cleanup.fileNote": "Este arquivo será movido para a Lixeira. Trabalhos que o utilizam podem ser afetados.",
   "cleanup.changed": "Este arquivo mudou desde a última gravação pelo agente. Confirme que você não precisa dele.",
   "cleanup.inUse.running": "Conversas possivelmente em uso, que não serão excluídas: {count}",
-  "cleanup.inUse.recent": "Conversas atualizadas nos últimos 10 minutos, que não serão excluídas: {count}",
   "cleanup.inUse.unknown": "Conversas que não puderam ser verificadas e não serão excluídas: {count}",
   "cleanup.nothing": "Não há nada que possa ser excluído.",
   "cleanup.confirm": "Excluir",

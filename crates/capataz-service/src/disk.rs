@@ -22,8 +22,6 @@ use crate::service::{Error, Service, lock};
 
 /// 画面に渡す内訳の件数。会話は1件ずつ移せるので、ほとんどの場合に全部を渡せる数にする。
 const MAX_PARTS: usize = 1000;
-/// これより後に更新された会話は、使っている途中かもしれない。
-const RECENT: Millis = 10 * 60_000;
 /// 実行中の記録を読めないときに、使用中かもしれないとみなす期間。
 const UNSURE: Millis = 24 * 60 * 60_000;
 /// 使用中かを調べた結果を使い回してよい時間。
@@ -573,7 +571,8 @@ impl Usage {
                 }
             }
         }
-        (self.now - modified_at < RECENT).then_some(InUse::Recent)
+        // 開いて閉じただけでも書き足されるので、更新されたばかりでも断らない。
+        None
     }
 }
 

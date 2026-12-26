@@ -282,7 +282,6 @@
   "cleanup.fileNote": "此檔案會移到垃圾桶。使用它的工作可能受到影響。",
   "cleanup.changed": "此檔案在代理程式上次寫入後已有變更。請確認你不再需要它。",
   "cleanup.inUse.running": "{count} 個可能使用中的對話不會刪除",
-  "cleanup.inUse.recent": "{count} 個在最近 10 分鐘內更新過的對話不會刪除",
   "cleanup.inUse.unknown": "{count} 個無法確認是否使用中的對話不會刪除",
   "cleanup.nothing": "沒有可刪除的內容。",
   "cleanup.confirm": "刪除",

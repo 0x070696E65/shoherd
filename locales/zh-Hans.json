@@ -282,7 +282,6 @@
   "cleanup.fileNote": "此文件将移到废纸篓。使用它的工作可能受到影响。",
   "cleanup.changed": "此文件在代理上次写入后已发生变化。请确认你不再需要它。",
   "cleanup.inUse.running": "{count} 个可能正在使用的对话不会删除",
-  "cleanup.inUse.recent": "{count} 个在最近 10 分钟内更新过的对话不会删除",
   "cleanup.inUse.unknown": "{count} 个无法确认是否在使用的对话不会删除",
   "cleanup.nothing": "没有可删除的内容。",
   "cleanup.confirm": "删除",

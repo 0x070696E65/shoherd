@@ -87,8 +87,8 @@ test("agy の承認待ちを示し、使っている間は会話を移さない"
   await expect(button(page, "プロセスを終了する")).toBeVisible();
   await button(page, "削除").click();
   const dialog = page.getByRole("dialog", { name: "削除しますか？" });
-  await expect(dialog).toContainText("使用中の可能性がある会話 1 件は削除しません");
-  await expect(dialog).toContainText("削除できるものがありません。");
+  await expect(dialog).toContainText("使用中の可能性があるため、会話 1 件は削除できません");
+  await expect(dialog).not.toContainText("再開できなくなります");
   await page.keyboard.press("Escape");
   await page.getByLabel("ツール").selectOption("Antigravity");
   await expect(page.getByText("該当するセッションはありません。")).toBeVisible();
@@ -660,7 +660,7 @@ test("行のメニューから会話をゴミ箱に移す前に、対象と影�
   // 使用中なら、理由を出して押せなくする。
   await openMenu(page, "run");
   await button(page, "削除").click();
-  await expect(dialog).toContainText("使用中の可能性がある会話 1 件は削除しません");
+  await expect(dialog).toContainText("使用中の可能性があるため、会話 1 件は削除できません");
   await expect(button(dialog, "削除")).toBeDisabled();
   await button(page, "キャンセル").click();
   await expect(row(page, "broken")).toBeVisible();

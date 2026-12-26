@@ -306,7 +306,7 @@ export interface DiskReport {
   total: number | null;
 }
 
-type InUse = "running" | "recent" | "unknown";
+type InUse = "running" | "unknown";
 
 export interface CleanupPlan {
   planId: number;

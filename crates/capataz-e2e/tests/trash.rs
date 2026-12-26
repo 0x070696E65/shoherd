@@ -176,12 +176,10 @@ fn one_failure_does_not_stop_the_rest() {
 fn conversations_in_use_are_left_out_with_a_reason() {
     let scene = scene(false);
     scene.world.run_claude(10, "s1", now());
-    touch(&scene.log("s2"), MINUTE);
+    // 開いて閉じただけの会話は、更新されたばかりでも移せる。
+    touch(&scene.log("s2"), 0);
     let plan = scene.plan();
-    assert_eq!(plan.count, 1);
-    let mut in_use = plan.in_use;
-    in_use.sort_by_key(|(reason, _)| format!("{reason:?}"));
-    assert_eq!(in_use, [(InUse::Recent, 1), (InUse::Running, 1)]);
+    assert_eq!((plan.count, plan.in_use), (2, vec![(InUse::Running, 1)]));
 
     // 記録のフォルダを読めなければ、24時間以内のものは確かめられない。
     fs::rename(
@@ -470,15 +468,20 @@ fn agy_conversations_in_use_are_left_out() {
     scene.agy(app, 4, MINUTE, "");
     scene.hold(70, &["agy"], &agy_id(3));
     let plan = scene.plan_of("agy");
-    let mut in_use = plan.in_use;
-    in_use.sort_by_key(|(reason, _)| format!("{reason:?}"));
-    assert_eq!(plan.count, 1);
-    assert_eq!(in_use, [(InUse::Recent, 1), (InUse::Running, 1)]);
+    assert_eq!((plan.count, plan.in_use), (2, vec![(InUse::Running, 1)]));
 
     // 確認の後に開かれた。
     scene.hold(71, &["agy"], &agy_id(1));
-    assert_eq!(scene.service.cleanup(plan.plan_id), Ok(result(0, 0, 1)));
-    assert_eq!(scene.trashed(), 0);
+    assert_eq!(scene.service.cleanup(plan.plan_id), Ok(result(1, 0, 1)));
+    assert!(
+        scene
+            .world
+            .fake
+            .state()
+            .trashed
+            .iter()
+            .all(|path| path.to_str().unwrap().contains(&agy_id(4)))
+    );
 }
 
 /// T3 Code のサーバーは、いくつもの会話を扱い、どれを開いているか分からないことがある。

@@ -71,7 +71,7 @@ test("ゴミ箱の確認は開くたびに調べ直し、調べられなけれ�
     await button(page, "削除").click();
   };
   await open();
-  await expect(page.getByRole("dialog")).toContainText("使用中の可能性がある会話 1 件");
+  await expect(page.getByRole("dialog")).toContainText("使用中の可能性があるため、会話 1 件");
   await button(page, "キャンセル").click();
   await open();
   await expect.poll(() => calls("plan-conversation")).toBe(2);

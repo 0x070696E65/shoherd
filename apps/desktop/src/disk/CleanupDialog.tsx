@@ -57,7 +57,8 @@ export function CleanupDialog({ prepare, target, mono, note, onClose, onDone }: 
         <p key={reason}>{t(`cleanup.inUse.${reason}`, { count })}</p>
       ))}
       {plan?.changed && <p role="alert">{t("cleanup.changed")}</p>}
-      <p className="note">{plan?.count === 0 ? t("cleanup.nothing") : note}</p>
+      {plan?.count !== 0 && <p className="note">{note}</p>}
+      {plan?.count === 0 && !plan.inUse.length && <p className="note">{t("cleanup.nothing")}</p>}
       <div className="dialog-actions">
         <button type="button" className="btn" autoFocus disabled={working} onClick={onClose}>
           {t("common.cancel")}

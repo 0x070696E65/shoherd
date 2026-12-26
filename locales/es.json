@@ -282,7 +282,6 @@
   "cleanup.fileNote": "Este archivo se moverá a la papelera. El trabajo que lo usa puede verse afectado.",
   "cleanup.changed": "Este archivo ha cambiado desde la última vez que el agente lo escribió. Asegúrate de que no lo necesitas.",
   "cleanup.inUse.running": "Conversaciones que pueden estar en uso y no se eliminarán: {count}",
-  "cleanup.inUse.recent": "Conversaciones actualizadas en los últimos 10 minutos que no se eliminarán: {count}",
   "cleanup.inUse.unknown": "Conversaciones que no se pudieron comprobar y no se eliminarán: {count}",
   "cleanup.nothing": "No hay nada que se pueda eliminar.",
   "cleanup.confirm": "Eliminar",

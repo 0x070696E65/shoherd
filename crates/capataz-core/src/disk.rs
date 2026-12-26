@@ -131,8 +131,6 @@ pub struct DiskReport {
 pub enum InUse {
     /// 動いているプロセスが使っている
     Running,
-    /// 10分以内に更新された
-    Recent,
     /// 動いているか確かめられない
     Unknown,
 }

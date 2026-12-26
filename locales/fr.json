@@ -282,7 +282,6 @@
   "cleanup.fileNote": "Ce fichier sera placé dans la corbeille. Les travaux qui l’utilisent peuvent être affectés.",
   "cleanup.changed": "Ce fichier a changé depuis la dernière écriture par l’agent. Assurez-vous de ne pas en avoir besoin.",
   "cleanup.inUse.running": "Conversations peut-être en cours d’utilisation, non supprimées : {count}",
-  "cleanup.inUse.recent": "Conversations modifiées au cours des 10 dernières minutes, non supprimées : {count}",
   "cleanup.inUse.unknown": "Conversations impossibles à vérifier, non supprimées : {count}",
   "cleanup.nothing": "Aucun élément ne peut être supprimé.",
   "cleanup.confirm": "Supprimer",

@@ -282,7 +282,6 @@
   "cleanup.fileNote": "Questo file verrà spostato nel Cestino. Le attività che lo usano potrebbero risentirne.",
   "cleanup.changed": "Questo file è cambiato dall’ultima scrittura dell’agente. Assicurati di non averne bisogno.",
   "cleanup.inUse.running": "Conversazioni forse in uso, che non verranno eliminate: {count}",
-  "cleanup.inUse.recent": "Conversazioni aggiornate negli ultimi 10 minuti, che non verranno eliminate: {count}",
   "cleanup.inUse.unknown": "Conversazioni non verificabili, che non verranno eliminate: {count}",
   "cleanup.nothing": "Non c’è nulla che si possa eliminare.",
   "cleanup.confirm": "Elimina",
