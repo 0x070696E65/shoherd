@@ -1,4 +1,5 @@
-import { useCallback, useRef, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { showModal } from "./modal";
 
 export interface Anchor {
@@ -58,6 +59,43 @@ export function Menu({ label, anchor, onClose, children }: Props) {
     >
       {children}
     </dialog>
+  );
+}
+
+interface ButtonProps extends Pick<Props, "label" | "children"> {
+  id?: string;
+  className: string;
+  /** 今の値。読み上げに使う */
+  value: string;
+  disabled?: boolean;
+  /** ボタンに出すもの */
+  face: ReactNode;
+}
+
+/** 今の値を示し、押すと下に選択肢を出すボタン。 */
+export function MenuButton({ label, value, face, children, ...button }: ButtonProps) {
+  const [anchor, setAnchor] = useState<Anchor>();
+  return (
+    <>
+      <button
+        {...button}
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={`${label}: ${value}`}
+        onClick={(event) => {
+          const { right, bottom, top } = event.currentTarget.getBoundingClientRect();
+          setAnchor({ x: right, y: bottom + 6, top: top - 6, alignRight: true });
+        }}
+      >
+        {face}
+        <ChevronDown size={13} aria-hidden />
+      </button>
+      {anchor && (
+        <Menu label={label} anchor={anchor} onClose={() => setAnchor(undefined)}>
+          {children}
+        </Menu>
+      )}
+    </>
   );
 }
 

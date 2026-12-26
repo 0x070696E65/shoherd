@@ -1,9 +1,12 @@
 //! 各ツールの CLI に、ブラウザでログインさせる。決まりは specs/Login.tla
 //!
 //! パスワードはブラウザで入力し、ログインの情報は CLI が自分の保存先に書く。Capataz はどちらも読まない。
+//! ブラウザに出るコードを求める CLI には、利用者が貼り付けたものを渡す。どこにも残さない。
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::fs::File;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::thread;
@@ -21,6 +24,8 @@ const LIMIT: Duration = Duration::from_secs(5 * 60);
 const POLL: Duration = Duration::from_millis(100);
 /// 止めるよう頼んでから、強制的に終わらせるまでの時間
 const GRACE: Duration = Duration::from_secs(1);
+/// コードを渡してから、CLI が確かめ終わるのを待つ時間
+const CODE_LIMIT: Duration = Duration::from_secs(15);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -36,6 +41,8 @@ pub enum LoginResult {
 pub trait LoginRun: Send {
     /// 終わっていれば、成功したか
     fn finished(&mut self) -> Option<bool>;
+    /// ブラウザに出たコードを渡す。
+    fn enter(&mut self, code: &str);
 }
 
 /// 待っているログイン。ツールごとに1つだけ動かす。
@@ -45,7 +52,20 @@ pub(crate) struct Logins(Mutex<Running>);
 #[derive(Default)]
 struct Running {
     count: u64,
-    all: HashMap<Harness, (u64, Box<dyn LoginRun>)>,
+    all: HashMap<Harness, Waiting>,
+}
+
+struct Waiting {
+    id: u64,
+    /// 別のアカウントの場所
+    home: Option<PathBuf>,
+    run: Box<dyn LoginRun>,
+}
+
+impl Running {
+    fn get(&mut self, harness: Harness, id: u64) -> Option<&mut Waiting> {
+        self.all.get_mut(&harness).filter(|one| one.id == id)
+    }
 }
 
 impl Logins {
@@ -53,6 +73,7 @@ impl Logins {
     fn run(
         &self,
         harness: Harness,
+        home: Option<&Path>,
         start: impl FnOnce() -> Option<Box<dyn LoginRun>>,
         limit: Duration,
     ) -> Option<LoginResult> {
@@ -60,29 +81,57 @@ impl Logins {
             let mut running = lock(&self.0);
             // 前のものを止め終わってから始める。Codex は待ち受けるポートが決まっていて、2つは動かせない。
             running.all.remove(&harness);
-            let started = start()?;
+            let run = start()?;
             running.count += 1;
-            let mine = running.count;
-            running.all.insert(harness, (mine, started));
-            mine
+            let id = running.count;
+            let home = home.map(Path::to_owned);
+            running.all.insert(harness, Waiting { id, home, run });
+            id
         };
         let deadline = Instant::now() + limit;
         loop {
             thread::sleep(POLL);
-            let all = &mut lock(&self.0).all;
-            let current = all.get_mut(&harness).filter(|(id, _)| *id == mine);
-            let Some((_, run)) = current else {
+            let running = &mut lock(&self.0);
+            let Some(current) = running.get(harness, mine) else {
                 return Some(LoginResult::Cancelled);
             };
-            let result = match run.finished() {
+            let result = match current.run.finished() {
                 Some(true) => LoginResult::SignedIn,
                 Some(false) => LoginResult::Failed,
                 None if Instant::now() >= deadline => LoginResult::TimedOut,
                 None => continue,
             };
-            all.remove(&harness);
+            running.all.remove(&harness);
             return Some(result);
         }
+    }
+
+    /// `home` のために待っている CLI にコードを渡し、終わったかを返す。待っていなければ `None`
+    fn enter(
+        &self,
+        harness: Harness,
+        home: Option<&Path>,
+        code: &str,
+        limit: Duration,
+    ) -> Option<bool> {
+        let id = {
+            let all = &mut lock(&self.0).all;
+            let current = all.get_mut(&harness)?;
+            // 別のアカウントで始め直していたら、渡さない。
+            if current.home.as_deref() != home {
+                return None;
+            }
+            current.run.enter(code);
+            current.id
+        };
+        let deadline = Instant::now() + limit;
+        while Instant::now() < deadline {
+            thread::sleep(POLL);
+            if lock(&self.0).get(harness, id).is_none() {
+                return Some(true);
+            }
+        }
+        Some(false)
     }
 }
 
@@ -96,8 +145,22 @@ impl Service {
             return Err(Error::NotFound);
         }
         let start = || self.ports.agent.login(&tool);
-        let result = self.logins.run(harness, start, LIMIT);
+        let result = self.logins.run(harness, home, start, LIMIT);
         result.ok_or(Error::NotFound)
+    }
+
+    /// ブラウザに出たコードを渡す。CLI が受け付けずに待ち続けていれば `false`
+    pub fn enter_login_code(
+        &self,
+        harness: Harness,
+        home: Option<&Path>,
+        code: &str,
+    ) -> Result<bool, Error> {
+        // 折り返して写したときの改行などを除く。途中で改行すると、そこまでで送られてしまう。
+        let is_part = |one: &char| !one.is_whitespace() && !one.is_control();
+        let code: String = code.chars().filter(is_part).collect();
+        let entered = self.logins.enter(harness, home, &code, CODE_LIMIT);
+        entered.ok_or(Error::NotFound)
     }
 
     pub fn cancel_login(&self, harness: Harness) {
@@ -121,47 +184,86 @@ pub(crate) fn start(tool: &Tool) -> Option<Box<dyn LoginRun>> {
     Some(Box::new(Cli::start(command)?))
 }
 
-struct Cli(Child);
+struct Cli {
+    child: Child,
+    /// CLI の入力につながる端末
+    input: File,
+}
 
 impl Cli {
     fn start(mut command: Command) -> Option<Self> {
+        let (input, terminal) = open_terminal().ok()?;
         // npm で入れた CLI は別のプロセスを動かすので、まとめて止められるようにする。
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
-        command
-            // コードの貼り付けも受け付ける CLI は、入力が閉じるとやめてしまう。
-            .stdin(Stdio::piped())
+        let child = command
+            .stdin(terminal)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
-            .ok()
-            .map(Self)
+            .ok()?;
+        Some(Self { child, input })
     }
 
     fn has_ended(&mut self) -> bool {
-        !matches!(self.0.try_wait(), Ok(None))
+        !matches!(self.child.try_wait(), Ok(None))
     }
 
     #[cfg(unix)]
     fn stop(&self, force: bool) {
         use rustix::process::{Pid, Signal, kill_process_group};
         let signal = if force { Signal::KILL } else { Signal::TERM };
-        let _ = kill_process_group(Pid::from_child(&self.0), signal);
+        let _ = kill_process_group(Pid::from_child(&self.child), signal);
     }
 
     #[cfg(not(unix))]
     fn stop(&mut self, _: bool) {
-        let _ = self.0.kill();
+        let _ = self.child.kill();
     }
 }
 
 impl LoginRun for Cli {
     fn finished(&mut self) -> Option<bool> {
-        match self.0.try_wait() {
+        match self.child.try_wait() {
             Ok(status) => status.map(|status| status.success()),
             Err(_) => Some(false),
         }
     }
+
+    fn enter(&mut self, code: &str) {
+        let Ok(mut input) = self.input.try_clone() else {
+            return;
+        };
+        let line = format!("{code}\n");
+        // CLI が読まないと、長いコードは書き終わらない。渡せたかは、CLI が終わるかで分かる。
+        thread::spawn(move || input.write_all(line.as_bytes()));
+    }
+}
+
+/// CLI の入力にする端末と、そこへ書く口。Grok は、端末につながないとコードを受け取らない。
+#[cfg(unix)]
+fn open_terminal() -> io::Result<(File, Stdio)> {
+    use rustix::fs::{Mode, OFlags, open};
+    use rustix::io::{FdFlags, fcntl_setfd};
+    use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
+    use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
+
+    let input = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY)?;
+    fcntl_setfd(&input, FdFlags::CLOEXEC)?;
+    grantpt(&input)?;
+    unlockpt(&input)?;
+    let flags = OFlags::RDWR | OFlags::NOCTTY | OFlags::CLOEXEC;
+    let terminal = open(ptsname(&input, Vec::new())?, flags, Mode::empty())?;
+    let mut mode = tcgetattr(&terminal)?;
+    // 行ごとに受け取る設定では、1024 文字までしか渡せない。
+    mode.local_modes -= LocalModes::ICANON | LocalModes::ECHO;
+    tcsetattr(&terminal, OptionalActions::Now, &mode)?;
+    Ok((input.into(), terminal.into()))
+}
+
+#[cfg(not(unix))]
+fn open_terminal() -> io::Result<(File, Stdio)> {
+    Err(io::ErrorKind::Unsupported.into())
 }
 
 impl Drop for Cli {
@@ -179,7 +281,7 @@ impl Drop for Cli {
             thread::sleep(Duration::from_millis(20));
         }
         self.stop(true);
-        let _ = self.0.wait();
+        let _ = self.child.wait();
     }
 }
 
@@ -197,6 +299,7 @@ mod tests {
         alive: usize,
         most: usize,
         result: Option<bool>,
+        codes: Vec<String>,
     }
 
     struct Fake(Arc<Mutex<State>>);
@@ -213,6 +316,13 @@ mod tests {
     impl LoginRun for Fake {
         fn finished(&mut self) -> Option<bool> {
             lock(&self.0).result
+        }
+
+        /// 「good」なら終わる。
+        fn enter(&mut self, code: &str) {
+            let mut state = lock(&self.0);
+            state.codes.push(code.into());
+            state.result = (code == "good").then_some(true);
         }
     }
 
@@ -243,7 +353,8 @@ mod tests {
         ] {
             lock(&state).result = result;
             let start = || Fake::start(&state);
-            assert_eq!(logins.run(Harness::Codex, start, limit), Some(told));
+            let result = logins.run(Harness::Codex, None, start, limit);
+            assert_eq!(result, Some(told));
             assert_eq!(lock(&state).alive, 0);
         }
     }
@@ -256,7 +367,7 @@ mod tests {
         let alive = |state: &Mutex<State>| lock(state).alive;
         thread::scope(|scope| {
             let run = |harness, state| {
-                scope.spawn(move || logins.run(harness, || Fake::start(state), LONG))
+                scope.spawn(move || logins.run(harness, None, || Fake::start(state), LONG))
             };
             let other = run(Harness::ClaudeCode, claude);
             let first = run(Harness::Codex, codex);
@@ -270,10 +381,31 @@ mod tests {
             // 始められなくても、前のものは残さない。
             lock(&logins.0).all.clear();
             assert_eq!(other.join().unwrap(), Some(LoginResult::Cancelled));
-            assert_eq!(logins.run(Harness::Agy, || None, LONG), None);
+            assert_eq!(logins.run(Harness::Agy, None, || None, LONG), None);
             assert_eq!([alive(codex), alive(claude)], [0, 0]);
             assert_eq!(lock(codex).most, 1);
         });
+    }
+
+    #[test]
+    fn a_code_is_given_only_to_the_login_of_the_same_account() {
+        let logins = &Logins::default();
+        let state = &Arc::<Mutex<State>>::default();
+        let home = Path::new("/work");
+        let enter = |home, code| logins.enter(Harness::Grok, home, code, Duration::ZERO);
+        assert_eq!(enter(Some(home), "good"), None);
+        thread::scope(|scope| {
+            let start = || Fake::start(state);
+            let login = scope.spawn(move || logins.run(Harness::Grok, Some(home), start, LONG));
+            wait_until(|| lock(state).alive == 1 && lock(&logins.0).all.len() == 1);
+            assert_eq!(enter(None, "good"), None);
+            // 受け付けられなくても、やり直せる。
+            assert_eq!(enter(Some(home), "bad"), Some(false));
+            let good = logins.enter(Harness::Grok, Some(home), "good", LONG);
+            assert_eq!(good, Some(true));
+            assert_eq!(login.join().unwrap(), Some(LoginResult::SignedIn));
+        });
+        assert_eq!(lock(state).codes, ["bad", "good"]);
     }
 
     fn shell(script: &str) -> Cli {
@@ -293,6 +425,17 @@ mod tests {
         let mut waiting = shell("read -r line");
         thread::sleep(Duration::from_millis(300));
         assert_eq!(waiting.finished(), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_long_code_reaches_a_command_that_reads_from_a_terminal() {
+        let code = "a1-_#".repeat(1000);
+        let script = r#"[ -t 0 ] && read -r line && [ "${#line}" = 5000 ]"#;
+        let mut cli = shell(script);
+        cli.enter(&code);
+        wait_until(|| cli.finished().is_some());
+        assert_eq!(cli.finished(), Some(true));
     }
 
     #[cfg(unix)]

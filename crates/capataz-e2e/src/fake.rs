@@ -45,6 +45,8 @@ pub struct State {
     /// ログインを始めたツールと、待っているものの数
     pub logins: Vec<Tool>,
     pub waiting_logins: usize,
+    /// 貼り付けられたコード
+    pub login_codes: Vec<String>,
     /// ブラウザでのログインが終わったか。`Some(false)` は失敗
     pub login_result: Option<bool>,
     pub autostart: bool,
@@ -288,6 +290,17 @@ impl LoginRun for FakeLogin {
             fs::write(home.join(name), "{}").unwrap();
         }
         Some(result)
+    }
+
+    /// 「good-」で始まるコードなら成功し、「bad-」なら失敗し、ほかは受け付けずに待ち続ける。
+    fn enter(&mut self, code: &str) {
+        let mut state = self.fake.state();
+        state.login_codes.push(code.into());
+        state.login_result = match code.split_once('-') {
+            Some(("good", _)) => Some(true),
+            Some(("bad", _)) => Some(false),
+            _ => None,
+        };
     }
 }
 

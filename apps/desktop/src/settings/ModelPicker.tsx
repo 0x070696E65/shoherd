@@ -1,8 +1,7 @@
-import { Check, ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { Check } from "lucide-react";
 import type { Info, Maker, Model, Provider } from "../api";
 import { useT } from "../common/i18n";
-import { Menu, type Anchor } from "../common/Menu";
+import { MenuButton } from "../common/Menu";
 import {
   accountName,
   canAsk,
@@ -27,35 +26,26 @@ interface Props {
 export function ModelPicker(props: Props) {
   const { value, icons, disabled } = props;
   const t = useT();
-  const [anchor, setAnchor] = useState<Anchor>();
   const { provider, model, effort } = value;
   const name = model?.name ?? t("creator.standard");
   const depth = effort && t(`effort.${effort}`);
   return (
-    <>
-      <button
-        type="button"
-        className="btn model-button"
-        aria-haspopup="dialog"
-        aria-label={`${t("creator.model")}: ${[name, depth].filter(Boolean).join(" ")}`}
-        disabled={disabled}
-        onClick={(event) => {
-          const { right, bottom, top } = event.currentTarget.getBoundingClientRect();
-          setAnchor({ x: right, y: bottom + 6, top: top - 6, alignRight: true });
-        }}
-      >
-        <ToolIcon name={PROVIDER_NAMES[provider.harness]} icon={icons[provider.harness]} />
-        {name}
-        {depth && <span className="sub">{depth}</span>}
-        {provider.home && <span className="sub">{accountName(provider.home)}</span>}
-        <ChevronDown size={13} aria-hidden />
-      </button>
-      {anchor && (
-        <Menu label={t("creator.model")} anchor={anchor} onClose={() => setAnchor(undefined)}>
-          <Choices {...props} />
-        </Menu>
-      )}
-    </>
+    <MenuButton
+      className="btn model-button"
+      label={t("creator.model")}
+      value={[name, depth].filter(Boolean).join(" ")}
+      disabled={disabled}
+      face={
+        <>
+          <ToolIcon name={PROVIDER_NAMES[provider.harness]} icon={icons[provider.harness]} />
+          {name}
+          {depth && <span className="sub">{depth}</span>}
+          {provider.home && <span className="sub">{accountName(provider.home)}</span>}
+        </>
+      }
+    >
+      <Choices {...props} />
+    </MenuButton>
   );
 }
 
@@ -69,7 +59,7 @@ function Choices({ providers, value, icons, onSelect }: Props) {
     <button
       key={one.id}
       type="button"
-      className="model"
+      className="choice"
       aria-pressed={one.id === model?.id}
       // 開いたときに、選んでいるモデルが見える位置から始める。
       ref={(item) => {
@@ -107,7 +97,7 @@ function Choices({ providers, value, icons, onSelect }: Props) {
       </div>
       <div className="models">
         {provider.models.length === 0 && (
-          <button type="button" className="model" aria-pressed>
+          <button type="button" className="choice" aria-pressed>
             {t("creator.standard")}
             <Check size={14} aria-hidden />
           </button>

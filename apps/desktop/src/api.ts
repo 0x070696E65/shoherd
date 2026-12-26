@@ -348,6 +348,9 @@ export const api = {
   providers: () => call<Provider[]>("providers"),
   /** ブラウザでログインが終わるまで待つ */
   login: (harness: Harness, home: string | null) => call<LoginResult>("login", { harness, home }),
+  /** ブラウザに出たコードを渡す。受け付けられずに待ち続けていれば `false` */
+  enterLoginCode: (harness: Harness, home: string | null, code: string) =>
+    call<boolean>("enter-login-code", { harness, home, code }),
   cancelLogin: (harness: Harness) => call<null>("cancel-login", { harness }),
   pickLogFolder: (harness: Harness) => call<string | null>("pick-log-folder", { harness }),
   pickCommand: (harness: Harness) => call<string | null>("pick-command", { harness }),

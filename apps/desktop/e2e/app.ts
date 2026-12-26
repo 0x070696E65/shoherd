@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -24,6 +24,8 @@ interface Happened {
   logins: [string, string | null][];
   /** ブラウザで終わるのを待っているログインの数 */
   waitingLogins: number;
+  /** 貼り付けて渡したコード */
+  loginCodes: string[];
   tray: string;
   /** 匿名のデータを置いた一時フォルダ */
   root: string;
@@ -100,7 +102,8 @@ export const test = base.extend<Fixtures>({
 export { expect };
 
 export const row = (page: Page, id: string) => page.locator(`[data-id$=":${id}"]`);
-export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+export const button = (page: Page | Locator, name: string) =>
+  page.getByRole("button", { name, exact: true });
 
 /** 画面に知らせる。Rust 側の `window.rs` と同じ形で渡す。 */
 export const tell = (page: Page, type: string, detail: object | null = null) =>

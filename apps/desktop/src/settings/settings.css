@@ -203,7 +203,7 @@ img.tool-icon {
 .models > .setting-note {
   margin: 8px 10px 3px;
 }
-.model {
+.choice {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -213,10 +213,10 @@ img.tool-icon {
   border-radius: 6px;
 }
 /* 一覧の端で、フォーカスの枠が欠けないようにする。 */
-.model:focus-visible {
+.choice:focus-visible {
   outline-offset: -2px;
 }
-.model[aria-pressed="true"] {
+.choice[aria-pressed="true"] {
   background: var(--active);
   font-weight: 600;
 }
@@ -310,6 +310,9 @@ img.tool-icon {
   gap: 8px;
   padding: 2px 14px 14px 51px;
 }
+.provider > .login-code {
+  padding: 0 14px 12px 51px;
+}
 .provider-field {
   display: grid;
   grid-template-columns: 116px minmax(0, 1fr) auto;
@@ -342,41 +345,45 @@ img.tool-icon {
   width: 30px;
   padding: 0;
 }
-.icon-preview {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.icon-preview > span {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 24px;
-  border-radius: 6px;
-}
-.icon-preview img {
+/* アイコンの絵は黒い線なので、暗い画面では反転する。 */
+.icon-picture {
   display: block;
+  flex: none;
   width: 18px;
   height: 18px;
 }
-.icon-preview .light,
-.icon-preview .large {
-  background: #e9e9ee;
-}
-.icon-preview .dark {
-  background: #26262c;
-}
-.icon-preview .dark img {
+img.icon-picture {
   filter: invert(1);
 }
-.icon-preview .large {
+svg.icon-picture {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-large {
+  display: grid;
+  place-items: center;
   width: 72px;
   height: 72px;
-  margin-right: 4px;
+  border-radius: 6px;
+  background: var(--code);
 }
-.icon-preview .large img {
+.icon-large .icon-picture {
   width: 56px;
   height: 56px;
+}
+.icon-choice {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  min-width: 160px;
+  text-align: left;
+}
+.icon-choice > span {
+  flex: 1;
 }
 .field.number {
   width: 84px;
@@ -427,7 +434,8 @@ img.tool-icon {
   .settings-body {
     padding: 12px var(--inset);
   }
-  .provider-details {
+  .provider-details,
+  .provider > .login-code {
     padding-left: 14px;
   }
   .provider-field {

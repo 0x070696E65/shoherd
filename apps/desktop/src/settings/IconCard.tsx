@@ -1,7 +1,9 @@
+import { Check } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type IconPreview, type Info, type Settings } from "../api";
 import { describeError } from "../common/errors";
 import { useT } from "../common/i18n";
+import { MenuButton } from "../common/Menu";
 import { useToast } from "../common/toast";
 import { Creator } from "./Creator";
 import { Card, Row, Toggle } from "./fields";
@@ -25,7 +27,14 @@ export function IconCard({ settings, info, isShown, change }: Props) {
   });
   const fail = (error: unknown) => toast(t("icon.failed", { reason: describeError(error, t) }));
   const { trayAnimation, useCustomIcon, customIcon } = settings;
-  const isCustom = useCustomIcon && customIcon !== null;
+  const standard = { isCustom: false, name: t("icon.standard"), picture: <Wave /> };
+  const custom = customIcon !== null && {
+    isCustom: true,
+    name: customIcon,
+    picture: preview && <Picture preview={preview} />,
+  };
+  const icons = custom ? [standard, custom] : [standard];
+  const chosen = (useCustomIcon && custom) || standard;
 
   return (
     <Card title={t("icon.card")}>
@@ -40,18 +49,32 @@ export function IconCard({ settings, info, isShown, change }: Props) {
       )}
       <Row label={t("icon.choice")}>
         {(id) => (
-          <>
-            {isCustom && preview && <Icon preview={preview} label={customIcon} />}
-            <select
-              id={id}
-              className="field"
-              value={isCustom ? "custom" : "standard"}
-              onChange={(event) => change({ useCustomIcon: event.target.value === "custom" })}
-            >
-              <option value="standard">{t("icon.standard")}</option>
-              {customIcon !== null && <option value="custom">{customIcon}</option>}
-            </select>
-          </>
+          <MenuButton
+            id={id}
+            className="field icon-choice"
+            label={t("icon.choice")}
+            value={chosen.name}
+            face={
+              <>
+                {chosen.picture}
+                <span>{chosen.name}</span>
+              </>
+            }
+          >
+            {icons.map((icon) => (
+              <button
+                key={String(icon.isCustom)}
+                type="button"
+                className="choice icon-choice"
+                aria-pressed={icon === chosen}
+                onClick={() => change({ useCustomIcon: icon.isCustom })}
+              >
+                {icon.picture}
+                <span>{icon.name}</span>
+                {icon === chosen && <Check size={14} aria-hidden />}
+              </button>
+            ))}
+          </MenuButton>
         )}
       </Row>
       <Creator
@@ -68,31 +91,36 @@ export function IconCard({ settings, info, isShown, change }: Props) {
         onAdopt={(name) => change({ customIcon: name, useCustomIcon: true })}
         fail={fail}
       >
-        {(created, title) => <Icon preview={created.preview} label={title} isLarge />}
+        {(created, title) => (
+          <span className="icon-large">
+            <Picture preview={created.preview} label={title} />
+          </span>
+        )}
       </Creator>
     </Card>
   );
 }
 
-interface IconProps {
-  preview: IconPreview;
-  label: string;
-  isLarge?: boolean;
+/** 標準の波。形は `icons/tray/normal.png` に合わせる。 */
+function Wave() {
+  return (
+    <svg className="icon-picture" viewBox="0 0 44 44" aria-hidden>
+      <path d="M3.9 21.5H13.6L18.7 5.5L25.6 37.5L29.6 21.5H40.1" />
+    </svg>
+  );
 }
 
-/** 明るいメニューバーと暗いメニューバーでの見え方。大きい見本も添えられる。 */
-function Icon({ preview, label, isLarge = false }: IconProps) {
-  const image = (alt: string) => (
+interface PictureProps {
+  preview: IconPreview;
+  label?: string;
+}
+
+/** 作ったアイコンの、動く見本。 */
+function Picture({ preview, label = "" }: PictureProps) {
+  return (
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcSet={preview.still} />
-      <img src={preview.moving} alt={alt} />
+      <img className="icon-picture" src={preview.moving} alt={label} />
     </picture>
-  );
-  return (
-    <span className="icon-preview">
-      {isLarge && <span className="large">{image("")}</span>}
-      <span className="light">{image(label)}</span>
-      <span className="dark">{image("")}</span>
-    </span>
   );
 }

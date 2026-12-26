@@ -246,6 +246,41 @@ test("加えたばかりのアカウントに、その場でログインして�
   await expect(picker.getByRole("button", { name: "work-account" })).toBeVisible();
 });
 
+test("ブラウザに出たコードを貼り付けて、ログインを終えられる", async ({ page, app }) => {
+  await openProvider(page, "Claude Code");
+  await app.control("add", { repo: "work-account" });
+  await app.control("pick", { folder: "work/work-account" });
+  await saveSettings(page, () => button(page, "別のアカウントの保存先").click());
+  const login = button(page, "work-account にログイン");
+  const code = page.getByLabel("work-account のコード");
+  const send = button(page, "送信");
+  await expect(code).toHaveCount(0);
+  await login.click();
+  await expect(code).toBeFocused();
+  await expect(send).toBeDisabled();
+
+  await code.fill("bad-code");
+  await send.click();
+  await expect(page.locator(".toast")).toContainText("work-account にログインできませんでした");
+  await expect(code).toHaveCount(0);
+
+  await login.click();
+  // 前に入れたものは残さない。
+  await expect(code).toHaveValue("");
+  await code.fill("good-code#state");
+  await code.press("Enter");
+  await expect(page.locator(".provider-field", { hasText: "work-account" })).toContainText(
+    "ログイン済み",
+  );
+  await expect(code).toHaveCount(0);
+  expect((await app.control("state")).loginCodes).toEqual(["bad-code", "good-code#state"]);
+
+  // Codex はブラウザだけで終わるので、欄を出さない。
+  await button(page, "Codex にログイン").click();
+  await expect(provider(page, "Codex")).toContainText("ブラウザでログインしてください");
+  await expect(page.getByLabel(/のコード$/)).toHaveCount(0);
+});
+
 test("監視するアプリと、一覧に出す期間を選べる", async ({ page }) => {
   const range = page.locator(".topbar .session-range");
   await expect(range).toHaveText("直近24時間");
@@ -370,13 +405,17 @@ test("効果音を言葉で頼んで作り、使う音を選べる", async ({ pa
   await button(page, "作る").click();
   await expect(page.locator(".toast")).toContainText("書き方を変えて");
 
+  // Shift を押しながらの Enter は改行で、Enter だけなら頼む。
   await app.control("answer", { answer });
-  await button(page, "作る").click();
+  await request.press("Shift+Enter");
+  await request.pressSequentially("短く");
+  await expect(request).toHaveValue("木琴のような音\n短く");
+  await request.press("Enter");
   await expect(page.locator(".creator-result")).toContainText(
     "「ころりん」ができました。Sonnet 5.6",
   );
   let state = await app.control("state");
-  expect(state.asked.at(-1)).toContain("木琴のような音");
+  expect(state.asked.at(-1)).toContain("木琴のような音\n短く");
   expect(state.soundFile).toBe("candidate.wav");
   await button(page, "試聴").click();
   await expect.poll(async () => (await app.control("state")).soundFile).toBe(null);
@@ -423,7 +462,15 @@ test("アイコンを言葉で頼んで描いてもらい、直してから使�
   await expect(button(page, "今の案を直す")).toHaveCount(0);
 
   await app.control("answer", { answer: icon("ボール") });
-  await button(page, "描いてもらう").click();
+  // 変換を確定する Enter では頼まない。WebKit では keyCode が 229 になる。
+  await request.evaluate((field) => {
+    const enter = { key: "Enter", bubbles: true, cancelable: true };
+    field.dispatchEvent(new KeyboardEvent("keydown", { ...enter, isComposing: true }));
+    field.dispatchEvent(new KeyboardEvent("keydown", { ...enter, keyCode: 229 }));
+  });
+  await expect(request).toBeEnabled();
+  expect((await app.control("state")).asked).toHaveLength(1);
+  await request.press("Enter");
   await expect(page.getByText("「ボール」ができました。")).toBeVisible();
   const picture = page.getByRole("img", { name: "ボール" });
   await expect(picture).toBeVisible();
@@ -437,13 +484,20 @@ test("アイコンを言葉で頼んで描いてもらい、直してから使�
   expect((await app.control("state")).asked.at(-1)).toContain('"name":"ボール"');
 
   await saveSettings(page, () => button(page, "このアイコンを使う").click());
-  await expect(page.getByLabel("表示するアイコン")).toHaveValue("custom");
+  const choice = page.getByLabel("表示するアイコン: 大きなボール");
+  await expect(choice.locator("img")).toBeVisible();
   await app.control("restart");
   await page.reload();
   await openSettings(page, "アイコン");
-  await expect(page.getByRole("img", { name: "大きなボール" })).toBeVisible();
+  await expect(choice.locator("img")).toBeVisible();
   expect((await app.control("state")).trayIcon).toBe("大きなボール");
-  await saveSettings(page, () => page.getByLabel("表示するアイコン").selectOption("standard"));
+  // 一覧にも、それぞれの絵を出す。
+  await choice.click();
+  const icons = page.getByRole("dialog", { name: "表示するアイコン" });
+  await expect(icons.locator("img")).toHaveCount(1);
+  await expect(icons.locator("svg.icon-picture")).toHaveCount(1);
+  await saveSettings(page, () => button(icons, "標準の波").click());
+  await expect(page.getByLabel("表示するアイコン: 標準の波")).toBeVisible();
   expect((await app.control("state")).trayIcon).toBe(null);
 });
 

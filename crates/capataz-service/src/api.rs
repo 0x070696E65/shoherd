@@ -83,6 +83,11 @@ pub enum Request {
         harness: Harness,
         home: Option<PathBuf>,
     },
+    EnterLoginCode {
+        harness: Harness,
+        home: Option<PathBuf>,
+        code: String,
+    },
     CancelLogin {
         harness: Harness,
     },
@@ -184,6 +189,11 @@ impl Service {
             } => json(&self.open_disk(view, &entry_id, with, &place)?),
             Request::Providers => json(&self.providers()),
             Request::Login { harness, home } => json(&self.login(harness, home.as_deref())?),
+            Request::EnterLoginCode {
+                harness,
+                home,
+                code,
+            } => json(&self.enter_login_code(harness, home.as_deref(), &code)?),
             Request::CancelLogin { harness } => json(&self.cancel_login(harness)),
             Request::PickLogFolder { harness } => json(&self.pick_log_folder(harness)?),
             Request::PickCommand { harness } => json(&self.pick_command(harness)?),

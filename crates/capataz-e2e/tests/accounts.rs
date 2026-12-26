@@ -279,6 +279,23 @@ fn an_added_account_can_be_signed_in_through_the_browser() {
     assert_eq!(signed_in(), [Some(false), Some(true)]);
     assert_eq!(fake.state().logins[1].home, Some(scene.codex.clone()));
 
+    // ブラウザに出たコードを渡しても終わる。写したときの改行は除く。
+    let enter = |code| {
+        let home = Some(scene.codex.as_path());
+        scene.service.enter_login_code(Harness::Codex, home, code)
+    };
+    assert_eq!(enter("good-1"), Err(Error::NotFound));
+    thread::scope(|scope| {
+        let waiting = scope.spawn(|| login(Some(&scene.codex)));
+        while fake.state().waiting_logins == 0 {
+            thread::sleep(Duration::from_millis(5));
+        }
+        // 始めた直後は、まだ受け付けていないことがある。
+        while enter(" good-\n1\n") == Err(Error::NotFound) {}
+        assert_eq!(waiting.join().unwrap(), Ok(LoginResult::SignedIn));
+    });
+    assert_eq!(fake.state().login_codes, ["good-1"]);
+
     // やめるか、アプリを終えると、待っているものは残らない。
     let stops: [&dyn Fn(); 2] = [&|| scene.service.cancel_login(Harness::Codex), &|| {
         scene.service.cancel_all_logins()

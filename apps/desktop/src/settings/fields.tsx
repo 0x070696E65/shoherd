@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
+import { isEnter } from "../common/keys";
 
 /** 見出しと、項目を1行ずつ並べた箱。 */
 export function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -81,7 +82,7 @@ export function DraftInput({ value, commit, ...rest }: DraftProps) {
         setDraft(undefined);
       }}
       onKeyDown={(event) => {
-        if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
+        if (isEnter(event)) event.currentTarget.blur();
       }}
     />
   );

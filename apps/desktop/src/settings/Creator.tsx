@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import type { Created, Info, Maker, Provider } from "../api";
 import { useT } from "../common/i18n";
+import { isEnter } from "../common/keys";
 import { useToast } from "../common/toast";
 import { ModelPicker } from "./ModelPicker";
 import { makerOf, select, useProviders } from "./providers";
@@ -78,6 +79,12 @@ export function Creator<T extends Created>(props: Props<T>) {
         value={request}
         disabled={working}
         onChange={(event) => setRequest(event.target.value)}
+        onKeyDown={(event) => {
+          // Shift を押していれば改行する。
+          if (!isEnter(event) || event.shiftKey) return;
+          event.preventDefault();
+          event.currentTarget.form?.requestSubmit();
+        }}
       />
       <div className="creator-actions">
         {selection ? (

@@ -1,5 +1,5 @@
 import { ChevronDown, Plus, X } from "lucide-react";
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import {
   api,
   type Harness,
@@ -14,7 +14,7 @@ import { shortenHome } from "../common/format";
 import { useT, type Key } from "../common/i18n";
 import { useToast } from "../common/toast";
 import { Card, DraftInput } from "./fields";
-import { LoginButton, useIsLoggingIn } from "./LoginButton";
+import { LoginButton, LoginCode, useIsLoggingIn } from "./LoginButton";
 import { PROVIDER_NAMES, useProviders } from "./providers";
 import { ToolIcon } from "./ToolIcon";
 
@@ -118,6 +118,7 @@ function Row({ tool, accounts, settings, info, change }: RowProps) {
         </label>
         <ChevronDown className="provider-mark" size={16} aria-hidden />
       </div>
+      {main && <LoginCode account={main} />}
       {isOpen && (
         <div className="provider-details" id={details}>
           <Details {...{ tool, accounts, settings, info, change }} />
@@ -233,25 +234,28 @@ function Accounts({ harness, accounts, info, paths, onChange }: AccountsProps) {
         const shown = shortenHome(path, info.home);
         const account = accounts && (accounts.find((one) => one.home === path) ?? null);
         return (
-          <div key={path} className="provider-field">
-            <span>{t("providers.other")}</span>
-            <span className="provider-account">
-              <span className="mono">{shown}</span>
-              <State account={account} />
-            </span>
-            <span className="provider-actions">
-              {account && !info.readOnly && <LoginButton account={account} />}
-              <button
-                type="button"
-                className="btn icon-button"
-                aria-label={t("providers.remove", { path: shown })}
-                title={t("providers.remove", { path: shown })}
-                onClick={() => onChange(paths.filter((one) => one !== path))}
-              >
-                <X size={14} aria-hidden />
-              </button>
-            </span>
-          </div>
+          <Fragment key={path}>
+            <div className="provider-field">
+              <span>{t("providers.other")}</span>
+              <span className="provider-account">
+                <span className="mono">{shown}</span>
+                <State account={account} />
+              </span>
+              <span className="provider-actions">
+                {account && !info.readOnly && <LoginButton account={account} />}
+                <button
+                  type="button"
+                  className="btn icon-button"
+                  aria-label={t("providers.remove", { path: shown })}
+                  title={t("providers.remove", { path: shown })}
+                  onClick={() => onChange(paths.filter((one) => one !== path))}
+                >
+                  <X size={14} aria-hidden />
+                </button>
+              </span>
+            </div>
+            {account && <LoginCode account={account} />}
+          </Fragment>
         );
       })}
       <div className="provider-field">
