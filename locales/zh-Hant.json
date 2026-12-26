@@ -116,6 +116,7 @@
   "context.hint.system": "決定代理角色與行為方式的最初指示",
   "context.hint.instructions": "CLAUDE.md、AGENTS.md 等檔案中寫的規則",
   "context.hint.messages": "你的指示與代理的回覆",
+  "context.hint.past-summaries": "較早的整理內容，現在已不再送出",
   "context.count": "{count} 項",
   "context.author.user": "你",
   "context.author.agent": "代理",

@@ -116,6 +116,7 @@
   "context.hint.system": "Premières instructions, qui fixent le rôle et le comportement de l’agent",
   "context.hint.instructions": "Règles écrites dans des fichiers comme CLAUDE.md et AGENTS.md",
   "context.hint.messages": "Vos instructions et les réponses de l’agent",
+  "context.hint.past-summaries": "Anciens récapitulatifs, qui ne sont plus envoyés",
   "context.count": "{count} éléments",
   "context.author.user": "Vous",
   "context.author.agent": "Agent",

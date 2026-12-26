@@ -155,10 +155,11 @@ function PartsSkeleton() {
 
 /** 名前と件数だけでは中身が分からない項目の説明。 */
 const HINTS: Partial<Record<ContextPart["kind"], Key>> = {
-  summary: "context.hint.summary",
   system: "context.hint.system",
   instructions: "context.hint.instructions",
   messages: "context.hint.messages",
+  summary: "context.hint.summary",
+  "past-summaries": "context.hint.past-summaries",
 };
 
 function Part({ part, largest, ...shown }: Shown & { part: ContextPart; largest: number }) {

@@ -16,8 +16,6 @@ pub const IMAGE_TOKENS: u64 = 1500;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum PartKind {
-    /// 直近の圧縮で、それまでの会話の代わりに入れられた要約
-    Summary,
     System,
     Tools,
     /// `CLAUDE.md` や `AGENTS.md`
@@ -30,13 +28,14 @@ pub enum PartKind {
     Results,
     /// 利用者とエージェントの発言
     Messages,
+    /// 直近の圧縮で、それまでの会話の代わりに入れられた要約
+    Summary,
     /// 前の圧縮で作られた要約。もう送られていない
     PastSummaries,
 }
 
 impl PartKind {
     const ALL: [Self; 9] = [
-        Self::Summary,
         Self::System,
         Self::Tools,
         Self::Instructions,
@@ -44,6 +43,7 @@ impl PartKind {
         Self::Added,
         Self::Results,
         Self::Messages,
+        Self::Summary,
         Self::PastSummaries,
     ];
 
@@ -298,11 +298,11 @@ mod tests {
             .iter()
             .flat_map(|part| &part.entries)
             .collect();
-        assert_eq!(entries[0].text, None);
-        assert_eq!(entries[1].text.as_ref(), Some(&long));
-        assert!(entries[2].cut && !entries[3].cut);
-        assert_eq!(entries[2].text, Some("あ".repeat(SHOWN)));
-        assert_eq!(entries[3].text.as_deref(), Some("password=***"));
-        assert!(entries[4].cut && entries[4].author == Some(Author::Agent));
+        assert_eq!(entries[0].text.as_ref(), Some(&long));
+        assert!(entries[1].cut && !entries[2].cut);
+        assert_eq!(entries[1].text, Some("あ".repeat(SHOWN)));
+        assert_eq!(entries[2].text.as_deref(), Some("password=***"));
+        assert!(entries[3].cut && entries[3].author == Some(Author::Agent));
+        assert_eq!(entries[4].text, None);
     }
 }

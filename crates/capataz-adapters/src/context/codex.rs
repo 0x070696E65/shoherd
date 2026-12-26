@@ -395,8 +395,8 @@ mod tests {
         let mut rows = start();
         rows.push(("compacted", json!({"message": "1回目"})));
         let context = log(&rows);
-        let mut expected = vec![(PartKind::Summary, "", "1回目")];
-        expected.extend(INSTRUCTIONS);
+        let mut expected = INSTRUCTIONS.to_vec();
+        expected.push((PartKind::Summary, "", "1回目"));
         assert_eq!(shown(&context), expected);
         assert_eq!(context.tokens, None);
 
@@ -409,9 +409,9 @@ mod tests {
         assert_eq!(
             shown(&log(&rows)),
             [
-                (PartKind::Summary, "", "読めない"),
                 (PartKind::System, "", "基本"),
                 (PartKind::Skills, "host_skills.instructions", "新しいスキル"),
+                (PartKind::Summary, "", "読めない"),
                 (PartKind::PastSummaries, "", "1回目"),
             ]
         );

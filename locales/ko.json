@@ -116,6 +116,7 @@
   "context.hint.system": "에이전트의 역할과 동작을 정하는 첫 지시",
   "context.hint.instructions": "CLAUDE.md나 AGENTS.md에 적힌 규칙",
   "context.hint.messages": "내 지시와 에이전트의 답변",
+  "context.hint.past-summaries": "예전의 정리. 지금은 더 이상 보내지 않음",
   "context.count": "{count}개",
   "context.author.user": "나",
   "context.author.agent": "에이전트",

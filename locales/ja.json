@@ -116,6 +116,7 @@
   "context.hint.system": "エージェントの役割や動き方を決める、最初の指示",
   "context.hint.instructions": "CLAUDE.md や AGENTS.md に書かれた決まり",
   "context.hint.messages": "あなたの指示と、エージェントの返事",
+  "context.hint.past-summaries": "以前のまとめ。今はもう送られていない",
   "context.count": "{count} 件",
   "context.author.user": "あなた",
   "context.author.agent": "エージェント",
