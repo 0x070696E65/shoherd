@@ -349,6 +349,7 @@
   "sound.error.unusable": "la respuesta no se pudo convertir en sonido. Pruebe con otra descripción",
   "creator.refine": "Corregir este borrador",
   "creator.created": "«{name}» está listo.",
+  "creator.failed": "No se pudo crear",
   "creator.tool": "Herramienta",
   "creator.model": "Modelo",
   "creator.standard": "Modelo predeterminado",

@@ -1,8 +1,12 @@
-import { useState, type ReactNode } from "react";
+import { useReducer, type ReactNode } from "react";
 import type { Created, Info, Maker, Provider } from "../api";
+import { useNow } from "../common/clock";
+import { formatDuration } from "../common/format";
 import { useT } from "../common/i18n";
 import { isEnter } from "../common/keys";
 import { useToast } from "../common/toast";
+import { StatusIcon } from "../sessions/StatusIcon";
+import { change, type Creation, type Sent } from "./creation";
 import { ModelPicker } from "./ModelPicker";
 import { makerOf, select, useProviders } from "./providers";
 
@@ -33,26 +37,26 @@ export function Creator<T extends Created>(props: Props<T>) {
   const { data, isError } = useProviders(props.isShown);
   const providers = isError ? [] : data;
   const selection = providers && select(providers, props.saved);
-  const [request, setRequest] = useState("");
-  const [working, setWorking] = useState(false);
-  const [created, setCreated] = useState<T>();
+  const [state, dispatch] = useReducer(change<T>, { request: "" } satisfies Creation<T>);
+  const { request, sent, failed, created } = state;
 
-  const isReady = !working && selection !== undefined && request.trim() !== "";
+  const isReady = !sent && selection !== undefined && request.trim() !== "";
   const make = async (refine: boolean) => {
     if (!isReady) return;
-    setWorking(true);
+    const model = selection.model?.name ?? t("creator.standard");
+    dispatch({ type: "send", model, at: Date.now() });
     try {
-      setCreated(await create(makerOf(selection), request, refine));
+      dispatch({ type: "succeed", made: await create(makerOf(selection), request, refine) });
     } catch (error) {
+      dispatch({ type: "fail" });
       fail(error);
     }
-    setWorking(false);
   };
-  const title = created?.name || t(`${kind}.untitled`);
+  const title = created?.made.name || t(`${kind}.untitled`);
   const use = () =>
     adopt().then(() => {
       onAdopt(title);
-      setCreated(undefined);
+      dispatch({ type: "adopt" });
       toast(t(`${kind}.adopted`, { name: title }));
     }, fail);
 
@@ -77,8 +81,7 @@ export function Creator<T extends Created>(props: Props<T>) {
         maxLength={500}
         placeholder={t(`${kind}.example`)}
         value={request}
-        disabled={working}
-        onChange={(event) => setRequest(event.target.value)}
+        onChange={(event) => dispatch({ type: "write", text: event.target.value })}
         onKeyDown={(event) => {
           // Shift を押していれば改行する。
           if (!isEnter(event) || event.shiftKey) return;
@@ -92,7 +95,6 @@ export function Creator<T extends Created>(props: Props<T>) {
             providers={providers}
             value={selection}
             icons={props.icons}
-            disabled={working}
             onSelect={props.onSelect}
           />
         ) : (
@@ -104,22 +106,64 @@ export function Creator<T extends Created>(props: Props<T>) {
           </button>
         )}
         <button type="submit" className="btn" disabled={!isReady}>
-          {t(working ? `${kind}.working` : `${kind}.make`)}
+          {t(`${kind}.make`)}
         </button>
       </div>
-      {created && (
-        <div className="creator-result" role="status">
-          <span>
-            {t("creator.created", { name: title })}
-            <span className="setting-note">{modelName(providers, created.model)}</span>
+      {failed && (
+        <div className="creator-result">
+          <span className="creator-text">
+            <Asked text={failed} />
+            <span className="setting-note">{t("creator.failed")}</span>
           </span>
-          {children(created, title)}
-          <button type="button" className="btn" disabled={working} onClick={use}>
+        </div>
+      )}
+      {sent && <Working kind={kind} sent={sent} />}
+      {/* 頼んでいる間は、前の案の場所に出す。 */}
+      {created && !sent && (
+        <div className="creator-result" role="status">
+          {children(created.made, title)}
+          <span className="creator-text">
+            {t("creator.created", { name: title })}
+            <span className="setting-note creator-source">
+              <span title={created.text}>{created.text}</span>
+              <span>{modelName(providers, created.made.model)}</span>
+            </span>
+          </span>
+          <button type="button" className="btn" onClick={use}>
             {t(`${kind}.adopt`)}
           </button>
         </div>
       )}
     </form>
+  );
+}
+
+/** 頼んだ文、相手、かかっている時間。できると、同じ場所が案に変わる。 */
+function Working({ kind, sent }: { kind: "sound" | "icon"; sent: Sent }) {
+  const t = useT();
+  const now = useNow(true);
+  return (
+    <div className="creator-result">
+      <span className={kind === "icon" ? "creator-mark icon-large" : "creator-mark"}>
+        <StatusIcon status="running" />
+      </span>
+      <span className="creator-text">
+        <Asked text={sent.text} />
+        <span className="setting-note creator-source">
+          <span role="status">{t(`${kind}.working`)}</span>
+          <span>{sent.model}</span>
+          <span className="duration">{formatDuration(now - sent.startedAt)}</span>
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function Asked({ text }: { text: string }) {
+  return (
+    <span className="creator-asked" title={text}>
+      {text}
+    </span>
   );
 }
 

@@ -349,6 +349,7 @@
   "sound.error.unusable": "a resposta não pôde virar som. Tente descrever de outra forma",
   "creator.refine": "Ajustar este rascunho",
   "creator.created": "“{name}” está pronto.",
+  "creator.failed": "Não foi possível criar",
   "creator.tool": "Ferramenta",
   "creator.model": "Modelo",
   "creator.standard": "Modelo padrão",

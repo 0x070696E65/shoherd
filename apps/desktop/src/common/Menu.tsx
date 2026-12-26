@@ -67,7 +67,6 @@ interface ButtonProps extends Pick<Props, "label" | "children"> {
   className: string;
   /** 今の値。読み上げに使う */
   value: string;
-  disabled?: boolean;
   /** ボタンに出すもの */
   face: ReactNode;
 }

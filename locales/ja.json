@@ -349,6 +349,7 @@
   "sound.error.unusable": "返ってきた内容から音を作れませんでした。書き方を変えて試してください",
   "creator.refine": "今の案を直す",
   "creator.created": "「{name}」ができました。",
+  "creator.failed": "できませんでした",
   "creator.tool": "頼むツール",
   "creator.model": "モデル",
   "creator.standard": "標準のモデル",

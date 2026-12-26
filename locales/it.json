@@ -349,6 +349,7 @@
   "sound.error.unusable": "la risposta non può diventare un suono. Prova a descriverlo diversamente",
   "creator.refine": "Modifica questa bozza",
   "creator.created": "“{name}” è pronto.",
+  "creator.failed": "Creazione non riuscita",
   "creator.tool": "Strumento",
   "creator.model": "Modello",
   "creator.standard": "Modello predefinito",

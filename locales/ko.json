@@ -349,6 +349,7 @@
   "sound.error.unusable": "답변으로 소리를 만들 수 없었습니다. 다르게 설명해 보세요",
   "creator.refine": "현재 시안 고치기",
   "creator.created": "‘{name}’을(를) 만들었습니다.",
+  "creator.failed": "만들지 못했습니다",
   "creator.tool": "요청할 도구",
   "creator.model": "모델",
   "creator.standard": "기본 모델",

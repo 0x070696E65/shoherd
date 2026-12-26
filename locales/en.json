@@ -349,6 +349,7 @@
   "sound.error.unusable": "the reply couldn’t be turned into a sound. Try describing it differently",
   "creator.refine": "Revise this draft",
   "creator.created": "Created “{name}”.",
+  "creator.failed": "Could not be made",
   "creator.tool": "Tool to ask",
   "creator.model": "Model",
   "creator.standard": "Default model",

@@ -349,6 +349,7 @@
   "sound.error.unusable": "la réponse n’a pas pu être convertie en son. Essayez une autre description",
   "creator.refine": "Modifier cette ébauche",
   "creator.created": "« {name} » est prêt.",
+  "creator.failed": "La création a échoué",
   "creator.tool": "Outil",
   "creator.model": "Modèle",
   "creator.standard": "Modèle par défaut",

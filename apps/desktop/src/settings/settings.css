@@ -104,6 +104,7 @@ select.field {
 }
 .creator {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .creator textarea {
@@ -126,12 +127,50 @@ select.field {
   background: var(--hover);
   font-size: 12px;
 }
-.creator-result > span:first-child {
+.creator-result .setting-note {
+  display: block;
+}
+.creator-text {
   flex: 1;
   min-width: 160px;
 }
-.creator-result .setting-note {
-  display: block;
+/* 長い文は途中まで出し、全体は吹き出しで見せる。 */
+.creator-asked {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+  white-space: pre-wrap;
+}
+.creator-mark {
+  display: grid;
+  place-items: center;
+  min-height: 30px;
+  color: var(--running);
+}
+.creator-result .creator-source {
+  display: flex;
+  gap: 5px;
+}
+.creator-source > span {
+  flex: none;
+}
+.creator-source > [title] {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.creator-source > span:not(:empty) + span:not(:empty)::before {
+  content: "· ";
+}
+@media (prefers-reduced-motion: no-preference) {
+  .creator-mark svg {
+    animation: rotate 1s linear infinite;
+  }
 }
 /* 頼むツールとモデル */
 .tool-icon {
@@ -384,14 +423,14 @@ svg.icon-picture {
 .icon-large {
   display: grid;
   place-items: center;
-  width: 72px;
-  height: 72px;
+  width: 60px;
+  height: 60px;
   border-radius: 6px;
   background: var(--code);
 }
 .icon-large .icon-picture {
-  width: 56px;
-  height: 56px;
+  width: 48px;
+  height: 48px;
 }
 .icon-choice {
   display: flex;

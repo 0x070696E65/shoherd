@@ -18,13 +18,12 @@ interface Props {
   /** 今の選択 */
   value: Selection;
   icons: Info["toolIcons"];
-  disabled: boolean;
   onSelect: (maker: Maker) => void;
 }
 
 /** 頼むツール、モデル、考える深さを選ぶボタン。 */
 export function ModelPicker(props: Props) {
-  const { value, icons, disabled } = props;
+  const { value, icons } = props;
   const t = useT();
   const { provider, model, effort } = value;
   const name = model?.name ?? t("creator.standard");
@@ -34,7 +33,6 @@ export function ModelPicker(props: Props) {
       className="btn model-button"
       label={t("creator.model")}
       value={[name, depth].filter(Boolean).join(" ")}
-      disabled={disabled}
       face={
         <>
           <ToolIcon name={PROVIDER_NAMES[provider.harness]} icon={icons[provider.harness]} />

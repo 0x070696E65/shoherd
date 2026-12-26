@@ -349,6 +349,7 @@
   "sound.error.unusable": "无法将回复转换为声音。请换一种描述",
   "creator.refine": "修改当前草稿",
   "creator.created": "已创作“{name}”。",
+  "creator.failed": "未能完成",
   "creator.tool": "使用的工具",
   "creator.model": "模型",
   "creator.standard": "默认模型",

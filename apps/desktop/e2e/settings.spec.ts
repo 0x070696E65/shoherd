@@ -431,9 +431,11 @@ test("効果音を言葉で頼んで作り、使う音を選べる", async ({ pa
   // 頼んだ先が失敗しても、今の音は変わらない。
   await button(page, "作る").click();
   await expect(page.locator(".toast")).toContainText("ログインの状態と利用枠を確認");
+  await expect(request).toHaveValue("木琴のような音");
   await app.control("answer", { answer: { name: "無音", notes: [] } });
   await button(page, "作る").click();
   await expect(page.locator(".toast")).toContainText("書き方を変えて");
+  await expect(request).toHaveValue("木琴のような音");
 
   // Shift を押しながらの Enter は改行で、Enter だけなら頼む。
   await app.control("answer", { answer });
@@ -441,9 +443,10 @@ test("効果音を言葉で頼んで作り、使う音を選べる", async ({ pa
   await request.pressSequentially("短く");
   await expect(request).toHaveValue("木琴のような音\n短く");
   await request.press("Enter");
-  await expect(page.locator(".creator-result")).toContainText(
-    "「ころりん」ができました。Sonnet 5.6",
-  );
+  const result = page.locator(".creator-result");
+  await expect(result).toContainText("「ころりん」ができました。");
+  await expect(result.locator(".creator-source")).toHaveText("木琴のような音\n短くSonnet 5.6");
+  await expect(request).toHaveValue("");
   let state = await app.control("state");
   expect(state.asked.at(-1)).toContain("木琴のような音\n短く");
   expect(state.soundFile).toBe("candidate.wav");
@@ -466,6 +469,66 @@ test("効果音を言葉で頼んで作り、使う音を選べる", async ({ pa
   state = await app.control("complete", { session: "run" });
   expect(state.sounds).toBe(sounds);
 });
+
+test("作っている間は、頼んだ文を枠に出し、次の文を書ける", async ({ page, app }) => {
+  const note = { wave: "sine", frequency: 880, endFrequency: 880, start: 0 };
+  const answer = { name: "りん", notes: [{ ...note, duration: 0.2, attack: 0.01, volume: 1 }] };
+  await openSettings(page, "効果音");
+  const request = page.getByLabel("AI に作ってもらう");
+  const result = page.locator(".creator-result");
+  const make = button(page, "作る");
+  await modelButton(page).waitFor();
+
+  await app.control("answer", { answer });
+  let release = await holdCreating(page);
+  await request.fill("鈴の音");
+  await request.press("Enter");
+  await expect(request).toHaveValue("");
+  await expect(request).toBeFocused();
+  await expect(result).toHaveText(/^鈴の音作っています…Sonnet 5\.6\d\d:\d\d$/);
+  // 次の文は書けるが、終わるまでは頼めない。
+  await request.pressSequentially("太鼓の音");
+  await expect(make).toBeDisabled();
+  await request.press("Enter");
+  await expect(request).toHaveValue("太鼓の音");
+  release();
+  await expect(result).toContainText("「りん」ができました。鈴の音");
+  await expect(request).toHaveValue("太鼓の音");
+  expect((await app.control("state")).asked).toHaveLength(1);
+
+  // 失敗しても、頼んだ文も、書きかけの文も、前の案もなくさない。
+  await app.control("answer", { answer: { name: "無音", notes: [] } });
+  release = await holdCreating(page);
+  await make.click();
+  await expect(result).toHaveCount(1);
+  await request.fill("笛の音");
+  release();
+  await expect(result).toHaveText([/^太鼓の音できませんでした$/, /「りん」ができました。/]);
+  await expect(request).toHaveValue("笛の音");
+  await expect(button(page, "この音を使う")).toBeEnabled();
+
+  // 長い文でも、狭い画面からはみ出さない。
+  await app.control("answer", { answer });
+  await page.setViewportSize({ width: 360, height: 700 });
+  await request.fill("雨の日の窓辺で聞こえるような、静かで長く響く音。".repeat(8));
+  await make.click();
+  await expect(result).toHaveText(/^もう一度聞く「りん」ができました。雨の日/);
+  const { x, width } = (await result.boundingBox())!;
+  expect(x + width).toBeLessThanOrEqual(360);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
+/** 作る返事を止めておく。返った関数を呼ぶと、止めていた分を返す。 */
+async function holdCreating(page: Page) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.unroute("**/call");
+  await page.route("**/call", async (route) => {
+    if (route.request().postDataJSON().type.startsWith("create-")) await held;
+    await route.continue();
+  });
+  return release;
+}
 
 test("アイコンを言葉で頼んで描いてもらい、直してから使える", async ({ page, app }) => {
   const icon = (name: string) => ({
