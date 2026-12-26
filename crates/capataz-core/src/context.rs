@@ -12,38 +12,40 @@ const SHOWN: usize = 4000;
 /// 画像1枚の目安。大きさによって変わるが、記録からは分からない。
 pub const IMAGE_TOKENS: u64 = 1500;
 
-/// 画面とファイルに並べる順。
+/// 画面とファイルに並べる順。送る順に合わせる。
+///
+/// 発言、ツールの結果、足された文は、送るときは時刻の順に混ざる。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum PartKind {
-    System,
     Tools,
+    System,
     /// `CLAUDE.md` や `AGENTS.md`
     Instructions,
-    /// スキルや MCP の説明など、始めに渡される指示
-    Skills,
-    /// リマインダーなど、会話の途中で足された文
-    Added,
-    /// ツールの呼び出しと、その結果
-    Results,
-    /// 利用者とエージェントの発言
-    Messages,
     /// 直近の圧縮で、それまでの会話の代わりに入れられた要約
     Summary,
+    /// スキルや MCP の説明など、始めに渡される指示
+    Skills,
+    /// 利用者とエージェントの発言
+    Messages,
+    /// ツールの呼び出しと、その結果
+    Results,
+    /// リマインダーなど、会話の途中で足された文
+    Added,
     /// 前の圧縮で作られた要約。もう送られていない
     PastSummaries,
 }
 
 impl PartKind {
     const ALL: [Self; 9] = [
-        Self::System,
         Self::Tools,
+        Self::System,
         Self::Instructions,
-        Self::Skills,
-        Self::Added,
-        Self::Results,
-        Self::Messages,
         Self::Summary,
+        Self::Skills,
+        Self::Messages,
+        Self::Results,
+        Self::Added,
         Self::PastSummaries,
     ];
 
@@ -257,10 +259,10 @@ mod tests {
         assert_eq!(
             parts,
             [
-                (PartKind::System, 0, 0),
                 (PartKind::Tools, 0, 0),
-                (PartKind::Added, 2000, 1),
+                (PartKind::System, 0, 0),
                 (PartKind::Messages, 6000, 1),
+                (PartKind::Added, 2000, 1),
                 (PartKind::PastSummaries, 0, 1),
             ]
         );
@@ -299,10 +301,10 @@ mod tests {
             .flat_map(|part| &part.entries)
             .collect();
         assert_eq!(entries[0].text.as_ref(), Some(&long));
-        assert!(entries[1].cut && !entries[2].cut);
-        assert_eq!(entries[1].text, Some("あ".repeat(SHOWN)));
-        assert_eq!(entries[2].text.as_deref(), Some("password=***"));
-        assert!(entries[3].cut && entries[3].author == Some(Author::Agent));
-        assert_eq!(entries[4].text, None);
+        assert_eq!(entries[1].text, None);
+        assert!(entries[2].cut && entries[2].author == Some(Author::Agent));
+        assert!(entries[3].cut && !entries[4].cut);
+        assert_eq!(entries[3].text, Some("あ".repeat(SHOWN)));
+        assert_eq!(entries[4].text.as_deref(), Some("password=***"));
     }
 }

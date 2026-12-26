@@ -378,6 +378,7 @@ mod tests {
         let mut expected = INSTRUCTIONS.to_vec();
         expected.push((PartKind::Results, "shell: ls", "{\"cmd\":\"ls\"}\n\na.rs"));
         expected.push((PartKind::Messages, "", "直して"));
+        expected.sort_by_key(|(kind, ..)| *kind);
         assert_eq!(shown(&context), expected);
         let count = |kind| {
             context
@@ -397,6 +398,7 @@ mod tests {
         let context = log(&rows);
         let mut expected = INSTRUCTIONS.to_vec();
         expected.push((PartKind::Summary, "", "1回目"));
+        expected.sort_by_key(|(kind, ..)| *kind);
         assert_eq!(shown(&context), expected);
         assert_eq!(context.tokens, None);
 
@@ -410,8 +412,8 @@ mod tests {
             shown(&log(&rows)),
             [
                 (PartKind::System, "", "基本"),
-                (PartKind::Skills, "host_skills.instructions", "新しいスキル"),
                 (PartKind::Summary, "", "読めない"),
+                (PartKind::Skills, "host_skills.instructions", "新しいスキル"),
                 (PartKind::PastSummaries, "", "1回目"),
             ]
         );

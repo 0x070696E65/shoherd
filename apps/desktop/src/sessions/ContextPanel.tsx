@@ -159,7 +159,7 @@ function Parts({ context, ...shown }: Shown & { context: Context }) {
 }
 
 /** 項目ごとの、名前と説明の長さ（px）。揃いすぎないようにする。 */
-const NAMES = [250, 270, 110, 240, 150, 160, 130, 220, 100];
+const NAMES = [110, 270, 240, 250, 150, 220, 130, 160, 230];
 
 /** 読んでいる間に、項目と同じ場所へ出す形。 */
 function PartsSkeleton() {
@@ -184,8 +184,8 @@ function PartsSkeleton() {
 const HINTS: Partial<Record<ContextPart["kind"], Key>> = {
   system: "context.hint.system",
   instructions: "context.hint.instructions",
-  messages: "context.hint.messages",
   summary: "context.hint.summary",
+  messages: "context.hint.messages",
   "past-summaries": "context.hint.past-summaries",
 };
 
