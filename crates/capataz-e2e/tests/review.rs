@@ -629,6 +629,38 @@ fn the_dot_of_a_completion_goes_away_when_its_app_is_opened() {
     assert!(unread(&service).is_empty());
 }
 
+/// specs/Alerts.tla の AppearsQuietly と、specs/Unread.tla の SeenStaysSeen。
+#[test]
+fn sessions_that_come_back_into_view_are_neither_reported_nor_unread() {
+    let mut scene = scene();
+    let config = scene.world.root.join("config/settings.json");
+    scene.world.write(&config, r#"{"unread_since": 1}"#, 0);
+    scene.service = scene.world.service("ja", Duration::from_millis(300), false);
+    let hour = 60 * MINUTE;
+    scene.finished_codex(A, 31 * hour, 30 * hour, "Codex Desktop");
+    scene.finished_codex(B, 2 * hour, hour, "Codex Desktop");
+    let change = |change: &dyn Fn(&mut Settings)| {
+        let mut settings = scene.service.settings();
+        change(&mut settings);
+        scene.service.update_settings(settings).unwrap();
+        scene.service.step();
+        scene.service.snapshot().sessions.len()
+    };
+    scene.service.step();
+    assert_eq!(unread(&scene.service), [B]);
+
+    // 期間を延ばして出てきたものは、前に見ていたかが分からない。
+    assert_eq!(change(&|settings| settings.listed_hours = 48), 2);
+    assert_eq!(unread(&scene.service), [B]);
+
+    // 確認したものは、一覧から外して戻しても、確認済みのまま。
+    scene.service.open_session(&format!("codex:{B}")).unwrap();
+    assert_eq!(change(&|settings| settings.chat_gpt = false), 0);
+    assert_eq!(change(&|settings| settings.chat_gpt = true), 2);
+    assert!(unread(&scene.service).is_empty());
+    assert_eq!(scene.notified(), 0);
+}
+
 /// 一覧には出さないが、使っている間は会話履歴からも移せない。
 #[test]
 fn a_session_of_the_claude_app_is_not_watched_but_stays_protected() {

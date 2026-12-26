@@ -45,7 +45,9 @@ pub struct Provider {
     pub path: PathBuf,
     /// `path` があるか
     pub exists: bool,
-    /// コマンドが見つかったか
+    /// 設定で決めていないときに使うコマンド
+    pub found_command: Option<PathBuf>,
+    /// 使うコマンドがあるか
     pub installed: bool,
     pub version: Option<String>,
     /// 分からなければ `None`
@@ -66,7 +68,8 @@ const ALL: [Harness; 4] = [
 fn is_used(harness: Harness, path: &Path) -> bool {
     let made: &[&str] = match harness {
         Harness::ClaudeCode => &[".claude.json", "projects"],
-        Harness::Codex => &["auth.json", "config.toml", "sessions"],
+        // ログインの情報をキーチェーンに置く設定では、`auth.json` ができない。
+        Harness::Codex => &["auth.json", "auth.json.lock", "config.toml", "sessions"],
         Harness::Agy | Harness::Grok => return true,
     };
     made.iter().any(|name| path.join(name).exists())
@@ -101,6 +104,7 @@ impl Service {
             home: other.map(Path::to_owned),
             path: path.to_owned(),
             exists,
+            found_command: self.ports.agent.find(harness),
             installed: found.is_some(),
             version: found.as_ref().and_then(|found| found.version.clone()),
             signed_in: found.as_ref().and_then(|found| found.signed_in),
@@ -120,17 +124,23 @@ impl Service {
 
     /// `maker` のツール。設定にない場所や、頼めないツールなら `None`
     pub(crate) fn tool_of(&self, maker: &Maker) -> Option<Tool> {
-        let homes = self.homes();
-        let path = match &maker.home {
-            Some(home) => homes.of(maker.harness).find(|path| path == home)?,
-            None => homes.main(maker.harness),
-        };
         // ID は引数として渡すので、別の引数に見えるものを通さない。
         let is_plain = maker
             .model
             .as_deref()
             .is_none_or(|model| model.starts_with(|first: char| first.is_ascii_alphanumeric()));
-        (maker.harness != Harness::Grok && is_plain).then(|| self.tool(maker.harness, path))
+        (maker.harness != Harness::Grok && is_plain)
+            .then(|| self.account(maker.harness, maker.home.as_deref()))?
+    }
+
+    /// `other` は、別のアカウントの場所。設定になければ `None`
+    pub(crate) fn account(&self, harness: Harness, other: Option<&Path>) -> Option<Tool> {
+        let homes = self.homes();
+        let path = match other {
+            Some(other) => homes.of(harness).find(|path| *path == other)?,
+            None => homes.main(harness),
+        };
+        Some(self.tool(harness, path))
     }
 
     /// ツールのコマンドを、利用者に選ばせる。選んだだけでは、設定は変えない。

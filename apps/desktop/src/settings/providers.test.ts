@@ -16,6 +16,7 @@ const provider = (patch: Partial<Provider>): Provider => ({
   home: null,
   path: "/home/me/.claude",
   exists: true,
+  foundCommand: null,
   installed: true,
   version: "1.0.0",
   signedIn: true,

@@ -88,10 +88,10 @@ impl Round<'_> {
         }
 
         let id = session_key(harness, &log);
-        let origin = match origin_of(&log) {
-            Origin::T3Code if !self.store.settings().t3_code => Origin::Unknown,
-            _ if thread.is_some() => Origin::T3Code,
-            origin => origin,
+        let origin = if thread.is_some() {
+            Origin::T3Code
+        } else {
+            origin_of(&log)
         };
         let mut attached = tracker.attach(&id, harness, origin, &log, self.scan);
         // 前のプロセスと一緒に終わったエージェントは、終わったという記録が残らない。
@@ -173,10 +173,9 @@ impl Round<'_> {
             origin,
             Origin::ClaudeCli | Origin::CodexCli | Origin::AgyCli | Origin::GrokCli
         );
-        let uses_cmux = self.store.settings().cmux;
         let recorded = surface.map(|_| Origin::Cmux);
         match terminals.get(id).copied().unwrap_or(recorded) {
-            Some(terminal) if is_cli && (terminal != Origin::Cmux || uses_cmux) => terminal,
+            Some(terminal) if is_cli => terminal,
             _ => origin,
         }
     }

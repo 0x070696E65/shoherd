@@ -292,7 +292,9 @@ fn only_recent_or_running_sessions_are_listed() {
     let repo = world.repo("app");
     world.claude("running", 10, &repo, &[reply(1, "完了")]);
     let old = world.dir.path().join("claude/projects/-w/old.jsonl");
-    world.append(&old, START, &[user(0, "古い指示"), reply(1, "完了")]);
+    let mut first = user(0, "古い指示");
+    first["sessionId"] = json!("old");
+    world.append(&old, START, &[first, reply(1, "完了")]);
     let empty = world.dir.path().join("claude/projects/-w/empty.jsonl");
     world.append(
         &empty,
@@ -300,7 +302,7 @@ fn only_recent_or_running_sessions_are_listed() {
         &[json!({"type": "custom-title", "customTitle": "x", "sessionId": "e"})],
     );
 
-    assert_eq!(world.sessions(1).len(), 1);
+    assert_eq!(world.sessions(1).len(), 2);
     let two_days = 2 * 24 * 60;
     let ids: Vec<_> = world
         .sessions(two_days)
@@ -308,6 +310,13 @@ fn only_recent_or_running_sessions_are_listed() {
         .map(|s| s.session_id)
         .collect();
     assert_eq!(ids, ["running"]);
+
+    let longer = Settings {
+        listed_hours: 72,
+        ..Settings::default()
+    };
+    world.store.update_settings(longer).unwrap();
+    assert_eq!(world.sessions(two_days).len(), 2);
 }
 
 #[test]
@@ -427,13 +436,13 @@ fn sessions_in_cmux_are_told_from_other_terminals() {
     fs::create_dir_all(&home).unwrap();
     fs::write(home.join("claude-hook-sessions.json"), records.to_string()).unwrap();
 
-    let origins = |world: &mut World| -> Vec<_> {
-        let mut sessions = world.sessions(0);
+    let origins = |world: &mut World, minutes| -> Vec<_> {
+        let mut sessions = world.sessions(minutes);
         sessions.sort_by_key(|session| session.process.pid);
         sessions.iter().map(|session| session.origin).collect()
     };
     let (cmux, cli) = (Origin::Cmux, Origin::ClaudeCli);
-    assert_eq!(origins(&mut world), [cmux, cmux, cli, cli]);
+    assert_eq!(origins(&mut world, 0), [cmux, cmux, cli, cli]);
     // 終わった後は、最後に動いていた場所のままにする。
     let running = std::mem::take(&mut *world.processes.0.lock().unwrap());
     let mut ended = world.sessions(1);
@@ -447,7 +456,10 @@ fn sessions_in_cmux_are_told_from_other_terminals() {
         ..Settings::default()
     };
     world.store.update_settings(off).unwrap();
-    assert_eq!(origins(&mut world), [cli; 4]);
+    assert_eq!(origins(&mut world, 1), [cli; 2]);
+    // 監視しない間に終わっても、ほかの端末のものと間違えて出さない。
+    world.processes.0.lock().unwrap().clear();
+    assert_eq!(origins(&mut world, 2), [cli; 2]);
 }
 
 /// Herdr の端末は、常駐するサーバーの子孫として動く。
@@ -492,6 +504,79 @@ fn sessions_in_herdr_are_told_from_the_terminal_around_it() {
         origins,
         expected.map(|(id, origin)| (id.to_owned(), origin))
     );
+
+    // Herdr には記録がないので、動いている間に見たことだけが手がかりになる。
+    let off = Settings {
+        herdr: false,
+        ..Settings::default()
+    };
+    world.store.update_settings(off).unwrap();
+    for minutes in [1, 2] {
+        let sessions = world.sessions(minutes);
+        assert_eq!(sessions.len(), 1);
+        assert_eq!(sessions[0].session_id, "other");
+        world.processes.0.lock().unwrap().clear();
+    }
+}
+
+#[test]
+fn sessions_of_an_app_that_is_turned_off_are_not_listed() {
+    let mut world = World::new();
+    let repo = world.repo("web");
+    let on = Settings::default;
+    let cases = [
+        (
+            "Codex Desktop",
+            Settings {
+                chat_gpt: false,
+                ..on()
+            },
+        ),
+        (
+            "T3 Code",
+            Settings {
+                t3_code: false,
+                ..on()
+            },
+        ),
+        (
+            "orca_desktop",
+            Settings {
+                orca: false,
+                ..on()
+            },
+        ),
+        (
+            "codex_vscode",
+            Settings {
+                vs_code: false,
+                ..on()
+            },
+        ),
+    ];
+    for (launcher, _) in &cases {
+        let meta =
+            json!({"id": launcher, "cwd": repo, "originator": launcher, "thread_source": "user"});
+        let lines = [
+            ("session_meta", meta),
+            ("event_msg", json!({"type": "task_started"})),
+        ];
+        let lines = lines
+            .map(|(kind, payload)| json!({"timestamp": time(0), "type": kind, "payload": payload}));
+        let path = world.dir.path().join("codex/sessions/2026/12/24");
+        world.append(
+            &path.join(format!("rollout-{launcher}.jsonl")),
+            START,
+            &lines,
+        );
+    }
+    assert_eq!(world.sessions(0).len(), cases.len());
+    for (launcher, settings) in cases {
+        world.store.update_settings(settings).unwrap();
+        let sessions = world.sessions(0);
+        assert_eq!(sessions.len(), 3);
+        assert!(sessions.iter().all(|one| one.session_id != launcher));
+    }
 }
 
 /// agy の会話 `c1` の、一覧の DB と手順の DB を作る。

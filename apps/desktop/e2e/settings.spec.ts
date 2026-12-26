@@ -24,18 +24,18 @@ test("初回の案内は、閉じると起動し直しても出ない", async ({
 test("メニューの「設定」で、どの画面からでも設定が開く", async ({ page }) => {
   await button(page, "会話履歴").click();
   await tell(page, "open-settings");
-  await expect(page.getByLabel("常時監視を有効にする")).toBeVisible();
+  await expect(page.getByLabel("監視を有効にする")).toBeVisible();
 });
 
 test("画面が動き始める前に選ばれた「設定」も、動き始めたら開く", async ({ page }) => {
   await button(page, "会話履歴").click();
   await page.addInitScript(() => Object.assign(window, { notices: [{ type: "open-settings" }] }));
   await page.reload();
-  await expect(page.getByLabel("常時監視を有効にする")).toBeVisible();
+  await expect(page.getByLabel("監視を有効にする")).toBeVisible();
   // 読んだものは残らない。
   await button(page, "会話履歴").click();
   await tell(page, "session-opened", { id: "claude-code:run", error: null });
-  await expect(page.getByLabel("常時監視を有効にする")).toHaveCount(0);
+  await expect(page.getByLabel("監視を有効にする")).toHaveCount(0);
 });
 
 test("設定は起動し直しても残る", async ({ page, app }) => {
@@ -70,9 +70,9 @@ test("メニューバーのアイコンの動きは最初からオンで、止�
 
 test("監視を止めると、変化を取り込まない", async ({ page, app }) => {
   await button(page, "設定").click();
-  await saveSettings(page, () => page.getByLabel("常時監視を有効にする").click());
+  await saveSettings(page, () => page.getByLabel("監視を有効にする").click());
   await button(page, "セッション").click();
-  await expect(page.getByText("常時監視 一時停止中")).toBeVisible();
+  await expect(page.getByText("監視を一時停止中")).toBeVisible();
   const { notified } = await app.control("complete", { session: "run" });
   expect(notified.filter(([, body]) => body.includes("一覧の並べ替えを修正"))).toEqual([]);
 
@@ -186,11 +186,95 @@ test("別のアカウントの保存先を加え、そのモデルに頼める",
   expect(askedTo).toEqual(["claude-code", `${root}/claude-work`, "claude-opus-5-6", "low"]);
 });
 
+test("ログインしていないツールに、ブラウザでログインできる", async ({ page, app }) => {
+  await openSettings(page, "プロバイダー");
+  const codex = provider(page, "Codex");
+  const login = button(page, "Codex にログイン");
+  const cancel = button(page, "Codex のログインをやめる");
+  // 2度押しても、始めたばかりのものをやめない。
+  await login.dblclick();
+  await expect(codex).toContainText("ブラウザでログインしてください");
+  await expect(cancel).toHaveText("やめる");
+
+  // ほかの画面を見て戻っても、待っている。
+  await button(page, "会話履歴").click();
+  await openSettings(page, "プロバイダー");
+  await expect(cancel).toBeVisible();
+  expect((await app.control("state")).waitingLogins).toBe(1);
+  await cancel.click();
+  await expect(login).toBeVisible();
+  await expect(page.locator(".toast")).toBeHidden();
+  expect((await app.control("state")).waitingLogins).toBe(0);
+
+  await login.click();
+  await app.control("login", { success: false });
+  await expect(page.locator(".toast")).toContainText("Codex にログインできませんでした");
+  await login.click();
+  await app.control("login", { success: true });
+  await expect(codex).toContainText("ログイン済み");
+  await expect(login).toHaveCount(0);
+  await expect(cancel).toHaveCount(0);
+
+  // 入っていないツールと、済んでいるツールには出さない。
+  await expect(page.getByRole("button", { name: /にログイン$/ })).toHaveCount(0);
+  const { logins } = await app.control("state");
+  expect(logins.map(([tool]) => tool)).toEqual(["codex", "codex", "codex"]);
+});
+
+test("加えたばかりのアカウントに、その場でログインして使える", async ({ page, app }) => {
+  await openProvider(page, "Claude Code");
+  const account = page.locator(".provider-field", { hasText: "work-account" });
+  const { root } = await app.control("add", { repo: "work-account" });
+  await app.control("pick", { folder: "work/work-account" });
+  await saveSettings(page, () => button(page, "別のアカウントの保存先").click());
+  await expect(account).toContainText("未ログイン");
+  await button(page, "work-account にログイン").click();
+  await expect(account).toContainText("ブラウザでログインしてください");
+  await app.control("login", { success: true });
+  await expect(account).toContainText("ログイン済み");
+  const { logins } = await app.control("state");
+  expect(logins).toEqual([["claude-code", `${root}/work/work-account`]]);
+
+  await button(page, "効果音").click();
+  await modelButton(page).click();
+  const picker = page.getByRole("dialog", { name: "モデル" });
+  await expect(picker.getByRole("button", { name: "work-account" })).toBeVisible();
+});
+
+test("監視するアプリと、一覧に出す期間を選べる", async ({ page }) => {
+  const range = page.locator(".topbar .session-range");
+  await expect(range).toHaveText("直近24時間");
+  const tools = page.getByLabel("ツール");
+  await tools.selectOption("Antigravity");
+  await expect(page.getByText("該当するセッションはありません。")).toBeVisible();
+
+  // 古い会話は、期間を延ばすと出る。
+  await openSettings(page, "監視");
+  await saveSettings(page, () => page.getByLabel("一覧に出す期間").selectOption("7日"));
+  await button(page, "セッション").click();
+  await expect(range).toHaveText("直近7日");
+  await tools.selectOption("Antigravity");
+  await expect(page.locator(".session-row")).toHaveCount(1);
+  await tools.selectOption("ChatGPT");
+  await expect(page.locator(".session-row")).toHaveCount(1);
+  await tools.selectOption("全ツール");
+  const count = Number(await page.locator(".session-count").textContent());
+
+  // オフにしたアプリは、行も、絞り込みの選択肢も出ない。
+  await openSettings(page, "監視");
+  const apps = page.locator(".card", { has: page.getByRole("heading", { name: "アプリ" }) });
+  await expect(apps.getByRole("switch")).toHaveCount(7);
+  await saveSettings(page, () => apps.getByLabel("ChatGPT").click());
+  await button(page, "セッション").click();
+  await expect(tools.locator("option", { hasText: "ChatGPT" })).toHaveCount(0);
+  await expect(page.locator(".session-count")).toHaveText(String(count - 1));
+});
+
 test("コマンドの場所を決められ、agy と Grok の保存先は変えられない", async ({ page, app }) => {
   await openProvider(page, "Antigravity");
   await expect(page.getByLabel("Antigravity の保存先", { exact: true })).toHaveCount(0);
   const command = page.getByLabel("Antigravity のコマンド", { exact: true });
-  await expect(command).toHaveAttribute("placeholder", "自動で見つける");
+  await expect(command).toHaveAttribute("placeholder", "~/bin/agy");
   const { root } = await app.control("pick", { folder: "bin/agy" });
   await saveSettings(page, () => button(page, "Antigravity のコマンド: 選択").click());
   await expect(command).toHaveValue(`${root}/bin/agy`);
@@ -358,13 +442,13 @@ test("アイコンを言葉で頼んで描いてもらい、直してから使�
 test("設定の左のメニューで項目を切り替え、頼みかけの文は残る", async ({ page }) => {
   await button(page, "設定").click();
   const menu = page.getByRole("navigation", { name: "設定の項目" });
-  const names = ["常時監視", "プロバイダー", "通知", "言語", "起動", "効果音", "アイコン"];
+  const names = ["監視", "プロバイダー", "通知", "言語", "起動", "効果音", "アイコン"];
   await expect(menu.getByRole("button")).toHaveText(names);
   await expect(page.getByLabel("応答なし")).toBeVisible();
 
   await button(page, "効果音").click();
   await expect(button(page, "効果音")).toHaveAttribute("aria-current", "true");
-  await expect(page.getByLabel("常時監視を有効にする")).toBeHidden();
+  await expect(page.getByLabel("監視を有効にする")).toBeHidden();
   await page.getByLabel("AI に作ってもらう").fill("鈴の音");
   for (const [name, item] of [
     ["プロバイダー", "Grok Build を監視"],
@@ -385,7 +469,7 @@ test("設定の左のメニューで項目を切り替え、頼みかけの文�
   const content = (await body.boundingBox())!;
   expect([side.x, side.y + side.height]).toEqual([0, 760]);
   expect(content.x + content.width / 2).toBeCloseTo((side.width + 1600) / 2, 0);
-  await button(page, "常時監視").click();
+  await button(page, "監視").click();
   await page.mouse.move(800, 500);
   await page.mouse.wheel(0, 400);
   await expect.poll(() => body.evaluate((item) => item.scrollTop)).toBeGreaterThan(0);

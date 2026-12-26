@@ -104,8 +104,16 @@ export interface Settings {
   codex: boolean;
   agy: boolean;
   grok: boolean;
+  /** セッションを始めたアプリごとの、監視するか */
+  chatGpt: boolean;
+  antigravity: boolean;
   t3Code: boolean;
+  orca: boolean;
   cmux: boolean;
+  herdr: boolean;
+  vsCode: boolean;
+  /** 一覧に出す、最後に動きがあってからの時間 */
+  listedHours: number;
   claudeHome: string | null;
   codexHome: string | null;
   /** 別のアカウントで使う、ログの場所 */
@@ -138,6 +146,10 @@ export interface Settings {
   welcomed: boolean;
 }
 
+/** `T` の値を持つ設定 */
+export type KeyOf<T> = { [K in keyof Settings]: Settings[K] extends T ? K : never }[keyof Settings];
+export type SwitchKey = KeyOf<boolean>;
+
 /** 考える深さ。浅い順 */
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -169,7 +181,9 @@ export interface Provider {
   path: string;
   /** `path` があるか */
   exists: boolean;
-  /** コマンドが見つかったか */
+  /** 設定で決めていないときに使うコマンド */
+  foundCommand: string | null;
+  /** 使うコマンドがあるか */
   installed: boolean;
   version: string | null;
   /** 分からなければ `null` */
@@ -177,6 +191,8 @@ export interface Provider {
   canCreate: boolean;
   models: Model[];
 }
+
+export type LoginResult = "signed-in" | "failed" | "timed-out" | "cancelled";
 
 export interface LogSource {
   harness: Harness;
@@ -330,6 +346,9 @@ export const api = {
   openDisk: (view: DiskView, entryId: string, openWith: OpenWith, place: DiskPlace) =>
     call<null>("open-disk", { view, entryId, with: openWith, place }),
   providers: () => call<Provider[]>("providers"),
+  /** ブラウザでログインが終わるまで待つ */
+  login: (harness: Harness, home: string | null) => call<LoginResult>("login", { harness, home }),
+  cancelLogin: (harness: Harness) => call<null>("cancel-login", { harness }),
   pickLogFolder: (harness: Harness) => call<string | null>("pick-log-folder", { harness }),
   pickCommand: (harness: Harness) => call<string | null>("pick-command", { harness }),
   autostart: () => call<boolean>("autostart"),

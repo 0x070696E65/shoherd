@@ -74,9 +74,9 @@ impl Service {
         // 監視の途中で書き換えると、古い記録で作った一覧に戻されてしまう。
         let _monitor = self.lock_monitor();
         let mut snapshot = lock(&self.snapshot);
-        let listed = |id: &str| snapshot.sessions.iter().any(|session| session.id == id);
         // 保存できなければ点を残す。
-        if self.lock_store().mark_seen(&seen, listed).is_err() {
+        let now = (self.ports.now)();
+        if self.lock_store().mark_seen(&seen, now).is_err() {
             return;
         }
         for session in &mut Arc::make_mut(&mut snapshot).sessions {

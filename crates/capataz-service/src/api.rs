@@ -78,6 +78,14 @@ pub enum Request {
     },
     /// 各ツールの版、ログインしているか、使えるモデル
     Providers,
+    /// ブラウザでログインが終わるまで待つ
+    Login {
+        harness: Harness,
+        home: Option<PathBuf>,
+    },
+    CancelLogin {
+        harness: Harness,
+    },
     PickLogFolder {
         harness: Harness,
     },
@@ -174,6 +182,8 @@ impl Service {
                 place,
             } => json(&self.open_disk(view, &entry_id, with, &place)?),
             Request::Providers => json(&self.providers()),
+            Request::Login { harness, home } => json(&self.login(harness, home.as_deref())?),
+            Request::CancelLogin { harness } => json(&self.cancel_login(harness)),
             Request::PickLogFolder { harness } => json(&self.pick_log_folder(harness)?),
             Request::PickCommand { harness } => json(&self.pick_command(harness)?),
             Request::Autostart => json(&self.ports.desktop.autostart()?),

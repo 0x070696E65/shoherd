@@ -20,7 +20,7 @@ const MARK: &str = "__CAPATAZ_PATH__";
 pub fn prepare(tool: &Tool) -> Option<Command> {
     let program = match &tool.command {
         Some(path) => Some(path.clone()).filter(|path| path.is_file()),
-        None => find(name_of(tool.harness)),
+        None => find(tool.harness),
     }?;
     let mut command = Command::new(program);
     command.env("PATH", search_path());
@@ -61,7 +61,9 @@ pub fn name_of(harness: Harness) -> &'static str {
     }
 }
 
-fn find(name: &str) -> Option<PathBuf> {
+/// 設定で決めていないときに使うコマンド。
+pub fn find(harness: Harness) -> Option<PathBuf> {
+    let name = name_of(harness);
     env::split_paths(search_path())
         .filter(|dir| dir.is_absolute())
         .map(|dir| dir.join(name))

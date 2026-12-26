@@ -1,28 +1,38 @@
 import { ChevronDown, Plus, X } from "lucide-react";
 import { useId, useState } from "react";
-import { api, type Harness, type Info, type Provider, type Settings } from "../api";
+import {
+  api,
+  type Harness,
+  type Info,
+  type KeyOf,
+  type Provider,
+  type Settings,
+  type SwitchKey,
+} from "../api";
 import { describeError } from "../common/errors";
 import { shortenHome } from "../common/format";
 import { useT, type Key } from "../common/i18n";
 import { useToast } from "../common/toast";
 import { Card, DraftInput } from "./fields";
+import { LoginButton, useIsLoggingIn } from "./LoginButton";
 import { PROVIDER_NAMES, useProviders } from "./providers";
 import { ToolIcon } from "./ToolIcon";
 
-type Keys<T> = { [K in keyof Settings]: Settings[K] extends T ? K : never }[keyof Settings];
-
 interface Tool {
   harness: Harness;
-  watched: Keys<boolean>;
-  command: Keys<string | null>;
+  /** コマンドの名前 */
+  program: string;
+  watched: SwitchKey;
+  command: KeyOf<string | null>;
   /** 保存先を変えられるツールだけが持つ */
-  home?: Keys<string | null>;
-  others?: Keys<string[]>;
+  home?: KeyOf<string | null>;
+  others?: KeyOf<string[]>;
 }
 
 const TOOLS: Tool[] = [
   {
     harness: "claude-code",
+    program: "claude",
     watched: "claudeCode",
     command: "claudeCommand",
     home: "claudeHome",
@@ -30,13 +40,14 @@ const TOOLS: Tool[] = [
   },
   {
     harness: "codex",
+    program: "codex",
     watched: "codex",
     command: "codexCommand",
     home: "codexHome",
     others: "codexOthers",
   },
-  { harness: "agy", watched: "agy", command: "agyCommand" },
-  { harness: "grok", watched: "grok", command: "grokCommand" },
+  { harness: "agy", program: "agy", watched: "agy", command: "agyCommand" },
+  { harness: "grok", program: "grok", watched: "grok", command: "grokCommand" },
 ];
 
 interface Props {
@@ -76,6 +87,7 @@ function Row({ tool, accounts, settings, info, change }: RowProps) {
   const details = useId();
   const [isOpen, setIsOpen] = useState(false);
   const name = PROVIDER_NAMES[tool.harness];
+  const main = accounts && (accounts[0] ?? null);
   return (
     <div className="provider">
       <div className="provider-head">
@@ -89,9 +101,10 @@ function Row({ tool, accounts, settings, info, change }: RowProps) {
           <ToolIcon harness={tool.harness} icons={info.toolIcons} />
           <span>
             <span className="setting-label">{name}</span>
-            <State account={accounts && (accounts[0] ?? null)} showsVersion />
+            <State account={main} showsVersion />
           </span>
         </button>
+        {main && !info.readOnly && <LoginButton account={main} />}
         <label className="provider-watch">
           <span aria-hidden>{t("providers.watch")}</span>
           <input
@@ -123,8 +136,16 @@ interface StateProps {
 /** ログインの状態と、CLI の版。 */
 function State({ account, showsVersion = false }: StateProps) {
   const t = useT();
+  const isLoggingIn = useIsLoggingIn(account);
   if (account === undefined) {
     return <span className="setting-note">{t("providers.checking")}</span>;
+  }
+  if (isLoggingIn) {
+    return (
+      <span className="setting-note provider-state out" role="status">
+        {t("providers.loggingIn")}
+      </span>
+    );
   }
   const [state, text] = describe(account);
   const version = showsVersion && account?.version;
@@ -146,11 +167,12 @@ function describe(account: Provider | null): [string, Key] {
 
 function Details({ tool, accounts, settings, info, change }: RowProps) {
   const t = useT();
-  const { harness, home, others, command } = tool;
+  const { harness, program, home, others, command } = tool;
   const name = PROVIDER_NAMES[harness];
   const source = info.sources.find((one) => one.harness === harness)?.path ?? "";
   // ログのフォルダ（`projects` など）でなく、その上のフォルダを出す。
   const usual = accounts?.[0]?.path ?? source.replace(/\/(projects|sessions)$/, "");
+  const found = accounts?.[0]?.foundCommand;
   return (
     <>
       {home ? (
@@ -178,7 +200,7 @@ function Details({ tool, accounts, settings, info, change }: RowProps) {
       <PathField
         label={t("providers.command")}
         name={t("providers.commandOf", { tool: name })}
-        placeholder={t("providers.auto")}
+        placeholder={found ? shortenHome(found, info.home) : program}
         value={settings[command]}
         pick={() => api.pickCommand(harness)}
         onChange={(path) => change({ [command]: path })}
@@ -217,15 +239,18 @@ function Accounts({ harness, accounts, info, paths, onChange }: AccountsProps) {
               <span className="mono">{shown}</span>
               <State account={account} />
             </span>
-            <button
-              type="button"
-              className="btn icon-button"
-              aria-label={t("providers.remove", { path: shown })}
-              title={t("providers.remove", { path: shown })}
-              onClick={() => onChange(paths.filter((one) => one !== path))}
-            >
-              <X size={14} aria-hidden />
-            </button>
+            <span className="provider-actions">
+              {account && !info.readOnly && <LoginButton account={account} />}
+              <button
+                type="button"
+                className="btn icon-button"
+                aria-label={t("providers.remove", { path: shown })}
+                title={t("providers.remove", { path: shown })}
+                onClick={() => onChange(paths.filter((one) => one !== path))}
+              >
+                <X size={14} aria-hidden />
+              </button>
+            </span>
           </div>
         );
       })}

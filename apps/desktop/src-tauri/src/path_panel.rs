@@ -34,6 +34,8 @@ fn show(app: &AppHandle, prompt: &PathPrompt, picked: Sender<Option<PathBuf>>) {
     let panel = NSOpenPanel::openPanel(main);
     panel.setCanChooseDirectories(!prompt.files);
     panel.setCanChooseFiles(prompt.files);
+    // 別のアカウントのために、新しいフォルダを作れるようにする。
+    panel.setCanCreateDirectories(!prompt.files);
     // コマンドは、版ごとのファイルへのリンクのことが多い。たどると、更新した後に見つからなくなる。
     panel.setResolvesAliases(!prompt.files);
     panel.setShowsHiddenFiles(true);

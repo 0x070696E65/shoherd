@@ -244,6 +244,8 @@ impl App {
                 let folder = body["folder"].as_str().unwrap_or_default();
                 let _ = fs::create_dir_all(world.root.join(folder).join("projects"));
             }
+            // ブラウザでのログインが終わる。
+            "login" => world.fake.state().login_result = body["success"].as_bool(),
             "front" => {
                 let front = body["app"].as_str().map(str::to_owned);
                 world.fake.state().frontmost = front;
@@ -270,6 +272,8 @@ impl App {
             "askedTo": state.asked_to.as_ref().map(|(tool, choice)| {
                 json!([tool.harness, tool.home, choice.model, choice.effort])
             }),
+            "logins": state.logins.iter().map(|tool| json!([tool.harness, tool.home])).collect::<Vec<_>>(),
+            "waitingLogins": state.waiting_logins,
             "root": world.root,
             "trayIcon": state.tray.as_ref().and_then(|tray| tray.icon.as_ref().map(|icon| icon.title())),
             "tray": state.tray.as_ref().map(|tray| format!("{:?} {}", tray.state, tray.summary)),

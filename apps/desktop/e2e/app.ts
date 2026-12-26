@@ -20,6 +20,10 @@ interface Happened {
   asked: string[];
   /** 最後に頼んだツール、別のアカウントの保存先、モデル、深さ */
   askedTo: [string, string | null, string | null, string | null] | null;
+  /** ログインを始めたツールと、別のアカウントの保存先 */
+  logins: [string, string | null][];
+  /** ブラウザで終わるのを待っているログインの数 */
+  waitingLogins: number;
   tray: string;
   /** 匿名のデータを置いた一時フォルダ */
   root: string;

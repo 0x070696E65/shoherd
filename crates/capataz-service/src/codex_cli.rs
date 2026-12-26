@@ -10,14 +10,12 @@ use capataz_adapters::{ProcessInfo, ProcessTable, is_codex};
 use capataz_core::{LogFacts, Millis, Origin};
 
 use crate::processes::{ProcessId, origin_of};
+use crate::settings::LISTED_AT_MOST;
 
 /// 起動してから最初の会話を作るまでの時間。
 const STARTUP: Millis = 10_000;
 /// これ以上監視が途切れたら、その間に起動して終わったプロセスを見落としたかもしれない。
 const GAP: Millis = 60_000;
-/// 終わったプロセスを覚えておく時間。一覧に出る期間と同じにする。
-const KEEP: Millis = 24 * 60 * 60_000;
-
 #[derive(Debug)]
 struct Known {
     cwd: Option<PathBuf>,
@@ -83,7 +81,7 @@ impl CodexCli {
             }
         }
         self.known
-            .retain(|_, known| known.gone_at.is_none_or(|at| now - at < KEEP));
+            .retain(|_, known| known.gone_at.is_none_or(|at| now - at < LISTED_AT_MOST));
     }
 
     /// `process` が最後に書いた会話。

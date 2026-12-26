@@ -1,6 +1,6 @@
 // 一覧の絞り込み、並び替え、集計。画面に触れない計算だけを置く。
 
-import type { Origin, Session } from "../api";
+import type { Info, Origin, Session, Settings, SwitchKey } from "../api";
 
 export const STATE_TABS = [
   "all",
@@ -15,20 +15,38 @@ export const STATE_TABS = [
 ] as const;
 export type StateTab = (typeof STATE_TABS)[number];
 
-export const TOOLS = [
-  "all",
-  "claude",
-  "codex",
-  "agy",
-  "grok",
-  "chatgpt",
-  "antigravity",
-  "t3",
-  "orca",
-  "cmux",
-  "herdr",
-] as const;
-export type Tool = (typeof TOOLS)[number];
+const HARNESSES = ["claude", "codex", "agy", "grok"] as const;
+
+interface App {
+  /** 絞り込みでの値 */
+  tool: string;
+  origin: Origin;
+  /** 監視するかの設定 */
+  setting: SwitchKey;
+  name: string;
+}
+
+/** セッションを始めたアプリ。 */
+export const APPS = [
+  { tool: "chatgpt", origin: "chat-gpt", setting: "chatGpt", name: "ChatGPT" },
+  { tool: "antigravity", origin: "antigravity", setting: "antigravity", name: "Antigravity" },
+  { tool: "t3", origin: "t3-code", setting: "t3Code", name: "T3 Code" },
+  { tool: "orca", origin: "orca", setting: "orca", name: "Orca" },
+  { tool: "cmux", origin: "cmux", setting: "cmux", name: "cmux" },
+  { tool: "herdr", origin: "herdr", setting: "herdr", name: "Herdr" },
+  { tool: "vscode", origin: "vs-code", setting: "vsCode", name: "VS Code" },
+] as const satisfies App[];
+
+/** この OS で使えるアプリ。cmux は macOS にしかない。 */
+export const appsOn = (platform: Info["platform"]) =>
+  APPS.filter((app) => app.tool !== "cmux" || platform === "macos");
+
+/** 監視しているアプリ。 */
+export const watchedApps = (settings: Settings, platform: Info["platform"]) =>
+  appsOn(platform).filter((app) => settings[app.setting]);
+
+export type Tool = "all" | (typeof HARNESSES)[number] | (typeof APPS)[number]["tool"];
+export const TOOLS: Tool[] = ["all", ...HARNESSES, ...APPS.map((app) => app.tool)];
 
 export const SORTS = ["recent", "project", "status", "cpu", "memory", "manual"] as const;
 export type Sort = (typeof SORTS)[number];
@@ -39,20 +57,10 @@ const isFinished = (s: Session) => s.status === "completed" || s.status === "sto
 export const isWarning = (s: Session) =>
   s.status === "orphan" || s.status === "stalled" || s.status === "interrupted";
 
-/** セッションを動かしているアプリ。ほかの値は、作業するハーネスを表す */
-const TOOL_ORIGINS: Partial<Record<Tool, Origin>> = {
-  chatgpt: "chat-gpt",
-  antigravity: "antigravity",
-  t3: "t3-code",
-  orca: "orca",
-  cmux: "cmux",
-  herdr: "herdr",
-};
-
 export function matchesTool(session: Session, tool: Tool): boolean {
   if (tool === "all") return true;
-  const origin = TOOL_ORIGINS[tool];
-  if (origin) return session.origin === origin;
+  const app = APPS.find((one) => one.tool === tool);
+  if (app) return session.origin === app.origin;
   return session.harness === (tool === "claude" ? "claude-code" : tool);
 }
 

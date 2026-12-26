@@ -7,6 +7,7 @@ EXTENDS Naturals
 
 CONSTANTS
   MaxTurn,   \* 検査する処理の回数
+  Keeps,     \* 確認済みの記録の残し方。"age" は古くなるまで、"listed" は一覧にある間だけ
   Rule       \* 点を消す条件。"both" は終わった後に手前に出たことと見た記録、
              \* "record" は見た記録だけ、"now" は監視した時点で手前にあることと見た記録
 
@@ -51,6 +52,10 @@ Record == /\ recorded # visited /\ recorded' = visited /\ fresh' = FALSE
 Open == /\ ~busy /\ saw' = turn /\ seen' = turn /\ fresh' = FALSE
         /\ UNCHANGED <<busy, turn, front, thread, fronted, visited, recorded>>
 
+\* 設定を変えて一覧から外れている間に、ほかのセッションが確認済みになり、記録が整理された。
+Tidy == /\ seen' = (IF Keeps = "age" THEN seen ELSE 0) /\ fresh' = FALSE
+        /\ UNCHANGED <<busy, turn, front, thread, fronted, visited, recorded, saw>>
+
 Tick ==
   LET isRecorded == recorded = turn
       isSeen == CASE Rule = "both"   -> isRecorded /\ fronted = turn
@@ -61,7 +66,7 @@ Tick ==
   /\ fresh' = TRUE
   /\ UNCHANGED <<busy, turn, front, thread, fronted, visited, recorded, saw>>
 
-Next == Finish \/ Prompt \/ Raise \/ Leave \/ Switch \/ Record \/ Open \/ Tick
+Next == Finish \/ Prompt \/ Raise \/ Leave \/ Switch \/ Record \/ Open \/ Tidy \/ Tick
 Spec == Init /\ [][Next]_vars
 
 -----------------------------------------------------------------------------
@@ -69,4 +74,6 @@ Spec == Init /\ [][Next]_vars
 UnseenStaysMarked == (~busy /\ seen = turn) => saw = turn
 \* 見た完了は、記録が届いた後の監視で点が消える。そのときに手前になくてもよい。
 SeenIsCleared == (fresh /\ ~busy /\ saw = turn /\ recorded = visited) => seen = turn
+\* 確認した完了に、点が戻らない。
+SeenStaysSeen == [][(seen = turn /\ turn' = turn) => seen' = turn]_vars
 =============================================================================

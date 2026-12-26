@@ -1,3 +1,5 @@
+import type { Translator } from "./i18n";
+
 const MB = 1024 * 1024;
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -41,6 +43,12 @@ export function formatTime(at: number, now: number, language: string): string {
   }
   return date.toLocaleString(language, { month: "numeric", day: "numeric", ...time });
 }
+
+/** 「24時間」「3日」のような長さ。 */
+export const formatRange = (hours: number, t: Translator): string =>
+  hours > 24 && hours % 24 === 0
+    ? t("range.days", { count: hours / 24 })
+    : t("range.hours", { count: hours });
 
 export function shortenHome(path: string, home: string | null | undefined): string {
   if (home && (path === home || path.startsWith(`${home}/`))) return `~${path.slice(home.length)}`;

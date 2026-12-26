@@ -147,7 +147,12 @@ fn main() {
                 api.prevent_exit();
                 window::gone(app);
             }
-            RunEvent::Exit => window::exit(app),
+            RunEvent::Exit => {
+                window::exit(app);
+                if let Some(state) = app.try_state::<App>() {
+                    state.service.cancel_all_logins();
+                }
+            }
             #[cfg(target_os = "macos")]
             RunEvent::Reopen { .. } => show(app),
             _ => {}

@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use capataz_adapters::{ProcessInfo, ProcessSource, ProcessTable};
 use capataz_core::{Harness, Machine, Millis};
 use capataz_service::{
-    Agent, Answer, AskError, Choice, Desktop, Destination, Effort, Inspection, Model, Opener,
-    PathPrompt, Signals, Tool, Trash, Tray,
+    Agent, Answer, AskError, Choice, Desktop, Destination, Effort, Inspection, LoginRun, Model,
+    Opener, PathPrompt, Signals, Tool, Trash, Tray,
 };
 use serde_json::Value;
 
@@ -42,6 +42,11 @@ pub struct State {
     pub answer: Option<Value>,
     /// 最後に頼んだツールとモデル
     pub asked_to: Option<(Tool, Choice)>,
+    /// ログインを始めたツールと、待っているものの数
+    pub logins: Vec<Tool>,
+    pub waiting_logins: usize,
+    /// ブラウザでのログインが終わったか。`Some(false)` は失敗
+    pub login_result: Option<bool>,
     pub autostart: bool,
     /// 最後に出した、フォルダを選ぶ画面
     pub path_prompt: Option<PathPrompt>,
@@ -168,7 +173,17 @@ impl Opener for Fake {
 }
 
 impl Agent for Fake {
-    /// Claude Code と agy は使え、Codex はログインしておらず、Grok は入っていない。
+    fn find(&self, harness: Harness) -> Option<PathBuf> {
+        let name = match harness {
+            Harness::ClaudeCode => "claude",
+            Harness::Codex => "codex",
+            Harness::Agy => "agy",
+            Harness::Grok => return None,
+        };
+        Some(self.root.join("work/bin").join(name))
+    }
+
+    /// Claude Code と agy は使え、Codex はログインするまで使えず、Grok は入っていない。
     fn inspect(&self, tool: &Tool, is_used: bool) -> Option<Inspection> {
         let model = |id: &str, name: &str, efforts: &[Effort], older| Model {
             id: id.into(),
@@ -199,6 +214,10 @@ impl Agent for Fake {
                     model("claude-opus-5-5", "Opus 5.5", &all, true),
                 ];
                 ("2.1.358", true, models)
+            }
+            Harness::Codex if tool.home.as_deref().is_some_and(is_signed_in) => {
+                let models = vec![suggested(model("gpt-6-luna", "GPT-6 Luna", &[], false))];
+                ("0.180.0", true, models)
             }
             Harness::Codex => ("0.180.0", false, Vec::new()),
             Harness::Agy => {
@@ -233,6 +252,48 @@ impl Agent for Fake {
             value,
             model: choice.model.clone(),
         })
+    }
+
+    fn login(&self, tool: &Tool) -> Option<Box<dyn LoginRun>> {
+        self.find(tool.harness)?;
+        let mut state = self.state();
+        state.logins.push(tool.clone());
+        state.waiting_logins += 1;
+        Some(Box::new(FakeLogin {
+            fake: self.clone(),
+            tool: tool.clone(),
+        }))
+    }
+}
+
+fn is_signed_in(home: &Path) -> bool {
+    home.join("auth.json").exists()
+}
+
+struct FakeLogin {
+    fake: Fake,
+    tool: Tool,
+}
+
+impl LoginRun for FakeLogin {
+    /// 本物と同じように、ログインできたら保存先にファイルを作る。
+    fn finished(&mut self) -> Option<bool> {
+        let result = self.fake.state().login_result.take()?;
+        let home = self.tool.home.as_ref().filter(|_| result);
+        if let Some(home) = home.filter(|home| home.starts_with(&self.fake.root)) {
+            let name = match self.tool.harness {
+                Harness::ClaudeCode => ".claude.json",
+                _ => "auth.json",
+            };
+            fs::write(home.join(name), "{}").unwrap();
+        }
+        Some(result)
+    }
+}
+
+impl Drop for FakeLogin {
+    fn drop(&mut self) {
+        self.fake.state().waiting_logins -= 1;
     }
 }
 

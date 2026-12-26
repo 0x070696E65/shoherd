@@ -1,12 +1,15 @@
 //! 同じツールを、保存先を分けて2つのアカウントで使うとき。
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::thread;
 use std::time::Duration;
 
 use capataz_core::{DiskView, Harness, Status};
 use capataz_e2e::world::{MINUTE, World, claude, codex, now};
-use capataz_service::{DesignError, Destination, Effort, Error, Maker, Service, Settings};
+use capataz_service::{
+    DesignError, Destination, Effort, Error, LoginResult, Maker, Service, Settings,
+};
 use serde_json::json;
 
 const A: &str = "00000000-0000-0000-0000-00000000000a";
@@ -246,4 +249,52 @@ fn providers_show_every_account_and_do_not_make_missing_folders() {
     assert!(!scene.codex.exists());
     assert_eq!(all[2].signed_in, Some(false));
     assert!(!all[5].installed);
+}
+
+#[test]
+fn an_added_account_can_be_signed_in_through_the_browser() {
+    let scene = scene();
+    let fake = &scene.world.fake;
+    let login = |home| scene.service.login(Harness::Codex, home);
+    // 設定にない場所と、まだない場所では始めず、フォルダも作らない。
+    assert_eq!(login(Some(Path::new("/other"))), Err(Error::NotFound));
+    assert_eq!(login(Some(&scene.codex)), Err(Error::NotFound));
+    assert_eq!(
+        scene.service.login(Harness::Grok, None),
+        Err(Error::NotFound)
+    );
+    assert!(!scene.codex.exists() && fake.state().logins.is_empty());
+
+    fs::create_dir(&scene.codex).unwrap();
+    let signed_in = || {
+        let all = scene.service.providers();
+        let codex = all.iter().filter(|one| one.harness == Harness::Codex);
+        codex.map(|one| one.signed_in).collect::<Vec<_>>()
+    };
+    fake.state().login_result = Some(false);
+    assert_eq!(login(Some(&scene.codex)), Ok(LoginResult::Failed));
+    assert_eq!(signed_in(), [Some(false), Some(false)]);
+    fake.state().login_result = Some(true);
+    assert_eq!(login(Some(&scene.codex)), Ok(LoginResult::SignedIn));
+    assert_eq!(signed_in(), [Some(false), Some(true)]);
+    assert_eq!(fake.state().logins[1].home, Some(scene.codex.clone()));
+
+    // やめるか、アプリを終えると、待っているものは残らない。
+    let stops: [&dyn Fn(); 2] = [&|| scene.service.cancel_login(Harness::Codex), &|| {
+        scene.service.cancel_all_logins()
+    }];
+    for stop in stops {
+        thread::scope(|scope| {
+            let waiting = scope.spawn(|| scene.service.login(Harness::Codex, None));
+            while fake.state().waiting_logins == 0 {
+                thread::sleep(Duration::from_millis(5));
+            }
+            stop();
+            assert_eq!(waiting.join().unwrap(), Ok(LoginResult::Cancelled));
+        });
+        assert_eq!(fake.state().waiting_logins, 0);
+    }
+
+    let service = scene.world.service("ja", Duration::ZERO, true);
+    assert_eq!(service.login(Harness::Codex, None), Err(Error::ReadOnly));
 }

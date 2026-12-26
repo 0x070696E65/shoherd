@@ -14,8 +14,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::acp;
-use crate::command::{prepare, run};
+use crate::command::{find, prepare, run};
 use crate::inspect::{Inspection, inspect};
+use crate::login::{self, LoginRun};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AskError {
@@ -78,6 +79,8 @@ pub struct Answer {
 
 /// AI に頼む処理。テストでは決まった答えを返すものに差し替える。
 pub trait Agent: Send + Sync {
+    /// 設定で決めていないときに使うコマンド
+    fn find(&self, harness: Harness) -> Option<PathBuf>;
     /// 版、ログインしているか、使えるモデルを調べる。コマンドがなければ `None`
     ///
     /// `is_used` でなければ、ログインしていないものとし、`tool` の場所では何も動かさない。
@@ -90,11 +93,17 @@ pub trait Agent: Send + Sync {
         prompt: &str,
         schema: &Value,
     ) -> Result<Answer, AskError>;
+    /// ブラウザでのログインを始める。コマンドがなければ `None`
+    fn login(&self, tool: &Tool) -> Option<Box<dyn LoginRun>>;
 }
 
 pub struct SystemAgent;
 
 impl Agent for SystemAgent {
+    fn find(&self, harness: Harness) -> Option<PathBuf> {
+        find(harness)
+    }
+
     fn inspect(&self, tool: &Tool, is_used: bool) -> Option<Inspection> {
         inspect(tool, is_used)
     }
@@ -113,6 +122,10 @@ impl Agent for SystemAgent {
             Harness::Agy => acp::ask(tool, choice, prompt, schema, limit),
             Harness::Grok => Err(AskError::Failed),
         }
+    }
+
+    fn login(&self, tool: &Tool) -> Option<Box<dyn LoginRun>> {
+        login::start(tool)
     }
 }
 

@@ -2,7 +2,7 @@ import { ArrowDownUp, LayoutGrid, List, ListFilter, SquareCheck } from "lucide-r
 import { useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { api, type Info, type MarkColor, type Session, type Settings, type Snapshot } from "../api";
 import { describeError } from "../common/errors";
-import { formatCpu, formatMemory } from "../common/format";
+import { formatCpu, formatMemory, formatRange } from "../common/format";
 import { useT } from "../common/i18n";
 import type { Anchor } from "../common/Menu";
 import { Group } from "../common/Group";
@@ -18,6 +18,7 @@ import { conversationNote, sourceName } from "./text";
 import { useDragSort } from "./useDragSort";
 import { useManualOrder } from "./useManualOrder";
 import {
+  APPS,
   comparator,
   finishedLast,
   matchesState,
@@ -26,6 +27,7 @@ import {
   STATE_TABS,
   TOOLS,
   totalUsage,
+  watchedApps,
   type Sort,
   type StateTab,
   type Tool,
@@ -69,11 +71,11 @@ export function SessionsPanel(props: Props) {
   const [selected, setSelected] = useState<string[]>([]);
   const [open, setOpen] = useState<Open>();
 
-  // 無効にしたツールでは絞り込まない。
-  // cmux は macOS にしかない。
-  const usesCmux = info.platform === "macos" && settings.cmux;
-  const isOff = (storedTool === "t3" && !settings.t3Code) || (storedTool === "cmux" && !usesCmux);
-  const tool = isOff ? "all" : storedTool;
+  // 監視していないアプリでは絞り込まない。
+  const apps = watchedApps(settings, info.platform);
+  const isApp = APPS.some((app) => app.tool === storedTool);
+  const tool = isApp && !apps.some((app) => app.tool === storedTool) ? "all" : storedTool;
+  const range = t("range.latest", { range: formatRange(settings.listedHours, t) });
 
   const { sessions } = snapshot;
   const { manual, drop } = useManualOrder(sessions, sort === "manual");
@@ -216,15 +218,8 @@ export function SessionsPanel(props: Props) {
     Object.entries(columns).map(([size, count]) => [`--cols-${size}`, count]),
   ) as CSSProperties;
   const listClass = [mode === "grid" && "grid", selecting && "selecting"].filter(Boolean).join(" ");
-  const enabled = [
-    settings.claudeCode,
-    settings.codex,
-    settings.agy,
-    settings.grok,
-    settings.t3Code,
-    usesCmux,
-  ];
-  const sources = enabled.filter(Boolean).length;
+  const harnesses = [settings.claudeCode, settings.codex, settings.agy, settings.grok];
+  const sources = harnesses.filter(Boolean).length + apps.length;
 
   return (
     <section className="panel sessions-panel" aria-label={t("nav.sessions")}>
@@ -232,6 +227,7 @@ export function SessionsPanel(props: Props) {
         <div className="topbar">
           <h2>
             {t("nav.sessions")} <span className="session-count">{matching.length}</span>
+            <span className="session-range">{range}</span>
           </h2>
           <label className="tool">
             <ListFilter size={16} strokeWidth={1.7} aria-hidden />
@@ -248,12 +244,11 @@ export function SessionsPanel(props: Props) {
                 <option value="grok">Grok</option>
               </optgroup>
               <optgroup label={t("tool.app")}>
-                <option value="chatgpt">ChatGPT</option>
-                <option value="antigravity">Antigravity</option>
-                {settings.t3Code && <option value="t3">T3 Code</option>}
-                <option value="orca">Orca</option>
-                {usesCmux && <option value="cmux">cmux</option>}
-                <option value="herdr">Herdr</option>
+                {apps.map((app) => (
+                  <option key={app.tool} value={app.tool}>
+                    {app.name}
+                  </option>
+                ))}
               </optgroup>
             </select>
           </label>
@@ -399,6 +394,7 @@ export function SessionsPanel(props: Props) {
       <footer className="live-state">
         <span className={settings.monitoring ? "pulse" : "pulse paused"} />
         <span>{t(settings.monitoring ? "monitor.watching" : "monitor.paused")}</span>
+        <span className="session-range">{range}</span>
         <span className="sources">{t("monitor.sources", { count: sources })}</span>
       </footer>
 

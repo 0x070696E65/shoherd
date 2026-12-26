@@ -25,8 +25,8 @@ pub struct Alert {
     pub session_id: String,
 }
 
-/// 新しく見つけたセッションでは、前回の監視からこの時間だけ前までに終わったものも通知する。
-/// ログに書かれるのが、終わった時刻より少し遅れるため。
+/// 新しく見つけたセッションでは、前回の監視からこの時間だけ前までに起きたことも通知する。
+/// ログに書かれるのが、起きた時刻より少し遅れるため。
 const WRITE_DELAY: Millis = 10_000;
 
 /// 守る条件は specs/Alerts.tla に書いてある。
@@ -68,8 +68,18 @@ impl AlertTracker {
         for session in sessions {
             let id = &session.id;
             let known = self.finished.get(id).copied();
+            let is_recent =
+                |at: Millis| self.updated_at.is_some_and(|last| at >= last - WRITE_DELAY);
+            // 設定を変えて一覧に出たものなど。今の状態を基準にして、前からの警告は知らせない。
+            if known.is_none() && (muted(id) || !is_recent(session.last_io)) {
+                finished.insert(id.clone(), session.finished_at);
+                if !session.excluded {
+                    active.extend(warnings(session).map(|kind| (id.clone(), kind)));
+                }
+                continue;
+            }
             if muted(id) {
-                finished.insert(id.clone(), known.unwrap_or(session.finished_at));
+                finished.insert(id.clone(), known.flatten());
                 let kept = self.active.iter().filter(|(owner, _)| owner == id);
                 active.extend(kept.cloned());
                 continue;
@@ -86,7 +96,7 @@ impl AlertTracker {
                     .sent
                     .get(&key)
                     .is_some_and(|at| now - at < repeat_after);
-                if self.updated_at.is_some() && is_new && !quiet {
+                if is_new && !quiet {
                     self.sent.insert(key.clone(), now);
                     alerts.push(Alert {
                         kind,
@@ -96,13 +106,10 @@ impl AlertTracker {
                 active.insert(key);
             }
 
-            let (Some(at), Some(updated_at)) = (session.finished_at, self.updated_at) else {
+            let Some(at) = session.finished_at else {
                 continue;
             };
-            let is_new_end = match known {
-                Some(seen) => seen != Some(at),
-                None => at >= updated_at - WRITE_DELAY,
-            };
+            let is_new_end = known.map_or_else(|| is_recent(at), |seen| seen != Some(at));
             if is_new_end {
                 alerts.push(Alert {
                     kind: if session.status == Status::Waiting {
@@ -341,11 +348,36 @@ mod tests {
 
         let mut fresh = session(Status::Completed);
         fresh.id = "codex:new".into();
-        fresh.finished_at = Some(now - 3_000);
+        (fresh.last_io, fresh.finished_at) = (now - 3_000, Some(now - 3_000));
         assert_eq!(
             kinds(tracker.update(&[fresh], |_| false, QUIET, now + 2)),
             [AlertKind::Completed]
         );
+    }
+
+    /// specs/Alerts.broken-appear.cfg の場合。
+    #[test]
+    fn old_warnings_are_silent_when_they_come_into_view() {
+        let now = 1_000_000;
+        let mut tracker = AlertTracker::default();
+        let mut tell = |sessions: &[Session], muted: bool, at| {
+            kinds(tracker.update(sessions, |_| muted, QUIET, now + at))
+        };
+        let mut old = session(Status::Interrupted);
+        assert!(tell(&[], false, 0).is_empty());
+        assert!(tell(std::slice::from_ref(&old), false, 1).is_empty());
+        assert!(tell(std::slice::from_ref(&old), false, 2).is_empty());
+
+        // 出たときに終了の処理中でも、同じ。
+        assert!(tell(&[], false, 3).is_empty());
+        old.last_io = now + 3;
+        assert!(tell(std::slice::from_ref(&old), true, 4).is_empty());
+        assert!(tell(std::slice::from_ref(&old), false, 5).is_empty());
+
+        // 監視の間に始まって止まったものは、初めて見るときでも知らせる。
+        assert!(tell(&[], false, 6).is_empty());
+        old.last_io = now + 6;
+        assert_eq!(tell(&[old], false, 7), [AlertKind::Interrupted]);
     }
 
     #[test]

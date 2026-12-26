@@ -5,8 +5,7 @@ use std::path::{Path, PathBuf};
 
 use capataz_adapters::{
     AgyReader, ClaudeProcess, CmuxReader, CmuxSurface, GrokReader, HarnessHomes, LogFile, LogTail,
-    ProcessSource, ProcessTable, T3Data, T3Reader, claude_processes, codex_thread_names,
-    recent_logs,
+    ProcessSource, ProcessTable, T3Reader, claude_processes, codex_thread_names, recent_logs,
 };
 use capataz_core::{
     Alert, AlertKind, AlertTracker, Harness, Millis, Session, Snapshot, TerminateBlock,
@@ -17,8 +16,6 @@ use crate::processes::{ProcessId, ProcessTracker, Scan, origin_of};
 use crate::row::{Round, Terminals, Watched, session_key};
 use crate::settings::{Settings, Store};
 
-/// 一覧に出すのは、この期間に更新があったか、プロセスが動いているセッション。
-const LISTED_FOR: Millis = 24 * 60 * 60_000;
 /// 監視がこれ以上途切れたら、スリープしていたとみなす。
 const GAP: Millis = 60_000;
 /// あるセッションのものだと、今確かめられたプロセス。
@@ -133,24 +130,12 @@ impl Monitor {
         self.grok.refresh(grok, now);
         self.names.refresh(&homes);
         let scan = self.match_codex_cli(scan);
-        let empty = T3Data::default();
-        let t3 = if settings.t3_code {
-            self.t3.refresh(&homes.t3)
-        } else {
-            &empty
-        };
-        let no_surfaces = HashMap::new();
-        let surfaces = if settings.cmux {
-            self.cmux.refresh(&homes.cmux)
-        } else {
-            &no_surfaces
-        };
-
         let round = Round {
             store,
             scan: &scan,
-            t3,
-            surfaces,
+            // 監視しない設定でも、どのセッションがそのアプリのものかを知るために読む。
+            t3: self.t3.refresh(&homes.t3),
+            surfaces: self.cmux.refresh(&homes.cmux),
             agy: &self.agy,
             grok: &self.grok,
             names: &self.names.names,
@@ -161,9 +146,15 @@ impl Monitor {
         let mut sessions = Vec::new();
         let mut edited = HashMap::new();
         let mut side_chats = HashSet::new();
+        let mut known = HashSet::new();
         for (path, watched) in &self.logs {
             let row = round.row(path, watched, &mut self.tracker, &mut self.terminals);
             let Some(row) = row else { continue };
+            // 出さないものも覚えておく。忘れると、どのアプリのものか分からなくなって一覧に出る。
+            known.insert(row.session.id.clone());
+            if !settings.watches(row.session.origin) {
+                continue;
+            }
             if let Some(trees) = row.edited {
                 edited.insert(row.session.id.clone(), trees);
             }
@@ -173,9 +164,8 @@ impl Monitor {
             sessions.push(row.session);
         }
 
-        let listed: HashSet<_> = sessions.iter().map(|session| session.id.clone()).collect();
-        self.tracker.retain(|id| listed.contains(id));
-        self.terminals.retain(|id, _| listed.contains(id));
+        self.tracker.retain(|id| known.contains(id));
+        self.terminals.retain(|id, _| known.contains(id));
         add_conflicts(&mut sessions, &edited);
         sessions.sort_by(|a, b| b.last_io.cmp(&a.last_io).then_with(|| a.id.cmp(&b.id)));
 
@@ -329,8 +319,10 @@ impl Monitor {
             .map(|process| process.session_id.as_str())
             .chain(held)
             .collect();
+        // 一覧に出すのは、この期間に更新があったか、プロセスが動いているセッション。
+        let listed_for = settings.listed_for();
         let keep =
-            |log: &LogFile| now - log.modified_at < LISTED_FOR || running.contains(log.stem());
+            |log: &LogFile| now - log.modified_at < listed_for || running.contains(log.stem());
         let mut found = Vec::new();
         for (harness, is_on) in [
             (Harness::ClaudeCode, settings.claude_code),

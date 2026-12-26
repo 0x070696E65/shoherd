@@ -19,6 +19,7 @@ use crate::command::unusual;
 use crate::design::DesignError;
 use crate::disk::Disk;
 use crate::icon;
+use crate::login::Logins;
 use crate::monitor::Monitor;
 use crate::notify::Tray;
 use crate::open::{Destination, DiskPlace, OpenWith, Opener, link, opened_with, origin_app};
@@ -73,7 +74,7 @@ pub struct Ports {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", content = "detail", rename_all = "kebab-case")]
 pub enum Error {
-    /// `CAPATAZ_READ_ONLY` が付いているため、削除と終了をしない
+    /// `CAPATAZ_READ_ONLY` が付いているため、削除、終了、ログインをしない
     ReadOnly,
     /// 対象が見つからない。一覧を開いた後に消えたか、変わっている
     NotFound,
@@ -106,6 +107,7 @@ pub struct Service {
     pub(crate) fronts: Mutex<Fronts>,
     pub(crate) drawing_tray: Mutex<()>,
     resumed: Mutex<Resumed>,
+    pub(crate) logins: Logins,
     read_only: bool,
 }
 
@@ -135,6 +137,7 @@ impl Service {
             fronts: Mutex::default(),
             drawing_tray: Mutex::default(),
             resumed: Mutex::default(),
+            logins: Logins::default(),
             disk: Disk::default(),
             ports,
             read_only,
@@ -180,7 +183,14 @@ impl Service {
         if let Some(home) = &self.ports.home {
             settings.expand(home);
         }
-        lock(&self.store).update_settings(settings)?;
+        {
+            let mut store = self.lock_store();
+            let listed_for = store.settings().listed_for();
+            if settings.listed_for() > listed_for {
+                store.skip_unread_before((self.ports.now)() - listed_for)?;
+            }
+            store.update_settings(settings)?;
+        }
         self.reflect();
         Ok(self.settings())
     }

@@ -7,7 +7,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use capataz_adapters::HarnessHomes;
-use capataz_core::{Harness, MarkColor, Millis, Thresholds};
+use capataz_core::{Harness, MarkColor, Millis, Origin, Thresholds};
 use serde::{Deserialize, Serialize};
 
 use crate::provider::Maker;
@@ -15,8 +15,13 @@ use crate::provider::Maker;
 /// アプリのバンドル ID。設定のフォルダの名前にも使う
 pub const APP_ID: &str = "com.hukusuke1007.capataz";
 const FILE_NAME: &str = "settings.json";
-/// Capataz から終了した印を残す期間。一覧に出る期間と同じにする。
-const TERMINATED_FOR: Millis = 24 * 60 * 60_000;
+const MAX_LISTED_HOURS: u32 = 30 * 24;
+/// 一覧に出せる、最も長い期間。設定で延ばしたときのため、一覧に添える記録はこの間残す。
+pub const LISTED_AT_MOST: Millis = hours(MAX_LISTED_HOURS);
+
+const fn hours(hours: u32) -> Millis {
+    hours as Millis * 60 * 60_000
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -27,8 +32,16 @@ pub struct Settings {
     /// agy と Antigravity
     pub agy: bool,
     pub grok: bool,
+    /// セッションを始めたアプリごとの、監視するか
+    pub chat_gpt: bool,
+    pub antigravity: bool,
     pub t3_code: bool,
+    pub orca: bool,
     pub cmux: bool,
+    pub herdr: bool,
+    pub vs_code: bool,
+    /// 一覧に出す、最後に動きがあってからの時間
+    pub listed_hours: u32,
     /// ログの場所。空なら自動で見つける
     pub claude_home: Option<PathBuf>,
     pub codex_home: Option<PathBuf>,
@@ -76,8 +89,14 @@ impl Default for Settings {
             codex: true,
             agy: true,
             grok: true,
+            chat_gpt: true,
+            antigravity: true,
             t3_code: true,
+            orca: true,
             cmux: true,
+            herdr: true,
+            vs_code: true,
+            listed_hours: 24,
             claude_home: None,
             codex_home: None,
             claude_others: Vec::new(),
@@ -111,6 +130,7 @@ impl Default for Settings {
 impl Settings {
     /// 範囲の外の値を、使える値に直す。
     fn normalized(mut self) -> Self {
+        self.listed_hours = self.listed_hours.clamp(1, MAX_LISTED_HOURS);
         self.stalled_minutes = self.stalled_minutes.clamp(1, 120);
         self.orphan_seconds = self.orphan_seconds.clamp(5, 300);
         self.repeat_minutes = self.repeat_minutes.clamp(1, 120);
@@ -161,6 +181,28 @@ impl Settings {
             Harness::Grok => &self.grok_command,
         };
         command.as_deref()
+    }
+
+    /// `origin` から始めたセッションを監視するか。
+    pub fn watches(&self, origin: Origin) -> bool {
+        match origin {
+            Origin::ChatGpt => self.chat_gpt,
+            Origin::Antigravity => self.antigravity,
+            Origin::T3Code => self.t3_code,
+            Origin::Orca => self.orca,
+            Origin::Cmux => self.cmux,
+            Origin::Herdr => self.herdr,
+            Origin::VsCode => self.vs_code,
+            Origin::ClaudeCli
+            | Origin::CodexCli
+            | Origin::AgyCli
+            | Origin::GrokCli
+            | Origin::Unknown => true,
+        }
+    }
+
+    pub fn listed_for(&self) -> Millis {
+        hours(self.listed_hours)
     }
 
     pub fn thresholds(&self) -> Thresholds {
@@ -279,14 +321,15 @@ impl Store {
         self.change(|stored| stored.unread_since = Some(now))
     }
 
-    /// 完了を確認済みにする。一覧から消えたセッションの記録は、ため込まない。
-    pub fn mark_seen(
-        &mut self,
-        seen: &[(&str, Millis)],
-        listed: impl Fn(&str) -> bool,
-    ) -> io::Result<()> {
+    /// 前から終わっていたものが一覧に出ても、「未確認」にしない。
+    pub fn skip_unread_before(&mut self, at: Millis) -> io::Result<()> {
+        self.change(|stored| stored.unread_since = stored.unread_since.max(Some(at)))
+    }
+
+    /// 完了を確認済みにする。設定を変えて一覧に戻ることがあるので、記録は古くなるまで残す。
+    pub fn mark_seen(&mut self, seen: &[(&str, Millis)], now: Millis) -> io::Result<()> {
         self.change(|stored| {
-            stored.seen.retain(|id, _| listed(id));
+            stored.seen.retain(|_, at| now - *at < LISTED_AT_MOST);
             let seen = seen.iter().map(|(id, at)| ((*id).to_owned(), *at));
             stored.seen.extend(seen);
         })
@@ -322,7 +365,7 @@ impl Store {
         self.change(|stored| {
             stored
                 .terminated
-                .retain(|mark| mark.id != id && at - mark.at < TERMINATED_FOR);
+                .retain(|mark| mark.id != id && at - mark.at < LISTED_AT_MOST);
             stored.terminated.push(Terminated { id: id.into(), at });
         })
     }
@@ -417,13 +460,19 @@ mod tests {
         store.start_unread(30).unwrap();
         assert!(!store.is_unread("a", 5));
         assert!(store.is_unread("a", 20));
-        store.mark_seen(&[("a", 20)], |_| true).unwrap();
+        store.mark_seen(&[("a", 20)], 30).unwrap();
 
         let mut store = Store::open(dir.path());
         assert!(!store.is_unread("a", 20));
         assert!(store.is_unread("a", 40));
-        store.mark_seen(&[("b", 20)], |id| id == "b").unwrap();
-        assert_eq!(store.stored.seen.len(), 1);
+        store.mark_seen(&[("b", 25)], 50).unwrap();
+        assert!(!store.is_unread("a", 20));
+        store.mark_seen(&[], 20 + LISTED_AT_MOST).unwrap();
+        assert_eq!(store.stored.seen.keys().collect::<Vec<_>>(), ["b"]);
+
+        store.skip_unread_before(40).unwrap();
+        store.skip_unread_before(30).unwrap();
+        assert!(!store.is_unread("a", 40) && store.is_unread("a", 41));
     }
 
     #[test]
@@ -471,7 +520,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut store = Store::open(dir.path());
         store.mark_terminated("a", 0).unwrap();
-        store.mark_terminated("b", TERMINATED_FOR).unwrap();
+        store.mark_terminated("b", LISTED_AT_MOST).unwrap();
         assert_eq!(store.terminated().len(), 1);
         assert_eq!(store.terminated()[0].id, "b");
     }
