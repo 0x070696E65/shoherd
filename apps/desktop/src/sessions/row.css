@@ -20,7 +20,7 @@
 .session-item.waiting {
   --state: #a397ec;
 }
-.session-item.stopped {
+.session-item:is(.stopped, .excluded) {
   --state: var(--sub);
 }
 .session-item.warn {
@@ -197,6 +197,9 @@
 .state svg {
   flex: none;
   color: var(--state);
+}
+.excluded .state {
+  color: var(--sub);
 }
 @media (min-width: 641px) {
   .state svg {

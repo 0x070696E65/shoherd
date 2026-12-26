@@ -1,4 +1,4 @@
-import { ChevronDown, Cpu, Folder, MemoryStick } from "lucide-react";
+import { ChevronDown, Cpu, EyeOff, Folder, MemoryStick } from "lucide-react";
 import { memo, type MouseEvent } from "react";
 import type { Session } from "../api";
 import { useNow } from "../common/clock";
@@ -37,6 +37,7 @@ interface Props {
 }
 
 function stateClass(session: Session): string {
+  if (session.excluded) return "excluded";
   return isWarning(session) ? "warn" : session.status;
 }
 
@@ -142,11 +143,7 @@ export const SessionRow = memo(function SessionRow(props: Props) {
           )}
         </div>
         <Source {...props} label={openLabel} onOpen={openSource} />
-        <span className="state">
-          {t(`status.${session.status}`)}
-          <StatusIcon status={session.status} />
-          {session.unread && <span className="unread" role="img" aria-label={t("row.unread")} />}
-        </span>
+        <State session={session} />
         <div className="metrics">
           <Duration session={session} takenAt={takenAt} paused={props.paused} />
           <small title={t("row.tokensNote")}>
@@ -230,6 +227,26 @@ function Source({ session, takenAt, icon, selecting, label, onOpen }: SourceProp
       <time title={t("row.updatedNote")} dateTime={new Date(session.lastIo).toISOString()}>
         {formatTime(session.lastIo, takenAt, t.language)}
       </time>
+    </span>
+  );
+}
+
+/** 監視していないセッションでは、今の状態の代わりに、監視していないことを示す。 */
+function State({ session }: { session: Session }) {
+  const t = useT();
+  if (session.excluded) {
+    return (
+      <span className="state">
+        {t("status.excluded")}
+        <EyeOff size={15} aria-hidden />
+      </span>
+    );
+  }
+  return (
+    <span className="state">
+      {t(`status.${session.status}`)}
+      <StatusIcon status={session.status} />
+      {session.unread && <span className="unread" role="img" aria-label={t("row.unread")} />}
     </span>
   );
 }

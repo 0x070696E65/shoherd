@@ -22,6 +22,7 @@
   "status.stopped": "已停止",
   "status.completed": "已完成",
   "status.conflict": "冲突警告",
+  "status.excluded": "未监视",
   "tabs.label": "按状态筛选",
   "tabs.all": "全部",
   "tool.label": "工具",

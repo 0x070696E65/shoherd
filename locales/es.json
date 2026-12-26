@@ -22,6 +22,7 @@
   "status.stopped": "Detenida",
   "status.completed": "Completada",
   "status.conflict": "Conflicto",
+  "status.excluded": "No supervisada",
   "tabs.label": "Filtrar por estado",
   "tabs.all": "Todas",
   "tool.label": "Herramienta",

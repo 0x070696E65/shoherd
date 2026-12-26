@@ -22,6 +22,7 @@
   "status.stopped": "Parada",
   "status.completed": "Concluída",
   "status.conflict": "Conflito",
+  "status.excluded": "Não monitorada",
   "tabs.label": "Filtrar por status",
   "tabs.all": "Todas",
   "tool.label": "Ferramenta",

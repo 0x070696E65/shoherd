@@ -404,7 +404,7 @@ test("監視対象から外して元に戻せる。外した状態は起動し�
   await expect(page.locator(".session-item")).toHaveCount(14);
   await page.getByRole("button", { name: "監視対象外" }).click();
   // 監視中の行と同じように並び、開いたりメニューを使ったりできる。
-  await expect(row(page, "stop").locator(".state")).toContainText("停止");
+  await expect(row(page, "stop").locator(".state")).toHaveText("監視対象外");
   await row(page, "stop").locator(".session-chevron").click();
   await expect(page.locator(".context-panel")).toHaveCount(1);
   await row(page, "stop").locator(".session-chevron").click();

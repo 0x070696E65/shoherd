@@ -22,6 +22,7 @@
   "status.stopped": "Stopped",
   "status.completed": "Completed",
   "status.conflict": "Conflict",
+  "status.excluded": "Not watched",
   "tabs.label": "Filter by status",
   "tabs.all": "All",
   "tool.label": "Tool",

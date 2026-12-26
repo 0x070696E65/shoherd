@@ -22,6 +22,7 @@
   "status.stopped": "停止",
   "status.completed": "完了",
   "status.conflict": "衝突警告",
+  "status.excluded": "監視対象外",
   "tabs.label": "状態で絞り込む",
   "tabs.all": "すべて",
   "tool.label": "ツール",

@@ -22,6 +22,7 @@
   "status.stopped": "정지됨",
   "status.completed": "완료",
   "status.conflict": "충돌 경고",
+  "status.excluded": "감시 제외",
   "tabs.label": "상태별 필터",
   "tabs.all": "전체",
   "tool.label": "도구",
