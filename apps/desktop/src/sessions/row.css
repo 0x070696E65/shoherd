@@ -282,17 +282,6 @@
     right: 12px;
   }
 }
-.excluded-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px var(--inset);
-  border-top: 1px solid var(--border);
-}
-.excluded-row > div {
-  min-width: 0;
-}
 
 @media (max-width: 860px) {
   .session-row {

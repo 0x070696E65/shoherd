@@ -18,7 +18,7 @@ interface WorkspaceMenuProps {
 interface SessionMenuProps extends WorkspaceMenuProps {
   readOnly: boolean;
   onTerminate: () => void;
-  onExclude: () => void;
+  onExclude: (exclude: boolean) => void;
   onTrash: () => void;
   onColor: (color: MarkColor | null) => void;
 }
@@ -39,9 +39,13 @@ export function SessionMenu(props: SessionMenuProps) {
           {t("menu.terminate")}
         </MenuItem>
       )}
-      <MenuItem danger onSelect={props.onExclude}>
-        {t("menu.exclude")}
-      </MenuItem>
+      {session.excluded ? (
+        <MenuItem onSelect={() => props.onExclude(false)}>{t("exclude.resume")}</MenuItem>
+      ) : (
+        <MenuItem danger onSelect={() => props.onExclude(true)}>
+          {t("menu.exclude")}
+        </MenuItem>
+      )}
       {!props.readOnly && (
         <MenuItem danger onSelect={props.onTrash}>
           {t("menu.trash")}

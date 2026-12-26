@@ -403,8 +403,35 @@ test("監視対象から外して元に戻せる。外した状態は起動し�
   await page.reload();
   await expect(page.locator(".session-item")).toHaveCount(14);
   await page.getByRole("button", { name: "監視対象外" }).click();
+  // 監視中の行と同じように並び、開いたりメニューを使ったりできる。
+  await expect(row(page, "stop").locator(".state")).toContainText("停止");
+  await row(page, "stop").locator(".session-chevron").click();
+  await expect(page.locator(".context-panel")).toHaveCount(1);
+  await row(page, "stop").locator(".session-chevron").click();
+  await openMenu(page, "stop");
+  await expect(button(page, "監視対象から外す")).toHaveCount(0);
   await button(page, "監視を再開").click();
+  await expect(page.getByRole("button", { name: "監視対象外" })).toHaveCount(0);
   await expect(row(page, "stop")).toBeVisible();
+});
+
+test("監視対象外の行は、並べ替えも選択もできない", async ({ page }) => {
+  await openMenu(page, "run");
+  await button(page, "監視対象から外す").click();
+  await page.getByRole("button", { name: "監視対象外" }).click();
+  const place = (await row(page, "run").locator(".metrics").boundingBox())!;
+  await page.mouse.move(place.x + 5, place.y + 5);
+  await page.mouse.down();
+  await page.waitForTimeout(500);
+  await expect(page.locator(".lifted")).toHaveCount(0);
+  await page.mouse.up();
+
+  await button(page, "選択").click();
+  await expect(row(page, "run").locator(".select-box")).toHaveCount(0);
+  await button(page, "すべて選択").click();
+  await expect(page.getByText("14件を選択中")).toBeVisible();
+  await row(page, "run").click({ force: true });
+  await expect(page.getByText("14件を選択中")).toBeVisible();
 });
 
 test("まとめて選び、監視対象から外せる", async ({ page }) => {

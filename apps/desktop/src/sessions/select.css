@@ -22,6 +22,10 @@
 .selecting .work :is(.session-title, .summary):hover {
   text-decoration: none;
 }
+/* 監視対象外の行は選べない。 */
+.session-grid[inert] {
+  opacity: 0.45;
+}
 .session-item.selected {
   background-color: color-mix(in srgb, var(--primary) 8%, transparent);
 }

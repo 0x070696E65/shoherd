@@ -33,13 +33,18 @@ interface Press {
 
 interface Drag extends Press {
   item: HTMLElement;
+  /** 並べ替えられない行。長押しのメニューだけを使う */
+  fixed: boolean;
   offsetX: number;
   offsetY: number;
   moved: boolean;
 }
 
+/** 並べ替えられる行 */
+const SORTABLE = ".sortable > [data-id]";
+
 const itemsOf = (list: HTMLElement | null) => [
-  ...(list?.querySelectorAll<HTMLElement>("[data-id]") ?? []),
+  ...(list?.querySelectorAll<HTMLElement>(SORTABLE) ?? []),
 ];
 
 /** 動いている途中でも、止まった後の位置を返す。途中の位置で判定すると、離した場所とずれる。 */
@@ -175,7 +180,7 @@ export function useDragSort(options: Options) {
       press.current = undefined;
     }
     const moving = drag.current;
-    if (!moving || event.pointerId !== moving.pointerId) return;
+    if (!moving || moving.fixed || event.pointerId !== moving.pointerId) return;
     const distance = Math.hypot(event.clientX - moving.x, event.clientY - moving.y);
     if (!moving.moved && distance < 6) return;
     moving.moved = true;
@@ -212,12 +217,14 @@ export function useDragSort(options: Options) {
     if (target.closest(".ws-wrap, .source-open, .session-more, .session-chevron")) return;
     clearTimeout(press.current?.timer);
     const { pointerId, pointerType: type, clientX: x, clientY: y } = event;
+    const fixed = !item.matches(SORTABLE);
+    if (fixed && type !== "touch") return;
     const pressed: Press = { id: item.dataset.id, type, pointerId, x, y };
     pressed.timer = setTimeout(() => {
       press.current = undefined;
       const rect = item.getBoundingClientRect();
       const [offsetX, offsetY] = [x - rect.left, y - rect.top];
-      drag.current = { ...pressed, item, offsetX, offsetY, moved: false };
+      drag.current = { ...pressed, item, fixed, offsetX, offsetY, moved: false };
       current.current = itemsOf(list.current).map(({ dataset }) => dataset.id ?? "");
       setOrder(current.current);
       setLifted(pressed.id);

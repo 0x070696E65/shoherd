@@ -23,7 +23,7 @@ import { ContextPanel } from "./ContextPanel";
 import { SessionMenu, WorkspaceMenu } from "./SessionMenus";
 import { Metric, SessionRow, type RowActions } from "./SessionRow";
 import { TerminateDialog } from "./TerminateDialog";
-import { conversationNote, sourceName } from "./text";
+import { conversationNote } from "./text";
 import { useDragSort } from "./useDragSort";
 import { useManualOrder } from "./useManualOrder";
 import {
@@ -201,49 +201,33 @@ export function SessionsPanel(props: Props) {
         ),
     };
 
-  const grid = (
-    <div className="session-grid">
-      {rows.map((session) => (
-        <Fragment key={session.id}>
-          <SessionRow
-            session={session}
-            takenAt={snapshot.takenAt}
-            icon={info.appIcons[session.origin]}
-            peers={session.conflicts.map((id) => titleOf(byId.get(id))).join(", ")}
-            expanded={!selecting && expanded.includes(session.id)}
-            selecting={selecting}
-            selected={chosen.includes(session.id)}
-            lifted={lifted === session.id}
-            paused={!settings.monitoring}
-            cpuWarning={settings.cpuWarning}
-            memoryWarning={settings.memoryWarningMb * MB}
-            actions={actions}
-          />
-          {!selecting && expanded.includes(session.id) && (
-            <ContextPanel
-              session={session}
-              takenAt={snapshot.takenAt}
-              home={info.home}
-              onOpen={openSource}
-            />
-          )}
-        </Fragment>
-      ))}
-    </div>
+  const rowOf = (session: Session) => (
+    <Fragment key={session.id}>
+      <SessionRow
+        session={session}
+        takenAt={snapshot.takenAt}
+        icon={info.appIcons[session.origin]}
+        peers={session.conflicts.map((id) => titleOf(byId.get(id))).join(", ")}
+        expanded={!selecting && expanded.includes(session.id)}
+        selecting={selecting && !session.excluded}
+        selected={chosen.includes(session.id)}
+        lifted={lifted === session.id}
+        paused={!settings.monitoring}
+        cpuWarning={settings.cpuWarning}
+        memoryWarning={settings.memoryWarningMb * MB}
+        actions={actions}
+      />
+      {!selecting && expanded.includes(session.id) && (
+        <ContextPanel
+          session={session}
+          takenAt={snapshot.takenAt}
+          home={info.home}
+          onOpen={openSource}
+        />
+      )}
+    </Fragment>
   );
-  const excludedRows = excluded.map((session) => (
-    <div className="excluded-row" key={session.id}>
-      <div>
-        <div className="setting-label">{titleOf(session)}</div>
-        <div className="summary">
-          {session.project} · {sourceName(session)}
-        </div>
-      </div>
-      <button type="button" className="btn" onClick={() => setExcluded([session.id], false)}>
-        {t("exclude.resume")}
-      </button>
-    </div>
-  ));
+  const grid = <div className="session-grid sortable">{rows.map(rowOf)}</div>;
   const toggleGroup = (name: string) => setCollapsed(flip(collapsed, name));
 
   /** 並ぶ行が変わるので、一覧の先頭から見せる。 */
@@ -389,7 +373,9 @@ export function SessionsPanel(props: Props) {
               open={!collapsed.includes("excluded")}
               onToggle={() => toggleGroup("excluded")}
             >
-              {excludedRows}
+              <div className="session-grid" inert={selecting}>
+                {excluded.map(rowOf)}
+              </div>
             </Group>
           )}
           {rows.length === 0 && (tab !== "all" || excluded.length === 0) && (
@@ -442,7 +428,7 @@ export function SessionsPanel(props: Props) {
           {...menu}
           readOnly={info.readOnly}
           onTerminate={() => setOpen({ kind: "terminate", session: menu.session })}
-          onExclude={() => setExcluded([menu.session.id], true)}
+          onExclude={(exclude) => setExcluded([menu.session.id], exclude)}
           onTrash={() => setOpen({ kind: "trash", session: menu.session })}
           onColor={(color) => setColor(menu.session.id, color)}
         />
