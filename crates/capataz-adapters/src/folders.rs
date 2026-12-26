@@ -294,11 +294,16 @@ impl GitFolders {
     }
 }
 
-/// 設定された補助プログラムを動かさず、index も書き換えない `git`。
+/// リポジトリに設定されたプログラムを動かさず、index も書き換えない `git`。
+///
+/// 中身の一部だけを取り寄せたリポジトリでは、足りないものを取りに行くときに、設定されたコマンドを動かす。
 fn git(root: &Path) -> Command {
     let mut git = Command::new("git");
     git.args(["--no-optional-locks", "-c", "core.fsmonitor=false", "-C"])
         .arg(root)
+        .env("GIT_NO_LAZY_FETCH", "1")
+        // `GIT_NO_LAZY_FETCH` を知らない版のために、通信の方法も1つも認めない。
+        .env("GIT_ALLOW_PROTOCOL", "")
         .env_remove("GIT_DIR")
         .env_remove("GIT_WORK_TREE")
         .env_remove("GIT_INDEX_FILE");
@@ -492,6 +497,43 @@ mod tests {
         assert_eq!(lock("node_modules"), (project.clone(), None));
         let locked = Some(DiskLock::NotRebuildable);
         assert_eq!(lock("out"), (project.clone(), locked));
+    }
+
+    /// 知らない場所のリポジトリも調べるので、その設定に書かれたコマンドは動かさない。
+    #[test]
+    fn commands_configured_in_a_repository_never_run() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let (app, script, trace) = (root.join("app"), root.join("run.sh"), root.join("ran"));
+        fs::write(&script, format!("#!/bin/sh\ntouch '{}'\n", trace.display())).unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+        fs::create_dir_all(app.join("web/node_modules")).unwrap();
+        fs::write(app.join("web/package.json"), "{}").unwrap();
+        run(&app, &["init", "-q"]);
+        fs::write(app.join("web/.gitignore"), "node_modules\n").unwrap();
+        run(&app, &["add", "web/.gitignore"]);
+
+        // `.gitignore` の中身を持たず、読むには取り寄せる必要がある状態にする。
+        run(&app, &["update-index", "--skip-worktree", "web/.gitignore"]);
+        fs::remove_file(app.join("web/.gitignore")).unwrap();
+        fs::remove_dir_all(app.join(".git/objects")).unwrap();
+        fs::create_dir_all(app.join(".git/objects")).unwrap();
+        for (key, value) in [
+            ("core.repositoryFormatVersion", "1"),
+            ("extensions.partialClone", "origin"),
+            ("remote.origin.promisor", "true"),
+            ("remote.origin.url", "ssh://localhost/app"),
+            ("core.sshCommand", script.to_str().unwrap()),
+            ("core.fsmonitor", script.to_str().unwrap()),
+        ] {
+            run(&app, &["config", key, value]);
+        }
+
+        let (_, lock) = lock_of(&app.join("web/node_modules"), &mut GitFolders::default());
+        assert_eq!(lock, Some(DiskLock::NotRebuildable));
+        assert!(!trace.exists());
     }
 
     #[test]
