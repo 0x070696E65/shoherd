@@ -28,8 +28,8 @@
   overflow: hidden;
 }
 .grid .session-chevron {
-  right: 12px;
-  bottom: 12px;
+  right: 10px;
+  bottom: 4px;
 }
 .grid .session-item {
   border: 1px solid var(--border);
@@ -46,8 +46,11 @@
   justify-self: stretch;
   margin-left: 0;
 }
+.grid .ws-folder {
+  padding-left: 0;
+}
 .grid .ws-tag {
-  padding-inline: 0;
+  padding-right: 0;
 }
 .grid .session-row > .state {
   grid-area: 1 / 2;

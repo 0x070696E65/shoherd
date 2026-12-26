@@ -366,7 +366,7 @@ test("画面を見ても操作しても、ツールのファイルは変わら�
   await openMenu(page, "stop");
   await button(page, "監視対象から外す").click();
   await row(page, "t3").locator(".ws-tag").click();
-  await row(page, "done").locator(".session-title").click();
+  await row(page, "done").locator(".session-chevron").click();
   await button(page, "コンテキストを開く").click();
   await openMenu(page, "run");
   await button(page, "プロセスを終了する").click();

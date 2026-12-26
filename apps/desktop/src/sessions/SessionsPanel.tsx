@@ -1,6 +1,14 @@
 import { ArrowDownUp, LayoutGrid, List, ListFilter, SquareCheck } from "lucide-react";
 import { Fragment, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { api, type Info, type MarkColor, type Session, type Settings, type Snapshot } from "../api";
+import {
+  api,
+  type Info,
+  type MarkColor,
+  type OpenWith,
+  type Session,
+  type Settings,
+  type Snapshot,
+} from "../api";
 import { describeError } from "../common/errors";
 import { formatCpu, formatMemory, formatRange } from "../common/format";
 import { useT } from "../common/i18n";
@@ -12,7 +20,7 @@ import { CleanupDialog } from "../disk/CleanupDialog";
 import { useEventListener } from "../effects/useEventListener";
 import { useStatusAnimation } from "../effects/useStatusAnimation";
 import { ContextPanel } from "./ContextPanel";
-import { SessionMenu } from "./SessionMenus";
+import { SessionMenu, WorkspaceMenu } from "./SessionMenus";
 import { Metric, SessionRow, type RowActions } from "./SessionRow";
 import { TerminateDialog } from "./TerminateDialog";
 import { conversationNote, sourceName } from "./text";
@@ -58,7 +66,7 @@ interface Props {
 }
 
 type Open =
-  | { kind: "menu"; id: string; anchor: Anchor }
+  | { kind: "menu" | "workspace"; id: string; anchor: Anchor }
   | { kind: "terminate" | "trash"; session: Session };
 
 export function SessionsPanel(props: Props) {
@@ -164,13 +172,34 @@ export function SessionsPanel(props: Props) {
           : { x: event.clientX, y: event.clientY };
         setOpen({ kind: "menu", id: session.id, anchor });
       },
+      showWorkspaceMenu: (session, button) => {
+        const rect = button.getBoundingClientRect();
+        const anchor = { x: rect.left, y: rect.bottom + 4, top: rect.top - 4 };
+        setOpen({ kind: "workspace", id: session.id, anchor });
+      },
     }),
     [openSource],
   );
 
   const menuSession = open && "id" in open ? byId.get(open.id) : undefined;
-  const closeMenu = () => setOpen((now) => (now && "id" in now ? undefined : now));
-  const fileManager = info.platform === "macos" ? "Finder" : t("menu.fileManager");
+  const menu = open &&
+    "id" in open &&
+    menuSession && {
+      session: menuSession,
+      anchor: open.anchor,
+      fileManager: info.platform === "macos" ? "Finder" : t("menu.fileManager"),
+      onClose: () => setOpen((now) => (now && "id" in now ? undefined : now)),
+      onOpen: () => openSource(menuSession),
+      onOpenWith: (openWith: OpenWith) =>
+        api
+          .openWorkspace(menuSession.id, openWith)
+          .catch((error) => toast(t("open.failed", { reason: describeError(error, t) }))),
+      onCopy: (text: string) =>
+        navigator.clipboard.writeText(text).then(
+          () => toast(t("menu.copied")),
+          (error) => toast(String(error)),
+        ),
+    };
 
   const grid = (
     <div className="session-grid">
@@ -407,29 +436,15 @@ export function SessionsPanel(props: Props) {
         <span className="sources">{t("monitor.sources", { count: sources })}</span>
       </footer>
 
-      {open?.kind === "menu" && menuSession && (
+      {menu && open.kind === "workspace" && <WorkspaceMenu {...menu} />}
+      {menu && open.kind === "menu" && (
         <SessionMenu
-          session={menuSession}
-          anchor={open.anchor}
-          fileManager={fileManager}
+          {...menu}
           readOnly={info.readOnly}
-          onClose={closeMenu}
-          onOpen={() => openSource(menuSession)}
-          onOpenWith={(openWith) =>
-            api
-              .openWorkspace(menuSession.id, openWith)
-              .catch((error) => toast(t("open.failed", { reason: describeError(error, t) })))
-          }
-          onCopy={(text) =>
-            navigator.clipboard.writeText(text).then(
-              () => toast(t("menu.copied")),
-              (error) => toast(String(error)),
-            )
-          }
-          onTerminate={() => setOpen({ kind: "terminate", session: menuSession })}
-          onExclude={() => setExcluded([menuSession.id], true)}
-          onTrash={() => setOpen({ kind: "trash", session: menuSession })}
-          onColor={(color) => setColor(menuSession.id, color)}
+          onTerminate={() => setOpen({ kind: "terminate", session: menu.session })}
+          onExclude={() => setExcluded([menu.session.id], true)}
+          onTrash={() => setOpen({ kind: "trash", session: menu.session })}
+          onColor={(color) => setColor(menu.session.id, color)}
         />
       )}
       {open?.kind === "terminate" && (

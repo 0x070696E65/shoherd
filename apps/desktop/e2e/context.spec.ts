@@ -5,7 +5,7 @@ import { button, expect, hold, row, test } from "./app";
 const panel = (page: Page) => page.locator(".context-panel");
 const part = (page: Page, name: string) =>
   panel(page).getByRole("button", { name: new RegExp(`^${name}`) });
-const expand = (page: Page, id: string) => row(page, id).locator(".session-title").click();
+const expand = (page: Page, id: string) => row(page, id).locator(".metrics").click();
 
 test("行を押すと、送られている内容が項目ごとに開き、もう一度押すと閉じる", async ({
   page,
@@ -83,7 +83,7 @@ test("開いても閉じても、押した見出しの位置は動かない", as
   const title = row(page, "run").locator(".session-title");
   await title.scrollIntoViewIfNeeded();
   const before = await top(title);
-  await title.click();
+  await row(page, "run").locator(".session-chevron").click();
   await expect(button(page, "セッションを開く")).toBeAttached();
   expect(await top(title)).toBe(before);
 
@@ -201,7 +201,7 @@ test("グリッドでは、カードの段の下に一覧の幅で開く。選�
         items.find((item) => Math.abs(item.getBoundingClientRect().top - top) < 1)!.dataset.id!,
       card.y,
     );
-  await page.locator(`[data-id="${next}"] .session-title`).click();
+  await page.locator(`[data-id="${next}"] .session-chevron`).click();
   await expect(panel(page)).toHaveCount(2);
   await expect(panel(page).locator(".context-title").first()).toBeVisible();
 

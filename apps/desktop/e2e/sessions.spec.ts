@@ -293,7 +293,7 @@ test("並べ替えの間、画面の端で止めていてもスクロールす�
   await expect(page.getByLabel("並び替え")).toHaveValue("manual");
 });
 
-test("文字をなぞって選択でき、行は開かない", async ({ page }) => {
+test("文字をなぞって選択でき、行も元のツールも開かない", async ({ page, app }) => {
   await row(page, "t3").scrollIntoViewIfNeeded();
   const title = (await row(page, "t3").locator(".session-title").boundingBox())!;
   await page.mouse.move(title.x + 1, title.y + title.height / 2);
@@ -302,6 +302,7 @@ test("文字をなぞって選択でき、行は開かない", async ({ page }) 
   await page.mouse.up();
   expect((await page.evaluate(() => String(getSelection()))).length).toBeGreaterThan(2);
   await expect(page.locator(".context-panel")).toHaveCount(0);
+  expect((await app.control("state")).opened).toEqual([]);
 });
 
 test("Control を押しながらのクリックでは、並べ替えを始めない", async ({ page }) => {
@@ -316,15 +317,17 @@ test("Control を押しながらのクリックでは、並べ替えを始めな
 });
 
 test("キーボードだけで開け、閉じるとフォーカスが元の場所に戻る", async ({ page, app }) => {
-  const title = row(page, "t3").locator(".session-title");
-  await title.focus();
+  const arrow = row(page, "t3").locator(".session-chevron");
+  await arrow.focus();
   await page.keyboard.press("Enter");
-  await expect(title).toHaveAttribute("aria-expanded", "true");
+  await expect(arrow).toHaveAttribute("aria-expanded", "true");
   await page.keyboard.press("Enter");
-  await expect(title).toHaveAttribute("aria-expanded", "false");
-  await row(page, "t3").locator(".ws-tag").focus();
-  await page.keyboard.press("Enter");
-  await expect.poll(async () => (await app.control("state")).opened.length).toBe(1);
+  await expect(arrow).toHaveAttribute("aria-expanded", "false");
+  for (const [count, place] of [".ws-tag", ".session-title"].entries()) {
+    await row(page, "t3").locator(place).focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await app.control("state")).opened.length).toBe(count + 1);
+  }
 
   const more = row(page, "run").locator(".session-more");
   await more.focus();
@@ -339,10 +342,18 @@ test("キーボードだけで開け、閉じるとフォーカスが元の場�
   await expect(more).toBeFocused();
 });
 
-test("パスとツールのアイコンは、元のツールのセッションを開く", async ({ page, app }) => {
+test("パス、作業名、サマリー、ツールのアイコンは、元のツールのセッションを開く", async ({
+  page,
+  app,
+}) => {
   // アプリを前に出すだけでなく、そのスレッドを開く。
   const thread = 'Url("t3code://threads/env-1/t")';
-  for (const [count, place] of [".ws-tag", ".source-open"].entries()) {
+  for (const [count, place] of [
+    ".ws-tag",
+    ".session-title",
+    ".summary",
+    ".source-open",
+  ].entries()) {
     await row(page, "t3").locator(place).click();
     await expect
       .poll(async () => (await app.control("state")).opened)
@@ -353,7 +364,11 @@ test("パスとツールのアイコンは、元のツールのセッション�
 });
 
 test("すぐ離すと並べ替えず、行を開く", async ({ page }) => {
-  await row(page, "t3").locator(".session-title").click();
+  // サマリーの右の、文字のない所を押す。
+  const { width, height } = (await row(page, "t3").locator(".work").boundingBox())!;
+  await row(page, "t3")
+    .locator(".work")
+    .click({ position: { x: width - 2, y: height - 2 } });
   await expect(page.locator(".context-panel")).toBeVisible();
   await expect(page.getByLabel("並び替え")).toHaveValue("recent");
 });
@@ -648,7 +663,17 @@ test("行のメニューから会話をゴミ箱に移す前に、対象と影�
   expect((await app.control("state")).trashed).toEqual([]);
 });
 
-test("作業フォルダをターミナルで開ける", async ({ page, app }) => {
+test("フォルダのアイコンと行のメニューから、作業フォルダを Finder やターミナルで開ける", async ({
+  page,
+  app,
+}) => {
+  await row(page, "run").locator(".ws-folder").click();
+  await expect(page.locator(".context-panel")).toHaveCount(0);
+  await expect(page.locator(".menu")).toHaveAccessibleName("web-ui");
+  await button(page, "Finder で開く").click();
+  await expect
+    .poll(async () => (await app.control("state")).opened.join())
+    .toMatch(/Folder.*web-ui/);
   await openMenu(page, "run");
   await button(page, "ターミナルで開く").click();
   await expect

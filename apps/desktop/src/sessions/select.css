@@ -19,6 +19,9 @@
 .selecting :is(.ws-wrap, .source-open) {
   pointer-events: none;
 }
+.selecting .work :is(.session-title, .summary):hover {
+  text-decoration: none;
+}
 .session-item.selected {
   background-color: color-mix(in srgb, var(--primary) 8%, transparent);
 }
