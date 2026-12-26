@@ -407,10 +407,15 @@ fn shared_codex(origin: Origin, log: &LogFacts, table: &ProcessTable) -> Attache
         return attached;
     }
 
-    let mut servers = candidates
+    let mut servers: Vec<_> = candidates
         .into_iter()
-        .filter(|process| is_server(process) && belongs_to(process, origin, table));
-    let (Some(server), None) = (servers.next(), servers.next()) else {
+        .filter(|process| is_server(process) && belongs_to(process, origin, table))
+        .collect();
+    // ChatGPT では、同梱の補助アプリも自分のサーバーを動かす。会話を開いているほうを選ぶ。
+    if servers.len() > 1 {
+        servers.retain(|server| server.conversations.contains(&log.session_id));
+    }
+    let [server] = servers[..] else {
         return unknown();
     };
     // サーバーが動いていても、そのスレッドが動いているとは限らない。
@@ -817,5 +822,35 @@ mod tests {
         let newer = ProcessTable::new([process(41, 1, 41, 90_000, "codex app-server")]);
         let ended = shared_codex(Origin::T3Code, &log(None), &newer);
         assert_eq!(ended.facts.liveness, Liveness::Ended { since: 60_000 });
+    }
+
+    #[test]
+    fn the_codex_server_that_opened_the_conversation_is_chosen_among_several() {
+        let app = |pid, parent, path: &str| ProcessInfo {
+            args: vec![format!("/Applications/ChatGPT.app/Contents/{path}")],
+            ..process(pid, parent, pid, 0, "app")
+        };
+        let server = |pid, parent, conversations: &[&str]| ProcessInfo {
+            conversations: conversations.iter().map(|id| (*id).to_owned()).collect(),
+            ..process(pid, parent, pid, 1_000, "codex app-server")
+        };
+        let chosen = |main: &[&str], helper: &[&str]| {
+            let table = ProcessTable::new([
+                app(40, 1, "MacOS/ChatGPT"),
+                app(50, 40, "Resources/Spot.app/Contents/MacOS/Spot"),
+                server(41, 40, main),
+                server(51, 50, helper),
+            ]);
+            let attached = shared_codex(Origin::ChatGpt, &log(None), &table);
+            (attached.view.state, attached.view.pid)
+        };
+        assert_eq!(
+            chosen(&["other", "s"], &[]),
+            (ProcessState::Shared, Some(41))
+        );
+        assert_eq!(chosen(&["other"], &["s"]), (ProcessState::Shared, Some(51)));
+        // どちらも開いていないか、両方が開いていれば、選べない。
+        assert_eq!(chosen(&["other"], &[]), (ProcessState::Unknown, None));
+        assert_eq!(chosen(&["s"], &["s"]), (ProcessState::Unknown, None));
     }
 }

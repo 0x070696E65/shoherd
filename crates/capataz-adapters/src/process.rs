@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::agy::{self, is_agy};
+use crate::codex;
 use crate::grok::{self, is_grok};
 use capataz_core::{Machine, Millis};
 use sysinfo::{Process, ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System, UpdateKind};
@@ -24,7 +25,7 @@ pub struct ProcessInfo {
     pub cwd: Option<PathBuf>,
     pub cpu: f32,
     pub memory: u64,
-    /// 開いている会話の ID。agy、Antigravity、Grok のプロセスでだけ調べる
+    /// 開いている会話の ID。agy、Antigravity、Grok、Codex のプロセスでだけ調べる
     pub conversations: Vec<String>,
 }
 
@@ -218,6 +219,8 @@ impl ProcessSource for SystemProcesses {
                 info.conversations = agy::conversations_of(pid);
             } else if is_grok(&info) {
                 info.conversations = grok::conversations_of(pid);
+            } else if is_codex(&info) {
+                info.conversations = codex::conversations_of(pid);
             }
             info
         });

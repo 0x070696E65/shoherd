@@ -9,6 +9,7 @@ use capataz_core::{Harness, Millis};
 use ruzstd::decoding::StreamingDecoder;
 use serde::Deserialize;
 
+use crate::codex::conversation_in;
 use crate::discover::{entries, to_millis};
 use crate::{HarnessHomes, agy, grok};
 
@@ -489,15 +490,7 @@ fn codex_conversation(
     path: &Path,
     metadata: &Metadata,
 ) -> Option<Conversation> {
-    let file = name_of(path);
-    let stem = file
-        .strip_suffix(".jsonl")
-        .or_else(|| file.strip_suffix(".jsonl.zst"))?;
-    if !stem.starts_with("rollout-") {
-        return None;
-    }
-    // rollout-<日時>-<セッション ID>
-    let session_id = stem.get(stem.len().checked_sub(36)?..)?.to_owned();
+    let session_id = conversation_in(&name_of(path))?.to_owned();
     let mut size = Size::default();
     size.add(metadata);
     Some(Conversation {

@@ -1,6 +1,6 @@
 //! Codex の会話ログ（rollout）。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 
 use capataz_core::{
@@ -11,6 +11,24 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 
 use crate::log::{Parser, parse_time, start_turn};
+use crate::process::open_files;
+
+/// 会話ログのファイル名（`rollout-<日時>-<セッション ID>`）が表す会話。圧縮したものも含む。
+pub(crate) fn conversation_in(file: &str) -> Option<&str> {
+    let stem = file
+        .strip_suffix(".jsonl")
+        .or_else(|| file.strip_suffix(".jsonl.zst"))?;
+    let named = stem.strip_prefix("rollout-")?;
+    named.get(named.len().checked_sub(36)?..)
+}
+
+/// プロセスが会話ログを開いている会話。
+pub(crate) fn conversations_of(pid: u32) -> Vec<String> {
+    let files = open_files(pid);
+    let names = files.iter().filter_map(|path| path.file_name()?.to_str());
+    let open: HashSet<_> = names.filter_map(conversation_in).collect();
+    open.into_iter().map(str::to_owned).collect()
+}
 
 #[derive(Debug, Default)]
 pub struct CodexParser {
@@ -420,6 +438,24 @@ mod tests {
             parser.push(line.to_string().as_bytes());
         }
         parser.facts
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_conversation_is_known_by_the_log_its_process_keeps_open() {
+        const ID: &str = "01a2b2c3-0000-7000-8000-36e06b02acfc";
+        let name = format!("rollout-2026-12-26T23-31-24-{ID}");
+        assert_eq!(conversation_in(&format!("{name}.jsonl.zst")), Some(ID));
+        assert_eq!(conversation_in(&format!("{name}.txt")), None);
+        assert_eq!(conversation_in("rollout-a.jsonl"), None);
+
+        let dir = tempfile::tempdir().unwrap();
+        let file = std::fs::File::create(dir.path().join(name + ".jsonl")).unwrap();
+        // 同じプロセスで同時に動く、ほかのテストのログも見つかることがある。
+        let is_open = || conversations_of(std::process::id()).contains(&ID.to_owned());
+        assert!(is_open());
+        drop(file);
+        assert!(!is_open());
     }
 
     #[test]
