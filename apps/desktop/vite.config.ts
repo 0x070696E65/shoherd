@@ -1,11 +1,16 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import { readFileSync } from "node:fs";
 import process from "node:process";
 const host = process.env.TAURI_DEV_HOST;
+const { libraries } = JSON.parse(
+  readFileSync(new URL("src/settings/licenses.json", import.meta.url), "utf8"),
+) as { libraries: unknown[] };
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
   plugins: [react()],
+  define: { LIBRARY_COUNT: libraries.length },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

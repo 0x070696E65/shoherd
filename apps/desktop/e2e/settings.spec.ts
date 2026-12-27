@@ -737,6 +737,7 @@ test("アプリについてのリンクをブラウザで開き、まだない�
       'Url("https://github.com/hukusuke1007/shoherd/blob/main/LICENSE")',
     ]);
   await expect(link(/^公式サイト/)).toBeDisabled();
+  await expect(page.locator(".about")).toContainText(/ShoHerd\d+\.\d+\.\d+/);
   await expect(link(/^プライバシーポリシー/)).toBeDisabled();
 
   await app.control("cannot-open");
@@ -746,12 +747,13 @@ test("アプリについてのリンクをブラウザで開き、まだない�
 
 test("使っているライブラリのライセンスを、開いて読める", async ({ page }) => {
   await openSettings(page, "アプリについて");
-  await button(page, "使用しているライブラリ").click();
+  const toggle = page.getByRole("button", { name: /^使用しているライブラリ \d+$/ });
+  await toggle.click();
   const list = page.getByRole("list", { name: "使用しているライブラリ" });
   await expect(list.getByRole("button", { name: /^tauri \d/ })).toBeVisible();
   await list.getByRole("button", { name: /^react \d.*MIT$/ }).click();
   await expect(list).toContainText("https://github.com/react/react");
   await expect(list).toContainText("Copyright (c) Meta Platforms, Inc. and affiliates.");
-  await button(page, "使用しているライブラリ").click();
+  await toggle.click();
   await expect(list).toHaveCount(0);
 });

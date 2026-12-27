@@ -36,6 +36,7 @@ export function Libraries() {
         onClick={() => setIsOpen(!isOpen)}
       >
         {t("about.libraries")}
+        <span>{LIBRARY_COUNT}</span>
         <ChevronDown size={14} aria-hidden />
       </button>
       {isOpen && (
