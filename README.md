@@ -2,73 +2,113 @@
 
 English | [日本語](README.ja.md)
 
-![ShoHerd listing coding agent sessions with their status, elapsed time, and a conflict warning](docs/images/hero.png)
+![ShoHerd listing coding agent sessions with their status, elapsed time, and a conflict warning](docs/images/hero.en.webp)
 
-ShoHerd is a local app for keeping an eye on AI coding agents such as Claude Code, Codex, Antigravity, and Grok. It shows their sessions, disk usage, agent memory, and conversation history in one place. The name comes from "herd": it keeps your herd of agents in view.
+ShoHerd shows what the AI coding agents on your machine are doing. It lists the sessions of Claude Code, Codex, Antigravity, and Grok in one place, tells you when one gets stuck, and helps you clean up the disk space they use. The name comes from "herd": it keeps your herd of agents in view.
 
-It targets macOS and Linux. Monitoring only reads each tool's data. It never modifies that data or sends your conversations anywhere. It contacts the outside for two things only: DNS, with IP addresses and candidate host names, to show who a session is talking to, and GitHub, to check for new versions of ShoHerd (you can turn this off in Settings). If you ask ShoHerd to create a completion sound or a menu bar icon, only the description you type (and the current draft when you refine an icon) goes to the CLI you choose: Claude Code, Codex, or Antigravity.
+It is a desktop app for macOS and Linux that stays in the menu bar, plus a `shoherd` command. Everything runs on your machine. There is no account and no telemetry.
 
-## What it does today
+> [!NOTE]
+> v0.1 is still in development, and there is nothing to download yet. You can [build it from source](#install).
 
-v0.1 is under development and has not been released yet. The macOS app and the CLI can do the following.
+## What you can do
 
-- **Sessions:** Lists running sessions and recently active ones (the last 24 hours by default; you can change this in Settings), with their status, a summary of the work, and CPU and memory use. It notifies you about sessions that stop responding, leftover processes, interruptions, and sessions changing the same working tree at the same time. From a row you can open the original tool or end the session's processes. CLI sessions that have already ended resume in a terminal.
-- **Context and network:** Open a session's row to see what is being sent to the agent right now, and its network traffic: the host, what it was for, bytes sent and received, and how long it took. You can export the traffic to a log file. Byte counts are available on macOS only, and only for the time ShoHerd was running.
-- **Storage:** Shows the size of folders created by agents and of the data each tool keeps.
-- **Agent memory and conversation history:** Totals disk usage per directory.
-- **Cleanup:** Moves folders that agents created (such as `node_modules`, `target`, and worktrees), agent memory, and conversation history you no longer need to the system Trash. It never deletes anything permanently.
-- **Menu bar:** Stays in the menu bar (the tray on Linux) and keeps monitoring after you close the window.
-- **Updates:** Tells you when a new version is available. It is installed only when you press “Update and restart”.
-- **`shoherd watch`:** Shows the same monitoring results in the terminal.
+### Find the session that needs you
 
-Moving items to the real Trash and ending real processes have not been verified, because our development rules forbid running them. Linux is covered by automated tests only and has not been tried on a real desktop.
+- See each session's status, what it is working on, elapsed time, tokens, and CPU and memory use.
+- Get notified when a session stops responding, is interrupted, leaves processes behind, or changes the same working tree as another session. Completion notifications and sounds can be switched on and off.
+- Click a session's title to jump to the tool it runs in. A CLI session that has already ended resumes in a new terminal.
+- End the processes of a session that is stuck.
 
-Logs are read from `~/.claude/projects` and `~/.codex/sessions`. If `CLAUDE_CONFIG_DIR` or `CODEX_HOME` is set, that location is used instead.
+### See what the agent is being sent
 
-## Development
+![A session's context, split into tool definitions, instruction files, messages, and more, with the size of each](docs/images/context.en.webp)
 
-You need Rust (at least the `rust-version` in `Cargo.toml`), Node.js, and pnpm. On Linux, also install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/#linux).
+Expand a session to see its current context: tool definitions, the system prompt, instruction files, summaries, and messages, with an estimate of how many tokens each takes. You can also open the full text in your editor.
+
+### See who it is talking to
+
+![A session's network traffic with the host, purpose, bytes sent and received, and time taken](docs/images/network.en.webp)
+
+The Network tab lists requests to models, MCP servers, websites, and hosts reached by commands, with the bytes sent and received and the time taken. You can export the list to a log file.
+
+### Get your disk space back
+
+![Storage used by agents, listing the folders they created from largest to smallest](docs/images/storage.en.webp)
+
+Agents leave behind `node_modules`, build output, worktrees, and old conversations. ShoHerd finds them, shows their size, and moves the ones you choose to the Trash. It never deletes anything permanently.
+
+### Know without looking
+
+While an agent is working, the sheep in the menu bar walks. The more CPU and memory the sessions use, the faster it goes. You can describe an icon or a completion sound in words and have Claude Code, Codex, or Antigravity make it for you.
+
+The app is available in English, French, Italian, Japanese, Korean, Portuguese, Spanish, and Chinese (Simplified and Traditional).
+
+## Supported tools
+
+| Tool | Sessions, context, and network | History | Agent memory |
+|---|---|---|---|
+| Claude Code (CLI) | Yes | Yes | Yes |
+| Codex (CLI and the ChatGPT app) | Yes | Yes | Yes |
+| Antigravity (`agy` CLI and app) | Yes | Yes | No |
+| Grok Build (CLI) | Yes, without tool definitions | Yes | No |
+
+Sessions started from T3 Code, cmux, Orca, or Herdr are listed under that app, and clicking the title takes you there. Sessions started in the Claude desktop app are not listed, because some of them run in the cloud and leave no record on your machine.
+
+## Install
+
+There is no release yet, so you need to build ShoHerd yourself. You need [Rust](https://rustup.rs) 1.92 or later, [Node.js](https://nodejs.org) 24 or later, [pnpm](https://pnpm.io), and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS.
 
 ```sh
+git clone https://github.com/hukusuke1007/shoherd.git
+cd shoherd
 pnpm install
-pnpm dev                                 # Start the desktop app
-cargo run --bin shoherd -- status        # Show where logs were found (--json for JSON)
-cargo run --bin shoherd -- watch --once  # Print the monitoring results once
-pnpm check                               # Lint, type check, formatting, clippy, tests, and E2E
-pnpm lint                                # Lint the UI code only (oxfmt, oxlint, fallow)
-pnpm format                              # Format the UI code with oxfmt
-pnpm specs                               # Check state transitions with TLA+ (requires Java)
-pnpm deny                                # Check Rust dependencies for vulnerabilities and licenses (cargo-deny)
-pnpm --filter desktop libraries          # Rebuild the in-app list of library licenses after changing dependencies
-pnpm app                                 # Quickly build a local .app and relaunch it (macOS)
-pnpm build --bundles app                 # Build the release macOS .app
+pnpm build --bundles app    # macOS
 ```
 
-Keep `pnpm dev` running while you develop. UI changes appear as soon as you save, and Rust changes rebuild and restart the app in a few seconds. It uses your real sessions and settings, and quitting the app also stops `pnpm dev`. Only one copy of ShoHerd can run at a time, so quit the `.app` version first.
+Then move `target/release/bundle/macos/ShoHerd.app` to your Applications folder. On Linux, start the app with `pnpm dev` for now, because the packages have not been tested.
 
-Use `pnpm app` to check things that need a real `.app`, such as notifications and starting at login. Run `pnpm check` before you push.
+ShoHerd finds your tools' data on its own, including locations set with `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. You can add other locations and accounts in Settings.
 
-The E2E tests in `pnpm check` use Google Chrome and WebKit. Run `pnpm --filter desktop exec playwright install webkit` once before the first run.
+### Command line
 
-## Layout
+The `shoherd` command shows the same sessions in a terminal.
 
-| Path | Purpose |
-|---|---|
-| `crates/shoherd-core` | Types, status rules, and masking of secrets |
-| `crates/shoherd-adapters` | Reading each tool's local data |
-| `crates/shoherd-service` | Monitoring, settings, and the open, end, and Trash operations |
-| `crates/shoherd-cli` | The `shoherd` command |
-| `crates/shoherd-e2e` | Anonymous test data and a server that connects the UI to it |
-| `apps/desktop` | Desktop app (Tauri v2 + React) |
-| `locales` | Text in nine languages, shared by the UI and notifications |
-| `specs` | TLA+ specs for alerts, the menu bar badge and animation, manual sorting, ending processes, Trash, matching Codex processes, and releasing the closed window |
-| `.agents/skills` | Instructions for AI agents working on this repository (`.claude` links to `.agents`) |
-| `docs` | [Concept](docs/README.md), [requirements](docs/REQUIREMENTS.md), [architecture diagrams](docs/ARCHITECTURE.md), [design](docs/DESIGN.md), [tech stack](docs/TECH-STACK.md), [release plan](docs/RELEASE.md), [progress](docs/PROGRESS.md), and [UI mock](docs/mock/index.html), all in Japanese |
+```sh
+cargo install --locked --path crates/shoherd-cli
+shoherd watch           # Keep showing sessions (--once to print once, --json for JSON)
+shoherd status          # Show where each tool's data was found
+```
 
-When trying the app against real data, set `SHOHERD_READ_ONLY=1` and start the executable directly. This disables moving items to the Trash and ending processes.
+## Privacy
 
-To change the icon, edit `apps/desktop/app-icon.svg` and regenerate the images in `src-tauri/icons` with `pnpm --filter desktop tauri icon app-icon.svg`.
+ShoHerd only reads your tools' data. It changes that data only when you ask it to, by moving something to the Trash or by logging in or out through the tool's own CLI. API keys and tokens are masked on screen.
+
+Your conversations and settings are not sent to any ShoHerd server, because there isn't one. ShoHerd connects to the outside only in these cases:
+
+| When | Where | What is sent |
+|---|---|---|
+| Showing who a session is talking to | Your DNS server | IP addresses and candidate host names |
+| Checking for a new version once a day, and downloading it when you choose to update | GitHub | Only the request for the file, not even your current version. You can turn the daily check off in Settings |
+| Creating an icon or a sound | The tool you choose: Claude Code, Codex, or Antigravity | The description you type, and the current draft when you refine an icon |
+| Logging in or out from Settings | The tool's own CLI connects to its service | Whatever that CLI sends |
+
+ShoHerd keeps its own settings in `~/Library/Application Support/app.product.shoherd` on macOS and `~/.config/shoherd` on Linux.
+
+## Known limits
+
+- The tools do not document how they store their data, so an update to a tool can stop part of ShoHerd from working until ShoHerd catches up.
+- Bytes sent and received are measured on macOS only, and only while ShoHerd is running.
+- On Linux, all automated tests pass on Ubuntu 24.04, but the tray, notifications, sounds, and opening other apps have not been tried on a real desktop.
+- Moving items to the Trash and ending processes have been tested only against stand-ins, not on real data.
+- The `shoherd` command prints Japanese only.
+
+## Contributing
+
+Run `pnpm install` and `pnpm dev` to start the app from source. [CONTRIBUTING.md](CONTRIBUTING.md) covers the checks to run, the repository layout, and the design documents.
 
 ## License
 
-[MIT](LICENSE). ShoHerd is an unofficial project and is not affiliated with or endorsed by Anthropic, OpenAI, Google, T3 Tools, cmux, Herdr, or Orca. Product names belong to their owners. Their logos are not included in this repository: on macOS the app shows the icons of the tools installed on your computer.
+[MIT](LICENSE). The licenses of the libraries it uses are listed in the app under Settings > About.
+
+ShoHerd is an unofficial project and is not affiliated with or endorsed by Anthropic, OpenAI, Google, xAI, T3 Tools, cmux, Herdr, or Orca. Product names belong to their owners. Their logos are not included in this repository: on macOS the app shows the icons of the tools installed on your computer.
