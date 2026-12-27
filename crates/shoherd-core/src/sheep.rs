@@ -1,6 +1,6 @@
 //! 標準のアイコンにする、右へ歩く羊。
 //!
-//! 見ていて酔わないように体は上下させず、足だけを交互に出す。小さくしてもつぶれないよう、
+//! 足を交互に出しながら、少しだけ跳ねる。大きく跳ねると見ていて酔う。小さくしてもつぶれないよう、
 //! 足は前と後ろに1本ずつにする。
 //! 止まった絵を写した `app-icon.svg` と `Sheep.tsx` があるので、形を変えたら両方も直す。
 
@@ -53,12 +53,15 @@ const EYE: (f32, f32, f32) = (20.1, 9.25, 0.85);
 /// 傾けておかないと、内側へ振ったときに足先がくっつく。
 const LEGS: [(f32, f32, f32); 2] = [(6.2, 4.0, 0.25), (13.8, -4.0, 0.75)];
 
+/// 跳ねる高さ。止まった絵がずれないよう、真ん中の高さから始めて先に上がる
+const HOP: f32 = 0.75;
+
 pub fn sheep() -> IconDesign {
-    let nod = || vec![motion(MotionKind::Swing, 15.5, 9.0, 2.0, 0.1)];
+    let nod = || vec![motion(MotionKind::Swing, 15.5, 9.0, 2.0, 0.1), hop()];
     let shape = |ink, points: &[(f32, f32)]| part(Shape::Blob, ink, points, nod());
     let mut parts: Vec<_> = LEGS.map(leg).into();
-    parts.push(part(Shape::Ellipse, Ink::Fill, &BODY, Vec::new()));
-    parts.extend(WOOL.map(|circle| round(Ink::Fill, circle, Vec::new())));
+    parts.push(part(Shape::Ellipse, Ink::Fill, &BODY, vec![hop()]));
+    parts.extend(WOOL.map(|circle| round(Ink::Fill, circle, vec![hop()])));
     // 1色で描くので、頭と耳の周りを空けて体と見分けられるようにする。
     parts.push(shape(Ink::Erase, &grown(&HEAD, 1.3)));
     parts.push(shape(Ink::Fill, &HEAD));
@@ -98,8 +101,13 @@ fn leg((x, lean, phase): (f32, f32, f32)) -> Part {
     let motions = vec![
         motion(MotionKind::Swing, x, HIP, 16.0, phase),
         motion(MotionKind::Move, 0.0, LIFT, 0.0, phase + 0.25),
+        hop(),
     ];
     part(Shape::Blob, Ink::Fill, &points, motions)
+}
+
+fn hop() -> Motion {
+    motion(MotionKind::Move, 0.0, -HOP, 0.0, 0.0)
 }
 
 fn part(shape: Shape, ink: Ink, points: &[(f32, f32)], motions: Vec<Motion>) -> Part {
@@ -150,21 +158,18 @@ mod tests {
     use crate::IconArt;
 
     #[test]
-    fn only_the_legs_and_the_head_move() {
-        const SIDE: u16 = 96;
+    fn it_hops_only_a_little_around_the_still_picture() {
+        const SIDE: u16 = 240;
         let art = IconArt::new(&sheep()).unwrap();
-        let frames: Vec<_> = (0_u8..24)
-            .map(|index| art.alpha(f32::from(index) / 24.0, SIDE, None))
-            .collect();
-        let rows = |alpha: &[u8], from: usize, to: usize| {
-            let side = usize::from(SIDE);
-            // 頭は少しうなずくので、体のある左半分だけを比べる。
-            let row = |y: usize| alpha[y * side..y * side + side / 2].to_vec();
-            (from..to).flat_map(row).collect::<Vec<_>>()
+        let top = |index: u8| {
+            let alpha = art.alpha(f32::from(index) / 24.0, SIDE, None);
+            let first = alpha.iter().position(|one| *one > 100).unwrap();
+            first / usize::from(SIDE)
         };
-        for pair in frames.windows(2) {
-            assert_eq!(rows(&pair[0], 0, 50), rows(&pair[1], 0, 50));
-            assert_ne!(rows(&pair[0], 60, 96), rows(&pair[1], 60, 96));
-        }
+        let still = top(0);
+        let tops: Vec<_> = (0..24).map(top).collect();
+        // 上下とも、1辺の 2% から 5% まで。
+        assert!((5..=12).contains(&(still - tops.iter().min().unwrap())));
+        assert!((5..=12).contains(&(tops.iter().max().unwrap() - still)));
     }
 }
