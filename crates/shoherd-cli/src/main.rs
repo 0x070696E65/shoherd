@@ -1,3 +1,4 @@
+mod text;
 mod watch;
 
 use std::error::Error;
@@ -6,8 +7,11 @@ use std::io::{self, Write};
 use clap::{Parser, Subcommand};
 use shoherd_adapters::{HarnessHomes, detect_log_sources};
 use shoherd_core::{LogSource, SourceState};
+use shoherd_service::{Store, config_dir};
 
-/// AI エージェントを見守る
+use crate::text::Text;
+
+/// Keep your herd of AI coding agents in view
 #[derive(Parser)]
 #[command(name = "shoherd", version)]
 struct Cli {
@@ -17,18 +21,18 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// 会話ログの保存先を検出して表示する
+    /// Show where each tool's data was found
     Status {
-        /// JSON で出力する
+        /// Print JSON
         #[arg(long)]
         json: bool,
     },
-    /// 動いているセッションを監視して表示する
+    /// Keep showing your sessions
     Watch {
-        /// 1回ごとに1行の JSON で出力する
+        /// Print one line of JSON per update
         #[arg(long)]
         json: bool,
-        /// 1回だけ表示して終わる
+        /// Print once and exit
         #[arg(long)]
         once: bool,
     },
@@ -48,25 +52,32 @@ fn status(json: bool) -> Result<(), Box<dyn Error>> {
     if json {
         writeln!(out, "{}", serde_json::to_string_pretty(&sources)?)?;
     } else {
+        let text = Text::new(Store::open_read_only(&config_dir()?).settings());
         for source in &sources {
-            writeln!(out, "{}", describe(source))?;
+            writeln!(out, "{}", describe(source, text))?;
         }
     }
     Ok(())
 }
 
-fn describe(source: &LogSource) -> String {
+fn describe(source: &LogSource, text: Text) -> String {
     let state = match &source.state {
         SourceState::Found {
             log_files,
             unreadable: 0,
-        } => format!("ログ {log_files} 件"),
+        } => text.fill("cli.logs", &[("count", &log_files.to_string())]),
         SourceState::Found {
             log_files,
             unreadable,
-        } => format!("ログ {log_files} 件（読めない項目 {unreadable} 件）"),
-        SourceState::Missing => "見つかりません".to_owned(),
-        SourceState::Unreadable { reason } => format!("読めません: {reason}"),
+        } => text.fill(
+            "cli.logsUnreadable",
+            &[
+                ("count", &log_files.to_string()),
+                ("unreadable", &unreadable.to_string()),
+            ],
+        ),
+        SourceState::Missing => text.get("cli.missing"),
+        SourceState::Unreadable { reason } => text.fill("detail.failed", &[("reason", reason)]),
     };
     format!("{:<12} {state}  {}", source.label, source.path.display())
 }

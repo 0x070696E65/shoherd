@@ -532,5 +532,9 @@
   "appMenu.window": "視窗",
   "appMenu.minimize": "縮到最小",
   "appMenu.zoom": "縮放",
-  "appMenu.help": "輔助說明"
+  "appMenu.help": "輔助說明",
+  "cli.summary": "監看中 {count} 個 | {warnings} 個警告",
+  "cli.logs": "{count} 個記錄檔",
+  "cli.logsUnreadable": "{count} 個記錄檔（{unreadable} 項無法讀取）",
+  "cli.missing": "找不到"
 }

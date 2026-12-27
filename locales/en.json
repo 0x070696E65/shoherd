@@ -532,5 +532,9 @@
   "appMenu.window": "Window",
   "appMenu.minimize": "Minimize",
   "appMenu.zoom": "Zoom",
-  "appMenu.help": "Help"
+  "appMenu.help": "Help",
+  "cli.summary": "{count} watched | {warnings} warnings",
+  "cli.logs": "Logs: {count}",
+  "cli.logsUnreadable": "Logs: {count} (unreadable: {unreadable})",
+  "cli.missing": "Not found"
 }

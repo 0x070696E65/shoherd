@@ -532,5 +532,9 @@
   "appMenu.window": "Fenêtre",
   "appMenu.minimize": "Minimiser",
   "appMenu.zoom": "Réduire/agrandir",
-  "appMenu.help": "Aide"
+  "appMenu.help": "Aide",
+  "cli.summary": "Surveillées : {count} | alertes : {warnings}",
+  "cli.logs": "Journaux : {count}",
+  "cli.logsUnreadable": "Journaux : {count} (illisibles : {unreadable})",
+  "cli.missing": "Introuvable"
 }

@@ -326,7 +326,7 @@ fn tracked_folders(root: &Path) -> io::Result<HashSet<FileId>> {
 
     let output = git(root).args(["ls-files", "-z"]).output()?;
     if !output.status.success() {
-        return Err(io::Error::other("git ls-files に失敗しました"));
+        return Err(io::Error::other("git ls-files failed"));
     }
     let mut names = HashSet::new();
     for file in output.stdout.split(|byte| *byte == 0) {

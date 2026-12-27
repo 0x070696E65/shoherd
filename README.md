@@ -42,7 +42,7 @@ Agents leave behind `node_modules`, build output, worktrees, and old conversatio
 
 While an agent is working, the sheep in the menu bar walks. The more CPU and memory the sessions use, the faster it goes. You can describe an icon or a completion sound in words and have Claude Code, Codex, or Antigravity make it for you.
 
-The app is available in English, French, Italian, Japanese, Korean, Portuguese, Spanish, and Chinese (Simplified and Traditional).
+The app and the `shoherd` command are available in English, French, Italian, Japanese, Korean, Portuguese, Spanish, and Chinese (Simplified and Traditional).
 
 ## Supported tools
 
@@ -101,7 +101,6 @@ ShoHerd keeps its own settings in `~/Library/Application Support/app.product.sho
 - Bytes sent and received are measured on macOS only, and only while ShoHerd is running.
 - On Linux, all automated tests pass on Ubuntu 24.04, but the tray, notifications, sounds, and opening other apps have not been tried on a real desktop.
 - Moving items to the Trash and ending processes have been tested only against stand-ins, not on real data.
-- The `shoherd` command prints Japanese only.
 
 ## Contributing
 

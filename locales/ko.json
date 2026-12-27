@@ -532,5 +532,9 @@
   "appMenu.window": "윈도우",
   "appMenu.minimize": "최소화",
   "appMenu.zoom": "확대/축소",
-  "appMenu.help": "도움말"
+  "appMenu.help": "도움말",
+  "cli.summary": "감시 중 {count}개 | 경고 {warnings}개",
+  "cli.logs": "로그 {count}개",
+  "cli.logsUnreadable": "로그 {count}개(읽을 수 없음 {unreadable}개)",
+  "cli.missing": "찾을 수 없음"
 }

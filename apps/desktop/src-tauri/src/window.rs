@@ -114,7 +114,7 @@ pub fn open(app: &AppHandle) {
         let window = match existing.map_or_else(|| create(app, place.as_ref()), Ok) {
             Ok(window) => window,
             Err(error) => {
-                eprintln!("画面を作れませんでした: {error}");
+                eprintln!("could not open the window: {error}");
                 // トレイもなければ、利用者から見えないまま動き続けてしまう。
                 if !app.state::<crate::App>().has_tray {
                     app.exit(1);

@@ -532,5 +532,9 @@
   "appMenu.window": "窗口",
   "appMenu.minimize": "最小化",
   "appMenu.zoom": "缩放",
-  "appMenu.help": "帮助"
+  "appMenu.help": "帮助",
+  "cli.summary": "监视中 {count} 个 | {warnings} 个警告",
+  "cli.logs": "{count} 个日志",
+  "cli.logsUnreadable": "{count} 个日志（{unreadable} 项无法读取）",
+  "cli.missing": "未找到"
 }

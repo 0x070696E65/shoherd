@@ -145,7 +145,7 @@ impl Placement {
     fn write(&self) {
         let Some(path) = &self.path else { return };
         if let Err(error) = write_json(path, &self.places) {
-            eprintln!("画面の位置を保存できませんでした: {error}");
+            eprintln!("could not save the window position: {error}");
         }
     }
 }

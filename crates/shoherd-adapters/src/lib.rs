@@ -82,7 +82,7 @@ impl HarnessHomes {
     /// 環境変数 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`GROK_HOME` を優先し、なければホーム直下を使う。
     pub fn from_env() -> io::Result<Self> {
         let home = env::home_dir().ok_or_else(|| {
-            io::Error::new(io::ErrorKind::NotFound, "ホームディレクトリが分かりません")
+            io::Error::new(io::ErrorKind::NotFound, "cannot find the home directory")
         })?;
 
         Ok(Self::resolve(

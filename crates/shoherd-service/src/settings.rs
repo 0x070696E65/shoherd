@@ -424,9 +424,8 @@ pub fn write_json(path: &Path, value: &impl Serialize) -> io::Result<()> {
 
 /// 設定を置くフォルダ。
 pub fn config_dir() -> io::Result<PathBuf> {
-    let home = env::home_dir().ok_or_else(|| {
-        io::Error::new(io::ErrorKind::NotFound, "ホームディレクトリが分かりません")
-    })?;
+    let home = env::home_dir()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "cannot find the home directory"))?;
     if cfg!(target_os = "macos") {
         return Ok(home.join("Library/Application Support").join(APP_ID));
     }

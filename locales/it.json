@@ -532,5 +532,9 @@
   "appMenu.window": "Finestra",
   "appMenu.minimize": "Contrai",
   "appMenu.zoom": "Ridimensiona",
-  "appMenu.help": "Aiuto"
+  "appMenu.help": "Aiuto",
+  "cli.summary": "Monitorate: {count} | avvisi: {warnings}",
+  "cli.logs": "Log: {count}",
+  "cli.logsUnreadable": "Log: {count} (illeggibili: {unreadable})",
+  "cli.missing": "Non trovato"
 }

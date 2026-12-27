@@ -28,6 +28,7 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 libc = "0.2"
 rustix = { version = "1", features = ["fs", "process", "pty", "stdio", "termios"] }
 ruzstd = { version = "0.9", default-features = false, features = ["std"] }
+sys-locale = "0.3"
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 tempfile = "3"
 tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }

@@ -21,3 +21,4 @@ shoherd-service.workspace = true
 clap.workspace = true
 jiff.workspace = true
 serde_json.workspace = true
+sys-locale.workspace = true

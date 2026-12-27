@@ -532,5 +532,9 @@
   "appMenu.window": "ウインドウ",
   "appMenu.minimize": "しまう",
   "appMenu.zoom": "拡大/縮小",
-  "appMenu.help": "ヘルプ"
+  "appMenu.help": "ヘルプ",
+  "cli.summary": "監視中 {count} 件 | 警告 {warnings} 件",
+  "cli.logs": "ログ {count} 件",
+  "cli.logsUnreadable": "ログ {count} 件（読めない項目 {unreadable} 件）",
+  "cli.missing": "見つかりません"
 }

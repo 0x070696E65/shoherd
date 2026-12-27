@@ -3531,6 +3531,7 @@ dependencies = [
  "shoherd-adapters",
  "shoherd-core",
  "shoherd-service",
+ "sys-locale",
 ]
 
 [[package]]

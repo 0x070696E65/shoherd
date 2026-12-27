@@ -532,5 +532,9 @@
   "appMenu.window": "Janela",
   "appMenu.minimize": "Minimizar",
   "appMenu.zoom": "Zoom",
-  "appMenu.help": "Ajuda"
+  "appMenu.help": "Ajuda",
+  "cli.summary": "Monitoradas: {count} | alertas: {warnings}",
+  "cli.logs": "Logs: {count}",
+  "cli.logsUnreadable": "Logs: {count} (ilegíveis: {unreadable})",
+  "cli.missing": "Não encontrado"
 }

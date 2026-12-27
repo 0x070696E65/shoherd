@@ -532,5 +532,9 @@
   "appMenu.window": "Ventana",
   "appMenu.minimize": "Minimizar",
   "appMenu.zoom": "Zoom",
-  "appMenu.help": "Ayuda"
+  "appMenu.help": "Ayuda",
+  "cli.summary": "Supervisadas: {count} | avisos: {warnings}",
+  "cli.logs": "Registros: {count}",
+  "cli.logsUnreadable": "Registros: {count} (ilegibles: {unreadable})",
+  "cli.missing": "No encontrado"
 }
