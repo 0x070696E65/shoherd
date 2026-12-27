@@ -176,7 +176,7 @@ impl Service {
                 let _ = self
                     .ports
                     .desktop
-                    .notify(&format!("{heading} · {place}"), &title);
+                    .notify(&format!("{heading} | {place}"), &title);
             }
         }
         // 同時に複数が終わっても、音は1回だけ鳴らす。

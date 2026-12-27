@@ -1110,5 +1110,5 @@ fn a_conversation_outside_projects_is_told_from_an_unknown_place() {
         .map(|(title, _)| title.replace('\u{200b}', ""));
     let mut titles: Vec<_> = titles.collect();
     titles.sort();
-    assert_eq!(titles, ["完了 · プロジェクトなし", "完了 · （場所不明）"]);
+    assert_eq!(titles, ["完了 | プロジェクトなし", "完了 | （場所不明）"]);
 }

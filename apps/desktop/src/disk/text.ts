@@ -37,7 +37,7 @@ export const isToolData = (entry: DiskEntry): entry is DiskEntry & { kind: ToolD
 
 /** 行の見出し。`shorten` はホームを `~` にする。 */
 export function entryName(entry: DiskEntry, shorten: (path: string) => string, t: Translator) {
-  if (isToolData(entry)) return `${SOURCE_NAMES[entry.source]} · ${t(`disk.kind.${entry.kind}`)}`;
+  if (isToolData(entry)) return `${SOURCE_NAMES[entry.source]} ${t(`disk.kind.${entry.kind}`)}`;
   if (entry.path) return shorten(entry.path);
   if (entry.hasNoProject) return t("row.noProject");
   if (entry.kind === "memory" && entry.source === "codex") return t("disk.shared");
@@ -51,7 +51,7 @@ export function entryNote(
   now: number,
   shorten: (path: string) => string,
   t: Translator,
-): string {
+): string[] {
   const parts: string[] = [];
   if (isToolData(entry)) {
     // 大きいものから2つまで、場所を示す。
@@ -67,7 +67,7 @@ export function entryNote(
   if (entry.modifiedAt !== null) {
     parts.push(t("disk.updated", { time: formatTime(entry.modifiedAt, now, t.language) }));
   }
-  return parts.join(" · ");
+  return parts;
 }
 
 /** ゴミ箱に移すもの。`part` があれば、行の中のその会話だけ。 */

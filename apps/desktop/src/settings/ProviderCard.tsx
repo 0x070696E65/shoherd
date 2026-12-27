@@ -9,8 +9,9 @@ import {
   type Settings,
   type SwitchKey,
 } from "../api";
+import { Divided } from "../common/Divided";
 import { describeError } from "../common/errors";
-import { shortenHome } from "../common/format";
+import { present, shortenHome } from "../common/format";
 import { useT, type Key } from "../common/i18n";
 import { useToast } from "../common/toast";
 import { Card, DraftInput } from "./fields";
@@ -149,8 +150,7 @@ function State({ account, showsVersion = false }: StateProps) {
   const version = showsVersion && account?.version;
   return (
     <span className={`setting-note provider-state ${state}`}>
-      {t(text)}
-      {version && ` · v${version}`}
+      <Divided items={present([t(text), version && `v${version}`])} oneLine />
     </span>
   );
 }

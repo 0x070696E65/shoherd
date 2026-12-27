@@ -53,6 +53,7 @@ export function Creator<T extends Created>(props: Props<T>) {
     }
   };
   const title = created?.made.name || t(`${kind}.untitled`);
+  const maker = created && modelName(providers, created.made.model);
   const use = () =>
     adopt().then(() => {
       onAdopt(title);
@@ -124,9 +125,9 @@ export function Creator<T extends Created>(props: Props<T>) {
           {children(created.made, title)}
           <span className="creator-text">
             {t("creator.created", { name: title })}
-            <span className="setting-note creator-source">
+            <span className="setting-note creator-source divided">
               <span title={created.text}>{created.text}</span>
-              <span>{modelName(providers, created.made.model)}</span>
+              {maker && <span>{maker}</span>}
             </span>
           </span>
           <button type="button" className="btn" onClick={use}>
@@ -149,7 +150,7 @@ function Working({ kind, sent }: { kind: "sound" | "icon"; sent: Sent }) {
       </span>
       <span className="creator-text">
         <Asked text={sent.text} />
-        <span className="setting-note creator-source">
+        <span className="setting-note creator-source divided">
           <span role="status">{t(`${kind}.working`)}</span>
           <span>{sent.model}</span>
           <span className="duration">{formatDuration(now - sent.startedAt)}</span>

@@ -19,7 +19,7 @@ test("ストレージは、エージェントが作ったフォルダを先に�
   // 大きい順に並び、どの作業で作ったかが分かる。
   const largest = created.locator(".disk-row").first();
   await expect(largest).toContainText("~/photo-app/node_modules");
-  await expect(largest).toContainText("Claude Code · 調査結果をまとめて · 最終更新");
+  await expect(largest).toContainText("Claude Code 調査結果をまとめて 最終更新");
   // どれも移せる。
   await expect(created.locator(".cleanup")).toHaveCount(6);
   await expect(created.locator(".disk-lock")).toHaveCount(0);
@@ -39,7 +39,7 @@ test("ストレージは、エージェントが作ったフォルダを先に�
 
   // いちばん大きいものが先頭に来て、何のデータかと減らし方が分かる。
   const machine = managed.locator(".disk-row").first();
-  await expect(machine).toContainText("Claude Desktop · 仮想マシン");
+  await expect(machine).toContainText("Claude Desktop 仮想マシン");
   await machine.getByText("これは何？").click();
   await expect(machine).toContainText("/storage");
   await expect(machine).toContainText("vm_bundles");
@@ -53,7 +53,7 @@ test("ストレージは、エージェントが作ったフォルダを先に�
     .click();
   await expect(created).toContainText("エージェントが作ったフォルダはありません。");
   await expect(managed.locator(".disk-row")).toHaveCount(1);
-  await expect(managed).toContainText("Codex · データベース");
+  await expect(managed).toContainText("Codex データベース");
 });
 
 for (const name of ["会話履歴", "エージェントメモリ", "ストレージ"]) {
@@ -291,7 +291,7 @@ test("会話履歴は、agy と Grok の会話も出し、まだ会話がない�
   await agent.selectOption("Antigravity (agy)");
   await expect(page.locator(".disk-row")).toHaveCount(1);
   const agy = page.locator(entry("~/search-api"));
-  await expect(agy).toContainText("Antigravity (agy) · 会話 2 件");
+  await expect(agy).toContainText("Antigravity (agy) 会話 2 件");
   await agy.getByText("会話ファイル", { exact: true }).click();
   await expect(agy.locator("li")).toContainText([
     /conversations\/\S+\.db/,
@@ -307,7 +307,7 @@ test("会話履歴は、agy と Grok の会話も出し、まだ会話がない�
   await page.keyboard.press("Escape");
   await agent.selectOption("Grok");
   await expect(page.locator(".disk-row")).toHaveCount(1);
-  await expect(page.locator(".disk-row")).toContainText("Grok · 会話 1 件");
+  await expect(page.locator(".disk-row")).toContainText("Grok 会話 1 件");
 });
 
 test("内訳の見出しは、押せる範囲の色が変わる。開いても、左右のアイコンは動かない", async ({

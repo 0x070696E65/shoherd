@@ -160,9 +160,9 @@ test("プロバイダーに、ログインの状態と版が出て、監視す�
   await openSettings(page, "監視");
   const titles = ["監視", "プロバイダー", "アプリ", "異常検知のしきい値"];
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(titles);
-  await expect(provider(page, "Claude Code")).toContainText("ログイン済み · v2.1.358");
-  await expect(provider(page, "Codex")).toContainText("未ログイン · v0.180.0");
-  await expect(provider(page, "Antigravity")).toContainText("ログイン済み · v1.6.4");
+  await expect(provider(page, "Claude Code")).toContainText("ログイン済み v2.1.358");
+  await expect(provider(page, "Codex")).toContainText("未ログイン v0.180.0");
+  await expect(provider(page, "Antigravity")).toContainText("ログイン済み v1.6.4");
   await expect(provider(page, "Grok Build")).toContainText("コマンドが見つかりません");
 
   // スイッチを押しても開かず、ほかのところはどこを押しても開閉する。

@@ -114,8 +114,12 @@
   color: var(--alert);
   font-size: 11.5px;
 }
-.conflict-note svg {
+.conflict-note :is(svg, .kind) {
   flex: none;
+}
+.conflict-note .kind {
+  background: #3a2529;
+  color: inherit;
 }
 .source,
 .metrics {

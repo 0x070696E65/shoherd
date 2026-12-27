@@ -22,11 +22,11 @@ test("通信を新しい順に並べ、押すと詳細を開く", async ({ page,
     "利用状況の送信claude",
     "git push origin main",
     "Web 取得www.example.org/guide",
-    "529 混雑 · 再試行 1 回目",
+    "529 混雑 再試行 1 回目",
     "searchdocs",
-    "モデルOpus 5.6 · 42k → 1.8k",
+    "モデルOpus 5.6 42k → 1.8k",
     "Web 検索計測の方法",
-    "モデルOpus 5.6 · 42k → 1.8k",
+    "モデルOpus 5.6 42k → 1.8k",
   ]);
   await expect(lines(page).nth(2)).toContainText("github.com");
   await expect(lines(page).nth(5)).toContainText(/mcp\.example\.com.*1 KB18 KB/);
@@ -36,7 +36,7 @@ test("通信を新しい順に並べ、押すと詳細を開く", async ({ page,
   await expect(panel(page).getByText(/^通信量の記録は \d\d:\d\d から$/)).toHaveCount(1);
   await expect(lines(page).nth(7)).toContainText("——");
   await expect(panel(page).locator(".network-sum")).toHaveText("↑ 272 KB↓ 97 KB");
-  await expect(panel(page)).toContainText("9 件 · 直近24時間");
+  await expect(panel(page)).toContainText("9 件 直近24時間");
 
   const reply = line(page, /42k → 1\.8k 92 KB/);
   await reply.click();
@@ -84,7 +84,7 @@ test("送信と受信の量に合わせると、会話の記録にある内容�
   await point(/利用状況の送信/, "22 KB");
   await expect(tip).toHaveText("送信 22 KB暗号化されていて、中身は見えません");
   await point(/529/, "1 KB");
-  await expect(tip).toHaveText("受信 1 KB529 混雑 · 再試行 1 回目");
+  await expect(tip).toHaveText("受信 1 KB529 混雑 再試行 1 回目");
   // まだ応答が届いていない依頼。
   await lines(page).first().locator("> :nth-child(6)").hover();
   await expect(tip).toHaveText(/応答を待っています$/);
@@ -100,7 +100,7 @@ test("種類で絞り込める", async ({ page, app }) => {
   await expect(lines(page)).toHaveCount(9);
   await button(page, "モデル4").click();
   await expect(lines(page)).toHaveCount(4);
-  await expect(panel(page)).toContainText("4 件 · 直近24時間");
+  await expect(panel(page)).toContainText("4 件 直近24時間");
   await button(page, "Web2").click();
   await expect(lines(page)).toHaveCount(2);
   await button(page, "すべて9").click();
@@ -125,7 +125,7 @@ test("一覧は決まった高さの中でスクロールし、下まで行く�
 }) => {
   await app.control("traffic", { past: 230 });
   await openNetwork(page);
-  await expect(panel(page)).toContainText("239 件 · 直近24時間");
+  await expect(panel(page)).toContainText("239 件 直近24時間");
   await expect(lines(page)).toHaveCount(100);
   const list = panel(page).locator(".network-list");
   const height = (await list.boundingBox())!.height;

@@ -1,5 +1,7 @@
 import { ListFilter } from "lucide-react";
 import type { ReactNode } from "react";
+import { Divided } from "../common/Divided";
+import { plain } from "../common/format";
 import { useT } from "../common/i18n";
 import { MenuButton } from "../common/Menu";
 import { flipTool, TERMINAL, type watchedTools } from "./view";
@@ -39,18 +41,20 @@ export function ToolFilter({ harnesses, apps, off, onChange }: Props) {
   const value = !narrowed.length
     ? t("tool.all")
     : names.every((group) => group.length === 1)
-      ? names.flat().join(" · ")
+      ? names.flat()
       : `${t("tool.label")} ${chosen.length}/${all.length}`;
 
   return (
     <MenuButton
       className="tool"
       label={t("tool.label")}
-      value={value}
+      value={plain(value)}
       face={
         <>
           <ListFilter size={16} strokeWidth={1.7} aria-hidden />
-          <span>{value}</span>
+          <span>
+            <Divided items={value} oneLine />
+          </span>
         </>
       }
     >

@@ -1,4 +1,5 @@
 import type { Measured, NetworkRow } from "../api";
+import { Divided } from "../common/Divided";
 import { formatDuration, formatSize } from "../common/format";
 import { useT } from "../common/i18n";
 import { Tip } from "../common/Tip";
@@ -39,7 +40,9 @@ function Facts({ facts }: { facts: Fact[] }) {
       {facts.map(([name, value]) => (
         <div key={name}>
           <dt>{t(name)}</dt>
-          <dd>{value}</dd>
+          <dd>
+            <Divided items={value} />
+          </dd>
         </div>
       ))}
     </dl>

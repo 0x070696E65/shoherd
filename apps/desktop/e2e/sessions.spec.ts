@@ -32,7 +32,7 @@ test("ヘッダーの左は、閉じるなどのボタンが重なるウィン�
 test("一覧に状態と概要が出て、秘密情報は伏せられる", async ({ page }) => {
   await expect(page.locator(".session-item")).toHaveCount(15);
   await expect(row(page, "run")).toContainText("pnpm test --token ***");
-  await expect(row(page, "c1")).toContainText("衝突警告 · テストを追加 と同じ作業ツリーを変更中");
+  await expect(row(page, "c1")).toContainText("衝突警告 テストを追加 と同じ作業ツリーを変更中");
   await expect(row(page, "wait")).toContainText("「既存のデータも移しますか？」");
   await expect(row(page, "t3")).toContainText("委譲 3件中1件完了");
   await expect(row(page, "orphan")).toContainText("PID 42 node server.js");
@@ -113,6 +113,14 @@ test("ツールは最初からすべて選んであり、チェックを外し�
   await expect(menu.getByLabel("Codex")).not.toBeChecked();
   await expect(filter).toHaveText("Grok");
   await expect(count).toHaveText("1");
+
+  // どちらの欄も1つに絞ると、2つの名前を並べる。
+  for (const app of await menu.getByRole("group").last().getByRole("checkbox").all()) {
+    await app.uncheck();
+  }
+  await menu.getByLabel("T3 Code").check();
+  await expect(filter).toHaveText("Grok T3 Code");
+  await expect(filter).toHaveAccessibleName("ツール: Grok | T3 Code");
 });
 
 test("agy の承認待ちを示し、使っている間は会話を移さない", async ({ page }) => {
@@ -496,7 +504,7 @@ test("状態のタブは、すべて、進行中で始まり、完了で終わ�
   // 衝突している2件も、作業は進んでいる。
   await expect(page.locator(".session-item .state")).toHaveText(Array(4).fill("進行中"));
   // 応答なしは、警告にだけ数える。
-  expect((await app.control("state")).tray).toContain("進行中 4 · 警告 5");
+  expect((await app.control("state")).tray).toContain("進行中 4 | 警告 5");
 });
 
 test("絞り込みで見えなくなった行は、選択から外れたままになる", async ({ page }) => {

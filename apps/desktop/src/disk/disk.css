@@ -147,6 +147,9 @@ button.disk-icon:hover:not(:disabled) {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.disk-path .kind {
+  margin-left: 4px;
+}
 .disk-details .disk-path {
   color: inherit;
   font-size: inherit;

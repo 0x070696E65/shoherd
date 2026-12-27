@@ -1,12 +1,12 @@
 // セッションの内容を、画面に出す文にする。
 
 import type { Harness, Origin, Session, Summary, ToolCall, UsageWindow } from "../api";
-import { formatTime } from "../common/format";
+import { formatTime, plain, present, type Text } from "../common/format";
 import type { Key, Translator } from "../common/i18n";
 
 const toolText = (call: ToolCall) => (call.detail ? `${call.name}: ${call.detail}` : call.name);
 
-function summaryText(summary: Summary, now: number, t: Translator): string {
+function summaryText(summary: Summary, now: number, t: Translator): Text {
   switch (summary.kind) {
     case "none":
       return "";
@@ -37,19 +37,19 @@ function summaryText(summary: Summary, now: number, t: Translator): string {
       } satisfies Record<string, Key>;
       const reason = t(reasons[summary.limit]);
       if (summary.resetsAt === null) return reason;
-      return t("summary.limitReset", {
-        reason,
-        time: formatTime(summary.resetsAt, now, t.language),
-      });
+      const time = formatTime(summary.resetsAt, now, t.language);
+      return [reason, t("summary.limitReset", { time })];
     }
     case "orphan":
-      return t("summary.orphan", {
-        list: summary.leftovers.map((left) => `PID ${left.pid} ${left.command}`).join(", "),
-      });
+      return [
+        t("summary.orphan"),
+        summary.leftovers.map((left) => `PID ${left.pid} ${left.command}`).join(", "),
+      ];
     case "interrupted":
-      return summary.last
-        ? t("summary.interruptedAfter", { tool: toolText(summary.last) })
-        : t("summary.interrupted");
+      return present([
+        t("summary.interrupted"),
+        summary.last && t("summary.lastTool", { tool: toolText(summary.last) }),
+      ]);
     case "stopped-by-user":
       return t("summary.stoppedByUser");
     case "stopped-by-shoherd":
@@ -62,16 +62,15 @@ export const placeName = (session: Session, t: Translator) =>
   session.project || t(session.hasNoProject ? "row.noProject" : "row.noWorkspace");
 
 /** 委譲の状況を前に付けたサマリー。 */
-export function rowSummary(session: Session, now: number, t: Translator): string {
-  const parts = [];
+export function rowSummary(session: Session, now: number, t: Translator): string[] {
+  const parts: string[] = [];
   const { delegation } = session;
   if (delegation?.parentTitle) parts.push(t("summary.parent", { title: delegation.parentTitle }));
   if (delegation?.childrenTotal) {
     const { childrenDone: done, childrenTotal: total } = delegation;
     parts.push(t("summary.children", { done, total }));
   }
-  parts.push(summaryText(session.summary, now, t));
-  return parts.filter(Boolean).join(" · ");
+  return present(parts.concat(summaryText(session.summary, now, t)));
 }
 
 /**
@@ -143,5 +142,5 @@ export function limitTitle(session: Session, now: number, t: Translator): string
     return `${used} (${t("limit.reset", { time })})`;
   };
   const title = t("limit.title", { tool: harnessName(session) });
-  return [title, ...session.usage.map(describe)].join(" · ");
+  return plain([title, ...session.usage.map(describe)]);
 }

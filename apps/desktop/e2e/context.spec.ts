@@ -18,7 +18,7 @@ test("行を押すと、送られている内容が項目ごとに開き、も�
     "指示ファイルCLAUDE.md や AGENTS.md に書かれた決まり",
     "要約長くなった会話の代わりに送る、これまでのまとめ",
     "スキルと追加の指示",
-    "メッセージ5 件 · 発言やツールの実行結果を、起きた順に混ぜて送る",
+    "メッセージ5 件 発言やツールの実行結果を、起きた順に混ぜて送る",
     "過去の要約以前のまとめ。今はもう送られていない",
   ]);
   // 量は、行の経過時間やトークン数と右端を揃える。
@@ -35,7 +35,7 @@ test("行を押すと、送られている内容が項目ごとに開き、も�
   await part(page, "要約").click();
   await expect(panel(page).locator("pre")).toHaveText([/^一覧の表示が終わった。/]);
   await part(page, "要約").click();
-  await expect(panel(page)).toContainText("合計 42k tokens · 項目ごとの量は目安");
+  await expect(panel(page)).toContainText("合計 42k tokens 項目ごとの量は目安");
   // もう送られていないものには、量を出さない。
   await expect(panel(page).locator(".context-size").last()).toHaveText("");
 

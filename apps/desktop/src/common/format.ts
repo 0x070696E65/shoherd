@@ -1,5 +1,15 @@
 import type { Translator } from "./i18n";
 
+/** 画面に出す文。分けて並べるものは、`Divided` が線で区切る。 */
+export type Text = string | string[];
+
+/** ないものを除く。 */
+export const present = (items: (string | null | undefined | false | 0)[]) =>
+  items.filter((item): item is string => Boolean(item));
+
+/** 吹き出しや読み上げのように、線を引けない所での並べ方。 */
+export const plain = (text: Text) => [text].flat().join(" | ");
+
 const MB = 1024 * 1024;
 const pad = (value: number) => String(value).padStart(2, "0");
 

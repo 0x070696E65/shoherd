@@ -1,0 +1,46 @@
+/* 短い文の並び。間を細い縦線で区切る。 */
+/* 折り返す所。どの文の前にも線を引き、行の先頭の線は、左にずらして隠す。 */
+.divided {
+  display: inline-flex;
+  flex-wrap: wrap;
+  margin-left: -17px;
+  clip-path: inset(0 0 0 17px);
+}
+.divided > span {
+  position: relative;
+  min-width: 0;
+  padding-left: 17px;
+}
+.divided > span::before,
+.divided-line > span:not(:last-child)::after {
+  position: absolute;
+  width: 1px;
+  height: 11px;
+  background: currentColor;
+  opacity: 0.4;
+  content: "";
+}
+.divided > span::before {
+  top: 0.25em;
+  left: 8px;
+}
+/* 「…」で終わる所。文の後ろに引くので、狭くて折り返しても、行の先頭には残らない。 */
+.divided-line > span:not(:last-child) {
+  position: relative;
+  margin-right: 14px;
+}
+.divided-line > span::after {
+  margin: 0.25em 0 0 8px;
+}
+
+/* 種類を示すラベル。 */
+.kind {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: var(--active);
+  color: var(--fg);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}

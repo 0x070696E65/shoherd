@@ -290,7 +290,7 @@ select.field {
 }
 .creator-result .creator-source {
   display: flex;
-  gap: 5px;
+  flex-wrap: nowrap;
 }
 .creator-source > span {
   flex: none;
@@ -300,9 +300,6 @@ select.field {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.creator-source > span:not(:empty) + span:not(:empty)::before {
-  content: "· ";
 }
 @media (prefers-reduced-motion: no-preference) {
   .creator-mark svg {

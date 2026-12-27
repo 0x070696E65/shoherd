@@ -17,6 +17,7 @@ import {
   type NetworkRow,
 } from "../api";
 import { Bone } from "../common/Bone";
+import { Divided } from "../common/Divided";
 import { describeError } from "../common/errors";
 import { formatSize } from "../common/format";
 import { useT } from "../common/i18n";
@@ -81,7 +82,7 @@ export function NetworkPanel({ session, takenAt, range, paused, onOpen }: Detail
   if (!data && !error) return <RowsSkeleton />;
   const note = error
     ? t("detail.failed", { reason: describeError(error, t) })
-    : reading && t("network.total", { count: reading.total, range });
+    : reading && <Divided items={[t("network.total", { count: reading.total }), range]} />;
   return (
     <>
       {reading && (
@@ -307,8 +308,12 @@ const Row = memo(function Row({ session, row, now }: RowProps) {
         <span className="network-what">
           {live ? <StatusIcon status="running" /> : <Icon size={13} aria-hidden />}
           <span>
-            {text}
-            {note && <small>{note}</small>}
+            <Divided items={text} oneLine />
+            {note && note.length > 0 && (
+              <small>
+                <Divided items={note} oneLine />
+              </small>
+            )}
           </span>
           {measured && measured.trips > 1 && row.action.kind === "other" && (
             <i>×{measured.trips}</i>

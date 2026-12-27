@@ -2,7 +2,15 @@ import { ChevronDown, Cpu, EyeOff, Folder, MemoryStick } from "lucide-react";
 import { memo, type MouseEvent } from "react";
 import type { Session } from "../api";
 import { useNow } from "../common/clock";
-import { formatCpu, formatDuration, formatMemory, formatTime } from "../common/format";
+import { Divided } from "../common/Divided";
+import {
+  formatCpu,
+  formatDuration,
+  formatMemory,
+  formatTime,
+  plain,
+  present,
+} from "../common/format";
 import { useT } from "../common/i18n";
 import { Tip } from "../common/Tip";
 import { StatusIcon } from "./StatusIcon";
@@ -129,16 +137,17 @@ export const SessionRow = memo(function SessionRow(props: Props) {
           >
             {title}
           </span>
-          <span className="summary" title={summary}>
-            {summary}
+          <span className="summary" title={plain(summary)}>
+            <Divided items={summary} oneLine />
           </span>
           {session.conflicts.length > 0 && (
             <span
               className="conflict-note"
-              title={[session.worktree, session.id, ...session.conflicts].join(" · ")}
+              title={plain(present([session.worktree, session.id, ...session.conflicts]))}
             >
               <StatusIcon status="conflict" />
-              <span>{t("row.conflict", { status: t("status.conflict"), peers })}</span>
+              <span className="kind">{t("status.conflict")}</span>{" "}
+              <span>{t("row.conflict", { peers })}</span>
             </span>
           )}
         </div>
@@ -198,7 +207,7 @@ function Workspace({ session, selecting, actions, label, onOpen }: SourceProps) 
       <button
         type="button"
         className={session.project ? "ws-tag" : "ws-tag missing"}
-        aria-label={`${name} · ${label}`}
+        aria-label={`${name}, ${label}`}
         title={path}
         disabled={selecting}
         onClick={onOpen}

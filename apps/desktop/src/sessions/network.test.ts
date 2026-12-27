@@ -39,19 +39,22 @@ test("1秒に満たない長さは、決めつけない", () => {
 
 test("失敗した理由は、分かっている番号だけを言葉にする", () => {
   const failure = { status: null, code: null, attempt: null };
-  expect(failureText({ ...failure, status: 529, attempt: 2 }, t)).toBe("529 混雑 · 再試行 2 回目");
-  expect(failureText({ ...failure, status: 429 }, t)).toBe("429 上限に到達");
-  expect(failureText({ ...failure, status: 502 }, t)).toBe("502 サーバーのエラー");
-  expect(failureText({ ...failure, status: 400, code: "bad" }, t)).toBe("400 エラー");
-  expect(failureText({ ...failure, code: "ECONNRESET" }, t)).toBe("ECONNRESET 接続エラー");
-  expect(failureText(failure, t)).toBe("エラー");
+  expect(failureText({ ...failure, status: 529, attempt: 2 }, t)).toEqual([
+    "529 混雑",
+    "再試行 2 回目",
+  ]);
+  expect(failureText({ ...failure, status: 429 }, t)).toEqual(["429 上限に到達"]);
+  expect(failureText({ ...failure, status: 502 }, t)).toEqual(["502 サーバーのエラー"]);
+  expect(failureText({ ...failure, status: 400, code: "bad" }, t)).toEqual(["400 エラー"]);
+  expect(failureText({ ...failure, code: "ECONNRESET" }, t)).toEqual(["ECONNRESET 接続エラー"]);
+  expect(failureText(failure, t)).toEqual(["エラー"]);
 });
 
 test("何の通信かを、1行にする", () => {
-  expect(described(model, t)).toEqual({ text: "モデル", note: "Opus 5.6 · 126k → 1.8k" });
+  expect(described(model, t)).toEqual({ text: "モデル", note: ["Opus 5.6", "126k → 1.8k"] });
   // 応答が終わるまで、量は分からない。
   const asking = { ...model, input: null, cached: null, output: null };
-  expect(described(asking, t).note).toBe("Opus 5.6");
+  expect(described(asking, t).note).toEqual(["Opus 5.6"]);
   const page = { kind: "web", search: false, target: "https://example.com/a" } as const;
   expect(described({ ...page, status: 200 }, t)).toEqual({
     text: "Web 取得",
@@ -80,10 +83,11 @@ test("詳細には、分かっていることだけを並べる", () => {
     shared: false,
     series: { step: 1, values: [] },
   };
-  expect(protocolName("tcp4")).toBe("TCP · IPv4");
+  expect(protocolName("tcp4")).toEqual(["TCP", "IPv4"]);
+  expect(protocolName("icmp")).toBe("icmp");
   expect(connectionFacts(measured, "command", t)).toEqual([
     ["network.fact.remote", "a:443, b:443, c:443 ほか 2 件"],
-    ["network.fact.protocol", "QUIC · IPv6"],
+    ["network.fact.protocol", ["QUIC", "IPv6"]],
     ["network.fact.process", "git (2) ← claude (1)"],
   ]);
   const shared = { ...measured, trips: 3, resent: 1500, shared: true };
@@ -97,6 +101,6 @@ test("詳細には、分かっていることだけを並べる", () => {
   ]);
   const row = { id: "", at: 0, duration: 0, live: false, host: "h", failed: false };
   const facts = actionFacts({ ...row, action: model, measured, measuredFrom: null }, t);
-  expect(facts).toContainEqual(["network.fact.input", "126,000 tokens · キャッシュ 119,000"]);
+  expect(facts).toContainEqual(["network.fact.input", ["126,000 tokens", "キャッシュ 119,000"]]);
   expect(facts.map(([name]) => name)).not.toContain("network.fact.result");
 });

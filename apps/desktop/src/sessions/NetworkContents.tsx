@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, type NetworkPiece, type NetworkRow } from "../api";
-import { formatTokens } from "../common/format";
+import { Divided } from "../common/Divided";
+import { formatTokens, type Text } from "../common/format";
 import { useT, type Key, type Translator } from "../common/i18n";
 import { failureText, type SIDES } from "./network";
 import { FOLLOW_MS, KEEP_MS } from "./useReading";
@@ -45,7 +46,13 @@ export function NetworkContents({ session, row, side, max }: Props) {
 
   const history = side === "sent" && (data?.isWhole ?? isLarge(row));
   const pieces = data?.[side] ?? [];
-  if (!pieces.length && !history) return <p>{absence(row, side, t)}</p>;
+  if (!pieces.length && !history) {
+    return (
+      <p>
+        <Divided items={absence(row, side, t)} />
+      </p>
+    );
+  }
   const rest = pieces.length - max;
   return (
     <dl className="network-contents">
@@ -65,7 +72,7 @@ const isLarge = ({ action, measured }: NetworkRow) =>
   (!measured || !action.input || measured.sent >= action.input * LEAST_PER_TOKEN);
 
 /** 内容がない理由。 */
-function absence({ action, live }: NetworkRow, side: Props["side"], t: Translator): string {
+function absence({ action, live }: NetworkRow, side: Props["side"], t: Translator): Text {
   if (side === "sent") return t("network.content.unknown");
   if (action.kind === "model" && action.failure) return failureText(action.failure, t);
   return t(live ? "network.content.waiting" : "network.content.unknown");

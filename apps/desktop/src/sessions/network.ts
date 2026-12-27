@@ -1,5 +1,5 @@
 import type { Measured, ModelFailure, NetworkAction, NetworkKind, NetworkRow } from "../api";
-import { formatDuration, formatSize, formatTokens } from "../common/format";
+import { formatDuration, formatSize, formatTokens, present, type Text } from "../common/format";
 import type { Key, Translator } from "../common/i18n";
 
 /** 通信の向き。画面に並べる順 */
@@ -34,16 +34,16 @@ function failureKey({ status, code }: ModelFailure): Key {
   return code !== null && status === null ? "network.failure.connection" : "network.failure.other";
 }
 
-export function failureText(failure: ModelFailure, t: Translator): string {
+export function failureText(failure: ModelFailure, t: Translator): string[] {
   const reason = [failure.status ?? failure.code, t(failureKey(failure))];
   const attempt = failure.attempt && t("network.attempt", { count: failure.attempt });
-  return [reason.filter((one) => one !== null).join(" "), attempt].filter(Boolean).join(" · ");
+  return present([reason.filter((one) => one !== null).join(" "), attempt]);
 }
 
 interface Description {
-  text: string;
+  text: Text;
   /** 補足 */
-  note?: string;
+  note?: Text;
 }
 
 /** 何の通信かを1行で表す。 */
@@ -56,7 +56,7 @@ export function describe(action: NetworkAction, t: Translator): Description {
       const model = action.model && modelName(action.model);
       return {
         text: t("network.kind.model"),
-        note: [model, tokens].filter(Boolean).join(" · "),
+        note: present([model, tokens]),
       };
     }
     case "mcp":
@@ -77,17 +77,17 @@ export function describe(action: NetworkAction, t: Translator): Description {
   }
 }
 
-/** `quic6` を「QUIC · IPv6」にする。 */
-export const protocolName = (protocol: string): string =>
-  protocol.replace(/^([a-z]+)([46])$/, (_, name: string, version: string) => {
-    return `${name.toUpperCase()} · IPv${version}`;
-  });
+/** `quic6` を「QUIC」と「IPv6」に分ける。 */
+export function protocolName(protocol: string): Text {
+  const [, name, version] = /^([a-z]+)([46])$/.exec(protocol) ?? [];
+  return name ? [name.toUpperCase(), `IPv${version}`] : protocol;
+}
 
 /** 詳細に並べる、名前と値。 */
-export type Fact = [Key, string];
+export type Fact = [Key, Text];
 
-const facts = (list: [Key, string | null | undefined | false | 0][]): Fact[] =>
-  list.filter((fact): fact is Fact => Boolean(fact[1]));
+const facts = (list: [Key, Text | null | undefined | false | 0][]): Fact[] =>
+  list.filter((fact): fact is Fact => Boolean(fact[1] && fact[1].length));
 
 /** 接続先が多いときに、並べる数。 */
 const MAX_REMOTES = 3;
@@ -98,7 +98,7 @@ export function connectionFacts(measured: Measured, kind: NetworkKind, t: Transl
   const shown = remotes.slice(0, MAX_REMOTES).join(", ");
   return facts([
     ["network.fact.remote", rest > 0 ? t("network.rest", { list: shown, count: rest }) : shown],
-    ["network.fact.local", local && [local, measured.interface].filter(Boolean).join(" · ")],
+    ["network.fact.local", local && present([local, measured.interface])],
     ["network.fact.protocol", protocolName(protocol)],
     ["network.fact.rtt", rtt !== null && `${rtt.toFixed(1)} ms`],
     ["network.fact.resent", resent && formatSize(resent)],
@@ -119,7 +119,7 @@ export function actionFacts({ action, host }: NetworkRow, t: Translator): Fact[]
         ["network.host", host],
         ["network.fact.result", action.failure && failureText(action.failure, t)],
         ["network.fact.model", action.model],
-        ["network.fact.input", [tokens(input), reused].filter(Boolean).join(" · ")],
+        ["network.fact.input", present([tokens(input), reused])],
         ["network.fact.output", tokens(action.output)],
         ["network.fact.request", action.requestId],
       ]);

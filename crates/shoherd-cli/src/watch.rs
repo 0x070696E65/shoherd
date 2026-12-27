@@ -63,7 +63,7 @@ fn render(snapshot: &Snapshot) -> String {
         .filter(|session| !session.excluded)
         .collect();
     let warnings = watched.iter().filter(|session| is_warning(session)).count();
-    let mut text = format!("監視中 {} 件 · 警告 {warnings} 件\n", watched.len());
+    let mut text = format!("監視中 {} 件 | 警告 {warnings} 件\n", watched.len());
     for session in watched {
         text.push('\n');
         text.push_str(&render_session(session, snapshot.taken_at));
@@ -171,7 +171,7 @@ fn summary(summary: &Summary, now: Millis) -> String {
                 LimitKind::Unknown => "利用制限",
             };
             match resets_at.and_then(local_time) {
-                Some(time) => format!("{reason} · {time} にリセット予定"),
+                Some(time) => format!("{reason} | {time} にリセット予定"),
                 None => reason.into(),
             }
         }
@@ -180,10 +180,10 @@ fn summary(summary: &Summary, now: Millis) -> String {
                 .iter()
                 .map(|left| format!("PID {} {}", left.pid, left.command))
                 .collect();
-            format!("終了後も子プロセスが残留 · {}", list.join("、"))
+            format!("終了後も子プロセスが残留 | {}", list.join("、"))
         }
         Summary::Interrupted { last } => match last {
-            Some(call) => format!("中断後に再開なし · 最後: {}", tool(call)),
+            Some(call) => format!("中断後に再開なし | 最後: {}", tool(call)),
             None => "中断後に再開なし".into(),
         },
         Summary::StoppedByUser => "ユーザーの操作で停止".into(),

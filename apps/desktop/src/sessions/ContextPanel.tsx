@@ -9,8 +9,9 @@ import {
   type ContextReading,
 } from "../api";
 import { Bone } from "../common/Bone";
+import { Divided } from "../common/Divided";
 import { describeError } from "../common/errors";
-import { formatTime, formatTokens, shortenHome } from "../common/format";
+import { formatTime, formatTokens, present, shortenHome, type Text } from "../common/format";
 import { useT, type Key, type Translator } from "../common/i18n";
 import { useToast } from "../common/toast";
 import { DetailFoot } from "./DetailFoot";
@@ -29,7 +30,7 @@ export function ContextPanel({ session, takenAt, home, paused, onOpen }: DetailP
   const context = error ? undefined : data?.context;
   const note = error
     ? t("detail.failed", { reason: describeError(error, t) })
-    : context && totalText(context, t);
+    : context && <Divided items={totalText(context, t)} />;
 
   if (!data && !error) return <PartsSkeleton />;
   return (
@@ -54,14 +55,14 @@ export function ContextPanel({ session, takenAt, home, paused, onOpen }: DetailP
   );
 }
 
-function totalText({ tokens, limit }: Context, t: Translator): string {
+function totalText({ tokens, limit }: Context, t: Translator): Text {
   const estimate = t("context.estimate");
   if (tokens === null) return estimate;
   const count = formatTokens(tokens);
   const total = limit
     ? t("context.totalOf", { count, limit: formatTokens(limit) })
     : t("context.total", { count });
-  return `${total} · ${estimate}`;
+  return [total, estimate];
 }
 
 interface Shown {
@@ -115,13 +116,15 @@ const HINTS: Partial<Record<ContextPart["kind"], Key>> = {
 function Part({ part, largest, ...shown }: Shown & { part: ContextPart; largest: number }) {
   const t = useT();
   const hint = HINTS[part.kind];
-  const notes = [partNote(part, t), hint && t(hint)].filter(Boolean);
+  const notes = present([partNote(part, t), hint && t(hint)]);
   const isSent = part.count > 0 && part.kind !== "past-summaries";
   const head = (
     <>
       <span className="context-name">
         {t(`context.part.${part.kind}`)}
-        <small>{notes.join(" · ")}</small>
+        <small>
+          <Divided items={notes} oneLine />
+        </small>
       </span>
       <span className="context-bar">
         {isSent && <i style={{ width: `${Math.max(2, (part.tokens / largest) * 100)}%` }} />}

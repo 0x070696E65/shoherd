@@ -106,7 +106,7 @@ impl Service {
             None => self.message("context.total"),
         };
         let total = total.replace("{count}", &thousands(tokens));
-        format!("{total} · {estimate}\n")
+        format!("{total} | {estimate}\n")
     }
 
     /// 始めに並べる、項目の名前と量。
@@ -136,7 +136,7 @@ impl Service {
         let names = author.into_iter().chain(title);
         let heading: Vec<_> = names.chain(entry.at.and_then(time)).collect();
         if !heading.is_empty() {
-            let _ = write!(text, "\n{mark} {}\n", heading.join(" · "));
+            let _ = write!(text, "\n{mark} {}\n", heading.join(" | "));
         }
         let _ = match &entry.text {
             Some(body) => {

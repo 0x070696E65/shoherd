@@ -12,8 +12,9 @@ import {
   type Info,
   type OpenWith,
 } from "../api";
+import { Divided } from "../common/Divided";
 import { describeError } from "../common/errors";
-import { formatSize, formatTime, shortenHome } from "../common/format";
+import { formatSize, formatTime, present, shortenHome, type Text } from "../common/format";
 import { Group } from "../common/Group";
 import { useT, type Key } from "../common/i18n";
 import { Menu, MenuItem, type Anchor } from "../common/Menu";
@@ -247,18 +248,19 @@ interface TotalProps {
 
 function Total({ view, report, total, count }: TotalProps) {
   const t = useT();
+  const { free, total: capacity } = report;
+  const parts = present([
+    view !== "storage" && t("disk.directories", { count }),
+    t("disk.order"),
+    free !== null &&
+      capacity !== null &&
+      t("disk.space", { free: formatSize(free), total: formatSize(capacity) }),
+  ]);
   return (
     <div>
       <strong className="disk-total">{formatSize(total)}</strong>{" "}
       <small>
-        {view !== "storage" && `${t("disk.directories", { count })} · `}
-        {t("disk.order")}
-        {report.free !== null && report.total !== null && (
-          <>
-            {" · "}
-            {t("disk.space", { free: formatSize(report.free), total: formatSize(report.total) })}
-          </>
-        )}
+        <Divided items={parts} />
       </small>
     </div>
   );
@@ -272,18 +274,18 @@ interface ProgressProps {
 
 function Progress({ measuring, scanning, measuredAt }: ProgressProps) {
   const t = useT();
-  const text = () => {
+  const text = (): Text => {
     // 始めた直後は、まだ全部の件数が分からない。
     if (measuring && scanning?.done) {
       return t("disk.measuringCount", { done: scanning.done, total: scanning.total });
     }
     if (measuring) return t("disk.measuring");
     const time = formatTime(measuredAt, Date.now(), t.language);
-    return t("disk.measuredAt", { time, minutes: REFRESH_MINUTES });
+    return [t("disk.measuredAt", { time }), t("disk.refreshes", { minutes: REFRESH_MINUTES })];
   };
   return (
     <p className="disk-progress" role="status">
-      {text()}
+      <Divided items={text()} />
     </p>
   );
 }
@@ -302,7 +304,9 @@ function Section({ name, entries, children }: SectionProps) {
     <section className="disk-rows" aria-label={t(`disk.${name}`)}>
       <Group
         label={t(`disk.${name}`)}
-        count={`${t("disk.items", { count: entries.length })} · ${formatSize(sum(entries))}`}
+        count={
+          <Divided items={[t("disk.items", { count: entries.length }), formatSize(sum(entries))]} />
+        }
         open={isOpen}
         onToggle={() => setState(isOpen ? "closed" : "open")}
       >
@@ -317,7 +321,7 @@ const isSectionState = oneOf(["open", "closed"]);
 interface RowProps {
   entry: DiskEntry;
   name: string;
-  note: string;
+  note: string[];
   share: number;
   now: number;
   shorten: (path: string) => string;
@@ -359,11 +363,20 @@ function DiskRow(props: RowProps) {
       <div className="disk-body">
         <div className="disk-name">
           <button type="button" className="disk-path">
-            {isToolData(entry) ? <strong>{name}</strong> : <code>{name}</code>}
+            {isToolData(entry) ? (
+              <>
+                <strong>{SOURCE_NAMES[entry.source]}</strong>{" "}
+                <span className="kind">{t(`disk.kind.${entry.kind}`)}</span>
+              </>
+            ) : (
+              <code>{name}</code>
+            )}
           </button>
         </div>
         <b>{formatSize(entry.bytes)}</b>
-        <small>{note}</small>
+        <small>
+          <Divided items={note} />
+        </small>
         <span>{share < 0.1 ? t("disk.tiny") : `${share.toFixed(1)}%`}</span>
         <div className="disk-track" aria-hidden>
           <i style={{ width: `${share}%` }} />
