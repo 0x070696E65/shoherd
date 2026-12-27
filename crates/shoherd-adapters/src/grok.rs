@@ -12,10 +12,10 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use capataz_core::{LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd, first_line};
 use serde::Deserialize;
 use serde_json::Value;
 use serde_json::value::RawValue;
+use shoherd_core::{LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd, first_line};
 
 use crate::discover::{entries, modified_at};
 use crate::disk::{Stored, open_log};

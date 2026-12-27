@@ -1,5 +1,5 @@
 [package]
-name = "capataz-adapters"
+name = "shoherd-adapters"
 description = "各ハーネスのローカルデータを読み取り専用で調べる"
 version.workspace = true
 edition.workspace = true
@@ -11,7 +11,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-capataz-core.workspace = true
+shoherd-core.workspace = true
 jiff.workspace = true
 memchr.workspace = true
 rayon.workspace = true

@@ -1,7 +1,7 @@
-# Capataz — クロスハーネス観測・自己改善コントロール層
+# ShoHerd — クロスハーネス観測・自己改善コントロール層
 
 作成日: 2026-12-20
-状態: 企画・要件定義ドラフト作成済み（**A → B → C の3本柱を順番に出せる構成**で確定。初回リリースは A 単体。進捗は [`PROGRESS.md`](PROGRESS.md) で管理。アプリ名は Capataz）
+状態: 企画・要件定義ドラフト作成済み（**A → B → C の3本柱を順番に出せる構成**で確定。初回リリースは A 単体。進捗は [`PROGRESS.md`](PROGRESS.md) で管理。アプリ名は ShoHerd）
 
 ## 目的とポジショニング
 
@@ -97,7 +97,7 @@ flowchart LR
     A -. "検知イベントをログとして蓄積" .-> DB
 ```
 
-### A. Agent Watch（実行中：`capataz watch --all-threads`）
+### A. Agent Watch（実行中：`shoherd watch --all-threads`）
 
 画面イメージ（稼働中の全スレッドを一覧し、異常だけ色分けして出す）:
 
@@ -107,7 +107,7 @@ flowchart LR
 | `codex · eval-run` | ツール呼び出し後 11分間無進捗（キャンセル要求後の残留 PID 48210 を検知） | `要確認 / 残留` |
 | `claude · sidechat` | `repo/ei` がメインスレッドと同一チェックアウトで衝突（別ブランチ編集中） | `衝突警告` |
 
-### C. Retrospective → Hook（実行後：`capataz retro --since 7d --propose-hooks`）
+### C. Retrospective → Hook（実行後：`shoherd retro --since 7d --propose-hooks`）
 
 ```mermaid
 flowchart LR

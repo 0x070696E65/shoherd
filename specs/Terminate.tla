@@ -1,5 +1,5 @@
 ------------------------------ MODULE Terminate ------------------------------
-(* 「プロセスを終了する」の仕様。実装は crates/capataz-service/src/terminate.rs *)
+(* 「プロセスを終了する」の仕様。実装は crates/shoherd-service/src/terminate.rs *)
 (* 確認画面を開いている間も、プロセスは終わり、PID は使い回され、             *)
 (* 同じハーネスが `/clear` などで別のセッションに移る。                        *)
 (* 持ち主の決め方が正しいことは前提にする。Codex は CodexMatch で確かめる。   *)
@@ -15,11 +15,11 @@ Processes == [gen : 1..MaxGen, owner : {"mine", "other", "dead"}]
 
 VARIABLES
   proc,     \* 実際のプロセス
-  tracked,  \* Capataz がこのセッションのものとして覚えているプロセス
+  tracked,  \* ShoHerd がこのセッションのものとして覚えているプロセス
   phase,    \* idle / dialog / term / wait / offer / kill
   queue,    \* まだシグナルを送っていない対象
   sent,     \* 今回の操作で対象にしたプロセス
-  mark,     \* 「Capataz から終了」の印
+  mark,     \* 「ShoHerd から終了」の印
   hits,     \* シグナルを送った時点の持ち主の記録
   badMark   \* 対象が残っているのに印を付けたことがあるか
 
@@ -67,7 +67,7 @@ SpawnOther == /\ proc["harness"].owner = "other" /\ proc["child"].owner = "dead"
               /\ Set("child", proc["child"].gen + 1, "other")
 
 -----------------------------------------------------------------------------
-\* Capataz の動き
+\* ShoHerd の動き
 Observe == tracked' = Attributed /\ UNCHANGED <<procVars, flowVars>>
 
 Open == /\ phase = "idle" /\ Attributed # {}

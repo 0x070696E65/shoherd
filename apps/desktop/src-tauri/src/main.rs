@@ -32,12 +32,12 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread;
 use std::time::Duration;
 
-use capataz_adapters::{HarnessHomes, SystemProcesses};
-use capataz_service::{
+use serde_json::{Value, json};
+use shoherd_adapters::{HarnessHomes, SystemProcesses};
+use shoherd_service::{
     Error, Ports, Request, Service, SystemAgent, SystemOpener, SystemSignals, SystemTrash,
     config_dir,
 };
-use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, RunEvent, State, WindowEvent};
 
 use crate::desktop::{SESSION_ITEM, SystemDesktop, tray_available};
@@ -142,7 +142,7 @@ fn main() {
             _ => {}
         })
         .build(tauri::generate_context!())
-        .expect("Capataz を起動できませんでした")
+        .expect("ShoHerd を起動できませんでした")
         .run(|app, event| match event {
             // 番号がないのは、ウィンドウがなくなったことによる終了。トレイには残る。
             RunEvent::ExitRequested {
@@ -165,7 +165,7 @@ fn main() {
 }
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn StdError>> {
-    let read_only = std::env::var_os("CAPATAZ_READ_ONLY").is_some_and(|value| !value.is_empty());
+    let read_only = std::env::var_os("SHOHERD_READ_ONLY").is_some_and(|value| !value.is_empty());
     let has_tray = tray_available();
     let config_dir = config_dir()?;
     app.state::<Screen>().load_placement(&config_dir, read_only);

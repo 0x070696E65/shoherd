@@ -2,7 +2,7 @@
 
 use std::sync::Mutex;
 
-use capataz_service::message;
+use shoherd_service::message;
 use tauri::menu::{
     AboutMetadata, HELP_SUBMENU_ID, IsMenuItem, Menu, MenuItem, MenuItemKind, PredefinedMenuItem,
     Submenu, WINDOW_SUBMENU_ID,

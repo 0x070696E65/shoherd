@@ -3,8 +3,8 @@
 use std::path::{Path, PathBuf};
 use std::thread;
 
-use capataz_core::Harness;
 use serde::{Deserialize, Serialize};
+use shoherd_core::Harness;
 
 use crate::agent::{Effort, Tool};
 use crate::command::unusual;

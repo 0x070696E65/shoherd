@@ -1,6 +1,6 @@
 ----------------------------- MODULE Attention -----------------------------
 (* メニューバーに出す「新しく終わった」印の仕様。                            *)
-(* 実装は crates/capataz-core/src/attention.rs                               *)
+(* 実装は crates/shoherd-core/src/attention.rs                               *)
 (* 1つのセッションについて、終わる、見る、メニューを開閉する、が監視の間に   *)
 (* どの順で起きても、気づいていない完了の印を消さないことを確かめる。        *)
 EXTENDS Naturals

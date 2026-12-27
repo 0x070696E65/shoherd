@@ -3,11 +3,11 @@
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
-use capataz_core::{LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd, first_line};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::Value;
 use serde_json::value::RawValue;
+use shoherd_core::{LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd, first_line};
 
 use crate::log::{Parser, parse_time, relative_to, start_turn};
 

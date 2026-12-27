@@ -3,12 +3,12 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use capataz_adapters::{
+use shoherd_adapters::{
     AgyReader, ClaudeProcess, CmuxReader, CmuxSurface, GrokReader, HarnessHomes, LogFile, LogTail,
     ProcessPlace, ProcessSource, ProcessTable, T3Reader, claude_processes, codex_thread_names,
     recent_logs,
 };
-use capataz_core::{
+use shoherd_core::{
     Alert, AlertKind, AlertTracker, Harness, Millis, Session, Snapshot, TerminateBlock,
 };
 

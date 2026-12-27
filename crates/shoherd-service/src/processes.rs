@@ -2,8 +2,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use capataz_adapters::{ClaudeProcess, ProcessInfo, ProcessTable, is_agy, is_codex, is_grok};
-use capataz_core::{
+use shoherd_adapters::{ClaudeProcess, ProcessInfo, ProcessTable, is_agy, is_codex, is_grok};
+use shoherd_core::{
     Harness, Leftover, Liveness, LogFacts, Millis, Origin, ProcessFacts, ProcessState, ProcessView,
     TerminateBlock, TurnEnd,
 };
@@ -226,7 +226,7 @@ impl ProcessTracker {
             .filter_map(|root| root.find(table))
             .collect();
         let counted: Vec<_> = roots.iter().chain(&family).copied().collect();
-        // Capataz を起動したセッションを終わらせると、Capataz も終わってしまう。
+        // ShoHerd を起動したセッションを終わらせると、ShoHerd も終わってしまう。
         let is_own = counted.iter().any(|process| process.pid == scan.own_pid)
             || table
                 .ancestors(scan.own_pid)
@@ -483,7 +483,7 @@ fn unknown() -> Attached {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use capataz_core::Turn;
+    use shoherd_core::Turn;
 
     const NOW: Millis = 1_000_000;
 
@@ -780,7 +780,7 @@ mod tests {
         let table = ProcessTable::new([
             harness(),
             process(11, 10, 11, 55_000, "zsh"),
-            process(12, 11, 11, 55_000, "capataz watch"),
+            process(12, 11, 11, 55_000, "shoherd watch"),
             process(20, 1, 20, 1_000, "claude"),
         ]);
         let own = attach(

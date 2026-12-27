@@ -8,13 +8,13 @@ use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use capataz_core::Harness;
+use shoherd_core::Harness;
 
 use crate::agent::{AskError, Tool};
 
 const SHELL_LIMIT: Duration = Duration::from_secs(10);
 /// シェルの起動時に出る文と、`PATH` を見分ける印
-const MARK: &str = "__CAPATAZ_PATH__";
+const MARK: &str = "__SHOHERD_PATH__";
 
 /// `tool` を動かす準備。見つからなければ `None`
 pub fn prepare(tool: &Tool) -> Option<Command> {
@@ -26,7 +26,7 @@ pub fn prepare(tool: &Tool) -> Option<Command> {
     command.env("PATH", search_path());
     for (name, _) in env::vars_os() {
         let text = name.to_string_lossy();
-        // Claude Code の中から Capataz を起動していると、入れ子とみなされて動かない。
+        // Claude Code の中から ShoHerd を起動していると、入れ子とみなされて動かない。
         // 考える深さは、環境変数のほうが引数より優先される。
         if text.starts_with("CLAUDECODE") || text == "CLAUDE_CODE_EFFORT_LEVEL" {
             command.env_remove(name);

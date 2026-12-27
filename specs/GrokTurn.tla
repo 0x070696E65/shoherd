@@ -1,6 +1,6 @@
 ------------------------------ MODULE GrokTurn ------------------------------
 (* Grok の処理が終わったかの判定の仕様。                                      *)
-(* 実装は crates/capataz-adapters/src/grok.rs                                 *)
+(* 実装は crates/shoherd-adapters/src/grok.rs                                 *)
 (* 処理の始まりと終わりは events.jsonl に、指示の文とサブエージェントは       *)
 (* updates.jsonl に書かれる。応答を終えた後でも、裏のサブエージェントが       *)
 (* 終わると、Grok は自分で次の処理を始める。どの順で書かれ、いつ読んでも、    *)

@@ -3,12 +3,12 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use capataz_adapters::git::{name_of, worktree_of};
-use capataz_adapters::{
+use shoherd_adapters::git::{name_of, worktree_of};
+use shoherd_adapters::{
     AgyConversation, AgyReader, CmuxSurface, GrokReader, LogTail, ProcessInfo, ProcessTable,
     T3Data, T3Pending,
 };
-use capataz_core::{
+use shoherd_core::{
     Delegation, Harness, Liveness, LogFacts, Millis, Origin, ProcessFacts, Session, Status,
     Summary, TerminateBlock, ToolCall, TurnEnd, display_line, first_line, judge, mask,
 };
@@ -195,7 +195,7 @@ impl Round<'_> {
             mark.id == id && facts.liveness != Liveness::Alive && log.last_io <= mark.at + 5_000
         });
         if is_terminated && !self.terminating.contains(id) {
-            return Some((Status::Stopped, Summary::StoppedByCapataz));
+            return Some((Status::Stopped, Summary::StoppedByShoherd));
         }
         // 応答は終わっていても、裏の処理の結果を待って自分で再開する。
         let has_ended = matches!(judged.status, Status::Completed | Status::Waiting);

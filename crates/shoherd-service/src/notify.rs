@@ -3,10 +3,10 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, OnceLock};
 
-use capataz_core::{
+use serde_json::Value;
+use shoherd_core::{
     Alert, AlertKind, IconDesign, Load, Look, ProcessState, Session, Snapshot, Status,
 };
-use serde_json::Value;
 
 use crate::language::resolve;
 use crate::open::bundle_id;

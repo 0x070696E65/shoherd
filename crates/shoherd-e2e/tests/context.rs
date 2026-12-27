@@ -6,10 +6,10 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use capataz_core::{Context, PartKind};
-use capataz_e2e::scenario::{self, AGY, CODEX, Scenario};
-use capataz_e2e::world::{World, agy};
-use capataz_service::{Destination, Error, Service};
+use shoherd_core::{Context, PartKind};
+use shoherd_e2e::scenario::{self, AGY, CODEX, Scenario};
+use shoherd_e2e::world::{World, agy};
+use shoherd_service::{Destination, Error, Service};
 
 struct Scene {
     world: World,

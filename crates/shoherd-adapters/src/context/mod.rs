@@ -8,8 +8,8 @@ mod grok;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use capataz_core::{Context, ContextDraft, Harness, IMAGE_TOKENS, Millis, PartKind};
 use serde_json::Value;
+use shoherd_core::{Context, ContextDraft, Harness, IMAGE_TOKENS, Millis, PartKind};
 
 use crate::disk::open_log;
 
@@ -135,7 +135,7 @@ fn tag(text: &str) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use capataz_core::ContextPart;
+    use shoherd_core::ContextPart;
     use std::slice;
 
     /// 画面に並べる順の項目。「メッセージ」は、内訳に置き換える。

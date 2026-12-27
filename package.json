@@ -1,5 +1,5 @@
 {
-  "name": "capataz-workspace",
+  "name": "shoherd-workspace",
   "private": true,
   "license": "MIT",
   "scripts": {
@@ -7,7 +7,7 @@
     "app": "scripts/app.sh",
     "build": "pnpm --filter desktop tauri build",
     "check": "pnpm lint && pnpm --filter desktop build && pnpm --filter desktop test && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && pnpm e2e",
-    "e2e": "cargo build -p capataz-e2e && pnpm --filter desktop build && pnpm --filter desktop e2e",
+    "e2e": "cargo build -p shoherd-e2e && pnpm --filter desktop build && pnpm --filter desktop e2e",
     "lint": "oxfmt --check && oxlint && scripts/check-lint-comments.sh && fallow dead-code --quiet && fallow dupes --fail-on-issues --quiet && fallow health --complexity --quiet",
     "format": "oxfmt",
     "deny": "scripts/check-deps.sh",

@@ -6,13 +6,13 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use capataz_adapters::{ProcessInfo, ProcessPlace, ProcessSource, ProcessTable};
-use capataz_core::{Harness, Machine, Millis};
-use capataz_service::{
+use serde_json::Value;
+use shoherd_adapters::{ProcessInfo, ProcessPlace, ProcessSource, ProcessTable};
+use shoherd_core::{Harness, Machine, Millis};
+use shoherd_service::{
     Agent, Answer, AskError, Choice, Desktop, Destination, Effort, Inspection, LoginRun, Model,
     Opener, PathPrompt, Signals, Tool, Trash, Tray,
 };
-use serde_json::Value;
 
 /// 起きたことの記録と、次に起こすこと。
 #[derive(Default)]

@@ -5,9 +5,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use capataz_core::Millis;
 use serde::Deserialize;
 use serde_json::Value;
+use shoherd_core::Millis;
 
 /// セッションが動いている、または最後に動いていた cmux の画面。
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

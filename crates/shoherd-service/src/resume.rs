@@ -4,8 +4,8 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use capataz_adapters::ProcessTable;
-use capataz_core::{Harness, Origin, ProcessState, Session};
+use shoherd_adapters::ProcessTable;
+use shoherd_core::{Harness, Origin, ProcessState, Session};
 
 use crate::codex_cli::is_cli;
 use crate::command::{name_of, variable};

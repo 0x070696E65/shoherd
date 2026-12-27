@@ -100,7 +100,7 @@ export function cleanupNote({ entry, part }: Cleanup, t: Translator): string {
   if (entry.kind === "history") {
     const note = t(part ? "cleanup.sessionNote" : "cleanup.historyNote");
     if (entry.source !== "agy") return note;
-    // 一覧の DB は agy が管理していて、Capataz からは変えない。
+    // 一覧の DB は agy が管理していて、ShoHerd からは変えない。
     return `${note} ${t("cleanup.appNote", { app: SOURCE_NAMES.agy })}`;
   }
   if (entry.folder) {

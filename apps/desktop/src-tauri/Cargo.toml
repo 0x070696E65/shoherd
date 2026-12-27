@@ -1,6 +1,6 @@
 [package]
-name = "capataz-desktop"
-description = "Capataz のデスクトップアプリ"
+name = "shoherd-desktop"
+description = "ShoHerd のデスクトップアプリ"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,9 +14,9 @@ workspace = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-capataz-adapters.workspace = true
-capataz-core.workspace = true
-capataz-service.workspace = true
+shoherd-adapters.workspace = true
+shoherd-core.workspace = true
+shoherd-service.workspace = true
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true

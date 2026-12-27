@@ -6,9 +6,9 @@ use std::collections::HashSet;
 use std::thread;
 use std::time::Duration;
 
-use capataz_core::Harness;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use shoherd_core::Harness;
 
 use crate::acp;
 use crate::agent::{Effort, Tool};

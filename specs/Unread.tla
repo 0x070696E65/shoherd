@@ -1,6 +1,6 @@
 ------------------------------- MODULE Unread -------------------------------
 (* 一覧の行に付ける「未確認」の緑の点の仕様。                              *)
-(* 実装は crates/capataz-service/src/unread.rs                               *)
+(* 実装は crates/shoherd-service/src/unread.rs                               *)
 (* T3 Code のスレッド1つについて調べる。ほかのアプリは、見たスレッドの記録が *)
 (* 要らない分だけ簡単になる。                                                *)
 EXTENDS Naturals
@@ -48,7 +48,7 @@ Switch == /\ front /\ thread' = ~thread /\ Show(~busy, TRUE, ~thread) /\ fresh' 
           /\ UNCHANGED <<busy, turn, front, recorded, seen>>
 Record == /\ recorded # visited /\ recorded' = visited /\ fresh' = FALSE
           /\ UNCHANGED <<busy, turn, front, thread, fronted, visited, saw, seen>>
-\* Capataz の行かメニューから開いた。
+\* ShoHerd の行かメニューから開いた。
 Open == /\ ~busy /\ saw' = turn /\ seen' = turn /\ fresh' = FALSE
         /\ UNCHANGED <<busy, turn, front, thread, fronted, visited, recorded>>
 

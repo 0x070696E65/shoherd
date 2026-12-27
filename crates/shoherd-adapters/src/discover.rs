@@ -5,7 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use capataz_core::{Harness, Millis};
+use shoherd_core::{Harness, Millis};
 
 use crate::HarnessHomes;
 use crate::agy::{conversation_of, transcripts};

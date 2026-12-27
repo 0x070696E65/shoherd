@@ -6,10 +6,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime};
 
-use capataz_adapters::HarnessHomes;
-use capataz_core::Millis;
-use capataz_service::{Ports, Service};
 use serde_json::{Value, json};
+use shoherd_adapters::HarnessHomes;
+use shoherd_core::Millis;
+use shoherd_service::{Ports, Service};
 
 use crate::fake::Fake;
 

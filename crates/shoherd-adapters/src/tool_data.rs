@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use capataz_core::{DiskKind, DiskSource, Harness, Millis};
+use shoherd_core::{DiskKind, DiskSource, Harness, Millis};
 
 use crate::HarnessHomes;
 use crate::disk::{conversation_folders, size_without};

@@ -1,6 +1,6 @@
 ------------------------------- MODULE Follow -------------------------------
 (* 開いているコンテキストを、伸びていく会話の記録に追いつかせる手順。         *)
-(* 実装は crates/capataz-service/src/context.rs と                            *)
+(* 実装は crates/shoherd-service/src/context.rs と                            *)
 (* apps/desktop/src/sessions/ContextPanel.tsx                                 *)
 (* 記録の印（大きさと更新時刻）を見て、前に読んだときと違えば読み直す。       *)
 (* agy と Grok は、1つの会話を別々に書き換わるファイルに分けて残す。          *)

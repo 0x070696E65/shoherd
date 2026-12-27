@@ -9,9 +9,9 @@ use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use capataz_core::{Author, Context, ContextDraft, Harness, Millis, PartKind, estimate};
 use rusqlite::OptionalExtension;
 use serde_json::{Map, Value};
+use shoherd_core::{Author, Context, ContextDraft, Harness, Millis, PartKind, estimate};
 
 use super::{Call, Calls, add_tool, readable, tag, title_of};
 use crate::agy::{self, Step, conversation_of, folder_of, split_request};

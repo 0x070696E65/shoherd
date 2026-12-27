@@ -7,12 +7,12 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use capataz_adapters::{
+use shoherd_adapters::{
     CommandStore, Conversation, ConversationGroup, DiskScanner, HarnessHomes, MadeFolder, Memory,
     Stamps, Tally, ToolData, conversation_at, folder_stamp, free_space, is_agy, is_codex, size_of,
     stamps_of, tool_data,
 };
-use capataz_core::{
+use shoherd_core::{
     CleanupPlan, CleanupResult, DiskEntry, DiskKind, DiskLock, DiskPart, DiskReport, DiskSource,
     DiskView, Harness, InUse, Millis, ProcessState, Progress, Status, display_line, mask,
 };
@@ -442,7 +442,7 @@ impl Service {
 
     fn usage(&self, homes: &HarnessHomes) -> Usage {
         let running = self.lock_monitor().running(homes);
-        let is_active = |session: &&capataz_core::Session| {
+        let is_active = |session: &&shoherd_core::Session| {
             session.status.is_processing()
                 || (session.status == Status::Waiting
                     && session.process.state != ProcessState::Ended)

@@ -6,12 +6,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use capataz_adapters::ProcessPlace;
-use capataz_core::{
+use shoherd_adapters::ProcessPlace;
+use shoherd_core::{
     CleanupResult, DiskEntry, DiskKind, DiskLock, DiskSource, DiskView, FolderKind, InUse,
 };
-use capataz_e2e::world::{MINUTE, World, agy, claude, codex, grok, now, touch};
-use capataz_service::{Destination, DiskPlace, Error, OpenWith, Service};
+use shoherd_e2e::world::{MINUTE, World, agy, claude, codex, grok, now, touch};
+use shoherd_service::{Destination, DiskPlace, Error, OpenWith, Service};
 
 const OLD: i64 = 60 * MINUTE;
 
@@ -61,7 +61,7 @@ impl Scene {
         found.unwrap_or_else(|| panic!("{name} がない"))
     }
 
-    fn plan(&self) -> capataz_core::CleanupPlan {
+    fn plan(&self) -> shoherd_core::CleanupPlan {
         let entry = self.entry(DiskView::History, "claude-code");
         self.service
             .plan_cleanup(DiskView::History, &entry.id, None)
@@ -545,7 +545,7 @@ impl Scene {
         agy::finished(&self.world, &app, &self.repo, &id, ended, parent);
     }
 
-    fn plan_of(&self, harness: &str) -> capataz_core::CleanupPlan {
+    fn plan_of(&self, harness: &str) -> shoherd_core::CleanupPlan {
         let entry = self.entry(DiskView::History, harness);
         let plan = self
             .service

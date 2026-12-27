@@ -3,13 +3,13 @@ mod watch;
 use std::error::Error;
 use std::io::{self, Write};
 
-use capataz_adapters::{HarnessHomes, detect_log_sources};
-use capataz_core::{LogSource, SourceState};
 use clap::{Parser, Subcommand};
+use shoherd_adapters::{HarnessHomes, detect_log_sources};
+use shoherd_core::{LogSource, SourceState};
 
-/// AI エージェントの現場監督
+/// AI エージェントを見守る
 #[derive(Parser)]
-#[command(name = "capataz", version)]
+#[command(name = "shoherd", version)]
 struct Cli {
     #[command(subcommand)]
     command: Command,

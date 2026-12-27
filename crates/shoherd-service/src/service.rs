@@ -5,14 +5,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use capataz_adapters::{
+use serde::Serialize;
+use shoherd_adapters::{
     HarnessHomes, ProcessSource, ProcessTable, detect_log_sources, environment_id,
 };
-use capataz_core::{
+use shoherd_core::{
     Alert, Attention, DiskView, Harness, IconDesign, LogSource, MarkColor, Millis, Origin, Session,
     Snapshot, TerminateBlock,
 };
-use serde::Serialize;
 
 use crate::agent::Agent;
 use crate::command::unusual;
@@ -76,7 +76,7 @@ pub struct Ports {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", content = "detail", rename_all = "kebab-case")]
 pub enum Error {
-    /// `CAPATAZ_READ_ONLY` が付いているため、削除、終了、ログイン、ログアウトをしない
+    /// `SHOHERD_READ_ONLY` が付いているため、削除、終了、ログイン、ログアウトをしない
     ReadOnly,
     /// 対象が見つからない。一覧を開いた後に消えたか、変わっている
     NotFound,

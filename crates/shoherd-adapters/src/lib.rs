@@ -1,6 +1,6 @@
 //! 各ハーネスのローカルデータを読み取り専用で調べる。
 //!
-//! 書き込みは一切しない。状態の判定は `capataz-core` に任せる。
+//! 書き込みは一切しない。状態の判定は `shoherd-core` に任せる。
 
 mod agy;
 mod claude;
@@ -29,7 +29,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use capataz_core::{Harness, LogSource, SourceState};
+use shoherd_core::{Harness, LogSource, SourceState};
 
 pub use agy::{AgyConversation, AgyReader, is_agy};
 pub use claude::{ClaudeProcess, claude_processes};

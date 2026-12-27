@@ -5,7 +5,7 @@ use std::fs::{File, Metadata};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use capataz_core::{Harness, LogFacts, Millis, Turn};
+use shoherd_core::{Harness, LogFacts, Millis, Turn};
 
 use crate::agy::AgyParser;
 use crate::claude::ClaudeParser;

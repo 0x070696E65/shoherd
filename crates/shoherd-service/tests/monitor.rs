@@ -6,12 +6,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, UNIX_EPOCH};
 
-use capataz_adapters::{HarnessHomes, ProcessInfo, ProcessPlace, ProcessSource, ProcessTable};
-use capataz_core::{
+use serde_json::{Value, json};
+use shoherd_adapters::{HarnessHomes, ProcessInfo, ProcessPlace, ProcessSource, ProcessTable};
+use shoherd_core::{
     Alert, AlertKind, Machine, Millis, Origin, ProcessState, Session, Snapshot, Status, Summary,
 };
-use capataz_service::{Monitor, Settings, Store};
-use serde_json::{Value, json};
+use shoherd_service::{Monitor, Settings, Store};
 
 /// 2026-12-24T01:00:00Z
 const START: Millis = 1_798_074_000_000;
@@ -267,7 +267,7 @@ fn harness_exit_during_a_turn_is_interrupted() {
 }
 
 #[test]
-fn a_session_ended_by_capataz_is_stopped_until_it_moves_again() {
+fn a_session_ended_by_shoherd_is_stopped_until_it_moves_again() {
     let mut world = World::new();
     let repo = world.repo("app");
     let log = world.claude("s1", 10, &repo, &[call(0, "ls")]);
@@ -283,11 +283,11 @@ fn a_session_ended_by_capataz_is_stopped_until_it_moves_again() {
         .unwrap();
     world.monitor.end_terminating("claude-code:s1");
     let (snapshot, alerts) = world.tick(1);
-    assert_eq!(snapshot.sessions[0].summary, Summary::StoppedByCapataz);
+    assert_eq!(snapshot.sessions[0].summary, Summary::StoppedByShoherd);
     assert!(alerts.is_empty());
 
     world.append(&log, START + 5 * MINUTE, &[user(5, "続けて")]);
-    assert_ne!(world.sessions(5)[0].summary, Summary::StoppedByCapataz);
+    assert_ne!(world.sessions(5)[0].summary, Summary::StoppedByShoherd);
 }
 
 #[test]

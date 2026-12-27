@@ -5,12 +5,12 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
-use capataz_core::{DiskView, Harness, Status};
-use capataz_e2e::world::{MINUTE, World, claude, codex, now};
-use capataz_service::{
+use serde_json::json;
+use shoherd_core::{DiskView, Harness, Status};
+use shoherd_e2e::world::{MINUTE, World, claude, codex, now};
+use shoherd_service::{
     DesignError, Destination, Effort, Error, LoginResult, Maker, Service, Settings,
 };
-use serde_json::json;
 
 const A: &str = "00000000-0000-0000-0000-00000000000a";
 const B: &str = "00000000-0000-0000-0000-00000000000b";
@@ -118,7 +118,7 @@ fn a_conversation_kept_in_both_places_is_listed_once() {
     scene.write_codex("codex-work", A);
     scene.service.step();
     let snapshot = scene.service.snapshot();
-    let codex = |one: &&capataz_core::Session| one.harness == Harness::Codex;
+    let codex = |one: &&shoherd_core::Session| one.harness == Harness::Codex;
     assert_eq!(snapshot.sessions.iter().filter(codex).count(), 1);
 }
 

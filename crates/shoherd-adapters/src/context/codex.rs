@@ -7,10 +7,10 @@
 
 use std::io::{self, BufRead};
 
-use capataz_core::{Author, Context, ContextDraft, Harness, IMAGE_TOKENS, Millis, PartKind};
 use serde::Deserialize;
 use serde_json::Value;
 use serde_json::value::RawValue;
+use shoherd_core::{Author, Context, ContextDraft, Harness, IMAGE_TOKENS, Millis, PartKind};
 
 use super::{Call, Calls, body, tag, title_of};
 use crate::codex::tool_call;

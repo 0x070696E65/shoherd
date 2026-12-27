@@ -4,14 +4,14 @@ use std::fs;
 use std::process::Command;
 use std::time::Duration;
 
-use capataz_adapters::ProcessInfo;
-use capataz_core::{
-    DiskKind, DiskView, FolderKind, InUse, Load, Origin, ProcessState, Status, TerminateBlock,
-};
-use capataz_e2e::world::{MINUTE, World, ago, agy, claude, codex, grok, now};
-use capataz_service::{DesignError, Destination, Error, Maker, Service, Settings, TerminateResult};
 use rusqlite::Connection;
 use serde_json::json;
+use shoherd_adapters::ProcessInfo;
+use shoherd_core::{
+    DiskKind, DiskView, FolderKind, InUse, Load, Origin, ProcessState, Status, TerminateBlock,
+};
+use shoherd_e2e::world::{MINUTE, World, ago, agy, claude, codex, grok, now};
+use shoherd_service::{DesignError, Destination, Error, Maker, Service, Settings, TerminateResult};
 
 const A: &str = "00000000-0000-0000-0000-00000000000a";
 const B: &str = "00000000-0000-0000-0000-00000000000b";
@@ -146,7 +146,7 @@ fn a_codex_turn_longer_than_the_part_that_is_read_is_listed() {
             json!({"type": "function_call", "name": "exec_command", "call_id": number.to_string(), "arguments": "{\"cmd\":\"ls\"}"}),
             json!({"type": "function_call_output", "call_id": number.to_string(), "output": output}),
         ] {
-            let at = capataz_e2e::world::ago(MINUTE);
+            let at = shoherd_e2e::world::ago(MINUTE);
             lines.push(json!({"type": "response_item", "timestamp": at, "payload": payload}));
         }
     }
@@ -332,7 +332,7 @@ fn servers_in_the_group_of_the_harness_are_not_left_behind() {
 #[test]
 fn an_agent_lost_with_its_process_does_not_hold_the_completion() {
     let scene = scene();
-    let launched = json!({"type": "user", "timestamp": capataz_e2e::world::ago(60 * MINUTE),
+    let launched = json!({"type": "user", "timestamp": shoherd_e2e::world::ago(60 * MINUTE),
         "toolUseResult": {"status": "async_launched", "agentId": "a1"},
         "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t"}]}});
     let lines = [
@@ -648,8 +648,8 @@ fn the_dot_of_a_completion_goes_away_when_its_app_is_opened() {
     scene.end("s1");
     scene.end("s2");
     assert_eq!(unread(&scene.service), ["s1", "s2"]);
-    // Capataz の一覧に並んでいるのを見ただけでは消えない。
-    scene.bring_to_front("com.hukusuke1007.capataz");
+    // ShoHerd の一覧に並んでいるのを見ただけでは消えない。
+    scene.bring_to_front("app.product.shoherd");
     assert_eq!(unread(&scene.service), ["s1", "s2"]);
 
     scene.bring_to_front("com.microsoft.VSCode");
@@ -757,7 +757,7 @@ fn a_thread_of_t3_code_is_noticed_when_it_is_visited() {
 
     let visit = "UPDATE orchestration_v2_projection_threads
          SET payload_json = json_object('lastVisitedAt', ?1) WHERE thread_id = 'a'";
-    let at = capataz_e2e::world::ago(-1000);
+    let at = shoherd_e2e::world::ago(-1000);
     // 更新時刻の違いで変化に気づくため、時刻が進むのを待つ。
     std::thread::sleep(Duration::from_millis(20));
     db.execute(visit, [at]).unwrap();

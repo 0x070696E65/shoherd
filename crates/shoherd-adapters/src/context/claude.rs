@@ -6,13 +6,13 @@
 use std::collections::{HashMap, HashSet};
 use std::io::{self, BufRead};
 
-use capataz_core::{
-    Author, Context, ContextDraft, Harness, IMAGE_TOKENS, Millis, PartKind, estimate,
-};
 use memchr::memmem;
 use serde::Deserialize;
 use serde_json::Value;
 use serde_json::value::RawValue;
+use shoherd_core::{
+    Author, Context, ContextDraft, Harness, IMAGE_TOKENS, Millis, PartKind, estimate,
+};
 
 use super::{Call, add_tool, body, readable, tag, title_of};
 use crate::claude::{Usage, tool_detail};
@@ -435,8 +435,8 @@ fn note(attachment: &Attachment, text: &str, at: Option<Millis>, draft: &mut Con
 mod tests {
     use super::super::tests::leaves;
     use super::*;
-    use capataz_core::ContextPart;
     use serde_json::json;
+    use shoherd_core::ContextPart;
 
     /// 行の番号を ID と時刻に使う。
     fn log(rows: &[(u32, u32, Value)]) -> Context {

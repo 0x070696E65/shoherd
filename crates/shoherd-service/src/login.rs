@@ -1,6 +1,6 @@
 //! 各ツールの CLI に、ブラウザでログインさせる。決まりは specs/Login.tla。ログアウトも CLI にさせる。
 //!
-//! パスワードはブラウザで入力し、ログインの情報は CLI が自分の保存先に書く。Capataz はどちらも読まない。
+//! パスワードはブラウザで入力し、ログインの情報は CLI が自分の保存先に書く。ShoHerd はどちらも読まない。
 //! ブラウザに出るコードを求める CLI には、利用者が貼り付けたものを渡す。どこにも残さない。
 
 use std::collections::HashMap;
@@ -12,8 +12,8 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use capataz_core::Harness;
 use serde::Serialize;
+use shoherd_core::Harness;
 
 use crate::agent::Tool;
 use crate::command::{prepare, run};

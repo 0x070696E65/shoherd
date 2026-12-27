@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Capataz",
+  "productName": "ShoHerd",
   "version": "0.1.0",
-  "identifier": "com.hukusuke1007.capataz",
+  "identifier": "app.product.shoherd",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -14,7 +14,7 @@
       {
         "create": false,
         "visible": false,
-        "title": "Capataz",
+        "title": "ShoHerd",
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "trafficLightPosition": { "x": 20, "y": 29 },

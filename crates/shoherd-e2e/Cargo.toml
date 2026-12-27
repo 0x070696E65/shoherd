@@ -1,5 +1,5 @@
 [package]
-name = "capataz-e2e"
+name = "shoherd-e2e"
 description = "匿名のデータと偽の実行部品で、アプリの操作を確かめるサーバー。配布しない"
 version.workspace = true
 edition.workspace = true
@@ -11,9 +11,9 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-capataz-adapters.workspace = true
-capataz-core.workspace = true
-capataz-service.workspace = true
+shoherd-adapters.workspace = true
+shoherd-core.workspace = true
+shoherd-service.workspace = true
 jiff.workspace = true
 rusqlite.workspace = true
 serde_json.workspace = true

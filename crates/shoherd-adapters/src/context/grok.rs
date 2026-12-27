@@ -7,9 +7,9 @@ use std::collections::BTreeMap;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
-use capataz_core::{Author, Context, ContextDraft, Harness, Millis, PartKind, estimate};
 use serde::Deserialize;
 use serde_json::Value;
+use shoherd_core::{Author, Context, ContextDraft, Harness, Millis, PartKind, estimate};
 
 use super::{Call, Calls, body, readable, tag, title_of};
 use crate::discover::entries;

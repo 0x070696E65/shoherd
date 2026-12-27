@@ -6,8 +6,8 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use capataz_adapters::{ProcessInfo, ProcessTable, is_codex};
-use capataz_core::{LogFacts, Millis, Origin};
+use shoherd_adapters::{ProcessInfo, ProcessTable, is_codex};
+use shoherd_core::{LogFacts, Millis, Origin};
 
 use crate::processes::{ProcessId, origin_of};
 use crate::settings::LISTED_AT_MOST;

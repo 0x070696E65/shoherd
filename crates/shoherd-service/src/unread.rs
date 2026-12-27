@@ -1,11 +1,11 @@
-//! 一覧に付ける「未確認」の点。完了したことを、元のツールか Capataz から見たら消す。
+//! 一覧に付ける「未確認」の点。完了したことを、元のツールか ShoHerd から見たら消す。
 //!
 //! 守る条件は specs/Unread.tla に書いてある。
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use capataz_core::{Millis, Origin, Session};
+use shoherd_core::{Millis, Origin, Session};
 
 use crate::open::bundle_id;
 use crate::service::{Service, lock};

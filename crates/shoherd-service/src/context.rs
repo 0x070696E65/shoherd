@@ -7,9 +7,9 @@ use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use capataz_adapters::{context_files, read_context};
-use capataz_core::{Context, ContextEntry, ContextPart, Millis, PartKind, Session};
 use serde::Serialize;
+use shoherd_adapters::{context_files, read_context};
+use shoherd_core::{Context, ContextEntry, ContextPart, Millis, PartKind, Session};
 
 use crate::open::Destination;
 use crate::service::{Error, Service};

@@ -6,9 +6,9 @@ use std::path::PathBuf;
 
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
-use capataz_core::{DiskView, Harness, LogSource, MarkColor, Origin};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use shoherd_core::{DiskView, Harness, LogSource, MarkColor, Origin};
 
 use crate::open::{DiskPlace, OpenWith, bundle_id};
 use crate::provider::Maker;

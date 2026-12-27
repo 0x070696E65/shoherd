@@ -1,12 +1,12 @@
-# Capataz
+# ShoHerd
 
 English | [日本語](README.ja.md)
 
-![Capataz listing coding agent sessions with their status, elapsed time, and a conflict warning](docs/images/hero.png)
+![ShoHerd listing coding agent sessions with their status, elapsed time, and a conflict warning](docs/images/hero.png)
 
-Capataz is a local app for keeping an eye on AI coding agents such as Claude Code, Codex, Antigravity, and Grok. It shows their sessions, disk usage, agent memory, and conversation history in one place. The name is Spanish for "foreman" and is pronounced "kah-pah-TAHS".
+ShoHerd is a local app for keeping an eye on AI coding agents such as Claude Code, Codex, Antigravity, and Grok. It shows their sessions, disk usage, agent memory, and conversation history in one place. The name comes from "herd": it keeps your herd of agents in view.
 
-It targets macOS and Linux. Monitoring only reads each tool's data. It never modifies that data or sends it anywhere. If you ask Capataz to create a completion sound or a menu bar icon, only the description you type (and the current draft when you refine an icon) goes to the CLI you choose: Claude Code, Codex, or Antigravity.
+It targets macOS and Linux. Monitoring only reads each tool's data. It never modifies that data or sends it anywhere. If you ask ShoHerd to create a completion sound or a menu bar icon, only the description you type (and the current draft when you refine an icon) goes to the CLI you choose: Claude Code, Codex, or Antigravity.
 
 ## What it does today
 
@@ -17,7 +17,7 @@ v0.1 is under development and has not been released yet. The macOS app and the C
 - **Agent memory and conversation history:** Totals disk usage per directory.
 - **Cleanup:** Moves folders that agents created (such as `node_modules`, `target`, and worktrees), agent memory, and conversation history you no longer need to the system Trash. It never deletes anything permanently.
 - **Menu bar:** Stays in the menu bar (the tray on Linux) and keeps monitoring after you close the window.
-- **`capataz watch`:** Shows the same monitoring results in the terminal.
+- **`shoherd watch`:** Shows the same monitoring results in the terminal.
 
 Moving items to the real Trash and ending real processes have not been verified, because our development rules forbid running them. Linux is covered by automated tests only and has not been tried on a real desktop.
 
@@ -30,8 +30,8 @@ You need Rust (at least the `rust-version` in `Cargo.toml`), Node.js, and pnpm. 
 ```sh
 pnpm install
 pnpm dev                                 # Start the desktop app
-cargo run --bin capataz -- status        # Show where logs were found (--json for JSON)
-cargo run --bin capataz -- watch --once  # Print the monitoring results once
+cargo run --bin shoherd -- status        # Show where logs were found (--json for JSON)
+cargo run --bin shoherd -- watch --once  # Print the monitoring results once
 pnpm check                               # Lint, type check, formatting, clippy, tests, and E2E
 pnpm lint                                # Lint the UI code only (oxfmt, oxlint, fallow)
 pnpm format                              # Format the UI code with oxfmt
@@ -41,7 +41,7 @@ pnpm app                                 # Quickly build a local .app and relaun
 pnpm build --bundles app                 # Build the release macOS .app
 ```
 
-Keep `pnpm dev` running while you develop. UI changes appear as soon as you save, and Rust changes rebuild and restart the app in a few seconds. It uses your real sessions and settings, and quitting the app also stops `pnpm dev`. Only one copy of Capataz can run at a time, so quit the `.app` version first.
+Keep `pnpm dev` running while you develop. UI changes appear as soon as you save, and Rust changes rebuild and restart the app in a few seconds. It uses your real sessions and settings, and quitting the app also stops `pnpm dev`. Only one copy of ShoHerd can run at a time, so quit the `.app` version first.
 
 Use `pnpm app` to check things that need a real `.app`, such as notifications and starting at login. Run `pnpm check` before you push.
 
@@ -51,21 +51,21 @@ The E2E tests in `pnpm check` use Google Chrome and WebKit. Run `pnpm --filter d
 
 | Path | Purpose |
 |---|---|
-| `crates/capataz-core` | Types, status rules, and masking of secrets |
-| `crates/capataz-adapters` | Reading each tool's local data |
-| `crates/capataz-service` | Monitoring, settings, and the open, end, and Trash operations |
-| `crates/capataz-cli` | The `capataz` command |
-| `crates/capataz-e2e` | Anonymous test data and a server that connects the UI to it |
+| `crates/shoherd-core` | Types, status rules, and masking of secrets |
+| `crates/shoherd-adapters` | Reading each tool's local data |
+| `crates/shoherd-service` | Monitoring, settings, and the open, end, and Trash operations |
+| `crates/shoherd-cli` | The `shoherd` command |
+| `crates/shoherd-e2e` | Anonymous test data and a server that connects the UI to it |
 | `apps/desktop` | Desktop app (Tauri v2 + React) |
 | `locales` | Text in nine languages, shared by the UI and notifications |
 | `specs` | TLA+ specs for alerts, the menu bar badge, manual sorting, ending processes, Trash, matching Codex processes, and releasing the closed window |
 | `.agents/skills` | Instructions for AI agents working on this repository (`.claude` links to `.agents`) |
 | `docs` | [Concept](docs/README.md), [requirements](docs/REQUIREMENTS.md), [architecture diagrams](docs/ARCHITECTURE.md), [design](docs/DESIGN.md), [tech stack](docs/TECH-STACK.md), [release plan](docs/RELEASE.md), [progress](docs/PROGRESS.md), and [UI mock](docs/mock/index.html), all in Japanese |
 
-When trying the app against real data, set `CAPATAZ_READ_ONLY=1` and start the executable directly. This disables moving items to the Trash and ending processes.
+When trying the app against real data, set `SHOHERD_READ_ONLY=1` and start the executable directly. This disables moving items to the Trash and ending processes.
 
 To change the icon, edit `apps/desktop/app-icon.svg` and regenerate the images in `src-tauri/icons` with `pnpm --filter desktop tauri icon app-icon.svg`.
 
 ## License
 
-[MIT](LICENSE). Capataz is an unofficial project and is not affiliated with or endorsed by Anthropic, OpenAI, Google, T3 Tools, cmux, Herdr, or Orca. Product names belong to their owners. Their logos are not included in this repository: on macOS the app shows the icons of the tools installed on your computer.
+[MIT](LICENSE). ShoHerd is an unofficial project and is not affiliated with or endorsed by Anthropic, OpenAI, Google, T3 Tools, cmux, Herdr, or Orca. Product names belong to their owners. Their logos are not included in this repository: on macOS the app shows the icons of the tools installed on your computer.

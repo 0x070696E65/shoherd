@@ -140,7 +140,7 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
       <nav className="app-nav" aria-label={t("nav.main")} data-tauri-drag-region="deep">
         <div className="brand">
           <Activity size={20} strokeWidth={1.8} aria-hidden />
-          Capataz
+          ShoHerd
         </div>
         <div className="tabs">
           {TABS.map((name) => (

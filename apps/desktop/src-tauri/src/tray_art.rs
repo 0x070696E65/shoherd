@@ -2,7 +2,6 @@
 
 use std::ptr::null;
 
-use capataz_core::{Badge, IconArt, IconDesign, Load, icon_png};
 use objc2::AnyThread;
 use objc2::rc::Retained;
 use objc2_app_kit::{NSColor, NSImage};
@@ -12,6 +11,7 @@ use objc2_foundation::NSData;
 use objc2_quartz_core::{
     CALayer, CAShapeLayer, kCAFillRuleEvenOdd, kCALineCapRound, kCALineJoinRound,
 };
+use shoherd_core::{Badge, IconArt, IconDesign, Load, icon_png};
 
 use crate::wave::{SIDE, Wave};
 

@@ -1,6 +1,6 @@
 [package]
-name = "capataz-cli"
-description = "Capataz のコマンドライン版"
+name = "shoherd-cli"
+description = "ShoHerd のコマンドライン版"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,13 +11,13 @@ license.workspace = true
 workspace = true
 
 [[bin]]
-name = "capataz"
+name = "shoherd"
 path = "src/main.rs"
 
 [dependencies]
-capataz-adapters.workspace = true
-capataz-core.workspace = true
-capataz-service.workspace = true
+shoherd-adapters.workspace = true
+shoherd-core.workspace = true
+shoherd-service.workspace = true
 clap.workspace = true
 jiff.workspace = true
 serde_json.workspace = true

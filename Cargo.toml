@@ -12,9 +12,9 @@ publish = false
 license = "MIT"
 
 [workspace.dependencies]
-capataz-core = { path = "crates/capataz-core" }
-capataz-adapters = { path = "crates/capataz-adapters" }
-capataz-service = { path = "crates/capataz-service" }
+shoherd-core = { path = "crates/shoherd-core" }
+shoherd-adapters = { path = "crates/shoherd-adapters" }
+shoherd-service = { path = "crates/shoherd-service" }
 base64 = "0.23"
 clap = { version = "4.6", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }

@@ -1,10 +1,10 @@
-# Capataz
+# ShoHerd
 
 [English](README.md) | 日本語
 
-![Capataz のセッション一覧。状態、経過時間、衝突の警告が並ぶ](docs/images/hero.png)
+![ShoHerd のセッション一覧。状態、経過時間、衝突の警告が並ぶ](docs/images/hero.png)
 
-Claude Code、Codex、Antigravity、Grok などの AI エージェントのセッション、容量、エージェントメモリ、会話履歴を手元で管理するアプリです。名前はスペイン語で「現場監督」を意味し、「カパタス」と読みます。
+Claude Code、Codex、Antigravity、Grok などの AI エージェントのセッション、容量、エージェントメモリ、会話履歴を手元で管理するアプリです。名前は「群れ」を意味する英語の herd から付けました。
 
 対象は macOS と Linux です。監視では各ツールのデータを読むだけで、書き換えず、外部にも送信しません。効果音やアイコンの作成を頼んだときだけ、入力した説明文（アイコンを直すときは今の案も）を、選んだ Claude Code、Codex、Antigravity の CLI に渡します。
 
@@ -17,7 +17,7 @@ v0.1 を開発中で、まだ配布していません。macOS のアプリと CL
 - **エージェントメモリ・会話履歴:** ディレクトリごとに容量を集計します。
 - **片付け:** エージェントが作ったフォルダ（`node_modules`、`target`、作業ツリーなど）、エージェントメモリ、会話履歴を OS のゴミ箱に移せます。完全な削除はしません。
 - **常駐:** 画面を閉じてもメニューバー（Linux はトレイ）に残り、監視を続けます。
-- **`capataz watch`:** 同じ監視の結果をターミナルに表示します。
+- **`shoherd watch`:** 同じ監視の結果をターミナルに表示します。
 
 本物のゴミ箱への移動とプロセスの終了は、開発中の決まりで実行していないため、動作を確認していません。Linux は自動テストだけで、実機では確認していません。
 
@@ -30,8 +30,8 @@ Rust（`Cargo.toml` の `rust-version` 以上）、Node.js、pnpm が必要で�
 ```sh
 pnpm install
 pnpm dev                                 # デスクトップアプリを起動
-cargo run --bin capataz -- status        # CLI で保存先を確認（--json で JSON 出力）
-cargo run --bin capataz -- watch --once  # 監視の結果を1回だけ表示
+cargo run --bin shoherd -- status        # CLI で保存先を確認（--json で JSON 出力）
+cargo run --bin shoherd -- watch --once  # 監視の結果を1回だけ表示
 pnpm check                               # lint、型検査、整形、clippy、テスト、E2E
 pnpm lint                                # 画面のコードだけを検査（oxfmt、oxlint、fallow）
 pnpm format                              # 画面のコードを oxfmt で整形
@@ -41,7 +41,7 @@ pnpm app                                 # 手元で確かめる .app を数秒�
 pnpm build --bundles app                 # 配布用と同じ macOS の .app を作る
 ```
 
-開発中は `pnpm dev` を起動したままにします。画面の変更は保存するとすぐに反映され、Rust の変更は数秒でビルドし直して再起動します。セッションと設定は本物のデータを使い、アプリを終了すると `pnpm dev` も止まります。Capataz は同時に1つしか動かないので、`.app` 版は先に終了してください。
+開発中は `pnpm dev` を起動したままにします。画面の変更は保存するとすぐに反映され、Rust の変更は数秒でビルドし直して再起動します。セッションと設定は本物のデータを使い、アプリを終了すると `pnpm dev` も止まります。ShoHerd は同時に1つしか動かないので、`.app` 版は先に終了してください。
 
 通知やログイン時の自動起動など、`.app` でしか確かめられないものは `pnpm app` で確かめます。プッシュの前に `pnpm check` を通します。
 
@@ -51,21 +51,21 @@ pnpm build --bundles app                 # 配布用と同じ macOS の .app を
 
 | 場所 | 役割 |
 |---|---|
-| `crates/capataz-core` | 型、状態の判定、伏せ字 |
-| `crates/capataz-adapters` | 各ツールのローカルデータの読み取り |
-| `crates/capataz-service` | 定期監視、設定の保存、開く・終了・ゴミ箱の操作 |
-| `crates/capataz-cli` | `capataz` コマンド |
-| `crates/capataz-e2e` | テスト用の匿名データと、画面をつなぐサーバー |
+| `crates/shoherd-core` | 型、状態の判定、伏せ字 |
+| `crates/shoherd-adapters` | 各ツールのローカルデータの読み取り |
+| `crates/shoherd-service` | 定期監視、設定の保存、開く・終了・ゴミ箱の操作 |
+| `crates/shoherd-cli` | `shoherd` コマンド |
+| `crates/shoherd-e2e` | テスト用の匿名データと、画面をつなぐサーバー |
 | `apps/desktop` | デスクトップアプリ（Tauri v2 + React） |
 | `locales` | 9言語の文。画面と通知で共有する |
 | `specs` | 通知、メニューバーの印、手動の並び順、終了、ゴミ箱、Codex の対応付け、閉じた画面の片付けの TLA+ 仕様 |
 | `.agents/skills` | このリポジトリで作業する AI エージェント向けの手順（`.claude` は `.agents` へのリンク） |
 | `docs` | [企画](docs/README.md)、[要件](docs/REQUIREMENTS.md)、[アーキテクチャの図解](docs/ARCHITECTURE.md)、[設計](docs/DESIGN.md)、[技術構成](docs/TECH-STACK.md)、[配布の計画](docs/RELEASE.md)、[進捗](docs/PROGRESS.md)、[画面のモック](docs/mock/index.html) |
 
-実データで動作を確かめるときは、`CAPATAZ_READ_ONLY=1` を付けて実行ファイルを直接起動します。ゴミ箱への移動とプロセスの終了ができなくなります。
+実データで動作を確かめるときは、`SHOHERD_READ_ONLY=1` を付けて実行ファイルを直接起動します。ゴミ箱への移動とプロセスの終了ができなくなります。
 
 アイコンを変えるときは `apps/desktop/app-icon.svg` を編集し、`pnpm --filter desktop tauri icon app-icon.svg` で `src-tauri/icons` の画像を作り直します。
 
 ## ライセンス
 
-[MIT](LICENSE) です。Capataz は非公式のプロジェクトで、Anthropic、OpenAI、Google、T3 Tools、cmux、Herdr、Orca とは提携しておらず、承認も受けていません。製品名は各社のものです。各社のロゴはこのリポジトリに含めず、macOS では PC に入っているアプリのアイコンを表示します。
+[MIT](LICENSE) です。ShoHerd は非公式のプロジェクトで、Anthropic、OpenAI、Google、T3 Tools、cmux、Herdr、Orca とは提携しておらず、承認も受けていません。製品名は各社のものです。各社のロゴはこのリポジトリに含めず、macOS では PC に入っているアプリのアイコンを表示します。

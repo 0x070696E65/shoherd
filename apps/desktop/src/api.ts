@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 
-// crates/capataz-service の api.rs と、crates/capataz-core の型に合わせる。
+// crates/shoherd-service の api.rs と、crates/shoherd-core の型に合わせる。
 
 export type Harness = "claude-code" | "codex" | "agy" | "grok";
 export type Origin =
@@ -40,7 +40,7 @@ export interface ToolCall {
 }
 
 export type Summary =
-  | { kind: "none" | "compacting" | "stopped-by-user" | "stopped-by-capataz" }
+  | { kind: "none" | "compacting" | "stopped-by-user" | "stopped-by-shoherd" }
   | { kind: "tool"; call: ToolCall }
   | { kind: "text" | "question"; text: string }
   | { kind: "background-agents" | "background-tasks"; count: number }

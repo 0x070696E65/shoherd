@@ -11,9 +11,9 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
-use capataz_core::Harness;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use shoherd_core::Harness;
 
 use crate::agent::{Answer, AskError, Choice, Folder, Tool, temporary_name};
 use crate::command::{Running, prepare};
@@ -27,9 +27,9 @@ const SIGNED_OUT: i64 = -32000;
 const STALE: Duration = Duration::from_secs(60 * 60);
 /// agy の作業データを置く場所。ホームからの相対パスでしか渡せない。
 #[cfg(target_os = "macos")]
-const DATA: &str = "Library/Caches/com.hukusuke1007.capataz/agy";
+const DATA: &str = "Library/Caches/app.product.shoherd/agy";
 #[cfg(not(target_os = "macos"))]
-const DATA: &str = ".cache/capataz/agy";
+const DATA: &str = ".cache/shoherd/agy";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Failure {
@@ -275,7 +275,7 @@ impl Drop for DataFolder {
     }
 }
 
-/// 途中で Capataz が終わると、フォルダが残る。
+/// 途中で ShoHerd が終わると、フォルダが残る。
 fn remove_stale(all: &Path) {
     for entry in fs::read_dir(all).into_iter().flatten().flatten() {
         let modified = entry.metadata().and_then(|metadata| metadata.modified());
@@ -460,7 +460,7 @@ mod tests {
     #[test]
     fn the_data_folder_is_removed_after_use_and_leftovers_too() {
         let home = tempfile::tempdir().unwrap();
-        let left = home.path().join(DATA).join("capataz-old");
+        let left = home.path().join(DATA).join("shoherd-old");
         fs::create_dir_all(&left).unwrap();
         let old = SystemTime::now() - STALE * 2;
         fs::File::open(&left).unwrap().set_modified(old).unwrap();

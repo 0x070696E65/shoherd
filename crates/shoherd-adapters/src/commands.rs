@@ -12,12 +12,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::SystemTime;
 
-use capataz_core::{Harness, Millis};
 use memchr::memmem;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::Value;
 use serde_json::value::RawValue;
+use shoherd_core::{Harness, Millis};
 
 use crate::HarnessHomes;
 use crate::discover::entries;

@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::agy::{self, is_agy};
 use crate::codex;
 use crate::grok::{self, is_grok};
-use capataz_core::{Machine, Millis};
+use shoherd_core::{Machine, Millis};
 use sysinfo::{Process, ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System, UpdateKind};
 
 const CODEX: &str = "codex";
@@ -477,7 +477,7 @@ mod tests {
                 args: args.iter().map(|arg| (*arg).to_owned()).collect(),
                 ..ProcessInfo::default()
             };
-            capataz_core::mask(&process.command())
+            shoherd_core::mask(&process.command())
         };
         assert_eq!(
             command(&["t", "--password", "a b", "-v"]),
@@ -509,7 +509,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn the_folder_is_known_only_for_codex() {
-        const ROLE: &str = "CAPATAZ_TEST_CODEX";
+        const ROLE: &str = "SHOHERD_TEST_CODEX";
         if std::env::var_os(ROLE).is_some() {
             let _ = std::io::stdin().read_line(&mut String::new());
             return;

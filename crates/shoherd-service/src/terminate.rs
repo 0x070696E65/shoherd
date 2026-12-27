@@ -5,8 +5,8 @@ use std::io;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use capataz_core::{TerminateBlock, mask};
 use serde::Serialize;
+use shoherd_core::{TerminateBlock, mask};
 
 use crate::monitor::Owned;
 use crate::processes::ProcessId;

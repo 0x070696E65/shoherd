@@ -52,8 +52,8 @@ function summaryText(summary: Summary, now: number, t: Translator): string {
         : t("summary.interrupted");
     case "stopped-by-user":
       return t("summary.stoppedByUser");
-    case "stopped-by-capataz":
-      return t("summary.stoppedByCapataz");
+    case "stopped-by-shoherd":
+      return t("summary.stoppedByShoherd");
   }
 }
 

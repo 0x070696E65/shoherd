@@ -2,7 +2,7 @@
 //!
 //! 座標は `icons/tray/*.png` と同じ 44×44 で、上が 0。
 
-use capataz_core::Load;
+use shoherd_core::Load;
 
 /// 絵の1辺の長さ
 pub const SIDE: f64 = 44.0;

@@ -4,9 +4,9 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use capataz_core::Millis;
 use rusqlite::Connection;
 use serde::Deserialize;
+use shoherd_core::Millis;
 
 use crate::log::parse_time;
 use crate::sqlite::{self, Stamp};

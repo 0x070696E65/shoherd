@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use capataz_adapters::{MadeFolder, ProcessInfo, ProcessTable, is_agy, is_codex, is_grok};
+use shoherd_adapters::{MadeFolder, ProcessInfo, ProcessTable, is_agy, is_codex, is_grok};
 
 use crate::monitor::Running;
 use crate::processes::recorded_process;

@@ -1,5 +1,5 @@
 [package]
-name = "capataz-service"
+name = "shoherd-service"
 description = "定期監視、設定の保存、操作。CLI とデスクトップアプリが使う"
 version.workspace = true
 edition.workspace = true
@@ -12,8 +12,8 @@ workspace = true
 
 [dependencies]
 base64.workspace = true
-capataz-adapters.workspace = true
-capataz-core.workspace = true
+shoherd-adapters.workspace = true
+shoherd-core.workspace = true
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true

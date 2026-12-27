@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, UNIX_EPOCH};
 
-use capataz_core::{Harness, Millis};
 use rayon::prelude::*;
 use ruzstd::decoding::StreamingDecoder;
 use serde::Deserialize;
+use shoherd_core::{Harness, Millis};
 
 use crate::codex::conversation_in;
 use crate::discover::{entries, to_millis};

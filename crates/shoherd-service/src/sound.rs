@@ -3,8 +3,8 @@
 use std::fs;
 use std::path::PathBuf;
 
-use capataz_core::{Recipe, recipe_schema};
 use serde::Serialize;
+use shoherd_core::{Recipe, recipe_schema};
 
 use crate::design::{DesignError, begin};
 use crate::provider::Maker;

@@ -8,8 +8,8 @@ use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 use std::{env, fs};
 
-use capataz_adapters::{ProcessInfo, ProcessTable};
 use serde_json::{Value, json};
+use shoherd_adapters::{ProcessInfo, ProcessTable};
 
 use crate::open::app_of;
 
@@ -98,7 +98,7 @@ fn call(socket: &Path, method: &str, params: &Value) -> io::Result<Value> {
     let mut stream = UnixStream::connect(socket)?;
     stream.set_read_timeout(Some(TIMEOUT))?;
     stream.set_write_timeout(Some(TIMEOUT))?;
-    let request = json!({ "id": "capataz", "method": method, "params": params });
+    let request = json!({ "id": "shoherd", "method": method, "params": params });
     stream.write_all(format!("{request}\n").as_bytes())?;
     let mut line = String::new();
     BufReader::new(stream.take(MAX_REPLY)).read_line(&mut line)?;

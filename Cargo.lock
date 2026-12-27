@@ -436,104 +436,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "capataz-adapters"
-version = "0.1.0"
-dependencies = [
- "capataz-core",
- "jiff",
- "libc",
- "memchr",
- "rayon",
- "rusqlite",
- "rustix",
- "ruzstd",
- "serde",
- "serde_json",
- "sysinfo",
- "tempfile",
-]
-
-[[package]]
-name = "capataz-cli"
-version = "0.1.0"
-dependencies = [
- "capataz-adapters",
- "capataz-core",
- "capataz-service",
- "clap",
- "jiff",
- "serde_json",
-]
-
-[[package]]
-name = "capataz-core"
-version = "0.1.0"
-dependencies = [
- "png",
- "serde",
- "serde_json",
- "tiny-skia",
-]
-
-[[package]]
-name = "capataz-desktop"
-version = "0.1.0"
-dependencies = [
- "block2",
- "capataz-adapters",
- "capataz-core",
- "capataz-service",
- "gtk",
- "jiff",
- "objc2",
- "objc2-app-kit",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-foundation",
- "objc2-quartz-core",
- "objc2-user-notifications",
- "serde",
- "serde_json",
- "sys-locale",
- "tauri",
- "tauri-build",
- "tauri-plugin-autostart",
- "tauri-plugin-dialog",
- "tauri-plugin-notification",
- "tauri-plugin-single-instance",
- "tempfile",
-]
-
-[[package]]
-name = "capataz-e2e"
-version = "0.1.0"
-dependencies = [
- "capataz-adapters",
- "capataz-core",
- "capataz-service",
- "jiff",
- "rusqlite",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "capataz-service"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "capataz-adapters",
- "capataz-core",
- "jiff",
- "objc2-foundation",
- "rusqlite",
- "rustix",
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
 name = "cargo-platform"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3363,6 +3265,104 @@ name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
+
+[[package]]
+name = "shoherd-adapters"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "libc",
+ "memchr",
+ "rayon",
+ "rusqlite",
+ "rustix",
+ "ruzstd",
+ "serde",
+ "serde_json",
+ "shoherd-core",
+ "sysinfo",
+ "tempfile",
+]
+
+[[package]]
+name = "shoherd-cli"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "jiff",
+ "serde_json",
+ "shoherd-adapters",
+ "shoherd-core",
+ "shoherd-service",
+]
+
+[[package]]
+name = "shoherd-core"
+version = "0.1.0"
+dependencies = [
+ "png",
+ "serde",
+ "serde_json",
+ "tiny-skia",
+]
+
+[[package]]
+name = "shoherd-desktop"
+version = "0.1.0"
+dependencies = [
+ "block2",
+ "gtk",
+ "jiff",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation",
+ "objc2-quartz-core",
+ "objc2-user-notifications",
+ "serde",
+ "serde_json",
+ "shoherd-adapters",
+ "shoherd-core",
+ "shoherd-service",
+ "sys-locale",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-autostart",
+ "tauri-plugin-dialog",
+ "tauri-plugin-notification",
+ "tauri-plugin-single-instance",
+ "tempfile",
+]
+
+[[package]]
+name = "shoherd-e2e"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "rusqlite",
+ "serde_json",
+ "shoherd-adapters",
+ "shoherd-core",
+ "shoherd-service",
+ "tempfile",
+]
+
+[[package]]
+name = "shoherd-service"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "jiff",
+ "objc2-foundation",
+ "rusqlite",
+ "rustix",
+ "serde",
+ "serde_json",
+ "shoherd-adapters",
+ "shoherd-core",
+ "tempfile",
+]
 
 [[package]]
 name = "signal-hook-registry"

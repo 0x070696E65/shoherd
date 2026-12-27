@@ -187,7 +187,7 @@ pub enum Summary {
         last: Option<ToolCall>,
     },
     StoppedByUser,
-    StoppedByCapataz,
+    StoppedByShoherd,
 }
 
 /// セッションを始めたアプリ。
@@ -242,7 +242,7 @@ pub enum TerminateBlock {
     Shared,
     Unknown,
     Duplicated,
-    /// Capataz 自身がそのセッションの中で動いている
+    /// ShoHerd 自身がそのセッションの中で動いている
     OwnAncestor,
     InProgress,
 }

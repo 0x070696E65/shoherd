@@ -11,10 +11,10 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use capataz_core::{LogFacts, Millis, PendingTool, ToolCall, TurnEnd, first_line};
 use rusqlite::{Connection, OptionalExtension};
 use serde::Deserialize;
 use serde_json::{Map, Value};
+use shoherd_core::{LogFacts, Millis, PendingTool, ToolCall, TurnEnd, first_line};
 
 use crate::discover::{entries, modified_at};
 use crate::disk::Stored;

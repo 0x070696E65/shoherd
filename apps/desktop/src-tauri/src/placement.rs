@@ -7,8 +7,8 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use capataz_service::write_json;
 use serde::{Deserialize, Serialize};
+use shoherd_service::write_json;
 
 /// 抜き差しに伴う OS の処理が、済んだとみなすまでの時間。
 pub const SETTLE: Duration = Duration::from_secs(1);

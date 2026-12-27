@@ -48,13 +48,13 @@ export const test = base.extend<Fixtures>({
 
   app: async ({ args }, use) => {
     const server = spawn(
-      `${ROOT}target/debug/capataz-e2e`,
+      `${ROOT}target/debug/shoherd-e2e`,
       ["--dist", `${ROOT}apps/desktop/dist`, "--until-stdin-closes", ...args],
       { stdio: ["pipe", "pipe", "inherit"] },
     );
     const line = await new Promise<string>((resolve, reject) => {
       createInterface(server.stdout).once("line", resolve);
-      server.once("exit", () => reject(new Error("capataz-e2e が起動しない")));
+      server.once("exit", () => reject(new Error("shoherd-e2e が起動しない")));
       server.once("error", reject);
     });
     const { url, token } = JSON.parse(line) as { url: string; token: string };

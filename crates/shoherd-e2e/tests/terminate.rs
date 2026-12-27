@@ -4,9 +4,9 @@
 
 use std::time::Duration;
 
-use capataz_core::{Status, Summary, TerminateBlock};
-use capataz_e2e::world::{MINUTE, World, claude, codex, now};
-use capataz_service::{Error, Service, TerminateResult};
+use shoherd_core::{Status, Summary, TerminateBlock};
+use shoherd_e2e::world::{MINUTE, World, claude, codex, now};
+use shoherd_service::{Error, Service, TerminateResult};
 
 const ID: &str = "claude-code:s1";
 const CODEX: &str = "00000000-0000-0000-0000-000000000001";
@@ -74,7 +74,7 @@ fn harness_is_stopped_before_its_children() {
     scene.service.step();
     let snapshot = scene.service.snapshot();
     assert_eq!(snapshot.sessions[0].status, Status::Stopped);
-    assert_eq!(snapshot.sessions[0].summary, Summary::StoppedByCapataz);
+    assert_eq!(snapshot.sessions[0].summary, Summary::StoppedByShoherd);
     assert_eq!(
         scene.service.terminate(ID, false),
         Err(Error::Blocked(TerminateBlock::Ended))

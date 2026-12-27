@@ -1,6 +1,6 @@
 [package]
-name = "capataz-core"
-description = "Capataz の共通の型。CLI とデスクトップアプリが同じものを使う"
+name = "shoherd-core"
+description = "ShoHerd の共通の型。CLI とデスクトップアプリが同じものを使う"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

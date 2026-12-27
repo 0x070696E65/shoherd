@@ -1,6 +1,6 @@
 ------------------------------- MODULE Context -------------------------------
 (* Claude Code の会話ログから、今エージェントに送られている行を選ぶ規則。      *)
-(* 実装は crates/capataz-adapters/src/context/claude.rs                       *)
+(* 実装は crates/shoherd-adapters/src/context/claude.rs                       *)
 (* ログは追記だけで、行は親の行を指す。指示をやり直すと、古い枝も残る。        *)
 (* ツールを同時に呼んだ返答は、同じ ID の行に分かれ、結果はそれぞれの行に付く。  *)
 EXTENDS Naturals, Sequences, FiniteSets

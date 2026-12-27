@@ -6,14 +6,14 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use capataz_adapters::HarnessHomes;
-use capataz_core::{Harness, MarkColor, Millis, Origin, Thresholds};
 use serde::{Deserialize, Serialize};
+use shoherd_adapters::HarnessHomes;
+use shoherd_core::{Harness, MarkColor, Millis, Origin, Thresholds};
 
 use crate::provider::Maker;
 
 /// アプリのバンドル ID。設定のフォルダの名前にも使う
-pub const APP_ID: &str = "com.hukusuke1007.capataz";
+pub const APP_ID: &str = "app.product.shoherd";
 const FILE_NAME: &str = "settings.json";
 const MAX_LISTED_HOURS: u32 = 30 * 24;
 /// 一覧に出せる、最も長い期間。設定で延ばしたときのため、一覧に添える記録はこの間残す。
@@ -411,7 +411,7 @@ pub fn config_dir() -> io::Result<PathBuf> {
         .map(PathBuf::from)
         .filter(|path| path.is_absolute())
         .unwrap_or_else(|| home.join(".config"));
-    Ok(base.join("capataz"))
+    Ok(base.join("shoherd"))
 }
 
 #[cfg(test)]

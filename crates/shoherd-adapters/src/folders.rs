@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
-use capataz_core::{DiskSource, FolderKind, Millis};
 use rayon::prelude::*;
+use shoherd_core::{DiskSource, FolderKind, Millis};
 
 use crate::commands::{CommandStore, Timeline};
 use crate::discover::to_millis;
@@ -354,8 +354,8 @@ fn tracked_folders(_: &Path) -> io::Result<HashSet<FileId>> {
 
 #[cfg(all(test, unix))]
 mod tests {
-    use capataz_core::Harness;
     use serde_json::json;
+    use shoherd_core::Harness;
 
     use super::*;
     use crate::HarnessHomes;

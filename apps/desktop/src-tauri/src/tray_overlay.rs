@@ -12,7 +12,6 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use block2::RcBlock;
-use capataz_core::{Badge, IconDesign, Load};
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{
@@ -22,6 +21,7 @@ use objc2_app_kit::{
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSRunLoop, NSRunLoopCommonModes, NSTimer};
 use objc2_quartz_core::{CALayer, CATransaction};
+use shoherd_core::{Badge, IconDesign, Load};
 
 use crate::tray_art::{Art, CustomArt, Scene, WaveArt};
 

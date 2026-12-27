@@ -36,12 +36,12 @@
 ```text
 <repo-root>/
 ├── crates/
-│   ├── capataz-core/       # 正規化イベント型、SQLite 台帳、検知ルール（A）、集計・フック生成（C）
-│   ├── capataz-adapters/   # ハーネス層（Claude / Codex / Antigravity の CLI・純正アプリ）＋オーケストレーター層（T3 Code / Orca / Herdr 等）の read-only アダプター、OS プロセス、Git worktree 監視
-│   └── capataz-cli/        # CLI バイナリ（watch / retro / hooks / serve など。curl | sh の対象）
+│   ├── shoherd-core/       # 正規化イベント型、SQLite 台帳、検知ルール（A）、集計・フック生成（C）
+│   ├── shoherd-adapters/   # ハーネス層（Claude / Codex / Antigravity の CLI・純正アプリ）＋オーケストレーター層（T3 Code / Orca / Herdr 等）の read-only アダプター、OS プロセス、Git worktree 監視
+│   └── shoherd-cli/        # CLI バイナリ（watch / retro / hooks / serve など。curl | sh の対象）
 ├── apps/
 │   └── desktop/
-│       ├── src-tauri/  # Tauri v2（トレイ常駐、ポップオーバー制御、capataz-core 呼び出し、通知）
+│       ├── src-tauri/  # Tauri v2（トレイ常駐、ポップオーバー制御、shoherd-core 呼び出し、通知）
 │       └── src/        # Web UI（A: 稼働一覧・警告 / C: 期間集計・フック提案）
 └── scripts/
     └── install.sh      # macOS / Linux 向けインストーラー（curl -fsSL ... | sh）
@@ -59,7 +59,7 @@
 | シリアライズ | `serde` / `serde_json` | JSONL パース、Tauri IPC、フック JSON 生成 |
 | OS プロセス監視 | `sysinfo` または OS 固有 API | キャンセル後の残留プロセス検知（PID / 起動時刻 / 親子関係） |
 | Git worktree 調査 | `git` CLI 呼び出し または `gix` | 同一チェックアウト／別ブランチ衝突の検知 |
-| CLI 引数 | `clap` | `capataz watch` / `capataz retro` / `capataz hooks` など |
+| CLI 引数 | `clap` | `shoherd watch` / `shoherd retro` / `shoherd hooks` など |
 | トレイ・配置（Tauri） | `tauri`（`tray-icon`）+ `tauri-plugin-positioner` | メニューバー/トレイ直下へのポップオーバー表示、ドック非表示 |
 | 通知 | `tauri-plugin-notification` | 無進捗・残留プロセス・worktree 衝突・中断死の OS 通知 |
 | フロントエンド | TypeScript + Vite + React | チャート・テーブル・差分表示の生産性優先。初期は軽量な構成にする |
@@ -89,7 +89,7 @@
 
 ## テスト・検証方針
 
-- `capataz-core` と `capataz-adapters`: 匿名化した実ログ形状の fixture JSONL を使い、重複除去・パターン抽出・異常検知・フック生成を Rust のユニットテストで検証する。
+- `shoherd-core` と `shoherd-adapters`: 匿名化した実ログ形状の fixture JSONL を使い、重複除去・パターン抽出・異常検知・フック生成を Rust のユニットテストで検証する。
 - 個人環境の絶対パスにテストや設定を依存させない。
 - CI（GitHub Actions）は Linux（`ubuntu-latest`）と macOS（`macos-latest`）でビルド・テストが通る状態を保つ。
 
@@ -98,5 +98,5 @@
 ## 次に決めること
 
 - SQLite クレート（`rusqlite` の bundled か `sqlx` か）
-- `capataz-cli` とデスクトップアプリ（Tauri）のプロセス関係（アプリ内蔵か、バックグラウンド常駐デーモンを共有するか）
+- `shoherd-cli` とデスクトップアプリ（Tauri）のプロセス関係（アプリ内蔵か、バックグラウンド常駐デーモンを共有するか）
 - 最初に対応するハーネスの優先順（Claude Code + Codex を先行し、Antigravity を次に追加する案）

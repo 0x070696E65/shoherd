@@ -1,13 +1,13 @@
-//! `capataz watch`
+//! `shoherd watch`
 
 use std::error::Error;
 use std::io::{self, IsTerminal, Write};
 use std::thread;
 use std::time::Duration;
 
-use capataz_adapters::{HarnessHomes, SystemProcesses};
-use capataz_core::{LimitKind, Millis, Session, Snapshot, Status, Summary, ToolCall};
-use capataz_service::{Monitor, Store, config_dir};
+use shoherd_adapters::{HarnessHomes, SystemProcesses};
+use shoherd_core::{LimitKind, Millis, Session, Snapshot, Status, Summary, ToolCall};
+use shoherd_service::{Monitor, Store, config_dir};
 
 const INTERVAL: Duration = Duration::from_secs(2);
 
@@ -187,7 +187,7 @@ fn summary(summary: &Summary, now: Millis) -> String {
             None => "中断後に再開なし".into(),
         },
         Summary::StoppedByUser => "ユーザーの操作で停止".into(),
-        Summary::StoppedByCapataz => "Capataz からプロセスを終了".into(),
+        Summary::StoppedByShoherd => "ShoHerd からプロセスを終了".into(),
     }
 }
 
@@ -219,7 +219,7 @@ fn size(bytes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use capataz_core::{Harness, Origin, ProcessState, ProcessView};
+    use shoherd_core::{Harness, Origin, ProcessState, ProcessView};
 
     #[test]
     fn control_characters_never_reach_the_terminal() {

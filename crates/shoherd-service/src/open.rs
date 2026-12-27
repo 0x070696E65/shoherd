@@ -4,9 +4,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use capataz_adapters::{ProcessInfo, ProcessTable};
-use capataz_core::{Origin, Session};
 use serde::Deserialize;
+use shoherd_adapters::{ProcessInfo, ProcessTable};
+use shoherd_core::{Origin, Session};
 
 use crate::{herdr, resume};
 

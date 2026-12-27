@@ -7,10 +7,10 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Sender, channel};
 
 use block2::RcBlock;
-use capataz_service::PathPrompt;
 use objc2::MainThreadMarker;
 use objc2_app_kit::{NSModalResponse, NSModalResponseOK, NSOpenPanel, NSWindow};
 use objc2_foundation::{NSString, NSURL};
+use shoherd_service::PathPrompt;
 use tauri::AppHandle;
 
 /// ウィンドウに付けて出し、選び終わるまで待つ。メインスレッドでは呼ばない。

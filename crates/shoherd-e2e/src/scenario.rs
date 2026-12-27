@@ -220,7 +220,7 @@ fn storage(world: &World) {
     }
     let shared = root.join("codex/memories/MEMORY.md");
     world.write(&shared, &"x".repeat(9000), 30 * MINUTE);
-    let claude = capataz_adapters::claude_desktop_home(&root.join("work"));
+    let claude = shoherd_adapters::claude_desktop_home(&root.join("work"));
     for (name, size) in [
         ("vm_bundles/disk.img", 900_000),
         ("Code Cache/a", 30_000),

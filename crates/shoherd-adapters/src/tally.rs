@@ -2,8 +2,8 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use capataz_core::Progress;
 use rayon::{ThreadPool, ThreadPoolBuilder};
+use shoherd_core::Progress;
 
 /// 同時に動かすスレッドの数。監視とほかのアプリの邪魔をしない程度にする。
 pub(crate) const WORKERS: usize = 4;

@@ -1,10 +1,10 @@
-# Capataz のアーキテクチャ
+# ShoHerd のアーキテクチャ
 
 v0.1 の仕組みを図で示す。判定の条件や例外の細かい決まりは[設計書](DESIGN.md)にある。
 
 ## 1. 全体の構成
 
-Capataz は、エージェントが残すログと動いているプロセスを読むだけで、エージェントには何も組み込まない。判定はすべて Rust で行い、React は表示を受け持つ。外部とは通信しない。
+ShoHerd は、エージェントが残すログと動いているプロセスを読むだけで、エージェントには何も組み込まない。判定はすべて Rust で行い、React は表示を受け持つ。外部とは通信しない。
 
 ```mermaid
 flowchart TB
@@ -17,9 +17,9 @@ flowchart TB
     GIT["Git の<br/>作業ツリー"]
   end
 
-  SRC --> AD["capataz-adapters<br/>形式ごとの読み取り"]
-  AD --> SV["capataz-service<br/>定期監視・設定・操作"]
-  CORE["capataz-core<br/>状態の判定・伏せ字"] <--> SV
+  SRC --> AD["shoherd-adapters<br/>形式ごとの読み取り"]
+  AD --> SV["shoherd-service<br/>定期監視・設定・操作"]
+  CORE["shoherd-core<br/>状態の判定・伏せ字"] <--> SV
   SV <--> CFG[("settings.json<br/>設定・監視対象外")]
 
   SV --> OUT
@@ -27,18 +27,18 @@ flowchart TB
     direction LR
     APP["デスクトップアプリ<br/>Tauri + React"]
     TRAY["トレイ・通知<br/>効果音"]
-    CLI["capataz コマンド<br/>status / watch"]
+    CLI["shoherd コマンド<br/>status / watch"]
   end
 ```
 
 | 部品 | 受け持ち | してはいけないこと |
 |---|---|---|
-| `capataz-core` | 型、状態の判定、伏せ字、警告の抑制 | ファイルやプロセスに触る |
-| `capataz-adapters` | ログ、プロセス、Git、T3 Code、cmux、容量の読み取り | 書き込み、状態の判定 |
-| `capataz-service` | 2秒ごとの監視、設定の保存、ツールを開く・終了・ゴミ箱 | 画面の都合を持つ |
+| `shoherd-core` | 型、状態の判定、伏せ字、警告の抑制 | ファイルやプロセスに触る |
+| `shoherd-adapters` | ログ、プロセス、Git、T3 Code、cmux、容量の読み取り | 書き込み、状態の判定 |
+| `shoherd-service` | 2秒ごとの監視、設定の保存、ツールを開く・終了・ゴミ箱 | 画面の都合を持つ |
 | `apps/desktop`（Rust 側） | 画面との受け渡し、トレイ、通知 | 判定 |
 | `apps/desktop`（React 側） | 表示、絞り込み、並び替え | ファイルやプロセスに触る |
-| `capataz-cli` | ターミナルへの表示 | 設定の書き込み |
+| `shoherd-cli` | ターミナルへの表示 | 設定の書き込み |
 
 ## 2. 監視の流れ
 
@@ -87,7 +87,7 @@ stateDiagram-v2
   中断 --> プロセス残留: 子が30秒残る
 ```
 
-どの状態からも、次の指示、回答、自動の再開があれば「進行中」に戻る。「プロセス残留」は、残った子プロセスが消えるか Capataz から終了すると解消する。
+どの状態からも、次の指示、回答、自動の再開があれば「進行中」に戻る。「プロセス残留」は、残った子プロセスが消えるか ShoHerd から終了すると解消する。
 
 「衝突警告」は状態とは別で、同じ作業ツリーを2つのセッションが変更しているときに、元の状態に重ねて表示する。
 
@@ -137,7 +137,7 @@ flowchart TD
 ```mermaid
 flowchart LR
   subgraph E2E["E2E（Chrome）"]
-    UI1["本物の React"] --> BR["capataz-e2e<br/>127.0.0.1 の HTTP"]
+    UI1["本物の React"] --> BR["shoherd-e2e<br/>127.0.0.1 の HTTP"]
     BR --> SV1["本物の service・adapters・core"]
     SV1 --> FX[("一時フォルダの<br/>匿名のログ")]
     SV1 --> FK["偽のゴミ箱・終了・通知・<br/>プロセス一覧"]
@@ -145,6 +145,6 @@ flowchart LR
   subgraph REAL["実機"]
     UI2["本物のアプリ"] --> SV2["本物の service"]
     SV2 --> RD[("実データ（読むだけ）")]
-    SV2 --> RO["CAPATAZ_READ_ONLY=1<br/>削除と終了を拒否"]
+    SV2 --> RO["SHOHERD_READ_ONLY=1<br/>削除と終了を拒否"]
   end
 ```

@@ -10,10 +10,10 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use capataz_e2e::scenario;
-use capataz_e2e::world::{MINUTE, World, claude, now};
-use capataz_service::{Request, Service};
 use serde_json::{Value, json};
+use shoherd_e2e::scenario;
+use shoherd_e2e::world::{MINUTE, World, claude, now};
+use shoherd_service::{Request, Service};
 
 /// アプリの CSP（tauri.conf.json）と同じ制限で動かす。
 const CSP: &str = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'";

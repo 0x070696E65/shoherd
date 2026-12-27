@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 pnpm --filter desktop tauri build --bundles app -- --profile quick
-if pkill -x capataz-desktop; then
-  while pgrep -x capataz-desktop >/dev/null; do sleep 0.1; done
+if pkill -x shoherd-desktop; then
+  while pgrep -x shoherd-desktop >/dev/null; do sleep 0.1; done
 fi
-open target/quick/bundle/macos/Capataz.app
+open target/quick/bundle/macos/ShoHerd.app

@@ -3,12 +3,12 @@
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 
-use capataz_core::{
-    LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd, UsageWindow, first_line,
-};
 use serde::Deserialize;
 use serde_json::Value;
 use serde_json::value::RawValue;
+use shoherd_core::{
+    LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd, UsageWindow, first_line,
+};
 
 use crate::log::{Parser, parse_time, start_turn};
 use crate::process::open_files;

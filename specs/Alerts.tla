@@ -1,5 +1,5 @@
 ------------------------------- MODULE Alerts -------------------------------
-(* 通知の仕様。実装は crates/capataz-core/src/alerts.rs                      *)
+(* 通知の仕様。実装は crates/shoherd-core/src/alerts.rs                      *)
 (* 監視は一定の間隔でしか状態を見ないため、その間に何度状態が変わっても      *)
 (* 条件が守られることを確かめる。                                            *)
 EXTENDS Naturals, FiniteSets

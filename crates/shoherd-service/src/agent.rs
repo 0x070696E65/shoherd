@@ -9,9 +9,9 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
-use capataz_core::Harness;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use shoherd_core::Harness;
 
 use crate::acp;
 use crate::command::{find, prepare, run};
@@ -240,7 +240,7 @@ pub fn temporary_name() -> String {
     // 効果音とアイコンを同時に頼むと、時刻だけでは名前が重なることがある。
     static COUNT: AtomicU32 = AtomicU32::new(0);
     let count = COUNT.fetch_add(1, Ordering::Relaxed);
-    format!("capataz-{}-{nanos}-{count}", std::process::id())
+    format!("shoherd-{}-{nanos}-{count}", std::process::id())
 }
 
 #[cfg(test)]

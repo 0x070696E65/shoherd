@@ -1,7 +1,7 @@
 ------------------------------ MODULE AgyTurn ------------------------------
 (* agy（Antigravity）の処理が終わったかの判定の仕様。                        *)
-(* 実装は crates/capataz-adapters/src/agy.rs と                              *)
-(* crates/capataz-service/src/monitor.rs                                     *)
+(* 実装は crates/shoherd-adapters/src/agy.rs と                              *)
+(* crates/shoherd-service/src/monitor.rs                                     *)
 (* agy は、会話ログと一覧の DB に別々に書く。ログには途中の発言も終わりと    *)
 (* 同じ形で残り、DB は遅れて変わる。どの順で書かれ、いつ読んでも、処理中の   *)
 (* 会話を完了にしないことを確かめる。                                        *)

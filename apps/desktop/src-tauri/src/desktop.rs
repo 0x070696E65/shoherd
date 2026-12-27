@@ -8,8 +8,8 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::thread;
 
-use capataz_core::{Badge, IconArt, Status, painted};
-use capataz_service::{Desktop, PathPrompt, Tray, TraySession, TrayState};
+use shoherd_core::{Badge, IconArt, Status, painted};
+use shoherd_service::{Desktop, PathPrompt, Tray, TraySession, TrayState};
 use tauri::image::Image;
 use tauri::menu::{IconMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
@@ -65,7 +65,7 @@ impl SystemDesktop {
 
 impl TrayMenu {
     fn new(app: &AppHandle) -> tauri::Result<Self> {
-        let summary = MenuItem::new(app, "Capataz", false, None::<&str>)?;
+        let summary = MenuItem::new(app, "ShoHerd", false, None::<&str>)?;
         let open = MenuItem::with_id(app, "open", "Open", true, None::<&str>)?;
         let settings = MenuItem::with_id(app, "settings", "Settings", true, Some("CmdOrCtrl+,"))?;
         let quit = MenuItem::with_id(app, "quit", "Quit", true, Some("CmdOrCtrl+Q"))?;
@@ -132,7 +132,7 @@ impl TrayMenu {
         self.show_count(tray.unnoticed)?;
         #[cfg(target_os = "macos")]
         {
-            use capataz_core::Load;
+            use shoherd_core::Load;
             let is_moving = tray.state != TrayState::Paused && tray.load != Load::Calm;
             let show = is_moving.then(|| crate::tray_overlay::Show {
                 load: tray.load,

@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use base64::{Engine, prelude::BASE64_STANDARD};
-use capataz_core::{IconArt, IconDesign, icon_png, icon_schema};
 use serde::Serialize;
+use shoherd_core::{IconArt, IconDesign, icon_png, icon_schema};
 
 use crate::design::{DesignError, begin};
 use crate::provider::Maker;
