@@ -374,8 +374,6 @@
   "settings.choose": "選択",
   "settings.pickFailed": "場所を選べませんでした: {reason}",
   "settings.badPath": "「/」か「~/」で始まる場所を入力してください",
-  "providers.watch": "監視",
-  "providers.watchTool": "{tool} を監視",
   "providers.checking": "確認中…",
   "providers.signedIn": "ログイン済み",
   "providers.signedOut": "未ログイン",

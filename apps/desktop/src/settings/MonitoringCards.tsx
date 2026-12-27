@@ -1,7 +1,7 @@
 import type { Info, Settings } from "../api";
 import { formatRange } from "../common/format";
 import { useT } from "../common/i18n";
-import { appsOn } from "../sessions/view";
+import { appsOn, HARNESSES } from "../sessions/view";
 import { Card, DraftInput, Row, Toggle } from "./fields";
 import { ToolIcon } from "./ToolIcon";
 
@@ -14,7 +14,7 @@ interface Props {
 /** 一覧に出す期間（時間） */
 const RANGES = [6, 12, 24, 72, 168, 336, 720];
 
-/** 監視するアプリと期間、異常とみなすしきい値。 */
+/** 監視するプロバイダーとアプリ、期間、異常とみなすしきい値。 */
 export function MonitoringCards({ settings, info, change }: Props) {
   const t = useT();
   // 設定のファイルを直接書き換えたときの値も、選んだままにする。
@@ -45,6 +45,18 @@ export function MonitoringCards({ settings, info, change }: Props) {
             </select>
           )}
         </Row>
+      </Card>
+
+      <Card title={t("settings.section.providers")}>
+        {HARNESSES.map(({ setting, harness, name }) => (
+          <Toggle
+            key={setting}
+            label={name}
+            icon={<ToolIcon name={name} icon={info.toolIcons[harness]} />}
+            checked={settings[setting]}
+            onChange={(checked) => change({ [setting]: checked })}
+          />
+        ))}
       </Card>
 
       <Card title={t("tool.app")}>

@@ -374,8 +374,6 @@
   "settings.choose": "Choose",
   "settings.pickFailed": "Could not choose a location: {reason}",
   "settings.badPath": "Enter a location that starts with “/” or “~/”",
-  "providers.watch": "Monitor",
-  "providers.watchTool": "Monitor {tool}",
   "providers.checking": "Checking…",
   "providers.signedIn": "Signed in",
   "providers.signedOut": "Not signed in",

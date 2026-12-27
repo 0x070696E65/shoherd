@@ -374,8 +374,6 @@
   "settings.choose": "Elegir",
   "settings.pickFailed": "No se pudo elegir la ubicación: {reason}",
   "settings.badPath": "Introduce una ubicación que empiece por «/» o «~/»",
-  "providers.watch": "Supervisar",
-  "providers.watchTool": "Supervisar {tool}",
   "providers.checking": "Comprobando…",
   "providers.signedIn": "Sesión iniciada",
   "providers.signedOut": "Sin iniciar sesión",

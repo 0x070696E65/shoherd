@@ -374,8 +374,6 @@
   "settings.choose": "선택",
   "settings.pickFailed": "위치를 선택하지 못했습니다: {reason}",
   "settings.badPath": "‘/’ 또는 ‘~/’로 시작하는 위치를 입력하세요",
-  "providers.watch": "모니터링",
-  "providers.watchTool": "{tool} 모니터링",
   "providers.checking": "확인 중…",
   "providers.signedIn": "로그인됨",
   "providers.signedOut": "로그인 안 됨",

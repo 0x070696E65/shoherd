@@ -374,8 +374,6 @@
   "settings.choose": "Choisir",
   "settings.pickFailed": "Impossible de choisir l’emplacement : {reason}",
   "settings.badPath": "Saisissez un emplacement commençant par « / » ou « ~/ »",
-  "providers.watch": "Surveiller",
-  "providers.watchTool": "Surveiller {tool}",
   "providers.checking": "Vérification…",
   "providers.signedIn": "Connecté",
   "providers.signedOut": "Non connecté",
