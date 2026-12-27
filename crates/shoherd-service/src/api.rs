@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use shoherd_core::{ActionKind, DiskView, Harness, LogSource, MarkColor, Origin};
 
+use crate::logo::Logo;
 use crate::network::{Part, Place};
 use crate::open::{DiskPlace, Link, OpenWith, bundle_id};
 use crate::provider::Maker;
@@ -76,6 +77,10 @@ pub enum Request {
     /// 同じ一覧の全部を、選んだ場所のファイルに書き出す。取り消したら `false`
     ExportNetwork {
         id: String,
+    },
+    /// ロゴを zip にまとめ、選んだ場所に保存する。取り消したら `false`
+    SaveLogos {
+        logos: Vec<Logo>,
     },
     TerminateTargets {
         id: String,
@@ -224,6 +229,7 @@ impl Service {
             } => json(&self.network(&id, seen.as_deref(), kind, &part)?),
             Request::NetworkContents { id, row } => json(&self.network_contents(&id, &row)?),
             Request::ExportNetwork { id } => json(&self.export_network(&id)?),
+            Request::SaveLogos { logos } => json(&self.save_logos(&logos)?),
             Request::TerminateTargets { id } => json(&self.terminate_targets(&id)?),
             Request::Terminate { id, force } => json(&self.terminate(&id, force)?),
             Request::DiskReport { view } => json(&self.disk_report(view)),

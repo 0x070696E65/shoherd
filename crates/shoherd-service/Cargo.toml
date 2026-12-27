@@ -17,6 +17,7 @@ shoherd-core.workspace = true
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+zip.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 rustix.workspace = true

@@ -32,6 +32,42 @@ dialog[data-quiet] :is(button, [type="checkbox"]):focus-visible {
   font-size: 13px;
   text-align: left;
 }
+.menu-choice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.menu-choice:hover {
+  background: var(--hover);
+}
+.menu-choice input {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: inherit;
+}
+.logo-choice {
+  gap: 12px;
+}
+.logo-choice > img {
+  flex: none;
+  width: 92px;
+  height: 46px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  /* 黒いアイコンと白い羊の、どちらも見える色 */
+  background: var(--active);
+  object-fit: contain;
+}
+.logo-save {
+  width: 100%;
+  margin-top: 5px;
+}
 .colors {
   display: flex;
   justify-content: space-between;

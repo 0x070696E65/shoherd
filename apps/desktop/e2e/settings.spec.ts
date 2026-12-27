@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import type { Locator, Page } from "@playwright/test";
 import {
   button,
@@ -792,6 +793,54 @@ test("アプリについてのリンクをブラウザで開き、まだない�
   await app.control("cannot-open");
   await link(/^GitHub/).click();
   await expect(page.getByRole("status")).toContainText("開けませんでした");
+});
+
+test("左上の印を押すと GitHub を開き、右クリックで選んだロゴを zip で保存できる", async ({
+  page,
+  app,
+}) => {
+  const brand = button(page, "ShoHerd");
+  await brand.click();
+  await expect
+    .poll(async () => (await app.control("state")).opened)
+    .toEqual(['Url("https://github.com/hukusuke1007/shoherd")']);
+
+  // 始めはすべて選んである。1つも選ばなければ、保存できない。
+  await brand.click({ button: "right" });
+  const menu = page.getByRole("dialog", { name: "ロゴをダウンロード" });
+  const save = button(menu, "ダウンロード");
+  const choices = menu.getByRole("checkbox");
+  await expect(choices).toHaveCount(3);
+  for (const one of await choices.all()) await one.uncheck();
+  await expect(save).toBeDisabled();
+  await menu.getByLabel("背景なしアイコン").check();
+  await menu.getByLabel("ロゴ", { exact: true }).check();
+
+  // 保存先を選ばずに閉じたときは、何も知らせない。
+  const cancelled = page.waitForResponse(
+    (reply) => reply.request().postDataJSON()?.type === "save-logos",
+  );
+  await save.click();
+  await cancelled;
+  await expect(menu).toHaveCount(0);
+  await expect(page.locator(".toast")).toBeHidden();
+
+  const { root } = await app.control("pick", { folder: "work" });
+  await brand.click({ button: "right" });
+  await menu.getByLabel("アイコン", { exact: true }).uncheck();
+  await save.click();
+  await expect(page.locator(".toast")).toHaveText("ロゴを保存しました");
+  const names = execFileSync("unzip", ["-Z1", `${root}/work/shoherd-logos.zip`], {
+    encoding: "utf8",
+  });
+  expect(names.trim().split("\n")).toEqual([
+    "shoherd-foreground.svg",
+    "shoherd-foreground.png",
+    "shoherd-logo-white.svg",
+    "shoherd-logo-white.png",
+    "shoherd-logo-black.svg",
+    "shoherd-logo-black.png",
+  ]);
 });
 
 test("使っているライブラリのライセンスを、開いて読める", async ({ page }) => {

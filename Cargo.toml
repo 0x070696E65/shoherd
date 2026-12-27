@@ -32,6 +32,7 @@ sys-locale = "0.3"
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 tempfile = "3"
 tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 
 [workspace.lints.clippy]
 # 上限は clippy の初期値（行数100、複雑さ25）。超えたら分ける。

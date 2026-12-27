@@ -1,10 +1,10 @@
 import { ArrowUpRight, Globe } from "lucide-react";
 import icon from "../../app-icon.svg";
 import { useT } from "../common/i18n";
+import { useOpenLink } from "../common/useOpenLink";
 import { useUpdate } from "../update/useUpdate";
 import { BrandIcon } from "./BrandIcon";
 import { Libraries } from "./Libraries";
-import { useOpenLink } from "./useOpenLink";
 
 const ACCOUNT = "@hobbydevelop";
 

@@ -92,7 +92,7 @@ interface ChoiceProps {
 
 function Choice({ checked, mixed = false, onChange, children }: ChoiceProps) {
   return (
-    <label className="tool-choice">
+    <label className="menu-choice">
       <input
         type="checkbox"
         checked={checked}

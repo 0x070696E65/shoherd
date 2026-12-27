@@ -77,25 +77,6 @@ button.tool {
   overflow-y: auto;
   font-size: 13px;
 }
-.tool-choice {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 6px 10px;
-  border-radius: 5px;
-  cursor: pointer;
-}
-.tool-choice:hover {
-  background: var(--hover);
-}
-.tool-choice input {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  margin: 0;
-  accent-color: var(--primary);
-  cursor: inherit;
-}
 .tool-group {
   margin-top: 4px;
   padding: 7px 10px 3px;

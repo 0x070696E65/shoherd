@@ -15,6 +15,7 @@ pub mod icon;
 mod inspect;
 pub mod language;
 mod login;
+pub mod logo;
 pub mod monitor;
 mod network;
 pub mod notify;

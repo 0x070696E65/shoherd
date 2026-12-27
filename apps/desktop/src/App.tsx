@@ -2,10 +2,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Settings as SettingsIcon } from "lucide-react";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, type Info, type LogSource, type Settings } from "./api";
+import { Brand } from "./common/Brand";
 import { describeError } from "./common/errors";
 import { shortenHome } from "./common/format";
 import { translator, TranslatorContext, useT } from "./common/i18n";
-import { Sheep } from "./common/Sheep";
 import { oneOf, useStored } from "./common/stored";
 import { ToastProvider, useToast } from "./common/toast";
 import { DiskPanel } from "./disk/DiskPanel";
@@ -148,10 +148,7 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
   return (
     <>
       <nav className="app-nav" aria-label={t("nav.main")} data-tauri-drag-region="deep">
-        <div className="brand">
-          <Sheep />
-          ShoHerd
-        </div>
+        <Brand />
         <div className="tabs">
           {TABS.map((name) => (
             <button

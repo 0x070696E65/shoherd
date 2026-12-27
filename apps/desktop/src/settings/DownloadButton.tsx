@@ -1,7 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import type { Link } from "../api";
 import { useT } from "../common/i18n";
-import { useOpenLink } from "./useOpenLink";
+import { useOpenLink } from "../common/useOpenLink";
 
 /** 入っていないツールの、公式のページを開く。 */
 export function DownloadButton({ link, name }: { link: Link; name: string }) {

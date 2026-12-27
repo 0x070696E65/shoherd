@@ -54,4 +54,4 @@ pnpm dev
 
 `docs` には、[企画](docs/README.md)、[要件](docs/REQUIREMENTS.md)、[アーキテクチャの図解](docs/ARCHITECTURE.md)、[設計](docs/DESIGN.md)、[技術構成](docs/TECH-STACK.md)、[配布の計画](docs/RELEASE.md)、[進捗](docs/PROGRESS.md)、[画面のモック](docs/mock/index.html)があります。
 
-アプリのアイコンを変えるときは `apps/desktop/app-icon.svg` を編集し、`pnpm --filter desktop tauri icon app-icon.svg` で `src-tauri/icons` の画像を作り直します。
+アプリのアイコンを変えるときは `apps/desktop/app-icon.svg` を編集し、`pnpm --filter desktop tauri icon app-icon.svg` で `src-tauri/icons` の画像を、`pnpm --filter desktop icons:logo` で `logos` のロゴを作り直します。

@@ -1,7 +1,7 @@
 import { api, type Link } from "../api";
-import { describeError } from "../common/errors";
-import { useT } from "../common/i18n";
-import { useToast } from "../common/toast";
+import { describeError } from "./errors";
+import { useT } from "./i18n";
+import { useToast } from "./toast";
 
 /** 押したら、ブラウザで開く。 */
 export function useOpenLink() {

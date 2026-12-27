@@ -54,4 +54,4 @@ When behavior changes, update the documents too. `README.md` has a version in ea
 
 The documents in `docs` are the [concept](docs/README.md), [requirements](docs/REQUIREMENTS.md), [architecture diagrams](docs/ARCHITECTURE.md), [design](docs/DESIGN.md), [tech stack](docs/TECH-STACK.md), [release plan](docs/RELEASE.md), [progress](docs/PROGRESS.md), and [UI mock](docs/mock/index.html).
 
-To change the app icon, edit `apps/desktop/app-icon.svg` and regenerate the images in `src-tauri/icons` with `pnpm --filter desktop tauri icon app-icon.svg`.
+To change the app icon, edit `apps/desktop/app-icon.svg` and regenerate the images in `src-tauri/icons` with `pnpm --filter desktop tauri icon app-icon.svg`, and the logos in `logos` with `pnpm --filter desktop icons:logo`.

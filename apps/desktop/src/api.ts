@@ -486,6 +486,9 @@ export type App = "chat-gpt" | "antigravity" | "t3-code" | "orca" | "cmux" | "he
 /** 「アプリについて」のリンクと、ダウンロードの案内 */
 export type Link = "github" | "x" | "license" | Harness | App;
 
+/** アイコン、背景を除いた羊、羊と名前 */
+export type Logo = "icon" | "foreground" | "name";
+
 export type OpenWith = "files" | "terminal" | "editor";
 /** 行に表示しているパス、データの保存先、内訳の1つ（値はその名前） */
 export type DiskPlace = "shown" | "storage" | { part: string };
@@ -522,6 +525,8 @@ export const api = {
   networkContents: (id: string, row: NetworkPlace) =>
     call<NetworkContents>("network-contents", { id, row: { at: row.at, id: row.id } }),
   exportNetwork: (id: string) => call<boolean>("export-network", { id }),
+  /** zip にまとめ、選んだ場所に保存する。取り消したら `false` */
+  saveLogos: (logos: Logo[]) => call<boolean>("save-logos", { logos }),
   terminateTargets: (id: string) => call<Target[]>("terminate-targets", { id }),
   terminate: (id: string, force: boolean) => call<TerminateResult>("terminate", { id, force }),
   diskReport: (view: DiskView) => call<DiskReport>("disk-report", { view }),
