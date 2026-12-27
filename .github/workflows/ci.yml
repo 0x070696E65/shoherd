@@ -16,8 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 非公開リポジトリでは macOS の実行時間が10倍に数えられるため、main だけで動かす。
-        os: ${{ fromJSON(github.ref_name == 'main' && '["ubuntu-24.04", "macos-15"]' || '["ubuntu-24.04"]') }}
+        os: [ubuntu-24.04, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
