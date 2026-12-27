@@ -25,7 +25,7 @@ pub use context::{
     Author, Context, ContextDraft, ContextEntry, ContextPart, IMAGE_TOKENS, PartKind, estimate,
 };
 pub use disk::*;
-pub use icon::{IconArt, IconDesign, icon_png, icon_schema, painted};
+pub use icon::{IconArt, IconDesign, icon_png, icon_schema, painted, with_badge};
 pub use judge::{Judged, Thresholds, judge};
 pub use load::Load;
 pub use mask::mask;

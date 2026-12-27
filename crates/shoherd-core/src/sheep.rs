@@ -162,7 +162,7 @@ mod tests {
         const SIDE: u16 = 240;
         let art = IconArt::new(&sheep()).unwrap();
         let top = |index: u8| {
-            let alpha = art.alpha(f32::from(index) / 24.0, SIDE, None);
+            let alpha = art.alpha(f32::from(index) / 24.0, SIDE);
             let first = alpha.iter().position(|one| *one > 100).unwrap();
             first / usize::from(SIDE)
         };

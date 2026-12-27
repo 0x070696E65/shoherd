@@ -135,7 +135,7 @@ fn read(path: &Path) -> Option<IconDesign> {
 fn preview(design: &IconDesign) -> Option<IconPreview> {
     let art = IconArt::new(design)?;
     let at = |index| f32::from(index) / f32::from(PREVIEW_FRAMES);
-    let frame = |index: u16| art.alpha(at(index), PREVIEW_SIDE, None);
+    let frame = |index: u16| art.alpha(at(index), PREVIEW_SIDE);
     let frames: Vec<_> = (0..PREVIEW_FRAMES).map(frame).collect();
     let url = |frames: &[Vec<u8>]| {
         let png = icon_png(frames, PREVIEW_SIDE, [0; 3], PREVIEW_SECONDS)?;

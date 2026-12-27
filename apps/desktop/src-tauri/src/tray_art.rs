@@ -12,7 +12,7 @@ use objc2_core_graphics::CGMutablePath;
 use objc2_foundation::{NSArray, NSData, NSString};
 use objc2_quartz_core::{
     CACurrentMediaTime, CAKeyframeAnimation, CALayer, CAMediaTiming, CAShapeLayer,
-    kCAAnimationDiscrete, kCAFillModeBoth, kCAFillRuleEvenOdd, kCALineCapRound, kCALineJoinRound,
+    kCAAnimationDiscrete, kCAFillModeBoth, kCALineCapRound, kCALineJoinRound,
 };
 use shoherd_core::{Badge, IconArt, IconDesign, Load, icon_png};
 
@@ -27,7 +27,6 @@ const PIXELS: u16 = 72;
 /// 描くときの条件。
 pub struct Scene {
     pub color: Retained<NSColor>,
-    pub badge: Option<Badge>,
     /// 1辺の長さ
     pub size: f64,
     /// 画面の細かさ
@@ -52,60 +51,52 @@ pub trait Art {
     }
 }
 
+/// 警告と衝突のときに、絵の右上の隣に出す印。
+pub struct BadgeArt(Retained<CAShapeLayer>);
+
+impl BadgeArt {
+    pub fn new() -> Self {
+        Self(CAShapeLayer::new())
+    }
+
+    pub fn layer(&self) -> &CALayer {
+        &self.0
+    }
+
+    pub fn paint(&self, badge: Option<Badge>, scene: &Scene) {
+        self.0.setFillColor(Some(&scene.color.CGColor()));
+        if scene.is_changed {
+            self.0.setContentsScale(scene.scale);
+            let path = badge.map(|badge| scene.path(&badge.outline()));
+            self.0.setPath(path.as_deref().map(AsRef::as_ref));
+        }
+    }
+}
+
 pub struct WaveArt {
-    layer: Retained<CALayer>,
     line: Retained<CAShapeLayer>,
-    /// 警告と衝突のときに、右上に付ける印
-    badge: Retained<CAShapeLayer>,
-    /// 印の周りで、波を切り抜く形
-    cut: Retained<CAShapeLayer>,
     wave: Wave,
 }
 
 impl WaveArt {
     pub fn new() -> Self {
-        let layer = CALayer::new();
-        let [line, badge, cut] = [(); 3].map(|()| CAShapeLayer::new());
+        let line = CAShapeLayer::new();
         line.setFillColor(None);
         // SAFETY: QuartzCore が定義している定数。
         unsafe {
             line.setLineCap(kCALineCapRound);
             line.setLineJoin(kCALineJoinRound);
-            cut.setFillRule(kCAFillRuleEvenOdd);
         }
-        layer.addSublayer(&line);
-        layer.addSublayer(&badge);
         Self {
-            layer,
             line,
-            badge,
-            cut,
             wave: Wave::new(),
         }
-    }
-
-    fn paint_badge(&self, scene: &Scene) {
-        for layer in [&self.line, &self.badge, &self.cut] {
-            layer.setContentsScale(scene.scale);
-        }
-        self.line.setLineWidth(LINE_WIDTH / SIDE * scene.size);
-        let Some(badge) = scene.badge else {
-            self.badge.setPath(None);
-            // SAFETY: 外すだけなので、ほかの層に影響しない。
-            unsafe { self.line.setMask(None) };
-            return;
-        };
-        self.badge.setPath(Some(&scene.path(&[&badge.outline()])));
-        let whole = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)];
-        self.cut.setPath(Some(&scene.path(&[&whole, &badge.gap()])));
-        // SAFETY: `cut` は、この線にだけ使う。
-        unsafe { self.line.setMask(Some(&self.cut)) };
     }
 }
 
 impl Art for WaveArt {
     fn layer(&self) -> &CALayer {
-        &self.layer
+        &self.line
     }
 
     /// 速いほど増やし、1回に動く幅を小さく保つ。
@@ -124,31 +115,28 @@ impl Art for WaveArt {
 
     fn paint(&mut self, scene: &Scene) {
         if scene.is_changed {
-            self.paint_badge(scene);
+            self.line.setContentsScale(scene.scale);
+            self.line.setLineWidth(LINE_WIDTH / SIDE * scene.size);
         }
-        let color = scene.color.CGColor();
-        self.line.setStrokeColor(Some(&color));
-        self.badge.setFillColor(Some(&color));
+        self.line.setStrokeColor(Some(&scene.color.CGColor()));
         let points: Vec<_> = self.wave.points();
         let points: Vec<_> = points.iter().map(|(x, y)| (x / SIDE, y / SIDE)).collect();
-        self.line.setPath(Some(&scene.path(&[&points])));
+        self.line.setPath(Some(&scene.path(&points)));
     }
 }
 
 impl Scene {
     /// 1辺を 1 とし、上が 0 の点を、層の座標の線にする。
-    fn path(&self, lines: &[&[(f64, f64)]]) -> CFRetained<CGMutablePath> {
+    fn path(&self, points: &[(f64, f64)]) -> CFRetained<CGMutablePath> {
         let path = CGMutablePath::new();
-        for points in lines {
-            let place = |&(x, y): &(f64, f64)| {
-                let y = if self.is_flipped { y } else { 1.0 - y };
-                CGPoint::new(x * self.size, y * self.size)
-            };
-            let points: Vec<_> = points.iter().map(place).collect();
-            // SAFETY: 変換は使わず、点の数は配列の長さと同じ。
-            unsafe {
-                CGMutablePath::add_lines(Some(&path), null(), points.as_ptr(), points.len());
-            }
+        let place = |&(x, y): &(f64, f64)| {
+            let y = if self.is_flipped { y } else { 1.0 - y };
+            CGPoint::new(x * self.size, y * self.size)
+        };
+        let points: Vec<_> = points.iter().map(place).collect();
+        // SAFETY: 変換は使わず、点の数は配列の長さと同じ。
+        unsafe {
+            CGMutablePath::add_lines(Some(&path), null(), points.as_ptr(), points.len());
         }
         path
     }
@@ -161,8 +149,8 @@ pub struct DesignArt {
     art: IconArt,
     layer: Retained<CALayer>,
     stencil: Retained<CALayer>,
-    /// 今のコマに描いてある印。まだコマがなければ `None`
-    drawn: Option<Option<Badge>>,
+    /// コマを描いて、動きを付けたか
+    is_drawn: bool,
     pace: Pace,
 }
 
@@ -175,7 +163,7 @@ impl DesignArt {
             art: IconArt::new(design)?,
             layer,
             stencil,
-            drawn: None,
+            is_drawn: false,
             pace: Pace::default(),
         };
         art.change_pace(0.0);
@@ -190,10 +178,10 @@ impl DesignArt {
     }
 
     /// 1秒で1回りする動きを付ける。実際の速さは、層の速さで変える。
-    fn animate(&mut self, badge: Option<Badge>) {
+    fn animate(&mut self) {
         let frame = |index| {
             let time = f32::from(index) / f32::from(FRAMES);
-            let png = icon_png(&[self.art.alpha(time, PIXELS, badge)], PIXELS, [0; 3], 0.0)?;
+            let png = icon_png(&[self.art.alpha(time, PIXELS)], PIXELS, [0; 3], 0.0)?;
             let image = NSBitmapImageRep::imageRepWithData(&NSData::with_bytes(&png))?.CGImage()?;
             let image: &AnyObject = image.as_ref();
             Some(image.retain())
@@ -213,7 +201,7 @@ impl DesignArt {
         animation.setRepeatCount(f32::INFINITY);
         animation.setRemovedOnCompletion(false);
         self.stencil.addAnimation_forKey(&animation, Some(&key));
-        self.drawn = Some(badge);
+        self.is_drawn = true;
     }
 }
 
@@ -240,8 +228,8 @@ impl Art for DesignArt {
             self.stencil.setContentsScale(scene.scale);
             self.stencil.setFrame(self.layer.bounds());
         }
-        if self.drawn != Some(scene.badge) {
-            self.animate(scene.badge);
+        if !self.is_drawn {
+            self.animate();
         }
     }
 

@@ -159,13 +159,13 @@ impl IconArt {
             .collect();
         let fit = fit(&pieces)?;
         let art = Self { pieces, fit };
-        let alpha = art.alpha(0.0, 36, None);
+        let alpha = art.alpha(0.0, 36);
         let inked = alpha.iter().filter(|one| **one > 100).count() as f64 / alpha.len() as f64;
         (0.03..0.9).contains(&inked).then_some(art)
     }
 
     /// 1回りのうち `time`（0〜1）の時点の絵。1辺が `side` の、左上から並べた濃さを返す。
-    pub fn alpha(&self, time: f32, side: u16, badge: Option<Badge>) -> Vec<u8> {
+    pub fn alpha(&self, time: f32, side: u16) -> Vec<u8> {
         let Some(mut canvas) = Pixmap::new(side.into(), side.into()) else {
             return Vec::new();
         };
@@ -179,20 +179,28 @@ impl IconArt {
                 None => canvas.fill_path(&piece.path, &paint, FillRule::Winding, place, None),
             }
         }
-        if let Some(badge) = badge {
-            let zoom = Transform::from_scale(side.into(), side.into());
-            for (outline, erases) in [(badge.gap(), true), (badge.outline(), false)] {
-                let points = outline
-                    .iter()
-                    .map(|(x, y)| (*x as f32, *y as f32))
-                    .collect();
-                if let Some(path) = straight(points, true) {
-                    canvas.fill_path(&path, &ink(erases), FillRule::Winding, zoom, None);
-                }
-            }
-        }
-        canvas.pixels().iter().map(|pixel| pixel.alpha()).collect()
+        opacity(&canvas)
     }
+}
+
+/// 1辺が `side` の絵の隣に印を並べる。広がった絵と、その幅を返す。
+pub fn with_badge(alpha: &[u8], side: u16, badge: Badge) -> Option<(Vec<u8>, u16)> {
+    let width = (f64::from(side) * Badge::WIDTH).ceil() as u16;
+    let mut canvas = Pixmap::new(width.into(), side.into())?;
+    let points = badge.outline().into_iter();
+    let path = straight(points.map(|(x, y)| (x as f32, y as f32)).collect(), true)?;
+    let zoom = Transform::from_scale(side.into(), side.into());
+    canvas.fill_path(&path, &ink(false), FillRule::Winding, zoom, None);
+    let mut wide = opacity(&canvas);
+    let rows = wide.chunks_mut(width.into());
+    for (row, art) in rows.zip(alpha.chunks(side.into())) {
+        row[..art.len()].copy_from_slice(art);
+    }
+    Some((wide, width))
+}
+
+fn opacity(canvas: &Pixmap) -> Vec<u8> {
+    canvas.pixels().iter().map(|pixel| pixel.alpha()).collect()
 }
 
 fn ink(erases: bool) -> Paint<'static> {
@@ -438,14 +446,14 @@ mod tests {
             vec![],
         )]);
         // 枠いっぱいの丸は、およそ π/4。
-        assert!((share(&ball.unwrap().alpha(0.0, 72, None)) - 0.68).abs() < 0.03);
+        assert!((share(&ball.unwrap().alpha(0.0, 72)) - 0.68).abs() < 0.03);
     }
 
     #[test]
     fn small_and_misplaced_drawings_fill_the_frame() {
         let tiny = [(30.0, 40.0), (32.0, 40.0), (32.0, 42.0), (30.0, 42.0)];
         let art = art(vec![part(Shape::Polygon, Ink::Fill, &tiny, vec![])]).unwrap();
-        assert!(share(&art.alpha(0.0, 72, None)) > 0.8);
+        assert!(share(&art.alpha(0.0, 72)) > 0.8);
     }
 
     #[test]
@@ -459,7 +467,7 @@ mod tests {
             let bar = [(8.0, 11.0), (16.0, 11.0), (16.0, 14.0), (8.0, 14.0)];
             let art = art(vec![part(Shape::Polygon, Ink::Fill, &bar, vec![kind])]).unwrap();
             for index in 0..24_u16 {
-                let alpha = art.alpha(f32::from(index) / 24.0, 48, None);
+                let alpha = art.alpha(f32::from(index) / 24.0, 48);
                 let edge = |at: usize| {
                     at.is_multiple_of(48) || at % 48 == 47 || at / 48 == 0 || at / 48 == 47
                 };
@@ -469,11 +477,8 @@ mod tests {
                     .any(|(at, one)| edge(at) && *one > 40);
                 assert!(!touched, "{kind:?} {index}");
             }
-            let (first, quarter, last) = (
-                art.alpha(0.0, 48, None),
-                art.alpha(0.25, 48, None),
-                art.alpha(1.0, 48, None),
-            );
+            let (first, quarter, last) =
+                (art.alpha(0.0, 48), art.alpha(0.25, 48), art.alpha(1.0, 48));
             assert_ne!(first, quarter, "{kind:?}");
             let gap = first.iter().zip(&last).map(|(a, b)| a.abs_diff(*b)).max();
             assert!(gap.unwrap() < 8, "{kind:?}");
@@ -487,7 +492,7 @@ mod tests {
         let hole = part(Shape::Ellipse, Ink::Erase, &eye, vec![]);
         // 隙間のない四角は、ほぼ塗りつぶしなので少し細くする。
         let art = art(vec![solid, hole]).unwrap();
-        let alpha = art.alpha(0.0, 48, None);
+        let alpha = art.alpha(0.0, 48);
         assert_eq!((alpha[24 * 48 + 24], alpha[5 * 48 + 5]), (0, 255));
     }
 
@@ -513,21 +518,33 @@ mod tests {
         let square = part(Shape::Polygon, Ink::Stroke, &BOX, vec![wild; 99]);
         if let Some(art) = art([vec![square; 500], vec![wide]].concat()) {
             assert!(art.pieces.len() <= MAX_PARTS);
-            assert_eq!(art.alpha(0.3, 36, None).len(), 36 * 36);
+            assert_eq!(art.alpha(0.3, 36).len(), 36 * 36);
         }
     }
 
     #[test]
-    fn a_badge_is_added_on_top() {
-        let art = art(vec![part(Shape::Polygon, Ink::Fill, &BOX, vec![])]);
-        let art = art.unwrap();
+    fn a_badge_is_added_beside_the_picture() {
+        const SIDE: u16 = 96;
+        let full = vec![255; usize::from(SIDE) * usize::from(SIDE)];
         for badge in [Badge::Warning, Badge::Conflict] {
-            let alpha = art.alpha(0.0, 96, Some(badge));
-            let at = |x: f64, y: f64| alpha[(y * 96.0) as usize * 96 + (x * 96.0) as usize];
-            assert_eq!(at(0.79, 0.25), 255, "{badge:?}");
-            // 印のすぐ外は空き、離れた所には元の絵が残る。
-            assert_eq!(at(0.786, 0.37), 0, "{badge:?}");
-            assert_eq!(at(0.3, 0.7), 255, "{badge:?}");
+            let (alpha, width) = with_badge(&full, SIDE, badge).unwrap();
+            let edge = usize::from(SIDE);
+            let rows: Vec<_> = alpha.chunks(width.into()).collect();
+            assert_eq!(rows.len(), edge);
+            // 枠いっぱいの絵も欠けず、印との間が空く。
+            assert!(
+                rows.iter()
+                    .all(|row| row[..edge].iter().all(|one| *one == 255))
+            );
+            assert!(rows.iter().all(|row| row[edge] == 0), "{badge:?}");
+            let inked = rows.iter().filter(|row| row[edge..].contains(&255)).count();
+            assert!((20..=30).contains(&inked), "{badge:?} {inked}");
+            // 右端と上端で切れない。
+            assert!(
+                rows.iter().all(|row| *row.last().unwrap() < 100),
+                "{badge:?}"
+            );
+            assert!(rows[0][edge..].iter().all(|one| *one == 0), "{badge:?}");
         }
     }
 

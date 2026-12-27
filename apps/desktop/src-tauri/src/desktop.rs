@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::thread;
 
-use shoherd_core::{Badge, IconArt, IconDesign, Status, painted, sheep};
+use shoherd_core::{Badge, IconArt, IconDesign, Status, painted, sheep, with_badge};
 use shoherd_service::{Desktop, PathPrompt, Tray, TraySession, TrayState};
 use tauri::image::Image;
 use tauri::menu::{IconMenuItem, Menu, MenuItem, PredefinedMenuItem};
@@ -82,7 +82,7 @@ impl TrayMenu {
             &[&summary, &line()?, &open, &settings, &line()?, &quit],
         )?;
         let icon = TrayIconBuilder::new()
-            .icon_templated(drawn(&sheep(), TrayState::Normal).unwrap_or(wave(TrayState::Normal)))
+            .icon_templated(still(Some(&sheep()), TrayState::Normal))
             .menu(&menu)
             .build(app)?;
         #[cfg(target_os = "macos")]
@@ -133,10 +133,7 @@ impl TrayMenu {
         self.open.set_text(&tray.open)?;
         self.settings.set_text(&tray.settings)?;
         self.quit.set_text(&tray.quit)?;
-        // 色は付けず、メニューバーの明暗に合わせる。警告と衝突は、右上の印の形で見分ける。
-        let design = tray.icon.as_deref();
-        let image = design.and_then(|design| drawn(design, tray.state));
-        let image = image.unwrap_or_else(|| wave(tray.state));
+        let image = still(tray.icon.as_deref(), tray.state);
         self.icon.set_icon_templated(Some(image))?;
         self.show_count(tray.unnoticed)?;
         #[cfg(target_os = "macos")]
@@ -237,16 +234,6 @@ fn status_icon(session: &TraySession) -> Image<'static> {
     }
 }
 
-/// 波の、止まった絵。
-fn wave(state: TrayState) -> Image<'static> {
-    match state {
-        TrayState::Normal => include_image!("icons/tray/normal.png"),
-        TrayState::Paused => include_image!("icons/tray/paused.png"),
-        TrayState::Warning => include_image!("icons/tray/warning.png"),
-        TrayState::Conflict => include_image!("icons/tray/conflict.png"),
-    }
-}
-
 fn badge(state: TrayState) -> Option<Badge> {
     match state {
         TrayState::Normal | TrayState::Paused => None,
@@ -255,23 +242,30 @@ fn badge(state: TrayState) -> Option<Badge> {
     }
 }
 
-/// 羊や、AI に作ってもらったアイコンの、止まった絵。
-fn drawn(design: &IconDesign, state: TrayState) -> Option<Image<'static>> {
+/// 止まった絵。`design` がないか、描けなければ波にする。
+///
+/// 色は付けず、メニューバーの明暗に合わせる。警告と衝突は、隣の印の形で見分ける。
+fn still(design: Option<&IconDesign>, state: TrayState) -> Image<'static> {
     const SIDE: u16 = 44;
-    /// 波の絵と同じ色。明るい背景でも暗い背景でも見える
+    /// 明るい背景でも暗い背景でも見える
     const PLAIN: [u8; 3] = [160; 3];
-    let mut alpha = IconArt::new(design)?.alpha(0.0, SIDE, badge(state));
+    let art = design.and_then(IconArt::new);
+    let mut alpha = art.map_or_else(wave, |art| art.alpha(0.0, SIDE));
     if state == TrayState::Paused {
-        // 波の絵と同じく、止めている間は薄くする。
+        // 止めている間は薄くする。
         for one in &mut alpha {
             *one = (u16::from(*one) * 115 / 255) as u8;
         }
     }
-    Some(Image::new_owned(
-        painted(&alpha, PLAIN),
-        SIDE.into(),
-        SIDE.into(),
-    ))
+    let badged = badge(state).and_then(|badge| with_badge(&alpha, SIDE, badge));
+    let (alpha, width) = badged.unwrap_or((alpha, SIDE));
+    Image::new_owned(painted(&alpha, PLAIN), width.into(), SIDE.into())
+}
+
+/// 波の、止まった絵の濃さ。
+fn wave() -> Vec<u8> {
+    let image = include_image!("icons/tray/wave.png");
+    image.rgba().iter().skip(3).step_by(4).copied().collect()
 }
 
 /// Linux では、トレイを表示する仕組みがデスクトップにないことがある。
