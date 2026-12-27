@@ -4,6 +4,7 @@ import { describeError } from "../common/errors";
 import { useT } from "../common/i18n";
 import { useToast } from "../common/toast";
 import { Card } from "./fields";
+import { Libraries } from "./Libraries";
 
 interface Row {
   name: string;
@@ -41,6 +42,7 @@ export function AboutCard() {
           {link && <ExternalLink size={13} strokeWidth={1.7} aria-hidden />}
         </button>
       ))}
+      <Libraries />
     </Card>
   );
 }

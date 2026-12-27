@@ -742,3 +742,15 @@ test("アプリについてのリンクをブラウザで開き、まだない�
   await link(/^GitHub/).click();
   await expect(page.getByRole("status")).toContainText("開けませんでした");
 });
+
+test("使っているライブラリのライセンスを、開いて読める", async ({ page }) => {
+  await openSettings(page, "アプリについて");
+  await button(page, "使用しているライブラリ").click();
+  const list = page.getByRole("list", { name: "使用しているライブラリ" });
+  await expect(list.getByRole("button", { name: /^tauri \d/ })).toBeVisible();
+  await list.getByRole("button", { name: /^react \d.*MIT$/ }).click();
+  await expect(list).toContainText("https://github.com/react/react");
+  await expect(list).toContainText("Copyright (c) Meta Platforms, Inc. and affiliates.");
+  await button(page, "使用しているライブラリ").click();
+  await expect(list).toHaveCount(0);
+});

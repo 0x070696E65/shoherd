@@ -39,6 +39,7 @@ pnpm lint                                # Lint the UI code only (oxfmt, oxlint,
 pnpm format                              # Format the UI code with oxfmt
 pnpm specs                               # Check state transitions with TLA+ (requires Java)
 pnpm deny                                # Check Rust dependencies for vulnerabilities and licenses (cargo-deny)
+pnpm --filter desktop libraries          # Rebuild the in-app list of library licenses after changing dependencies
 pnpm app                                 # Quickly build a local .app and relaunch it (macOS)
 pnpm build --bundles app                 # Build the release macOS .app
 ```

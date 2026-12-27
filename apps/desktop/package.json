@@ -10,6 +10,7 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "icons:status": "node scripts/tray-status-icons.ts",
+    "libraries": "node scripts/licenses.ts",
     "tauri": "tauri"
   },
   "dependencies": {

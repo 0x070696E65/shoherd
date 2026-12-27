@@ -39,6 +39,7 @@ pnpm lint                                # 画面のコードだけを検査（o
 pnpm format                              # 画面のコードを oxfmt で整形
 pnpm specs                               # 状態の移り変わりを TLA+ で検査（Java が必要）
 pnpm deny                                # Rust の依存の脆弱性とライセンスを検査（cargo-deny）
+pnpm --filter desktop libraries          # 依存を変えた後に、アプリに出すライブラリのライセンス一覧を作り直す
 pnpm app                                 # 手元で確かめる .app を数秒で作り、入れ替えて起動（macOS）
 pnpm build --bundles app                 # 配布用と同じ macOS の .app を作る
 ```

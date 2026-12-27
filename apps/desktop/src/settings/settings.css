@@ -67,13 +67,10 @@
   font-weight: 600;
   text-align: left;
 }
-.link-row:first-child {
+.card-rows > .link-row:first-child {
   border-radius: 9px 9px 0 0;
 }
-.link-row:last-child {
-  border-radius: 0 0 9px 9px;
-}
-.link-row > span {
+.link-row > span:last-of-type {
   margin-left: auto;
   color: var(--sub);
   font-size: 12px;
@@ -86,6 +83,51 @@
 .link-row:disabled {
   background: none;
   color: var(--sub);
+}
+/* 使っているライブラリ。長い一覧は、決まった高さの中でスクロールする。 */
+.card-rows > .libraries {
+  padding: 0;
+}
+.libraries > .link-row {
+  padding: 13px 14px;
+  border-radius: 0 0 9px 9px;
+}
+.libraries > .link-row[aria-expanded="true"] {
+  border-radius: 0;
+}
+.libraries > .link-row > svg {
+  margin-left: auto;
+  transition: transform 0.15s;
+}
+.link-row[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.library-list {
+  height: 360px;
+  margin: 0;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+  overflow-y: auto;
+  list-style: none;
+}
+.library-list .link-row {
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 400;
+}
+.library-list small {
+  font-size: 11px;
+}
+.library-text {
+  padding: 4px 14px 14px;
+  color: var(--sub);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.library-text pre {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .setting-row {
   display: flex;
