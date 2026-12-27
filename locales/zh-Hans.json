@@ -410,7 +410,7 @@
   "settings.trayOnly": "关闭窗口时隐藏 Dock 图标",
   "settings.trayOnlyNote": "ShoHerd 会在菜单栏中继续运行",
   "settings.trayAnimation": "让菜单栏图标动起来",
-  "settings.trayAnimationNote": "只要有一行的 CPU 或内存显示为警告色就会动，达到警告值的 2、4、8 倍时会越来越快。监视中的会话合计使用电脑内存的 30%、50%、70%、90% 以上时也会动",
+  "settings.trayAnimationNote": "只要有会话正在进行就会动，CPU 和内存负载越高动得越快",
   "settings.autostart": "登录时打开",
   "settings.autostartNote": "登录后开始监视",
   "settings.failed": "无法保存设置：{reason}",

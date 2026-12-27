@@ -1,9 +1,11 @@
-/// セッションが PC にかけている負荷。メニューバーのアイコンの動きの激しさに使う。
+/// セッションの動きと、PC にかけている負荷。メニューバーのアイコンの動きの激しさに使う。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub enum Load {
     /// 動かさない
     #[default]
     Calm,
+    /// 進行中のセッションはあるが、負荷は高くない
+    Working,
     Light,
     Moderate,
     Heavy,
@@ -11,7 +13,7 @@ pub enum Load {
 }
 
 impl Load {
-    /// 1つのセッションの使用量が、警告色にする値の何倍か。行が警告色になると動き出す。
+    /// 1つのセッションの使用量が、警告色にする値の何倍か。行が警告色になると上がり始める。
     pub fn over(used: f64, warning: f64) -> Self {
         match used / warning {
             8.0.. => Self::Extreme,

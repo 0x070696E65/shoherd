@@ -410,7 +410,7 @@
   "settings.trayOnly": "關閉視窗時隱藏 Dock 圖像",
   "settings.trayOnlyNote": "ShoHerd 會在選單列中繼續執行",
   "settings.trayAnimation": "讓選單列圖像動起來",
-  "settings.trayAnimationNote": "只要有一列的 CPU 或記憶體顯示為警告色就會動，達到警告值的 2、4、8 倍時會越來越快。監看中的工作階段合計使用電腦記憶體的 30%、50%、70%、90% 以上時也會動",
+  "settings.trayAnimationNote": "只要有工作階段正在進行就會動，CPU 和記憶體負載越高動得越快",
   "settings.autostart": "登入時打開",
   "settings.autostartNote": "登入後開始監看",
   "settings.failed": "無法儲存設定：{reason}",

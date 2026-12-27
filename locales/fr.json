@@ -410,7 +410,7 @@
   "settings.trayOnly": "Masquer l’icône du Dock quand la fenêtre est fermée",
   "settings.trayOnlyNote": "ShoHerd reste actif dans la barre des menus",
   "settings.trayAnimation": "Animer l’icône de la barre des menus",
-  "settings.trayAnimationNote": "Elle s’anime quand le processeur ou la mémoire d’une ligne passe en couleur d’alerte, puis accélère à 2, 4 et 8 fois ce seuil. Elle s’anime aussi quand les sessions surveillées utilisent ensemble 30, 50, 70 ou 90 % de la mémoire de l’ordinateur",
+  "settings.trayAnimationNote": "Elle s’anime tant qu’une session est en cours et accélère quand la charge du processeur et de la mémoire augmente",
   "settings.autostart": "Ouvrir à la connexion",
   "settings.autostartNote": "Démarrer la surveillance à l’ouverture de session",
   "settings.failed": "Impossible d’enregistrer le réglage : {reason}",

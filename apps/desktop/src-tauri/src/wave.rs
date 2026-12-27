@@ -32,6 +32,7 @@ struct Style {
 fn style(load: Load) -> Style {
     let (height, spacing, speed) = match load {
         Load::Calm => (1.0, 40.0, 0.0),
+        Load::Working => (0.45, 44.0, 10.0),
         Load::Light => (0.55, 40.0, 14.0),
         Load::Moderate => (0.7, 34.0, 26.0),
         Load::Heavy => (0.85, 27.0, 42.0),
@@ -106,7 +107,13 @@ fn pulse_at(x: f64) -> f64 {
 mod tests {
     use super::*;
 
-    const RISING: [Load; 4] = [Load::Light, Load::Moderate, Load::Heavy, Load::Extreme];
+    const RISING: [Load; 5] = [
+        Load::Working,
+        Load::Light,
+        Load::Moderate,
+        Load::Heavy,
+        Load::Extreme,
+    ];
 
     fn settled(load: Load) -> Wave {
         let mut wave = Wave::new();
@@ -171,8 +178,8 @@ mod tests {
 
     #[test]
     fn the_shape_does_not_jump_when_the_load_changes() {
-        let mut wave = settled(Load::Light);
-        for load in [Load::Extreme, Load::Light] {
+        let mut wave = settled(Load::Working);
+        for load in [Load::Extreme, Load::Working] {
             for _ in 0..400 {
                 let before: Vec<_> = (4..=40).map(|x| wave.height_at(f64::from(x))).collect();
                 wave.advance(load, 0.001);

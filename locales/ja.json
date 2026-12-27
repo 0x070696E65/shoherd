@@ -410,7 +410,7 @@
   "settings.trayOnly": "閉じている間は Dock に表示しない",
   "settings.trayOnlyNote": "ウィンドウを閉じても、メニューバーで監視を続けます",
   "settings.trayAnimation": "メニューバーのアイコンを動かす",
-  "settings.trayAnimationNote": "CPU かメモリが警告色の行があると動き、警告色の基準の2・4・8倍になるごとに激しくなります。監視中のセッションのメモリの合計が PC のメモリの30・50・70・90%以上のときも、同じように動きます",
+  "settings.trayAnimationNote": "進行中のセッションがあると動き、CPU とメモリの負荷が高いほど速くなります",
   "settings.autostart": "ログイン時に自動起動",
   "settings.autostartNote": "OS 起動後から自動で監視を開始",
   "settings.failed": "設定を保存できませんでした: {reason}",

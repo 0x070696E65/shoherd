@@ -65,7 +65,7 @@ thread_local! {
 /// 1秒に描く回数。速いほど増やし、1回に動く幅を小さく保つ。
 fn frame_rate(load: Load) -> f64 {
     match load {
-        Load::Calm | Load::Light => 15.0,
+        Load::Calm | Load::Working | Load::Light => 15.0,
         Load::Moderate => 24.0,
         Load::Heavy => 30.0,
         Load::Extreme => 40.0,

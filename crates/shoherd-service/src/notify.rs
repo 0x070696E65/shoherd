@@ -253,13 +253,18 @@ impl Service {
     }
 }
 
-/// 警告色の行と、PC 全体に対するメモリの合計のうち、激しいほう。
+/// 進行中のセッションがあるか、警告色の行、PC 全体に対するメモリの合計のうち、最も激しいもの。
 fn load(snapshot: &Snapshot, settings: &Settings) -> Load {
     let cpu_warning = f64::from(settings.cpu_warning);
     let memory_warning = f64::from(settings.memory_warning_mb) * f64::from(1 << 20);
-    let watched = snapshot.sessions.iter().filter(|session| !session.excluded);
+    let watched = || snapshot.sessions.iter().filter(|session| !session.excluded);
+    let working = if watched().any(is_in_progress) {
+        Load::Working
+    } else {
+        Load::Calm
+    };
     // 共有のプロセスの値はアプリ全体のもので、1つのセッションの基準とは比べられない。
-    let own = watched.filter(|session| session.process.state != ProcessState::Shared);
+    let own = watched().filter(|session| session.process.state != ProcessState::Shared);
     let rows = own.flat_map(|session| {
         let cpu = session.process.cpu.map(f64::from);
         let memory = session.process.memory.map(|memory| memory as f64);
@@ -268,7 +273,7 @@ fn load(snapshot: &Snapshot, settings: &Settings) -> Load {
             .chain(memory.map(|memory| Load::over(memory, memory_warning)))
     });
     let whole = Load::of_whole(watched_memory(snapshot), snapshot.machine.memory);
-    rows.max().unwrap_or_default().max(whole)
+    rows.fold(working.max(whole), Load::max)
 }
 
 /// 監視中のセッションが使うメモリ。画面の「合計」と同じく、共有するプロセスは1回だけ数える。
@@ -285,15 +290,16 @@ fn watched_memory(snapshot: &Snapshot) -> u64 {
         .sum()
 }
 
+/// 画面の「進行中」タブと同じ数え方。応答なしは、警告にだけ数える。
+fn is_in_progress(session: &Session) -> bool {
+    matches!(session.status, Status::Running | Status::Compacting)
+}
+
 fn tray_state(snapshot: &Snapshot) -> (TrayState, usize, usize) {
     let watched = snapshot.sessions.iter().filter(|session| !session.excluded);
     let (mut running, mut warnings, mut conflicts) = (0, 0, 0);
     for session in watched {
-        // 画面の「進行中」タブと同じ数え方。応答なしは、警告にだけ数える。
-        running += usize::from(matches!(
-            session.status,
-            Status::Running | Status::Compacting
-        ));
+        running += usize::from(is_in_progress(session));
         let is_conflict = !session.conflicts.is_empty();
         conflicts += usize::from(is_conflict);
         let is_warning = matches!(

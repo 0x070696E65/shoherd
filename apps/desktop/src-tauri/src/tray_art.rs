@@ -192,9 +192,10 @@ impl Art for DesignArt {
 fn turns(load: Load) -> f64 {
     match load {
         Load::Calm => 0.0,
-        Load::Light => 0.5,
-        Load::Moderate => 0.85,
-        Load::Heavy => 1.4,
+        Load::Working => 0.5,
+        Load::Light => 0.75,
+        Load::Moderate => 1.1,
+        Load::Heavy => 1.6,
         Load::Extreme => 2.4,
     }
 }

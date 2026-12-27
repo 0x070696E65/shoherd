@@ -421,8 +421,8 @@ fn the_tray_animation_follows_the_memory_of_watched_sessions() {
     let (first, second) = (100 + u32::from(b'1'), 100 + u32::from(b'2'));
     set(900, 30);
     for (gib, expected) in [
-        ((1, 1), Load::Calm),
-        ((5, 4), Load::Calm),
+        ((1, 1), Load::Working),
+        ((5, 4), Load::Working),
         ((5, 5), Load::Light),
         ((20, 11), Load::Extreme),
         ((10, 10), Load::Moderate),
@@ -453,9 +453,9 @@ fn the_tray_animation_follows_the_memory_of_watched_sessions() {
     assert_eq!(load(&scene), Load::Moderate);
 }
 
-/// メモリの合計が PC の 30% に届かなくても、行が警告色になれば動く。
+/// メモリの合計が PC の 30% に届かなくても、行が警告色になれば速くなる。
 #[test]
-fn the_tray_animation_starts_when_a_row_turns_to_the_warning_color() {
+fn the_tray_animation_speeds_up_when_a_row_turns_to_the_warning_color() {
     let scene = scene();
     scene.begin("s1", "cli");
     scene.begin("s2", "cli");
@@ -467,7 +467,7 @@ fn the_tray_animation_starts_when_a_row_turns_to_the_warning_color() {
     };
     // 警告色になるのは、CPU が 80%、メモリが 2048 MB から。
     for ((cpu, mb), expected) in [
-        ((79.0, 2047), Load::Calm),
+        ((79.0, 2047), Load::Working),
         ((80.0, 100), Load::Light),
         ((4.0, 2048), Load::Light),
         ((161.0, 4300), Load::Moderate),
@@ -486,7 +486,29 @@ fn the_tray_animation_starts_when_a_row_turns_to_the_warning_color() {
         ..scene.service.settings()
     };
     scene.service.update_settings(settings).unwrap();
-    assert_eq!(load(&scene), Load::Calm);
+    assert_eq!(load(&scene), Load::Working);
+}
+
+/// 負荷が低くても、監視中のセッションが1つでも進行中なら動く。
+#[test]
+fn the_tray_icon_moves_while_any_watched_session_is_in_progress() {
+    let scene = scene();
+    let load = || scene.world.fake.state().tray.as_ref().unwrap().load;
+    scene.service.step();
+    assert_eq!(load(), Load::Calm);
+    scene.begin("s1", "cli");
+    scene.begin("s2", "cli");
+    assert_eq!(load(), Load::Working);
+    scene.end("s1");
+    assert_eq!(load(), Load::Working);
+
+    let id = ["claude-code:s2".to_owned()];
+    scene.service.set_excluded(&id, true).unwrap();
+    assert_eq!(load(), Load::Calm);
+    scene.service.set_excluded(&id, false).unwrap();
+    assert_eq!(load(), Load::Working);
+    scene.end("s2");
+    assert_eq!(load(), Load::Calm);
 }
 
 /// 共有のサーバーの値はアプリ全体のものなので、行の基準とは比べない。合計には入れる。

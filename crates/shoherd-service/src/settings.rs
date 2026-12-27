@@ -80,7 +80,7 @@ pub struct Settings {
     /// `auto` か、画面の言語のコード
     pub language: String,
     pub show_in_dock: bool,
-    /// 監視中のセッションのメモリに合わせて、メニューバーのアイコンを動かす
+    /// 進行中のセッションがある間、負荷に合わせた速さでメニューバーのアイコンを動かす
     pub tray_animation: bool,
     pub tray_icon: TrayIcon,
     /// 作ったアイコンの名前。まだなければ `None`

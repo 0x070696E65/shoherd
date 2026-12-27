@@ -410,7 +410,7 @@
   "settings.trayOnly": "Hide Dock icon when the window is closed",
   "settings.trayOnlyNote": "ShoHerd keeps running in the menu bar",
   "settings.trayAnimation": "Animate the menu bar icon",
-  "settings.trayAnimationNote": "It moves while any row’s CPU or memory is in the warning color, and speeds up at 2, 4, and 8 times that limit. It also moves when monitored sessions together use 30, 50, 70, or 90% of your computer’s memory",
+  "settings.trayAnimationNote": "It moves while any session is running, and speeds up as CPU and memory load rises",
   "settings.autostart": "Open at login",
   "settings.autostartNote": "Start monitoring when you log in",
   "settings.failed": "Could not save the setting: {reason}",

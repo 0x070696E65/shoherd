@@ -410,7 +410,7 @@
   "settings.trayOnly": "Ocultar o ícone do Dock quando a janela estiver fechada",
   "settings.trayOnlyNote": "O ShoHerd continua ativo na barra de menus",
   "settings.trayAnimation": "Animar o ícone da barra de menus",
-  "settings.trayAnimationNote": "Ele se move enquanto a CPU ou a memória de alguma linha está na cor de alerta e acelera ao chegar a 2, 4 e 8 vezes esse limite. Também se move quando as sessões monitoradas usam juntas 30, 50, 70 ou 90% da memória do computador",
+  "settings.trayAnimationNote": "Ele se move enquanto houver alguma sessão em andamento e acelera conforme a carga de CPU e memória aumenta",
   "settings.autostart": "Abrir ao iniciar sessão",
   "settings.autostartNote": "Começar a monitorar quando você iniciar a sessão",
   "settings.failed": "Não foi possível salvar o ajuste: {reason}",
