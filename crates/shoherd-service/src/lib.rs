@@ -37,7 +37,7 @@ pub use inspect::{Inspection, Model};
 pub use login::{LoginResult, LoginRun};
 pub use monitor::Monitor;
 pub use network::{NetworkRow, NetworkView, Part, Place};
-pub use notify::{Tray, TraySession, TrayState, message};
+pub use notify::{Tray, TraySession, message};
 pub use open::{Destination, DiskPlace, OpenWith, Opener, SystemOpener};
 pub use provider::{Maker, Provider};
 pub use service::{Desktop, Error, PathPrompt, Ports, Service};

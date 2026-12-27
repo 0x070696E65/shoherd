@@ -4,7 +4,6 @@
 
 mod alerts;
 mod attention;
-mod badge;
 mod contents;
 mod context;
 mod disk;
@@ -21,13 +20,12 @@ mod traffic;
 
 pub use alerts::{Alert, AlertKind, AlertTracker};
 pub use attention::{Attention, Look};
-pub use badge::Badge;
 pub use contents::{Contents, Piece, PieceKind};
 pub use context::{
     Author, Context, ContextDraft, ContextEntry, ContextPart, IMAGE_TOKENS, PartKind, estimate,
 };
 pub use disk::*;
-pub use icon::{IconArt, IconDesign, icon_png, icon_schema, painted, with_badge};
+pub use icon::{IconArt, IconDesign, icon_png, icon_schema, painted};
 pub use judge::{Judged, Thresholds, judge};
 pub use load::Load;
 pub use mask::mask;

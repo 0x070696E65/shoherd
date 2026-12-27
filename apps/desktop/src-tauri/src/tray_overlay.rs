@@ -21,9 +21,9 @@ use objc2_app_kit::{
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSRunLoop, NSRunLoopCommonModes, NSTimer};
 use objc2_quartz_core::{CALayer, CATransaction};
-use shoherd_core::{Badge, IconDesign, Load};
+use shoherd_core::{IconDesign, Load};
 
-use crate::tray_art::{Art, BadgeArt, DesignArt, Scene, WaveArt};
+use crate::tray_art::{Art, DesignArt, Scene, WaveArt};
 
 /// スリープの後などに、1回で大きく進めない
 const LONGEST_STEP: Duration = Duration::from_millis(100);
@@ -34,7 +34,6 @@ const FAR: f64 = 10_000.0;
 #[derive(Clone, PartialEq)]
 pub struct Show {
     pub load: Load,
-    pub badge: Option<Badge>,
     /// `None` なら波
     pub icon: Option<Arc<IconDesign>>,
 }
@@ -42,10 +41,7 @@ pub struct Show {
 struct Overlay {
     button: Retained<NSStatusBarButton>,
     parent: Retained<NSView>,
-    /// 重ねる層。絵と、その右上の隣の印を載せる
-    root: Retained<CALayer>,
     art: Box<dyn Art>,
-    badge: BadgeArt,
     /// ボタンのうち見せる所。止まったアイコンを隠し、件数は残す
     window: Retained<CALayer>,
     show: Show,
@@ -144,15 +140,10 @@ impl Overlay {
         button.layer().and(parent.layer())?;
         let window = CALayer::new();
         window.setBackgroundColor(Some(&NSColor::blackColor().CGColor()));
-        let (root, art, badge) = (CALayer::new(), art(&show), BadgeArt::new());
-        root.addSublayer(art.layer());
-        root.addSublayer(badge.layer());
         Some(Self {
             button,
             parent,
-            root,
-            art,
-            badge,
+            art: art(&show),
             window,
             show,
             is_stale: true,
@@ -165,7 +156,6 @@ impl Overlay {
         if self.show.icon != show.icon {
             self.art.layer().removeFromSuperlayer();
             self.art = art(&show);
-            self.root.addSublayer(self.art.layer());
         }
         self.show = show;
         self.is_stale = true;
@@ -190,13 +180,12 @@ impl Overlay {
             self.place();
             let scene = Scene {
                 color: self.color(),
-                size: self.root.bounds().size.height,
+                size: self.art.layer().bounds().size.height,
                 scale: window.backingScaleFactor(),
                 is_flipped: self.parent.isFlipped(),
                 is_changed: std::mem::take(&mut self.is_stale),
             };
             self.art.paint(&scene);
-            self.badge.paint(self.show.badge, &scene);
         });
     }
 
@@ -216,7 +205,8 @@ impl Overlay {
     /// 内容が変わったときと、ボタンの大きさが変わったときだけにする。
     fn place(&mut self) {
         let bounds = self.button.bounds();
-        let is_placed = self.root.superlayer().is_some();
+        let root = self.art.layer();
+        let is_placed = root.superlayer().is_some();
         if is_placed && !self.is_stale && bounds == self.placed_in {
             return;
         }
@@ -227,18 +217,12 @@ impl Overlay {
             return;
         };
         if !is_placed {
-            above.addSublayer(&self.root);
+            above.addSublayer(root);
             // SAFETY: `window` は、このボタンの層にだけ使う。
             unsafe { layer.setMask(Some(&self.window)) };
         }
         let icon = cell.imageRectForBounds(bounds);
-        let frame = self.button.convertRect_toView(icon, Some(&self.parent));
-        self.root.setFrame(frame);
-        // 印があるとアイコンの幅が広がる。絵は左に寄せ、いつも正方形にする。
-        let side = CGSize::new(frame.size.height, frame.size.height);
-        for layer in [self.art.layer(), self.badge.layer()] {
-            layer.setFrame(CGRect::new(CGPoint::ZERO, side));
-        }
+        root.setFrame(self.button.convertRect_toView(icon, Some(&self.parent)));
         let right = CGPoint::new(icon.origin.x + icon.size.width, 0.0);
         self.window
             .setFrame(CGRect::new(right, CGSize::new(FAR, FAR)));
@@ -248,7 +232,7 @@ impl Overlay {
     /// 重ねた層を外し、止まったアイコンを見せる。
     fn remove(&self) {
         at_once(|| {
-            self.root.removeFromSuperlayer();
+            self.art.layer().removeFromSuperlayer();
             if let Some(layer) = self.button.layer() {
                 // SAFETY: 外すだけなので、ほかの層に影響しない。
                 unsafe { layer.setMask(None) };

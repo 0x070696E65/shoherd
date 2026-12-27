@@ -14,7 +14,7 @@ use objc2_quartz_core::{
     CACurrentMediaTime, CAKeyframeAnimation, CALayer, CAMediaTiming, CAShapeLayer,
     kCAAnimationDiscrete, kCAFillModeBoth, kCALineCapRound, kCALineJoinRound,
 };
-use shoherd_core::{Badge, IconArt, IconDesign, Load, icon_png};
+use shoherd_core::{IconArt, IconDesign, Load, icon_png};
 
 use crate::wave::{SIDE, Wave};
 
@@ -48,28 +48,6 @@ pub trait Art {
     /// 止まった絵と同じ姿勢になるまでの時間。待たずに止めてよければ `None`
     fn until_still(&self) -> Option<Duration> {
         None
-    }
-}
-
-/// 警告と衝突のときに、絵の右上の隣に出す印。
-pub struct BadgeArt(Retained<CAShapeLayer>);
-
-impl BadgeArt {
-    pub fn new() -> Self {
-        Self(CAShapeLayer::new())
-    }
-
-    pub fn layer(&self) -> &CALayer {
-        &self.0
-    }
-
-    pub fn paint(&self, badge: Option<Badge>, scene: &Scene) {
-        self.0.setFillColor(Some(&scene.color.CGColor()));
-        if scene.is_changed {
-            self.0.setContentsScale(scene.scale);
-            let path = badge.map(|badge| scene.path(&badge.outline()));
-            self.0.setPath(path.as_deref().map(AsRef::as_ref));
-        }
     }
 }
 

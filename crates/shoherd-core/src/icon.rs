@@ -10,7 +10,6 @@ use tiny_skia::{
     Transform,
 };
 
-use crate::Badge;
 use crate::text::short_name;
 
 /// 設計図の1辺の長さ
@@ -179,28 +178,8 @@ impl IconArt {
                 None => canvas.fill_path(&piece.path, &paint, FillRule::Winding, place, None),
             }
         }
-        opacity(&canvas)
+        canvas.pixels().iter().map(|pixel| pixel.alpha()).collect()
     }
-}
-
-/// 1辺が `side` の絵の隣に印を並べる。広がった絵と、その幅を返す。
-pub fn with_badge(alpha: &[u8], side: u16, badge: Badge) -> Option<(Vec<u8>, u16)> {
-    let width = (f64::from(side) * Badge::WIDTH).ceil() as u16;
-    let mut canvas = Pixmap::new(width.into(), side.into())?;
-    let points = badge.outline().into_iter();
-    let path = straight(points.map(|(x, y)| (x as f32, y as f32)).collect(), true)?;
-    let zoom = Transform::from_scale(side.into(), side.into());
-    canvas.fill_path(&path, &ink(false), FillRule::Winding, zoom, None);
-    let mut wide = opacity(&canvas);
-    let rows = wide.chunks_mut(width.into());
-    for (row, art) in rows.zip(alpha.chunks(side.into())) {
-        row[..art.len()].copy_from_slice(art);
-    }
-    Some((wide, width))
-}
-
-fn opacity(canvas: &Pixmap) -> Vec<u8> {
-    canvas.pixels().iter().map(|pixel| pixel.alpha()).collect()
 }
 
 fn ink(erases: bool) -> Paint<'static> {
@@ -519,32 +498,6 @@ mod tests {
         if let Some(art) = art([vec![square; 500], vec![wide]].concat()) {
             assert!(art.pieces.len() <= MAX_PARTS);
             assert_eq!(art.alpha(0.3, 36).len(), 36 * 36);
-        }
-    }
-
-    #[test]
-    fn a_badge_is_added_beside_the_picture() {
-        const SIDE: u16 = 96;
-        let full = vec![255; usize::from(SIDE) * usize::from(SIDE)];
-        for badge in [Badge::Warning, Badge::Conflict] {
-            let (alpha, width) = with_badge(&full, SIDE, badge).unwrap();
-            let edge = usize::from(SIDE);
-            let rows: Vec<_> = alpha.chunks(width.into()).collect();
-            assert_eq!(rows.len(), edge);
-            // 枠いっぱいの絵も欠けず、印との間が空く。
-            assert!(
-                rows.iter()
-                    .all(|row| row[..edge].iter().all(|one| *one == 255))
-            );
-            assert!(rows.iter().all(|row| row[edge] == 0), "{badge:?}");
-            let inked = rows.iter().filter(|row| row[edge..].contains(&255)).count();
-            assert!((20..=30).contains(&inked), "{badge:?} {inked}");
-            // 右端と上端で切れない。
-            assert!(
-                rows.iter().all(|row| *row.last().unwrap() < 100),
-                "{badge:?}"
-            );
-            assert!(rows[0][edge..].iter().all(|one| *one == 0), "{badge:?}");
         }
     }
 

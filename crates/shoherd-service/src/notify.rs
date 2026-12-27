@@ -16,7 +16,8 @@ use crate::settings::{APP_ID, Settings};
 /// トレイのアイコンとメニューに出す内容。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tray {
-    pub state: TrayState,
+    /// 監視を止めている
+    pub is_paused: bool,
     /// アイコンの動きの激しさ。`Calm` なら動かさない
     pub load: Load,
     /// 設計図から描くアイコン。波なら `None`
@@ -45,14 +46,6 @@ pub struct TraySession {
 /// トレイのメニューに並べるセッションの数と、作業名の長さの上限（文字数）
 const TRAY_SESSIONS: usize = 5;
 const TRAY_TITLE: usize = 30;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TrayState {
-    Paused,
-    Normal,
-    Warning,
-    Conflict,
-}
 
 impl Service {
     /// 定期的な1回分の監視をし、通知とトレイを更新する。
@@ -186,18 +179,16 @@ impl Service {
     pub fn tray(&self) -> Tray {
         let snapshot = self.snapshot();
         let settings = self.settings();
-        let (state, summary) = if settings.monitoring {
-            let (state, running, warnings) = tray_state(&snapshot);
-            let summary = self
-                .message("tray.summary")
+        let summary = if settings.monitoring {
+            let (running, warnings) = tray_counts(&snapshot);
+            self.message("tray.summary")
                 .replace("{running}", &running.to_string())
-                .replace("{warnings}", &warnings.to_string());
-            (state, summary)
+                .replace("{warnings}", &warnings.to_string())
         } else {
-            (TrayState::Paused, self.message("monitor.paused"))
+            self.message("monitor.paused")
         };
         Tray {
-            state,
+            is_paused: !settings.monitoring,
             load: if settings.tray_animation {
                 load(&snapshot, &settings)
             } else {
@@ -295,25 +286,19 @@ fn is_in_progress(session: &Session) -> bool {
     matches!(session.status, Status::Running | Status::Compacting)
 }
 
-fn tray_state(snapshot: &Snapshot) -> (TrayState, usize, usize) {
+/// 進行中と警告の件数。
+fn tray_counts(snapshot: &Snapshot) -> (usize, usize) {
     let watched = snapshot.sessions.iter().filter(|session| !session.excluded);
-    let (mut running, mut warnings, mut conflicts) = (0, 0, 0);
+    let (mut running, mut warnings) = (0, 0);
     for session in watched {
         running += usize::from(is_in_progress(session));
-        let is_conflict = !session.conflicts.is_empty();
-        conflicts += usize::from(is_conflict);
         let is_warning = matches!(
             session.status,
             Status::Stalled | Status::Orphan | Status::Interrupted
         );
-        warnings += usize::from(is_warning || is_conflict);
+        warnings += usize::from(is_warning || !session.conflicts.is_empty());
     }
-    let state = match (conflicts, warnings) {
-        (1.., _) => TrayState::Conflict,
-        (0, 1..) => TrayState::Warning,
-        (0, 0) => TrayState::Normal,
-    };
-    (state, running, warnings)
+    (running, warnings)
 }
 
 /// 翻訳した文。訳がなければ英語、それもなければキーをそのまま返す。

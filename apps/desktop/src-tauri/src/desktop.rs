@@ -8,8 +8,8 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::thread;
 
-use shoherd_core::{Badge, IconArt, IconDesign, Status, painted, sheep, with_badge};
-use shoherd_service::{Desktop, PathPrompt, Tray, TraySession, TrayState};
+use shoherd_core::{IconArt, IconDesign, Status, painted, sheep};
+use shoherd_service::{Desktop, PathPrompt, Tray, TraySession};
 use tauri::image::Image;
 use tauri::menu::{IconMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
@@ -82,7 +82,7 @@ impl TrayMenu {
             &[&summary, &line()?, &open, &settings, &line()?, &quit],
         )?;
         let icon = TrayIconBuilder::new()
-            .icon_templated(still(Some(&sheep()), TrayState::Normal))
+            .icon_templated(still(Some(&sheep()), false))
             .menu(&menu)
             .build(app)?;
         #[cfg(target_os = "macos")]
@@ -133,16 +133,15 @@ impl TrayMenu {
         self.open.set_text(&tray.open)?;
         self.settings.set_text(&tray.settings)?;
         self.quit.set_text(&tray.quit)?;
-        let image = still(tray.icon.as_deref(), tray.state);
+        let image = still(tray.icon.as_deref(), tray.is_paused);
         self.icon.set_icon_templated(Some(image))?;
         self.show_count(tray.unnoticed)?;
         #[cfg(target_os = "macos")]
         {
             use shoherd_core::Load;
-            let is_moving = tray.state != TrayState::Paused && tray.load != Load::Calm;
+            let is_moving = !tray.is_paused && tray.load != Load::Calm;
             let show = is_moving.then(|| crate::tray_overlay::Show {
                 load: tray.load,
-                badge: badge(tray.state),
                 icon: tray.icon.clone(),
             });
             self.icon.with_inner_tray_icon(move |icon| {
@@ -234,32 +233,22 @@ fn status_icon(session: &TraySession) -> Image<'static> {
     }
 }
 
-fn badge(state: TrayState) -> Option<Badge> {
-    match state {
-        TrayState::Normal | TrayState::Paused => None,
-        TrayState::Warning => Some(Badge::Warning),
-        TrayState::Conflict => Some(Badge::Conflict),
-    }
-}
-
 /// 止まった絵。`design` がないか、描けなければ波にする。
 ///
-/// 色は付けず、メニューバーの明暗に合わせる。警告と衝突は、隣の印の形で見分ける。
-fn still(design: Option<&IconDesign>, state: TrayState) -> Image<'static> {
+/// 色は付けず、メニューバーの明暗に合わせる。
+fn still(design: Option<&IconDesign>, is_paused: bool) -> Image<'static> {
     const SIDE: u16 = 44;
     /// 明るい背景でも暗い背景でも見える
     const PLAIN: [u8; 3] = [160; 3];
     let art = design.and_then(IconArt::new);
     let mut alpha = art.map_or_else(wave, |art| art.alpha(0.0, SIDE));
-    if state == TrayState::Paused {
+    if is_paused {
         // 止めている間は薄くする。
         for one in &mut alpha {
             *one = (u16::from(*one) * 115 / 255) as u8;
         }
     }
-    let badged = badge(state).and_then(|badge| with_badge(&alpha, SIDE, badge));
-    let (alpha, width) = badged.unwrap_or((alpha, SIDE));
-    Image::new_owned(painted(&alpha, PLAIN), width.into(), SIDE.into())
+    Image::new_owned(painted(&alpha, PLAIN), SIDE.into(), SIDE.into())
 }
 
 /// 波の、止まった絵の濃さ。

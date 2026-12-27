@@ -279,7 +279,7 @@ impl App {
             "loginCodes": state.login_codes,
             "root": world.root,
             "trayIcon": state.tray.as_ref().and_then(|tray| tray.icon.as_ref().map(|icon| icon.title())),
-            "tray": state.tray.as_ref().map(|tray| format!("{:?} {}", tray.state, tray.summary)),
+            "tray": state.tray.as_ref().map(|tray| &tray.summary),
         })
     }
 }
