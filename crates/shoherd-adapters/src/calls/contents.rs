@@ -17,6 +17,18 @@ const BEFORE: Millis = 30 * 60_000;
 /// 一度に読む量。
 const STEP: u64 = 4 * 1024 * 1024;
 
+/// 分けて届く文を、これより長くは溜めない（バイト）。画面に出すのは始めだけ
+const LONG: usize = 64 * 1024;
+
+/// 時刻で依頼に結び付けるもの。
+struct Timed {
+    at: Millis,
+    kind: PieceKind,
+    title: Option<String>,
+    /// 伏せる前の文。秘密情報が2つに分かれて届くことがあるので、つなぎ終えてから伏せる
+    text: String,
+}
+
 /// 読みながら集めるもの。
 #[derive(Default)]
 pub struct Notes {
@@ -28,7 +40,7 @@ pub struct Notes {
     /// ツールの呼び出しの見出し
     titles: HashMap<String, String>,
     /// 依頼とは別のファイルにあり、時刻で結び付けるもの
-    timed: Vec<(Millis, Piece)>,
+    timed: Vec<Timed>,
 }
 
 impl Notes {
@@ -69,7 +81,8 @@ impl Notes {
 
     /// `id` の応答で、ツールが呼ばれた。
     pub fn called(&mut self, id: &str, tool: &ToolUse) {
-        self.of(id).received.push(self::call(tool));
+        let piece = Piece::new(PieceKind::Call, Some(&tool.title), input_of(tool));
+        self.of(id).received.push(piece);
         self.used(tool);
     }
 
@@ -83,14 +96,9 @@ impl Notes {
 
     /// ツールの結果。次の依頼で送る。
     pub fn returned(&mut self, tool: &str, text: &str) {
-        let piece = self.result(tool, text);
-        self.next.push(piece);
-    }
-
-    fn result(&mut self, tool: &str, text: &str) -> Piece {
         self.gave(tool, None, text);
         let title = self.titles.get(tool).map(String::as_str);
-        Piece::new(PieceKind::Result, title, text)
+        self.next.push(Piece::new(PieceKind::Result, title, text));
     }
 
     /// `id` のツールに渡したもの。
@@ -108,47 +116,72 @@ impl Notes {
     pub fn say_at(&mut self, at: Millis, kind: PieceKind, text: &str) {
         match self.timed.last_mut() {
             // 1つの文が、いくつにも分かれて届く。
-            Some((_, last)) if last.kind == kind => last.extend(text),
-            _ => self.timed.push((at, Piece::new(kind, None, text))),
+            Some(last) if last.kind == kind => {
+                if last.text.len() < LONG {
+                    last.text.push_str(text);
+                }
+            }
+            _ => self.keep_at(at, kind, None, text),
         }
     }
 
     pub fn call_at(&mut self, at: Millis, tool: &ToolUse) {
-        self.timed.push((at, self::call(tool)));
+        self.keep_at(
+            at,
+            PieceKind::Call,
+            Some(tool.title.clone()),
+            input_of(tool),
+        );
         self.used(tool);
     }
 
     pub fn return_at(&mut self, at: Millis, tool: &str, text: &str) {
-        let piece = self.result(tool, text);
-        self.timed.push((at, piece));
+        self.gave(tool, None, text);
+        let title = self.titles.get(tool).cloned();
+        self.keep_at(at, PieceKind::Result, title, text);
+    }
+
+    fn keep_at(&mut self, at: Millis, kind: PieceKind, title: Option<String>, text: &str) {
+        let text = text.to_owned();
+        self.timed.push(Timed {
+            at,
+            kind,
+            title,
+            text,
+        });
     }
 
     /// 時刻から、`asked_at` の依頼のものを選ぶ。
     fn between(self, before: Millis, asked_at: Millis, after: Millis) -> Contents {
-        let is_sent = |piece: &Piece| matches!(piece.kind, PieceKind::Prompt | PieceKind::Result);
-        let (sent, received): (Vec<_>, Vec<_>) = (self.timed.into_iter())
-            .filter(|(at, piece)| match is_sent(piece) {
-                true => before < *at && *at <= asked_at,
-                false => asked_at <= *at && *at < after,
-            })
-            .map(|(_, piece)| piece)
-            .partition(is_sent);
-        Contents {
-            sent,
-            received,
-            is_whole: None,
+        let mut found = Contents::default();
+        for Timed {
+            at,
+            kind,
+            title,
+            text,
+        } in self.timed
+        {
+            let is_sent = matches!(kind, PieceKind::Prompt | PieceKind::Result);
+            let (list, is_near) = if is_sent {
+                (&mut found.sent, before < at && at <= asked_at)
+            } else {
+                (&mut found.received, asked_at <= at && at < after)
+            };
+            if is_near {
+                list.push(Piece::new(kind, title.as_deref(), &text));
+            }
         }
+        found
     }
 }
 
-fn call(tool: &ToolUse) -> Piece {
-    // 見出しに引数があるときは、繰り返さない。
-    let input = if tool.title.contains(": ") {
+/// 呼び出しに出す引数。見出しにあるときは、繰り返さない。
+fn input_of(tool: &ToolUse) -> &str {
+    if tool.title.contains(": ") {
         ""
     } else {
         &tool.input
-    };
-    Piece::new(PieceKind::Call, Some(&tool.title), input)
+    }
 }
 
 /// `id` のやりとりで送受信した内容。`at` は、そのやりとりがあった時刻
@@ -437,6 +470,35 @@ mod tests {
             (PieceKind::Result, "run_command: git push", "送った"),
         ];
         assert_eq!(told(&waiting.sent), sent);
+    }
+
+    #[test]
+    fn a_secret_split_between_chunks_is_hidden() {
+        let token = format!("ghp_{}", "a1".repeat(18));
+        let texts = [
+            ("値は ".to_owned() + &token[..12], token[12..].to_owned()),
+            ("実行: curl --token abc".into(), "123xyz です".into()),
+            (
+                "-----BEGIN PRIVATE KEY-----\nMIIEvQ".into(),
+                "IBADANBg\n-----END PRIVATE KEY-----".into(),
+            ),
+        ];
+        for (first, second) in texts {
+            let mut notes = Notes::default();
+            notes.say_at(1, PieceKind::Reply, &first);
+            notes.say_at(1, PieceKind::Reply, &second);
+            let found = notes.between(0, 1, 2).received;
+            let whole = Piece::new(PieceKind::Reply, None, &format!("{first}{second}"));
+            assert_eq!(found, [whole]);
+            for part in [&token[12..], "123xyz", "MIIEvQ", "IBADANBg"] {
+                assert!(!found[0].text.contains(part), "{}", found[0].text);
+            }
+        }
+        // 分かれ目の空白は残る。
+        let mut notes = Notes::default();
+        notes.say_at(1, PieceKind::Reply, "all ");
+        notes.say_at(1, PieceKind::Reply, "done");
+        assert_eq!(notes.between(0, 1, 2).received[0].text, "all done");
     }
 
     #[test]

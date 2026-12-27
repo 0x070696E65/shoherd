@@ -57,16 +57,15 @@ impl Piece {
             text: shown(text),
         }
     }
-
-    /// 分けて届いた、同じ文の続きを足す。
-    pub fn extend(&mut self, text: &str) {
-        self.text = shown(&format!("{}{text}", self.text));
-    }
 }
 
 fn shown(text: &str) -> String {
     let text = text.trim();
-    let text = first(text, READ).unwrap_or(text);
+    let text = first(text, READ).map_or(text, |start| {
+        // 途中で切れた語は、秘密情報の一部でも見分けられないので捨てる。
+        let whole = start.trim_end_matches(|c: char| c.is_ascii_graphic() && c != '"');
+        if whole.is_empty() { start } else { whole }
+    });
     let masked = mask(text);
     match first(&masked, SHOWN) {
         Some(start) => format!("{start}…"),
@@ -91,8 +90,19 @@ mod tests {
         assert!(piece.text.starts_with("curl --token ***\nあ"));
         assert_eq!(piece.text.chars().count(), SHOWN + 1);
 
-        let mut reply = Piece::new(PieceKind::Reply, None, "直し");
-        reply.extend("ました。");
-        assert_eq!(reply.text, "直しました。");
+        // 長い鍵が伏せられて短くなっても、その後の切れた値は出さない。
+        let key = "-----BEGIN PRIVATE KEY-----\n".to_owned() + &"k".repeat(READ - 60);
+        let text = format!("{key}\n-----END PRIVATE KEY-----\nghp_{}", "a1".repeat(18));
+        let piece = Piece::new(PieceKind::Result, None, &text);
+        assert!(!piece.text.contains("ghp_"), "{}", piece.text);
+
+        // 空白のない長い文も、始まりは出す。
+        for text in [
+            "k".repeat(5000),
+            format!("{{\"a\":\"{}\"}}", "b,".repeat(4000)),
+        ] {
+            let piece = Piece::new(PieceKind::Result, None, &text);
+            assert!(!piece.text.is_empty(), "{}", &text[..9]);
+        }
     }
 }
