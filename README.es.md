@@ -2,7 +2,7 @@
 
 <h1 align="center">ShoHerd</h1>
 
-<p align="center">Mira qué está haciendo cada agente de programación con IA en tu equipo</p>
+<p align="center">Tus agentes están ocupados. ¿Sabes qué están haciendo?</p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
@@ -33,7 +33,19 @@
 
 ## ¿Qué es ShoHerd?
 
-ShoHerd reúne en un solo lugar las sesiones de Claude Code, Codex, Antigravity y Grok, te avisa cuando una se queda atascada y te ayuda a liberar el espacio en disco que ocupan. El nombre viene de «herd», «rebaño» en inglés: mantiene a la vista tu rebaño de agentes.
+**Pon a trabajar a varios agentes a la vez y enseguida perderás la cuenta de quién hace qué.**
+
+¿Está avanzando o se ha quedado atascado? ¿Qué ha leído y a qué se ha conectado? ¿De dónde ha salido esta carpeta?
+
+ShoHerd vuelve a hacer visible el trabajo que delegas en los agentes.
+
+- **Trabajo:** qué está haciendo cada sesión ahora mismo y cuál te necesita
+- **Contexto:** qué ha cargado y en qué se van los tokens
+- **Red:** con qué se comunica y cuántos datos intercambia
+- **Conversaciones y memoria:** qué registra y qué recuerda
+- **Archivos:** qué crea y cuánto espacio ocupa
+
+Funciona con Claude Code, Codex, Antigravity y Grok. No tienes que cambiar tu forma de usarlos, y ShoHerd nunca envía tus conversaciones a ningún sitio.
 
 <p align="center"><img src="docs/images/sessions.es.webp" alt="Lista de sesiones de ShoHerd con su estado, el tiempo transcurrido y un aviso de conflicto"></p>
 
@@ -141,3 +153,5 @@ Ejecuta `pnpm install` y `pnpm dev` para iniciar la app desde el código fuente.
 [MIT](LICENSE). Las licencias de las bibliotecas que usa se pueden consultar en la app, en Ajustes > Acerca de.
 
 ShoHerd es un proyecto no oficial y no está afiliado a Anthropic, OpenAI, Google, xAI, T3 Tools, cmux, Herdr ni Orca, ni cuenta con su respaldo. Los nombres de los productos pertenecen a sus propietarios. Sus logotipos no se incluyen en este repositorio: en macOS, la app muestra los iconos de las herramientas instaladas en tu equipo.
+
+El nombre viene de «herd», «rebaño» en inglés: mantiene a la vista tu rebaño de agentes.

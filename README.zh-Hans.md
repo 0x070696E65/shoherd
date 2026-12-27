@@ -2,7 +2,7 @@
 
 <h1 align="center">ShoHerd</h1>
 
-<p align="center">一眼看清电脑上每个 AI 编程代理正在做什么</p>
+<p align="center">你的代理，现在在做什么？</p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
@@ -33,7 +33,19 @@
 
 ## ShoHerd 是什么？
 
-ShoHerd 把 Claude Code、Codex、Antigravity 和 Grok 的会话集中显示在一处，有会话卡住时通知你，并帮你清理它们占用的磁盘空间。名称来自英文 herd（畜群）：让你的一群代理始终在视线之内。
+**同时运行几个代理，很快就分不清谁在做什么了。**
+
+它是在推进，还是卡住了？读取了什么，又连接了哪里？这个不知何时多出来的文件夹是什么？
+
+ShoHerd 让你交给代理、却看不见的工作重新清晰可见。
+
+- **工作：** 每个会话此刻在做什么，哪一个需要你出手
+- **上下文：** 加载了什么，token 用在了哪里
+- **网络：** 与哪里通信，收发了多少数据
+- **对话与记忆：** 记录了什么，记住了什么
+- **文件：** 创建了什么，占用了多少空间
+
+支持 Claude Code、Codex、Antigravity 和 Grok。你无需改变平时的用法，ShoHerd 也绝不会把对话内容发送到外部。
 
 <p align="center"><img src="docs/images/sessions.zh-Hans.webp" alt="ShoHerd 的会话列表，显示状态、已用时间和冲突警告"></p>
 
@@ -141,3 +153,5 @@ ShoHerd 自己的设置在 macOS 上保存在 `~/Library/Application Support/app
 [MIT](LICENSE)。所用开源库的许可证可在应用的“设置”>“关于”中查看。
 
 ShoHerd 是非官方项目，与 Anthropic、OpenAI、Google、xAI、T3 Tools、cmux、Herdr 或 Orca 没有关联，也未获得其认可。产品名称归各自所有者所有。本仓库不包含它们的标志：在 macOS 上，应用会显示你电脑上已安装工具的图标。
+
+名称来自英文 herd（畜群）：让你的一群代理始终在视线之内。

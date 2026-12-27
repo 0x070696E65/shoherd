@@ -2,7 +2,7 @@
 
 <h1 align="center">ShoHerd</h1>
 
-<p align="center">See what every AI coding agent on your machine is doing</p>
+<p align="center">Your agents are busy. Do you know what they're doing?</p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
@@ -33,7 +33,19 @@
 
 ## What is ShoHerd?
 
-ShoHerd lists the sessions of Claude Code, Codex, Antigravity, and Grok in one place, tells you when one gets stuck, and helps you clean up the disk space they use. The name comes from "herd": it keeps your herd of agents in view.
+**Run a few coding agents at once, and you quickly lose track of who is doing what.**
+
+Is it making progress, or is it stuck? What did it read, and what did it connect to? Where did this folder come from?
+
+ShoHerd makes the work you hand off to agents visible again.
+
+- **Work:** what each session is doing right now, and which one needs you
+- **Context:** what it has loaded, and where the tokens go
+- **Network:** what it talks to, and how much data moves
+- **Conversations and memory:** what it records, and what it remembers
+- **Files:** what it creates, and how much space it takes
+
+It works with Claude Code, Codex, Antigravity, and Grok. You don't have to change how you use them, and ShoHerd never sends your conversations anywhere.
 
 <p align="center"><img src="docs/images/sessions.en.webp" alt="ShoHerd listing coding agent sessions with their status, elapsed time, and a conflict warning"></p>
 
@@ -141,3 +153,5 @@ Run `pnpm install` and `pnpm dev` to start the app from source. [CONTRIBUTING.md
 [MIT](LICENSE). The licenses of the libraries it uses are listed in the app under Settings > About.
 
 ShoHerd is an unofficial project and is not affiliated with or endorsed by Anthropic, OpenAI, Google, xAI, T3 Tools, cmux, Herdr, or Orca. Product names belong to their owners. Their logos are not included in this repository: on macOS the app shows the icons of the tools installed on your computer.
+
+The name comes from "herd": it keeps your herd of agents in view.

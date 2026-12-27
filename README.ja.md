@@ -2,7 +2,7 @@
 
 <h1 align="center">ShoHerd</h1>
 
-<p align="center">PC で動く AI コーディングエージェントの今が、ひと目でわかる</p>
+<p align="center">そのエージェント、今なにをしてる？</p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
@@ -33,7 +33,19 @@
 
 ## ShoHerd とは？
 
-ShoHerd は、Claude Code、Codex、Antigravity、Grok のセッションを1か所に並べ、止まっているものがあれば知らせ、エージェントが使った容量の片付けも手伝います。名前は「群れ」を意味する英語の herd から付けました。
+**エージェントを同時に何体も動かすと、誰が何をしているのか、すぐに追えなくなります。**
+
+作業は進んでいるのか、止まっているのか。何を読み込み、どこと通信したのか。いつの間にか増えたこのフォルダは何なのか。
+
+ShoHerd は、任せきりで見えなくなったエージェントの仕事を、見えるようにします。
+
+- **作業:** どのセッションが、今なにをしているか。手を貸すべきものはどれか
+- **コンテキスト:** 何を読み込み、何にトークンを使っているか
+- **通信:** どこと、どれだけやりとりしたか
+- **会話とメモリ:** 何を記録し、何を覚えているか
+- **ファイル:** 何を作り、どれだけ容量を使っているか
+
+Claude Code、Codex、Antigravity、Grok に対応しています。いつもの使い方を変える必要はなく、ShoHerd が会話の内容を外に送ることもありません。
 
 <p align="center"><img src="docs/images/sessions.ja.webp" alt="ShoHerd のセッション一覧。状態、経過時間、衝突の警告が並ぶ"></p>
 
@@ -141,3 +153,5 @@ ShoHerd の設定は、macOS では `~/Library/Application Support/app.product.s
 [MIT](LICENSE) です。使用しているライブラリのライセンスは、アプリの「設定」の「アプリについて」で読めます。
 
 ShoHerd は非公式のプロジェクトで、Anthropic、OpenAI、Google、xAI、T3 Tools、cmux、Herdr、Orca とは提携しておらず、承認も受けていません。製品名は各社のものです。各社のロゴはこのリポジトリに含めず、macOS では PC に入っているアプリのアイコンを表示します。
+
+名前は「群れ」を意味する英語の herd から付けました。

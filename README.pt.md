@@ -2,7 +2,7 @@
 
 <h1 align="center">ShoHerd</h1>
 
-<p align="center">Veja o que cada agente de programação com IA está fazendo no seu computador</p>
+<p align="center">Seus agentes estão ocupados. Você sabe o que eles estão fazendo?</p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
@@ -33,7 +33,19 @@
 
 ## O que é o ShoHerd?
 
-O ShoHerd reúne em um só lugar as sessões do Claude Code, Codex, Antigravity e Grok, avisa quando alguma trava e ajuda a liberar o espaço em disco que elas ocupam. O nome vem de “herd”, “rebanho” em inglês: ele mantém o seu rebanho de agentes à vista.
+**Coloque vários agentes para trabalhar ao mesmo tempo e logo você perde a conta de quem está fazendo o quê.**
+
+Ele está avançando ou travou? O que ele leu e a que se conectou? De onde veio esta pasta?
+
+O ShoHerd torna visível de novo o trabalho que você delega aos agentes.
+
+- **Trabalho:** o que cada sessão está fazendo agora e qual delas precisa de você
+- **Contexto:** o que foi carregado e para onde vão os tokens
+- **Rede:** com o que ele se comunica e quantos dados troca
+- **Conversas e memória:** o que ele registra e do que se lembra
+- **Arquivos:** o que ele cria e quanto espaço ocupa
+
+Funciona com Claude Code, Codex, Antigravity e Grok. Você não precisa mudar a forma como os usa, e o ShoHerd nunca envia suas conversas para lugar nenhum.
 
 <p align="center"><img src="docs/images/sessions.pt.webp" alt="Lista de sessões do ShoHerd com estado, tempo decorrido e um aviso de conflito"></p>
 
@@ -141,3 +153,5 @@ Execute `pnpm install` e `pnpm dev` para iniciar o app a partir do código-fonte
 [MIT](LICENSE). As licenças das bibliotecas usadas estão listadas no app, em Ajustes > Sobre.
 
 O ShoHerd é um projeto não oficial e não é afiliado à Anthropic, OpenAI, Google, xAI, T3 Tools, cmux, Herdr ou Orca, nem endossado por elas. Os nomes dos produtos pertencem aos seus donos. Os logotipos não estão incluídos neste repositório: no macOS, o app mostra os ícones das ferramentas instaladas no seu computador.
+
+O nome vem de “herd”, “rebanho” em inglês: ele mantém o seu rebanho de agentes à vista.

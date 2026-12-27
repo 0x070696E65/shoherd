@@ -2,7 +2,7 @@
 
 <h1 align="center">ShoHerd</h1>
 
-<p align="center">내 컴퓨터에서 일하는 모든 AI 코딩 에이전트의 지금을 한눈에</p>
+<p align="center">그 에이전트, 지금 뭐 하고 있나요?</p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
@@ -33,7 +33,19 @@
 
 ## ShoHerd란?
 
-ShoHerd는 Claude Code, Codex, Antigravity, Grok의 세션을 한곳에 모아 보여 주고, 멈춘 세션이 있으면 알려 주며, 에이전트가 차지한 디스크 공간을 정리하도록 돕습니다. 이름은 ‘무리’를 뜻하는 영어 herd에서 따왔습니다. 에이전트 무리를 늘 눈앞에 두자는 뜻입니다.
+**에이전트를 여러 개 동시에 돌리면, 누가 무엇을 하는지 금세 놓치게 됩니다.**
+
+작업이 진행되고 있을까요, 멈춰 있을까요? 무엇을 읽고, 어디에 연결했을까요? 어느새 생긴 이 폴더는 무엇일까요?
+
+ShoHerd는 맡겨 두고 보이지 않게 된 에이전트의 작업을 다시 보이게 합니다.
+
+- **작업:** 각 세션이 지금 무엇을 하는지, 어느 세션에 도움이 필요한지
+- **컨텍스트:** 무엇을 불러왔고, 토큰을 어디에 쓰는지
+- **네트워크:** 어디와 통신하고, 데이터를 얼마나 주고받는지
+- **대화와 메모리:** 무엇을 기록하고, 무엇을 기억하는지
+- **파일:** 무엇을 만들고, 공간을 얼마나 차지하는지
+
+Claude Code, Codex, Antigravity, Grok을 지원합니다. 평소 사용 방식을 바꿀 필요가 없고, ShoHerd가 대화 내용을 외부로 보내는 일도 없습니다.
 
 <p align="center"><img src="docs/images/sessions.ko.webp" alt="ShoHerd의 세션 목록. 상태, 경과 시간, 충돌 경고가 표시됨"></p>
 
@@ -141,3 +153,5 @@ ShoHerd의 설정은 macOS에서는 `~/Library/Application Support/app.product.s
 [MIT](LICENSE) 라이선스입니다. 사용한 라이브러리의 라이선스는 앱의 설정 > 앱 정보에서 볼 수 있습니다.
 
 ShoHerd는 비공식 프로젝트이며 Anthropic, OpenAI, Google, xAI, T3 Tools, cmux, Herdr, Orca와 제휴 관계가 없고 승인을 받지도 않았습니다. 제품 이름은 각 소유자의 것입니다. 각 제품의 로고는 이 저장소에 포함되어 있지 않으며, macOS에서는 컴퓨터에 설치된 도구의 아이콘을 표시합니다.
+
+이름은 ‘무리’를 뜻하는 영어 herd에서 따왔습니다. 에이전트 무리를 늘 눈앞에 두자는 뜻입니다.

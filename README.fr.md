@@ -2,7 +2,7 @@
 
 <h1 align="center">ShoHerd</h1>
 
-<p align="center">Voyez ce que fait chaque agent de programmation IA sur votre machine</p>
+<p align="center">Vos agents sont occupés. Savez-vous ce qu’ils font ?</p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
@@ -33,7 +33,19 @@
 
 ## Qu’est-ce que ShoHerd ?
 
-ShoHerd réunit au même endroit les sessions de Claude Code, Codex, Antigravity et Grok, vous prévient quand l’une d’elles est bloquée et vous aide à libérer l’espace disque qu’elles occupent. Le nom vient de l’anglais « herd », « troupeau » : il garde votre troupeau d’agents à l’œil.
+**Lancez plusieurs agents à la fois, et vous ne savez vite plus qui fait quoi.**
+
+Est-ce qu’il avance, ou est-il bloqué ? Qu’a-t-il lu, et à quoi s’est-il connecté ? D’où vient ce dossier ?
+
+ShoHerd rend de nouveau visible le travail que vous confiez aux agents.
+
+- **Travail :** ce que fait chaque session en ce moment, et laquelle a besoin de vous
+- **Contexte :** ce qu’il a chargé, et où passent les tokens
+- **Réseau :** avec quoi il communique, et combien de données il échange
+- **Conversations et mémoire :** ce qu’il enregistre, et ce qu’il retient
+- **Fichiers :** ce qu’il crée, et l’espace que cela occupe
+
+Compatible avec Claude Code, Codex, Antigravity et Grok. Vous n’avez rien à changer à vos habitudes, et ShoHerd n’envoie jamais vos conversations où que ce soit.
 
 <p align="center"><img src="docs/images/sessions.fr.webp" alt="Liste des sessions dans ShoHerd, avec leur état, le temps écoulé et un avertissement de conflit"></p>
 
@@ -141,3 +153,5 @@ Exécutez `pnpm install` puis `pnpm dev` pour lancer l’app depuis les sources.
 [MIT](LICENSE). Les licences des bibliothèques utilisées sont affichées dans l’app, dans Réglages > À propos.
 
 ShoHerd est un projet non officiel. Il n’est ni affilié à Anthropic, OpenAI, Google, xAI, T3 Tools, cmux, Herdr ou Orca, ni approuvé par eux. Les noms de produits appartiennent à leurs propriétaires. Leurs logos ne sont pas inclus dans ce dépôt : sous macOS, l’app affiche les icônes des outils installés sur votre ordinateur.
+
+Le nom vient de l’anglais « herd », « troupeau » : il garde votre troupeau d’agents à l’œil.
