@@ -165,6 +165,7 @@ fn summary(summary: &Summary, now: Millis, text: Text) -> String {
         Summary::None => String::new(),
         Summary::Tool { call } => tool(call),
         Summary::Text { text } | Summary::Question { text } => text.clone(),
+        Summary::Thinking => text.get("summary.thinking"),
         Summary::Compacting => text.get("summary.compacting"),
         Summary::BackgroundAgents { count } => {
             text.fill("summary.agents", &[("count", &count.to_string())])
@@ -313,6 +314,7 @@ mod tests {
             command: "vite".into(),
         }];
         let mut sessions: Vec<_> = [
+            (Status::Running, Summary::Thinking),
             (Status::Compacting, Summary::Compacting),
             (Status::Running, Summary::BackgroundAgents { count: 2 }),
             (Status::Running, Summary::BackgroundTasks { count: 2 }),

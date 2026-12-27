@@ -213,6 +213,7 @@
   "network.fact.url": "URL",
   "network.fact.status": "État",
   "source.unknown": "Application inconnue",
+  "summary.thinking": "Réflexion en cours",
   "summary.compacting": "Compactage de la conversation",
   "summary.question": "« {text} »",
   "summary.agents": "En attente d’agents en arrière-plan : {count}",

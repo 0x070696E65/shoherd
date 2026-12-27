@@ -213,6 +213,7 @@
   "network.fact.url": "URL",
   "network.fact.status": "狀態",
   "source.unknown": "不明的應用程式",
+  "summary.thinking": "正在思考",
   "summary.compacting": "正在壓縮對話",
   "summary.question": "「{text}」",
   "summary.agents": "正在等待 {count} 個背景代理程式",

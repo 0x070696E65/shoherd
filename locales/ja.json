@@ -213,6 +213,7 @@
   "network.fact.url": "URL",
   "network.fact.status": "状態",
   "source.unknown": "起動元不明",
+  "summary.thinking": "考え中",
   "summary.compacting": "会話履歴を圧縮中",
   "summary.question": "「{text}」",
   "summary.agents": "バックグラウンドのエージェント {count} 件を待っています",

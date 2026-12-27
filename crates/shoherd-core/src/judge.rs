@@ -137,10 +137,15 @@ pub fn judge(
 }
 
 fn running(log: &LogFacts) -> Summary {
-    match &log.last_tool {
-        Some(call) => Summary::Tool { call: call.clone() },
-        None => Summary::None,
+    if let Some(call) = &log.last_tool {
+        return Summary::Tool { call: call.clone() };
     }
+    first_line(log.last_text.as_deref()).unwrap_or(Summary::Thinking)
+}
+
+fn first_line(text: Option<&str>) -> Option<Summary> {
+    let text = crate::display_line(text?)?;
+    Some(Summary::Text { text })
 }
 
 fn interrupted(log: &LogFacts) -> Summary {
@@ -173,7 +178,7 @@ fn finished(log: &LogFacts) -> Judged {
 
     Judged {
         status: Status::Completed,
-        summary: crate::display_line(text).map_or(Summary::None, |text| Summary::Text { text }),
+        summary: first_line(Some(text)).unwrap_or(Summary::None),
     }
 }
 
@@ -250,6 +255,28 @@ mod tests {
     fn failure_is_shown_only_after_it_lasts() {
         let log = log(Some((NOW - 1_000, TurnEnd::Failed)));
         assert_eq!(status(&log, &alive()), Status::Running);
+    }
+
+    #[test]
+    fn running_always_says_something() {
+        let mut log = log(None);
+        let summary = |log: &LogFacts| {
+            let judged = judge(log, &alive(), Thresholds::default(), 0, NOW).unwrap();
+            assert_eq!(judged.status, Status::Running);
+            judged.summary
+        };
+        assert_eq!(summary(&log), Summary::Thinking);
+
+        log.last_text = Some("---".into());
+        assert_eq!(summary(&log), Summary::Thinking);
+
+        log.last_text = Some("## 調べます。\n\nまずログを読みます。".into());
+        let text = "調べます。".into();
+        assert_eq!(summary(&log), Summary::Text { text });
+
+        let call = pending(None).call;
+        log.last_tool = Some(call.clone());
+        assert_eq!(summary(&log), Summary::Tool { call });
     }
 
     #[test]

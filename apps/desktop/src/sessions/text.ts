@@ -16,6 +16,8 @@ function summaryText(summary: Summary, now: number, t: Translator): Text {
       return summary.text;
     case "question":
       return t("summary.question", { text: summary.text });
+    case "thinking":
+      return t("summary.thinking");
     case "compacting":
       return t("summary.compacting");
     case "background-agents":

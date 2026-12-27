@@ -213,6 +213,7 @@
   "network.fact.url": "URL",
   "network.fact.status": "Status",
   "source.unknown": "App desconhecido",
+  "summary.thinking": "Pensando",
   "summary.compacting": "Compactando a conversa",
   "summary.question": "“{text}”",
   "summary.agents": "Aguardando agentes em segundo plano: {count}",

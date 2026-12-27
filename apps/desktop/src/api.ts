@@ -40,7 +40,7 @@ export interface ToolCall {
 }
 
 export type Summary =
-  | { kind: "none" | "compacting" | "stopped-by-user" | "stopped-by-shoherd" }
+  | { kind: "none" | "thinking" | "compacting" | "stopped-by-user" | "stopped-by-shoherd" }
   | { kind: "tool"; call: ToolCall }
   | { kind: "text" | "question"; text: string }
   | { kind: "background-agents" | "background-tasks"; count: number }

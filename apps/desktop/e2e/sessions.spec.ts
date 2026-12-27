@@ -225,6 +225,12 @@ test("手動では、終わった行を動かしても、稼働中の行の上�
   expect(await activeRows(page)).toEqual(ACTIVE_FIRST);
 });
 
+test("指示を送ってから何か出すまでは「考え中」と出す", async ({ page, app }) => {
+  await row(page, "stop").waitFor();
+  await app.control("prompt", { session: "stop", repo: "api-server" });
+  await expect(row(page, "stop").locator(".summary")).toHaveText("考え中");
+});
+
 test("手動では、動き出した行が一番上に移り、終わっても元の位置に戻らない", async ({
   page,
   app,

@@ -155,6 +155,8 @@ pub struct ProcessFacts {
 pub enum Summary {
     /// 該当する情報がない
     None,
+    /// 今の処理で、まだ文もツールも出していない
+    Thinking,
     Tool {
         call: ToolCall,
     },
