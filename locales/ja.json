@@ -503,6 +503,7 @@
   "update.misplaced": "「アプリケーション」フォルダに移してから、もう一度試してください",
   "update.auto": "新しいバージョンを自動で確認",
   "update.autoNote": "起動したときと1日に1回、GitHub に問い合わせます。会話や設定は送りません。",
+  "about.site": "公式サイト",
   "about.x": "開発者の X",
   "about.privacy": "プライバシーポリシー",
   "about.license": "ライセンス",

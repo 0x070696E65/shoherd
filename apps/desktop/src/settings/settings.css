@@ -71,6 +71,9 @@
   border-radius: 9px 9px 0 0;
 }
 .link-row > span:last-of-type {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   margin-left: auto;
   color: var(--sub);
   font-size: 12px;

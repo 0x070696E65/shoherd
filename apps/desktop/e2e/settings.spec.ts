@@ -736,6 +736,7 @@ test("アプリについてのリンクをブラウザで開き、まだない�
       'Url("https://x.com/hobbydevelop")',
       'Url("https://github.com/hukusuke1007/shoherd/blob/main/LICENSE")',
     ]);
+  await expect(link(/^公式サイト/)).toBeDisabled();
   await expect(link(/^プライバシーポリシー/)).toBeDisabled();
 
   await app.control("cannot-open");

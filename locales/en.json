@@ -503,6 +503,7 @@
   "update.misplaced": "Move the app to the Applications folder and try again",
   "update.auto": "Check for new versions automatically",
   "update.autoNote": "Asks GitHub at launch and once a day. Conversations and settings are never sent.",
+  "about.site": "Website",
   "about.x": "Developer on X",
   "about.privacy": "Privacy policy",
   "about.license": "License",

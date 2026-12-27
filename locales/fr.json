@@ -503,6 +503,7 @@
   "update.misplaced": "Déplacez l’app dans le dossier Applications, puis réessayez",
   "update.auto": "Rechercher automatiquement les nouvelles versions",
   "update.autoNote": "Interroge GitHub au lancement et une fois par jour. Les conversations et les réglages ne sont jamais envoyés.",
+  "about.site": "Site web",
   "about.x": "Développeur sur X",
   "about.privacy": "Politique de confidentialité",
   "about.license": "Licence",

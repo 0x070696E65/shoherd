@@ -503,6 +503,7 @@
   "update.misplaced": "请将应用移到“应用程序”文件夹后重试",
   "update.auto": "自动检查新版本",
   "update.autoNote": "启动时和每天一次向 GitHub 查询，不会发送对话或设置。",
+  "about.site": "官方网站",
   "about.x": "开发者的 X",
   "about.privacy": "隐私政策",
   "about.license": "许可证",

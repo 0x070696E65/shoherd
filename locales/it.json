@@ -503,6 +503,7 @@
   "update.misplaced": "Sposta l’app nella cartella Applicazioni e riprova",
   "update.auto": "Cerca automaticamente le nuove versioni",
   "update.autoNote": "Interroga GitHub all’avvio e una volta al giorno. Conversazioni e impostazioni non vengono mai inviate.",
+  "about.site": "Sito web",
   "about.x": "Sviluppatore su X",
   "about.privacy": "Informativa sulla privacy",
   "about.license": "Licenza",

@@ -107,7 +107,7 @@ GitHub Actions で、版のタグを付けたときにビルド、署名、公�
 
 - [ ] CLI だけを配るときも、使用しているライブラリのライセンスを添える（アプリには入っている）
 - [ ] Linux の AppImage に同梱される GTK や WebKitGTK（LGPL など）のライセンスを確かめて添える
-- [ ] プライバシーポリシーのページを作り、設定の「アプリについて」からつなぐ（`shoherd-service` の `Link` と `AboutCard.tsx`）
+- [ ] 公式サイト（ダウンロードページ）とプライバシーポリシーのページを作り、設定の「アプリについて」からつなぐ（`shoherd-service` の `Link` と `AboutCard.tsx`）
 - [ ] ブラウザでダウンロードした `.dmg` から、警告に止められずに開ける
 - [x] `spctl -a -vv -t exec ShoHerd.app` と `xcrun stapler validate ShoHerd.app` が通る
 - [ ] メニューバー、通知、効果音、ログイン時の自動起動、Finder やターミナルを開く操作が今までどおり動く
