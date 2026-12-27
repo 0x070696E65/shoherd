@@ -494,7 +494,7 @@ E2E のサーバーは次の条件を守る。
 - 読み取り先がすべて一時フォルダの中になければ起動しない。
 - `127.0.0.1` だけで待ち（再起動のテストでは同じポートを使い、localStorage を引き継ぐ）、起動ごとに変わるトークンと `Host` を確かめる。
 
-macOS の WebView には WebDriver がないため、E2E は Tauri の受け渡しの部分だけを HTTP に置き換え、WebView と同じ系統の WebKit と、Chrome の両方で動かす。CI の Linux は遅いので WebKit だけにし、Chrome は macOS の CI で確かめる。Tauri の受け渡し、トレイ、通知は実機で確認する。
+macOS の WebView には WebDriver がないため、E2E は Tauri の受け渡しの部分だけを HTTP に置き換え、WebView と同じ系統の WebKit と、Chrome の両方で動かす。CI では、macOS の WebKit、Linux の WebKit、Linux の Chrome を別々の機械で同時に動かし、待ち時間を短くする。Tauri の受け渡し、トレイ、通知は実機で確認する。
 
 ## 11. 決めたことと残る確認
 

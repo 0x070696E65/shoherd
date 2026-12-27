@@ -15,10 +15,10 @@ export default defineConfig({
   reporter: "list",
   // どのテストも専用のサーバーを使うので、同じファイルの中も同時に動かせる。
   fullyParallel: true,
-  // 指定しないと CPU の数の半分になり、CI では1件ずつになって E2E だけで3分かかる。
+  // 指定しないと CPU の数の半分になり、CI の macOS では1件ずつになる。
   workers: process.env.CI ? 2 : undefined,
   use: { locale: "ja-JP" },
   // 実際の画面は WebKit（macOS の WKWebView、Linux の WebKitGTK）で動く。
-  // CI の Linux は遅いので WebKit だけにし、Chrome は macOS で確かめる。
-  projects: process.env.CI && process.platform === "linux" ? [webkit] : [webkit, chrome],
+  // CI では --project で1つずつ選び、別々の機械で同時に動かす。
+  projects: [webkit, chrome],
 });
