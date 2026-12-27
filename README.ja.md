@@ -1,29 +1,41 @@
-<h1 align="center">
-  <img src="apps/desktop/app-icon.svg" width="96" alt=""><br>
-  ShoHerd
-</h1>
+<p align="center"><img src="apps/desktop/app-icon.svg" width="120" alt=""></p>
+
+<h1 align="center">ShoHerd</h1>
 
 <p align="center">PC で動く AI コーディングエージェントの今が、ひと目でわかる</p>
 
 <p align="center">
-  <a href="#インストール">インストール</a> ·
-  <a href="#できること">できること</a> ·
-  <a href="#対応しているツール">対応しているツール</a> ·
-  <a href="#プライバシー">プライバシー</a> ·
-  <a href="CONTRIBUTING.ja.md">開発に参加する</a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
+  <a href="#インストール"><img src="https://img.shields.io/badge/macOS-supported-blue" alt="macOS: supported"></a>
+  <a href="#インストール"><img src="https://img.shields.io/badge/Linux-preview-blue" alt="Linux: preview"></a>
 </p>
-
-<p align="center"><a href="README.md">English</a> · 日本語</p>
 
 <p align="center">
-  <a href="#インストール"><img src="https://img.shields.io/badge/macOS-Apple_silicon-8a8a8a?style=flat-square" alt="macOS: Apple silicon"></a>
-  <a href="#インストール"><img src="https://img.shields.io/badge/Linux-x64_%C2%B7_arm64-8a8a8a?style=flat-square" alt="Linux: x64, arm64"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5e9e1f?style=flat-square" alt="license: MIT"></a>
+  <a href="#対応しているツール"><img src="https://img.shields.io/badge/Claude_Code-supported-blueviolet" alt="Claude Code: supported"></a>
+  <a href="#対応しているツール"><img src="https://img.shields.io/badge/Codex-supported-blueviolet" alt="Codex: supported"></a>
+  <a href="#対応しているツール"><img src="https://img.shields.io/badge/Antigravity-supported-blueviolet" alt="Antigravity: supported"></a>
+  <a href="#対応しているツール"><img src="https://img.shields.io/badge/Grok_Build-supported-blueviolet" alt="Grok Build: supported"></a>
 </p>
 
-<p align="center"><img src="docs/images/sessions.ja.webp" alt="ShoHerd のセッション一覧。状態、経過時間、衝突の警告が並ぶ"></p>
+<p align="center">
+  <a href="README.md">English</a> |
+  日本語 |
+  <a href="README.zh-Hans.md">简体中文</a> |
+  <a href="README.zh-Hant.md">繁體中文</a> |
+  <a href="README.ko.md">한국어</a> |
+  <a href="README.es.md">Español</a> |
+  <a href="README.fr.md">Français</a> |
+  <a href="README.it.md">Italiano</a> |
+  <a href="README.pt.md">Português</a>
+</p>
+
+---
+
+## ShoHerd とは？
 
 ShoHerd は、Claude Code、Codex、Antigravity、Grok のセッションを1か所に並べ、止まっているものがあれば知らせ、エージェントが使った容量の片付けも手伝います。名前は「群れ」を意味する英語の herd から付けました。
+
+<p align="center"><img src="docs/images/sessions.ja.webp" alt="ShoHerd のセッション一覧。状態、経過時間、衝突の警告が並ぶ"></p>
 
 macOS と Linux のデスクトップアプリで、メニューバーに常駐します。ターミナルで使う `shoherd` コマンドもあります。すべて手元の PC で動き、アカウントの登録も利用状況の送信もありません。
 

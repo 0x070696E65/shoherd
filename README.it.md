@@ -1,0 +1,144 @@
+<p align="center"><img src="apps/desktop/app-icon.svg" width="120" alt=""></p>
+
+<h1 align="center">ShoHerd</h1>
+
+<p align="center">Guarda cosa sta facendo ogni agente di programmazione IA sul tuo computer</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
+  <a href="#installazione"><img src="https://img.shields.io/badge/macOS-supported-blue" alt="macOS: supported"></a>
+  <a href="#installazione"><img src="https://img.shields.io/badge/Linux-preview-blue" alt="Linux: preview"></a>
+</p>
+
+<p align="center">
+  <a href="#strumenti-supportati"><img src="https://img.shields.io/badge/Claude_Code-supported-blueviolet" alt="Claude Code: supported"></a>
+  <a href="#strumenti-supportati"><img src="https://img.shields.io/badge/Codex-supported-blueviolet" alt="Codex: supported"></a>
+  <a href="#strumenti-supportati"><img src="https://img.shields.io/badge/Antigravity-supported-blueviolet" alt="Antigravity: supported"></a>
+  <a href="#strumenti-supportati"><img src="https://img.shields.io/badge/Grok_Build-supported-blueviolet" alt="Grok Build: supported"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> |
+  <a href="README.ja.md">日本語</a> |
+  <a href="README.zh-Hans.md">简体中文</a> |
+  <a href="README.zh-Hant.md">繁體中文</a> |
+  <a href="README.ko.md">한국어</a> |
+  <a href="README.es.md">Español</a> |
+  <a href="README.fr.md">Français</a> |
+  Italiano |
+  <a href="README.pt.md">Português</a>
+</p>
+
+---
+
+## Che cos’è ShoHerd?
+
+ShoHerd riunisce in un unico posto le sessioni di Claude Code, Codex, Antigravity e Grok, ti avvisa quando una si blocca e ti aiuta a liberare lo spazio su disco che occupano. Il nome viene da “herd”, “gregge” in inglese: tiene d’occhio il tuo gregge di agenti.
+
+<p align="center"><img src="docs/images/sessions.it.webp" alt="Elenco delle sessioni in ShoHerd con stato, tempo trascorso e un avviso di conflitto"></p>
+
+È un’app desktop per macOS e Linux che resta nella barra dei menu, con in più il comando `shoherd`. Tutto viene eseguito sul tuo computer. Non servono account e non c’è telemetria.
+
+> [!NOTE]
+> La versione 0.1 è ancora in sviluppo e per ora non c’è nulla da scaricare. Puoi [compilarla dal codice sorgente](#installazione).
+
+## Cosa puoi fare
+
+### Trovare la sessione che ha bisogno di te
+
+- Controlla lo stato di ogni sessione, a cosa sta lavorando, il tempo trascorso, i token e l’uso di CPU e memoria.
+- Ricevi una notifica quando una sessione non risponde, viene interrotta, lascia processi residui o modifica lo stesso worktree di un’altra sessione. Le notifiche e i suoni di completamento si possono attivare e disattivare.
+- Fai clic sul titolo di una sessione per passare allo strumento in cui è in esecuzione. Una sessione CLI già terminata riprende in un nuovo terminale.
+- Termina i processi di una sessione bloccata.
+
+### Vedere cosa viene inviato all’agente
+
+![Il contesto di una sessione, diviso in definizioni degli strumenti, file di istruzioni, messaggi e altro, con la dimensione di ogni parte](docs/images/context.it.webp)
+
+Espandi una sessione per vedere il contesto attuale: definizioni degli strumenti, prompt di sistema, file di istruzioni, riepiloghi e messaggi, con una stima dei token di ogni parte. Puoi anche aprire il testo completo nel tuo editor.
+
+### Vedere con chi comunica
+
+![Il traffico di rete di una sessione, con host, scopo, byte inviati e ricevuti e durata](docs/images/network.it.webp)
+
+La scheda Rete elenca le richieste a modelli, server MCP, siti web e host raggiunti dai comandi, con i byte inviati e ricevuti e la durata. Puoi esportare l’elenco in un file di log.
+
+### Recuperare spazio su disco
+
+![Lo spazio usato dagli agenti, con le cartelle che hanno creato dalla più grande alla più piccola](docs/images/storage.it.webp)
+
+Gli agenti lasciano dietro di sé `node_modules`, file di build, worktree e vecchie conversazioni. ShoHerd li trova, ne mostra la dimensione e sposta nel Cestino quelli che scegli. Non elimina mai nulla in modo definitivo.
+
+### Saperlo senza guardare
+
+Mentre un agente lavora, la pecora nella barra dei menu cammina. Più CPU e memoria usano le sessioni, più va veloce. Puoi descrivere a parole un’icona o un suono di completamento e farli creare a Claude Code, Codex o Antigravity.
+
+L’app e il comando `shoherd` sono disponibili in italiano, inglese, francese, giapponese, coreano, portoghese, spagnolo e cinese (semplificato e tradizionale).
+
+## Strumenti supportati
+
+| Strumento | Sessioni, contesto e rete | Cronologia | Memoria agenti |
+|---|---|---|---|
+| Claude Code (CLI) | Sì | Sì | Sì |
+| Codex (CLI e app ChatGPT) | Sì | Sì | Sì |
+| Antigravity (CLI `agy` e app) | Sì | Sì | No |
+| Grok Build (CLI) | Sì, senza definizioni degli strumenti | Sì | No |
+
+Le sessioni avviate da T3 Code, cmux, Orca o Herdr sono elencate sotto quell’app, e un clic sul titolo ti porta lì. Le sessioni avviate nell’app desktop di Claude non sono elencate, perché alcune vengono eseguite nel cloud e non lasciano traccia sul tuo computer.
+
+## Installazione
+
+Non c’è ancora una versione pubblicata, quindi devi compilare ShoHerd da solo. Ti servono [Rust](https://rustup.rs) 1.92 o successivo, [Node.js](https://nodejs.org) 24 o successivo, [pnpm](https://pnpm.io) e i [prerequisiti di Tauri](https://v2.tauri.app/start/prerequisites/) per il tuo sistema.
+
+```sh
+git clone https://github.com/hukusuke1007/shoherd.git
+cd shoherd
+pnpm install
+pnpm build --bundles app    # macOS
+```
+
+Poi sposta `target/release/bundle/macos/ShoHerd.app` nella cartella Applicazioni. Su Linux, per ora avvia l’app con `pnpm dev`, perché i pacchetti non sono ancora stati provati.
+
+ShoHerd trova da solo i dati dei tuoi strumenti, comprese le posizioni impostate con `CLAUDE_CONFIG_DIR` e `CODEX_HOME`. Puoi aggiungere altre posizioni e altri account nelle Impostazioni.
+
+### Riga di comando
+
+Il comando `shoherd` mostra le stesse sessioni in un terminale.
+
+```sh
+cargo install --locked --path crates/shoherd-cli
+shoherd watch           # Mostra le sessioni di continuo (--once: una sola volta, --json: JSON)
+shoherd status          # Mostra dove sono stati trovati i dati di ogni strumento
+```
+
+## Privacy
+
+ShoHerd si limita a leggere i dati dei tuoi strumenti. Li modifica solo quando lo chiedi tu: spostando qualcosa nel Cestino, oppure accedendo o uscendo tramite la CLI dello strumento. Le chiavi API e i token sono nascosti sullo schermo.
+
+Le tue conversazioni e le tue impostazioni non vengono inviate a nessun server di ShoHerd, perché non ne esistono. ShoHerd si connette all’esterno solo in questi casi:
+
+| Quando | Dove | Cosa viene inviato |
+|---|---|---|
+| Per mostrare con chi comunica una sessione | Il tuo server DNS | Indirizzi IP e possibili nomi host |
+| Per cercare una nuova versione una volta al giorno, e per scaricarla quando scegli di aggiornare | GitHub | Solo la richiesta del file, nemmeno la tua versione attuale. Puoi disattivare il controllo giornaliero nelle Impostazioni |
+| Per creare un’icona o un suono | Lo strumento che scegli: Claude Code, Codex o Antigravity | La descrizione che scrivi e, quando ritocchi un’icona, la bozza attuale |
+| Per accedere o uscire dalle Impostazioni | La CLI dello strumento si connette al suo servizio | Ciò che invia quella CLI |
+
+ShoHerd conserva le proprie impostazioni in `~/Library/Application Support/app.product.shoherd` su macOS e in `~/.config/shoherd` su Linux.
+
+## Limiti noti
+
+- Gli strumenti non documentano come salvano i dati, quindi un loro aggiornamento può impedire a una parte di ShoHerd di funzionare finché ShoHerd non viene adeguato.
+- I byte inviati e ricevuti sono misurati solo su macOS e solo mentre ShoHerd è aperto.
+- Su Linux tutti i test automatici passano su Ubuntu 24.04, ma l’area di notifica, le notifiche, i suoni e l’apertura di altre app non sono stati provati su un desktop reale.
+- Lo spostamento nel Cestino e la chiusura dei processi sono stati provati solo con simulazioni, non su dati reali.
+
+## Contribuire
+
+Esegui `pnpm install` e `pnpm dev` per avviare l’app dal codice sorgente. [CONTRIBUTING.md](CONTRIBUTING.md) (in inglese) descrive i controlli da eseguire, la struttura del repository e i documenti di progettazione.
+
+## Licenza
+
+[MIT](LICENSE). Le licenze delle librerie usate sono elencate nell’app, in Impostazioni > Informazioni.
+
+ShoHerd è un progetto non ufficiale e non è affiliato ad Anthropic, OpenAI, Google, xAI, T3 Tools, cmux, Herdr o Orca, né approvato da loro. I nomi dei prodotti appartengono ai rispettivi proprietari. I loro loghi non sono inclusi in questo repository: su macOS l’app mostra le icone degli strumenti installati sul tuo computer.

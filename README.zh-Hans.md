@@ -1,0 +1,144 @@
+<p align="center"><img src="apps/desktop/app-icon.svg" width="120" alt=""></p>
+
+<h1 align="center">ShoHerd</h1>
+
+<p align="center">一眼看清电脑上每个 AI 编程代理正在做什么</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
+  <a href="#安装"><img src="https://img.shields.io/badge/macOS-supported-blue" alt="macOS: supported"></a>
+  <a href="#安装"><img src="https://img.shields.io/badge/Linux-preview-blue" alt="Linux: preview"></a>
+</p>
+
+<p align="center">
+  <a href="#支持的工具"><img src="https://img.shields.io/badge/Claude_Code-supported-blueviolet" alt="Claude Code: supported"></a>
+  <a href="#支持的工具"><img src="https://img.shields.io/badge/Codex-supported-blueviolet" alt="Codex: supported"></a>
+  <a href="#支持的工具"><img src="https://img.shields.io/badge/Antigravity-supported-blueviolet" alt="Antigravity: supported"></a>
+  <a href="#支持的工具"><img src="https://img.shields.io/badge/Grok_Build-supported-blueviolet" alt="Grok Build: supported"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> |
+  <a href="README.ja.md">日本語</a> |
+  简体中文 |
+  <a href="README.zh-Hant.md">繁體中文</a> |
+  <a href="README.ko.md">한국어</a> |
+  <a href="README.es.md">Español</a> |
+  <a href="README.fr.md">Français</a> |
+  <a href="README.it.md">Italiano</a> |
+  <a href="README.pt.md">Português</a>
+</p>
+
+---
+
+## ShoHerd 是什么？
+
+ShoHerd 把 Claude Code、Codex、Antigravity 和 Grok 的会话集中显示在一处，有会话卡住时通知你，并帮你清理它们占用的磁盘空间。名称来自英文 herd（畜群）：让你的一群代理始终在视线之内。
+
+<p align="center"><img src="docs/images/sessions.zh-Hans.webp" alt="ShoHerd 的会话列表，显示状态、已用时间和冲突警告"></p>
+
+它是一款常驻菜单栏的 macOS 和 Linux 桌面应用，另外还提供 `shoherd` 命令。一切都在你的电脑上运行，无需账号，也不收集使用数据。
+
+> [!NOTE]
+> v0.1 仍在开发中，目前还没有可下载的文件。你可以[从源代码构建](#安装)。
+
+## 功能
+
+### 找到需要你处理的会话
+
+- 查看每个会话的状态、正在做的工作、已用时间、token 数，以及 CPU 和内存用量。
+- 当会话无响应、已中断、残留进程，或与另一个会话修改同一工作树时，你会收到通知。完成通知和完成提示音可以分别开启或关闭。
+- 点击会话标题，即可跳转到运行它的工具。已经结束的 CLI 会话会在新的终端中继续。
+- 结束卡住的会话的进程。
+
+### 查看发送给代理的内容
+
+![会话的上下文，按工具定义、指令文件、消息等分类，并显示各部分的大小](docs/images/context.zh-Hans.webp)
+
+展开会话即可查看当前的上下文：工具定义、系统提示词、指令文件、摘要和消息，以及各部分大约占用的 token 数。你也可以在编辑器中打开全文。
+
+### 查看它在与谁通信
+
+![会话的网络通信，包括主机、用途、收发字节数和耗时](docs/images/network.zh-Hans.webp)
+
+“网络”标签页列出发往模型、MCP 服务器、网站以及命令所访问主机的请求，并显示收发字节数和耗时。你可以把列表导出为日志文件。
+
+### 找回磁盘空间
+
+![代理使用的存储空间，按从大到小列出它们创建的文件夹](docs/images/storage.zh-Hans.webp)
+
+代理会留下 `node_modules`、构建产物、工作树和旧对话。ShoHerd 会找到它们、显示大小，并把你选中的移到废纸篓。它从不永久删除任何内容。
+
+### 不看屏幕也能知道
+
+代理工作时，菜单栏里的小羊会走动。会话占用的 CPU 和内存越多，它走得越快。你可以用文字描述想要的图标或完成提示音，让 Claude Code、Codex 或 Antigravity 为你制作。
+
+应用和 `shoherd` 命令支持简体中文、繁体中文、英语、法语、意大利语、日语、韩语、葡萄牙语和西班牙语。
+
+## 支持的工具
+
+| 工具 | 会话、上下文和网络 | 对话历史 | 代理记忆 |
+|---|---|---|---|
+| Claude Code（CLI） | 支持 | 支持 | 支持 |
+| Codex（CLI 和 ChatGPT 应用） | 支持 | 支持 | 支持 |
+| Antigravity（`agy` CLI 和应用） | 支持 | 支持 | 不支持 |
+| Grok Build（CLI） | 支持（不含工具定义） | 支持 | 不支持 |
+
+从 T3 Code、cmux、Orca 或 Herdr 启动的会话会显示为该应用的会话，点击标题即可跳转过去。从 Claude 桌面应用启动的会话不会显示，因为其中一些在云端运行，不会在你的电脑上留下记录。
+
+## 安装
+
+目前还没有发布版本，需要你自行构建。你需要 [Rust](https://rustup.rs) 1.92 或更高版本、[Node.js](https://nodejs.org) 24 或更高版本、[pnpm](https://pnpm.io)，以及适用于你的操作系统的 [Tauri 前置依赖](https://v2.tauri.app/start/prerequisites/)。
+
+```sh
+git clone https://github.com/hukusuke1007/shoherd.git
+cd shoherd
+pnpm install
+pnpm build --bundles app    # macOS
+```
+
+然后把 `target/release/bundle/macos/ShoHerd.app` 移到“应用程序”文件夹。Linux 的安装包尚未测试，目前请用 `pnpm dev` 启动应用。
+
+ShoHerd 会自动找到各工具的数据，包括通过 `CLAUDE_CONFIG_DIR` 和 `CODEX_HOME` 指定的位置。你可以在设置中添加其他位置和账号。
+
+### 命令行
+
+`shoherd` 命令会在终端中显示同样的会话。
+
+```sh
+cargo install --locked --path crates/shoherd-cli
+shoherd watch           # 持续显示会话（--once 只显示一次，--json 输出 JSON）
+shoherd status          # 显示各工具数据所在的位置
+```
+
+## 隐私
+
+ShoHerd 只读取各工具的数据。只有在你要求时才会改动它们：把内容移到废纸篓，或通过工具自身的 CLI 登录、退出登录。API 密钥和 token 在屏幕上会被遮盖。
+
+ShoHerd 没有服务器，所以你的对话和设置不会被发送出去。ShoHerd 只在以下情况下连接外部：
+
+| 何时 | 连接到 | 发送的内容 |
+|---|---|---|
+| 显示会话的通信对象时 | 你使用的 DNS 服务器 | IP 地址和可能的主机名 |
+| 每天检查一次新版本，以及你选择更新后下载时 | GitHub | 只有对文件的请求，连当前版本也不会发送。可以在设置中关闭每日检查 |
+| 制作图标或提示音时 | 你选择的工具：Claude Code、Codex 或 Antigravity | 你输入的描述；修改图标时还包括当前草稿 |
+| 在设置中登录或退出登录时 | 由工具自身的 CLI 连接其服务 | 该 CLI 发送的内容 |
+
+ShoHerd 自己的设置在 macOS 上保存在 `~/Library/Application Support/app.product.shoherd`，在 Linux 上保存在 `~/.config/shoherd`。
+
+## 已知限制
+
+- 各工具没有公开其数据的存储方式。工具更新后，ShoHerd 的部分功能可能会失效，直到 ShoHerd 完成适配。
+- 收发字节数只在 macOS 上测量，而且只在 ShoHerd 运行期间测量。
+- 在 Linux 上，所有自动化测试都在 Ubuntu 24.04 上通过，但托盘、通知、提示音和打开其他应用尚未在真实桌面上试用。
+- 移到废纸篓和结束进程只用模拟数据测试过，没有在真实数据上测试。
+
+## 参与开发
+
+运行 `pnpm install` 和 `pnpm dev` 即可从源代码启动应用。需要运行的检查、仓库结构和设计文档见 [CONTRIBUTING.md](CONTRIBUTING.md)（英文）。
+
+## 许可证
+
+[MIT](LICENSE)。所用开源库的许可证可在应用的“设置”>“关于”中查看。
+
+ShoHerd 是非官方项目，与 Anthropic、OpenAI、Google、xAI、T3 Tools、cmux、Herdr 或 Orca 没有关联，也未获得其认可。产品名称归各自所有者所有。本仓库不包含它们的标志：在 macOS 上，应用会显示你电脑上已安装工具的图标。

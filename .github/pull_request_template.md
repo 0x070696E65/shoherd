@@ -9,7 +9,7 @@
 - [ ] `pnpm check` passes
 - [ ] `pnpm specs` passes, if a state transition changed
 - [ ] `pnpm deny` passes, if a Rust dependency changed
-- [ ] The docs match the new behavior, including both `README.md` and `README.ja.md`
+- [ ] The docs match the new behavior, including `README.md` and its translations
 - [ ] No real session logs, conversation text, secrets, or personal paths in the code, tests, or screenshots
 
 ## Screenshots

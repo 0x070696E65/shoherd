@@ -1,29 +1,41 @@
-<h1 align="center">
-  <img src="apps/desktop/app-icon.svg" width="96" alt=""><br>
-  ShoHerd
-</h1>
+<p align="center"><img src="apps/desktop/app-icon.svg" width="120" alt=""></p>
+
+<h1 align="center">ShoHerd</h1>
 
 <p align="center">See what every AI coding agent on your machine is doing</p>
 
 <p align="center">
-  <a href="#install">Install</a> ·
-  <a href="#what-you-can-do">Features</a> ·
-  <a href="#supported-tools">Supported tools</a> ·
-  <a href="#privacy">Privacy</a> ·
-  <a href="CONTRIBUTING.md">Contributing</a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/macOS-supported-blue" alt="macOS: supported"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/Linux-preview-blue" alt="Linux: preview"></a>
 </p>
-
-<p align="center">English · <a href="README.ja.md">日本語</a></p>
 
 <p align="center">
-  <a href="#install"><img src="https://img.shields.io/badge/macOS-Apple_silicon-8a8a8a?style=flat-square" alt="macOS: Apple silicon"></a>
-  <a href="#install"><img src="https://img.shields.io/badge/Linux-x64_%C2%B7_arm64-8a8a8a?style=flat-square" alt="Linux: x64, arm64"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5e9e1f?style=flat-square" alt="license: MIT"></a>
+  <a href="#supported-tools"><img src="https://img.shields.io/badge/Claude_Code-supported-blueviolet" alt="Claude Code: supported"></a>
+  <a href="#supported-tools"><img src="https://img.shields.io/badge/Codex-supported-blueviolet" alt="Codex: supported"></a>
+  <a href="#supported-tools"><img src="https://img.shields.io/badge/Antigravity-supported-blueviolet" alt="Antigravity: supported"></a>
+  <a href="#supported-tools"><img src="https://img.shields.io/badge/Grok_Build-supported-blueviolet" alt="Grok Build: supported"></a>
 </p>
 
-<p align="center"><img src="docs/images/sessions.en.webp" alt="ShoHerd listing coding agent sessions with their status, elapsed time, and a conflict warning"></p>
+<p align="center">
+  English |
+  <a href="README.ja.md">日本語</a> |
+  <a href="README.zh-Hans.md">简体中文</a> |
+  <a href="README.zh-Hant.md">繁體中文</a> |
+  <a href="README.ko.md">한국어</a> |
+  <a href="README.es.md">Español</a> |
+  <a href="README.fr.md">Français</a> |
+  <a href="README.it.md">Italiano</a> |
+  <a href="README.pt.md">Português</a>
+</p>
+
+---
+
+## What is ShoHerd?
 
 ShoHerd lists the sessions of Claude Code, Codex, Antigravity, and Grok in one place, tells you when one gets stuck, and helps you clean up the disk space they use. The name comes from "herd": it keeps your herd of agents in view.
+
+<p align="center"><img src="docs/images/sessions.en.webp" alt="ShoHerd listing coding agent sessions with their status, elapsed time, and a conflict warning"></p>
 
 It is a desktop app for macOS and Linux that stays in the menu bar, plus a `shoherd` command. Everything runs on your machine. There is no account and no telemetry.
 
