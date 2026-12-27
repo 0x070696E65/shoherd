@@ -50,8 +50,14 @@ rm -r "$opened"
 
 # アプリが新しい版を調べるときに読む。
 version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
-manifest="$CARGO_TARGET_DIR/release/bundle/latest.json"
-cat >"$manifest" <<JSON
+# GitHub Releases に載せるもの。名前に版を入れず、最新の版をいつも同じ URL で受け取れるようにする。
+upload="$CARGO_TARGET_DIR/upload"
+rm -rf "$upload"
+mkdir "$upload"
+cp "$dmg" "$upload/ShoHerd.dmg"
+cp "$app.tar.gz" "$upload"
+COPYFILE_DISABLE=1 tar -czf "$upload/shoherd-macos-arm64.tar.gz" -C "$(dirname "$cli")" shoherd
+cat >"$upload/latest.json" <<JSON
 {
   "version": "$version",
   "pub_date": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
@@ -63,4 +69,6 @@ cat >"$manifest" <<JSON
   }
 }
 JSON
-printf '%s\n' "$dmg" "$cli" "$app.tar.gz" "$manifest"
+# install.sh が、壊れていないかを確かめるのに使う。
+(cd "$upload" && shasum -a 256 -- *.dmg *.tar.gz >SHA256SUMS)
+ls "$upload"/*

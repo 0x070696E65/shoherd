@@ -43,8 +43,8 @@
 │   └── desktop/
 │       ├── src-tauri/  # Tauri v2（トレイ常駐、ポップオーバー制御、shoherd-core 呼び出し、通知）
 │       └── src/        # Web UI（A: 稼働一覧・警告 / C: 期間集計・フック提案）
-└── scripts/
-    └── install.sh      # macOS / Linux 向けインストーラー（curl -fsSL ... | sh）
+├── install.sh          # macOS / Linux 向けインストーラー（curl -fsSL ... | sh）
+└── scripts/            # 検査、配布用のビルド
 ```
 
 ---
@@ -73,8 +73,8 @@
 ## 配布戦略（macOS / Linux）
 
 ### 1. CLI / コア（`curl -fsSL ... | sh`）
-- GitHub Releases に `aarch64-apple-darwin` / `x86_64-apple-darwin` / `x86_64-unknown-linux-gnu` / `aarch64-unknown-linux-gnu` などのビルド済みバイナリを配置する。
-- `install.sh` が OS・アーキテクチャを判別してダウンロードし、チェックサム検証のうえ配置する（`~/.local/bin` 等）。
+- GitHub Releases に `macos-arm64`、`linux-x64`、`linux-arm64` のビルド済みバイナリを配置する。
+- `install.sh` が OS・アーキテクチャを判別してダウンロードし、チェックサムと公証を確かめて配置する。macOS ではアプリも入れる。
 - 既存の `AGENTS.md` やユーザー設定を勝手に書き換えない。フック登録は明示コマンドで行う。
 
 ### 2. デスクトップアプリ（Tauri v2）

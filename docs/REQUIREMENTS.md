@@ -494,7 +494,9 @@
 ### 3.4 共通・配布・初回オンボーディング
 
 - **インストール**:
-  - CLI: `curl -fsSL https://<domain>/install.sh | sh` で OS / CPU を判別し、チェックサム検証後に配置する。
+  - コマンド1行: `curl -fsSL https://raw.githubusercontent.com/hukusuke1007/shoherd/main/install.sh | sh` で、macOS ではアプリと CLI の両方を、Linux では CLI だけを入れる。`--cli-only` で CLI だけ、`--version` で版を選べる。もう一度実行すると最新の版になる。
+    - アプリは「アプリケーション」（書き込めなければホームの `Applications`）、CLI は `~/.local/bin` に置く。管理者のパスワードは求めず、シェルの設定も書き換えない。パスが通っていなければ、足す行を案内する。
+    - 置く前に、チェックサムと、macOS では Apple の公証を確かめる。どれか1つでも通らなければ、何も変えずに理由を出す。Intel の Mac など、配っていない環境でも止まる。
   - デスクトップアプリ（Tauri v2）: macOS `.dmg`（Apple Silicon）、Linux AppImage / `.deb` を GitHub Releases で配布する。
 - **自動アップデート**:
   - 起動したときと、その後は1日に1回、GitHub に新しい版があるかを調べる。調べられなければ1時間後に調べ直し、そのことは知らせない。監視は止めない。

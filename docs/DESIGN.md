@@ -10,7 +10,7 @@
 | ハーネス | Claude Code、Codex、agy（CLI、デスクトップアプリ、T3 Code などからの起動）、Grok Build の CLI | Claude のデスクトップアプリから始めたセッション（クラウドで動くものは記録がこの PC に残らないため）。Grok Build のデスクトップアプリ。Antigravity IDE。agy と Grok のエージェントメモリ（6章） |
 | オーケストレーター | T3 Code（スレッド名、親子関係、worktree）、cmux と Herdr（起動元の表示と、画面を開く操作） | Orca のデータの読み取り（手元に確認できる実データがない）。Orca から起動した Claude Code は起動元の名前だけ表示する |
 | 画面 | セッション、会話履歴、エージェントメモリ、ストレージ、設定、トレイ | Evidence Gate、Retrospective |
-| 配布 | ローカルビルド、CI | 署名、公証、`install.sh`、リリース（ドメインが未定） |
+| 配布 | ローカルビルド、CI、macOS の署名と公証、自動アップデート、`install.sh` | Intel の Mac 向けのビルド（利用者の決定） |
 
 設定画面は、左のメニューで選んだ項目だけを見せる。実際に効く項目だけを出し、対応していないツールのスイッチは置かない。
 

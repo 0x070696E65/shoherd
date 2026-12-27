@@ -12,6 +12,7 @@
 - 製品名は ShoHerd、バンドル ID は `app.product.shoherd`（2026-12-27）。署名、自動アップデート、リリースの順に進める。
 - Mac は Apple Silicon だけに配る。Intel の Mac には配らない（2026-12-27）。
 - リポジトリは、README を整えてから公開する。更新ファイルもその Releases に置く（2026-12-27）。非公開の間は、アプリが更新を調べても答えが得られない。
+- コマンド1行でも入れられるようにする。macOS ではアプリと CLI の両方を入れる（2026-12-27）。CLI には自動アップデートがないので、同じコマンドをもう一度実行して新しくする。
 - 新しい版は知らせるだけにし、「更新して再起動」を押したときに入れ替える（2026-12-27）。
 
 ## 今の状態
@@ -60,7 +61,7 @@
 
 ### 2. 署名と公証をこの Mac で通す
 
-`pnpm dist` で、配る `.dmg` と CLI を作り、署名と公証をして、受け付けられることまで確かめる（[`scripts/dist.sh`](../scripts/dist.sh)）。普段のビルドは仮の署名のまま変えない。できたものは `target/dist/release/` に入り、使用中のアプリ（`target/release`）は書き換えない。
+`pnpm dist` で、配る `.dmg` と CLI を作り、署名と公証をして、受け付けられることまで確かめる（[`scripts/dist.sh`](../scripts/dist.sh)）。普段のビルドは仮の署名のまま変えない。できたものは `target/dist/` に入り、使用中のアプリ（`target/release`）は書き換えない。
 
 鍵は次の場所から読む。同じ名前の環境変数を渡すと、そちらを使う。
 
@@ -78,14 +79,17 @@
 
 Tauri の公式の `tauri-plugin-updater` を使う。2026-12-27 に入れた。
 
-`pnpm dist` は、`.dmg` のほかに次の2つも作る。更新ファイルは配布用のビルドだけで作り、普段のビルドには鍵を求めない。
+`pnpm dist` は、GitHub Releases に載せるファイルを `target/dist/upload/` に揃える。更新ファイルは配布用のビルドだけで作り、普段のビルドには鍵を求めない。
 
 | ファイル | 内容 |
 | --- | --- |
-| `target/dist/release/bundle/macos/ShoHerd.app.tar.gz` | 更新のときにアプリが受け取る、公証済みのアプリ |
-| `target/dist/release/bundle/latest.json` | 最新の版、上のファイルの URL、その署名 |
+| `ShoHerd.dmg` | ダウンロードして入れるアプリ |
+| `ShoHerd.app.tar.gz` | 自動アップデートと `install.sh` が受け取る、公証済みのアプリ |
+| `latest.json` | 最新の版、上のファイルの URL、その署名。アプリが新しい版を調べるときに読む |
+| `shoherd-macos-arm64.tar.gz` | CLI |
+| `SHA256SUMS` | `install.sh` が、壊れていないかを確かめるのに使う |
 
-版は `tauri.conf.json` の `version` で決まる。配るときは `v<版>` のタグでリリースを作り、`.dmg`、CLI と一緒に両方を添える。`latest.json` を添え忘れると、その版は見つけてもらえない。
+版は `tauri.conf.json` の `version` で決まる。配るときは `v<版>` のタグでリリースを作り、このフォルダの中身をすべて添える。`latest.json` を添え忘れると、その版は見つけてもらえない。ファイルの名前には版を入れないので、最新の版はいつも `https://github.com/hukusuke1007/shoherd/releases/latest/download/ShoHerd.dmg` で受け取れる。
 
 更新の署名に使う鍵は、次の場所から読む。同じ名前の環境変数を渡すと、そちらを使う。
 
@@ -108,7 +112,9 @@ GitHub Actions で、版のタグを付けたときにビルド、署名、公�
 - [ ] CLI だけを配るときも、使用しているライブラリのライセンスを添える（アプリには入っている）
 - [ ] Linux の AppImage に同梱される GTK や WebKitGTK（LGPL など）のライセンスを確かめて添える
 - [ ] 公式サイト（ダウンロードページ）とプライバシーポリシーのページを作り、設定の「アプリについて」からつなぐ（`shoherd-service` の `Link` と `AboutCard.tsx`）
-- [ ] 最初の版を配ったら、README の「インストール」をダウンロードの案内に書き換える
+- [ ] 最初の版を配ったら、README の「インストール」に、`.dmg` のリンクと `install.sh` のコマンドを載せる
+- [ ] 公開した `install.sh` を、URL から実行して入れられる（手元のファイルでは確認済み）
+- [ ] `install.sh` が受け取る Linux の CLI（`shoherd-linux-x64.tar.gz`、`shoherd-linux-arm64.tar.gz`）を、リリースの自動化で作る
 - [ ] ブラウザでダウンロードした `.dmg` から、警告に止められずに開ける
 - [x] `spctl -a -vv -t exec ShoHerd.app` と `xcrun stapler validate ShoHerd.app` が通る
 - [ ] メニューバー、通知、効果音、ログイン時の自動起動、Finder やターミナルを開く操作が今までどおり動く
@@ -133,7 +139,6 @@ Developer ID Application 証明書（G2）の期限は約1年で、毎年作り�
 
 - 動かせる macOS の下限。今の `Info.plist` は Tauri の既定の 10.13 のままで、実際に動く版を調べて直す。
 - Linux の自動アップデート。プラグインは AppImage と `.deb` に対応しているが、`.deb` で管理者の権限を求められるかなど、動きは試していない。
-- CLI の更新。`tauri-plugin-updater` の対象はデスクトップアプリだけなので、`install.sh` をもう一度実行してもらうかを決める。
 - 更新した後も、macOS の通知やフォルダの許可が残るか。検証用のアプリは仮の署名だったので、Developer ID で署名した版どうしで確かめる。
 - 仮の署名から Developer ID に変えたときに、macOS が通知やフォルダの許可をもう一度求めるか。
 
