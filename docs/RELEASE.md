@@ -2,7 +2,7 @@
 
 ほかの人の Mac で警告に止められずに開け、新しい版をアプリの中から入れられるようにするための計画。
 
-2026-12-27 に始めた。署名、公証、自動アップデートまででき、README も整えた。次はリポジトリを公開し、リリースを自動にする。
+2026-12-27 に始めた。署名、公証、自動アップデートまででき、README も整えた。リリースを自動にする仕組みも作った。次は鍵を GitHub に登録し、リポジトリを公開して、最初の版を配る。
 
 ## 決まっていること
 
@@ -89,7 +89,7 @@ Tauri の公式の `tauri-plugin-updater` を使う。2026-12-27 に入れた。
 | `shoherd-macos-arm64.tar.gz` | CLI |
 | `SHA256SUMS` | `install.sh` が、壊れていないかを確かめるのに使う |
 
-版は `tauri.conf.json` の `version` で決まる。配るときは `v<版>` のタグでリリースを作り、このフォルダの中身をすべて添える。`latest.json` を添え忘れると、その版は見つけてもらえない。ファイルの名前には版を入れないので、最新の版はいつも `https://github.com/hukusuke1007/shoherd/releases/latest/download/ShoHerd.dmg` で受け取れる。
+アプリと CLI の版は、`Cargo.toml` の `[workspace.package]` の `version` で決まる。リリースには、このフォルダの中身をすべて添える（次の「4. リリースを自動にする」が行う）。`latest.json` がないと、その版は見つけてもらえない。ファイルの名前には版を入れないので、最新の版はいつも `https://github.com/hukusuke1007/shoherd/releases/latest/download/ShoHerd.dmg` で受け取れる。
 
 更新の署名に使う鍵は、次の場所から読む。同じ名前の環境変数を渡すと、そちらを使う。
 
@@ -102,10 +102,38 @@ Tauri の公式の `tauri-plugin-updater` を使う。2026-12-27 に入れた。
 
 ### 4. リリースを自動にする
 
-GitHub Actions で、版のタグを付けたときにビルド、署名、公証、GitHub Releases への登録まで進める。
+版のタグを付けると、GitHub Actions がビルド、署名、公証をして、GitHub Releases に下書きを作る（[`release.yml`](../.github/workflows/release.yml)）。2026-12-27 に作った。非公開の間は Actions の無料枠を使い切っているため、GitHub の上ではまだ動かしていない。
 
-- 新しい版の情報は `latest.json` に書き、`https://github.com/<owner>/<repo>/releases/latest/download/latest.json` で配る。版、更新ファイルの URL、署名を入れる。
-- 証明書と鍵は GitHub の Secrets に置く。証明書は `APPLE_CERTIFICATE` と `APPLE_CERTIFICATE_PASSWORD`、アップデート用の鍵は `TAURI_SIGNING_PRIVATE_KEY` と `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` で渡す。
+#### 新しい版を出す
+
+1. `main` で `pnpm release 0.2.0` を実行する。検査を通してから、`Cargo.toml` の版を書き換え、コミットとタグを GitHub に送る。
+2. [Releases](https://github.com/hukusuke1007/shoherd/releases) に下書きができる。変更点の文を整え、`.dmg` を開いて動くことを確かめる。
+3. 「Publish release」を押す。使っている人のアプリに、起動したときか1日以内に「更新して再起動」が出る。
+
+下書きのうちは、誰にも届かない。`0.2.0-beta.1` のように `-` を含む版は、プレリリースになる。公開しても、アプリの更新、`install.sh`、最新の版の URL には出てこない。
+
+途中で失敗したら、GitHub の画面からやり直す。コードを直すときは、番号を1つ進めて出し直す。タグを付けずに試すには、Actions の画面で「Release」の「Run workflow」を押す。ファイルを作るところまで動き、リリースは作らない。
+
+#### 鍵を登録する（利用者、最初の1回と証明書を作り直したとき）
+
+1. 「キーチェーンアクセス」の「ログイン」→「自分の証明書」で、「Developer ID Application」の行だけを選び、右クリックして書き出す。形式は `.p12`。ここで決めるパスワードは、次で使う。
+2. ターミナルで `scripts/release-secrets.sh ~/Desktop/証明書.p12` を実行し、パスワードを入れる。値は画面に出ない。
+3. 書き出した `.p12` を消す。
+
+次の7つが、リポジトリの Secrets に入る。登録した値は、GitHub の画面からも読み出せない。
+
+| Secret | 値 |
+| --- | --- |
+| `APPLE_CERTIFICATE`、`APPLE_CERTIFICATE_PASSWORD` | 書き出した証明書と、そのパスワード |
+| `APPLE_API_KEY_P8`、`APPLE_API_KEY`、`APPLE_API_ISSUER` | 公証に使う API キーのファイル、Key ID、Issuer ID |
+| `TAURI_SIGNING_PRIVATE_KEY`、`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | 更新の署名に使う鍵と、そのパスワード |
+
+#### 作り
+
+- macOS 版は、手元と同じ世代の Xcode が入った `xcode-27` で作る。古い SDK で作ると、メニューなどの見た目が変わる。
+- Linux の CLI は musl で1つのファイルにまとめ、ディストリビューションを選ばずに動くようにする（[`dist-linux.sh`](../scripts/dist-linux.sh)）。x64 と arm64 を作る。
+- 証明書は、その回だけのキーチェーンに入れる（[`ci-signing.sh`](../scripts/ci-signing.sh)）。Actions の記録は公開されるので、証明書の名義とチーム ID を伏せる。
+- 鍵を扱うので、GitHub 公式以外の Action とキャッシュは使わない。
 
 ### 5. 確かめる
 
@@ -114,7 +142,8 @@ GitHub Actions で、版のタグを付けたときにビルド、署名、公�
 - [ ] 公式サイト（ダウンロードページ）とプライバシーポリシーのページを作り、設定の「アプリについて」からつなぐ（`shoherd-service` の `Link` と `AboutCard.tsx`）
 - [ ] 最初の版を配ったら、README の「インストール」に、`.dmg` のリンクと `install.sh` のコマンドを載せる
 - [ ] 公開した `install.sh` を、URL から実行して入れられる（手元のファイルでは確認済み）
-- [ ] `install.sh` が受け取る Linux の CLI（`shoherd-linux-x64.tar.gz`、`shoherd-linux-arm64.tar.gz`）を、リリースの自動化で作る
+- [ ] GitHub Actions で、`pnpm release` から下書きができるところまで通る（スクリプトは手元で確認済み）
+- [ ] GitHub Actions の公開される記録に、証明書の名義とチーム ID が出ていない
 - [ ] ブラウザでダウンロードした `.dmg` から、警告に止められずに開ける
 - [x] `spctl -a -vv -t exec ShoHerd.app` と `xcrun stapler validate ShoHerd.app` が通る
 - [ ] メニューバー、通知、効果音、ログイン時の自動起動、Finder やターミナルを開く操作が今までどおり動く
