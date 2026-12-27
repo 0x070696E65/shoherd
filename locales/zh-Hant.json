@@ -374,7 +374,6 @@
   "settings.choose": "選擇",
   "settings.pickFailed": "無法選擇位置：{reason}",
   "settings.badPath": "請輸入以「/」或「~/」開頭的位置",
-  "providers.watch": "監視",
   "providers.watchTool": "監視 {tool}",
   "providers.checking": "正在檢查…",
   "providers.signedIn": "已登入",

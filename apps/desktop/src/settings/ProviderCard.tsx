@@ -105,17 +105,14 @@ function Row({ tool, accounts, settings, info, change }: RowProps) {
           </span>
         </button>
         {main && !info.readOnly && <LoginButton account={main} />}
-        <label className="provider-watch">
-          <span aria-hidden>{t("providers.watch")}</span>
-          <input
-            className="switch"
-            type="checkbox"
-            role="switch"
-            aria-label={t("providers.watchTool", { tool: name })}
-            checked={settings[tool.watched]}
-            onChange={(event) => change({ [tool.watched]: event.target.checked })}
-          />
-        </label>
+        <input
+          className="switch"
+          type="checkbox"
+          role="switch"
+          aria-label={t("providers.watchTool", { tool: name })}
+          checked={settings[tool.watched]}
+          onChange={(event) => change({ [tool.watched]: event.target.checked })}
+        />
         <ChevronDown className="provider-mark" size={16} aria-hidden />
       </div>
       {main && <LoginCode account={main} />}

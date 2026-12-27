@@ -303,20 +303,13 @@ img.tool-icon {
   border-radius: 6px;
   font-size: 12px;
 }
-.provider-head > .btn {
+.provider-head > .btn,
+.provider-head > .switch {
   z-index: 1;
 }
 .provider-actions {
   display: flex;
   gap: 6px;
-}
-.provider-watch {
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--sub);
-  font-size: 11px;
 }
 .provider-mark {
   flex: none;
