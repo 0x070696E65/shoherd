@@ -971,7 +971,7 @@
   },
   {
    "name": "field-offset",
-   "version": "0.3.7",
+   "version": "0.3.8",
    "license": "MIT OR Apache-2.0",
    "url": "https://github.com/Diggsey/rust-field-offset",
    "texts": [
@@ -3534,7 +3534,7 @@
   },
   {
    "name": "zbus",
-   "version": "6.8.0",
+   "version": "6.9.0",
    "license": "MIT",
    "url": "https://github.com/z-galaxy/zbus",
    "texts": [
@@ -3552,7 +3552,7 @@
   },
   {
    "name": "zbus_macros",
-   "version": "6.8.0",
+   "version": "6.9.0",
    "license": "MIT",
    "url": "https://github.com/z-galaxy/zbus",
    "texts": [

@@ -16,12 +16,13 @@ struct Scene {
     _dir: tempfile::TempDir,
 }
 
-fn scene(read_only: bool) -> Scene {
+/// `past` は、一覧を長くするために足す、古いやりとりの数
+fn scene(read_only: bool, past: i64) -> Scene {
     let dir = tempfile::tempdir().unwrap();
     let world = World::new(dir.path()).unwrap();
     let service = world.service("ja", Duration::from_millis(300), read_only);
     service.step();
-    scenario::traffic(&world, 0);
+    scenario::traffic(&world, past);
     service.step();
     Scene {
         world,
@@ -67,7 +68,7 @@ fn amounts(view: &NetworkView) -> Vec<Option<(u64, u64)>> {
 
 #[test]
 fn the_record_survives_a_restart_and_shows_where_measuring_stopped() {
-    let scene = scene(false);
+    let scene = scene(false, 0);
     let before = scene.settled();
     assert_eq!(
         (before.total, before.sent, before.received),
@@ -90,7 +91,7 @@ fn the_record_survives_a_restart_and_shows_where_measuring_stopped() {
 
 #[test]
 fn nothing_is_sent_again_until_something_changes() {
-    let scene = scene(false);
+    let scene = scene(false, 0);
     let view = scene.settled();
     let seen = Some(view.mark.as_str());
     assert_eq!(
@@ -121,8 +122,7 @@ fn nothing_is_sent_again_until_something_changes() {
 
 #[test]
 fn older_rows_are_read_in_parts() {
-    let scene = scene(false);
-    scenario::traffic(&scene.world, 230);
+    let scene = scene(false, 230);
     let latest = scene.settled();
     assert_eq!(
         (latest.rows.len(), latest.more, latest.total),
@@ -160,7 +160,7 @@ fn older_rows_are_read_in_parts() {
 
 #[test]
 fn every_round_trip_is_written_to_the_chosen_file() {
-    let scene = scene(false);
+    let scene = scene(false, 0);
     scene.settled();
     // 保存先を選ばなければ、何も作らない。
     assert!(!scene.service.export_network(ID).unwrap());
@@ -191,11 +191,11 @@ fn every_round_trip_is_written_to_the_chosen_file() {
 
 #[test]
 fn nothing_is_measured_while_paused_or_only_looking() {
-    let looking = scene(true);
+    let looking = scene(true, 0);
     assert!(!looking.world.fake.state().is_measuring);
     assert!(amounts(&looking.view()).iter().all(Option::is_none));
 
-    let scene = scene(false);
+    let scene = scene(false, 0);
     let mut settings = scene.service.settings();
     settings.monitoring = false;
     scene.service.update_settings(settings).unwrap();
