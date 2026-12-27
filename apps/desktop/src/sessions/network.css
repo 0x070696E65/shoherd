@@ -188,7 +188,7 @@
   border-bottom: 1px solid var(--border);
   background: #0e0e11;
 }
-/* 列が1つの時間。上から送信、受信、始めからの時間。 */
+/* 列が1つの時間。線の上が送信、下が受信で、その下に始めからの時間。 */
 .network-graph {
   display: flex;
   margin: 0 0 14px;
@@ -207,38 +207,50 @@
 }
 .network-graph > * > span {
   display: flex;
-  align-items: flex-end;
   justify-content: center;
-  height: 48px;
-  padding-top: 18px;
 }
-.network-graph > span > span {
-  border-bottom: 1px solid #3a3a41;
+.network-graph > * > :first-child {
+  align-items: flex-end;
+}
+.network-graph > div > span {
+  justify-content: flex-start;
+  padding: 4px 0;
+}
+.network-graph > span > :first-child {
+  border-bottom: 1px solid #4a4a52;
 }
 .network-graph i {
   position: relative;
   width: min(24px, 100% - 2px);
   min-width: 1px;
   min-height: 2px;
-  border-radius: 3px 3px 0 0;
-  background: var(--sub);
+  border-radius: 0 0 3px 3px;
+  background: #7c7c87;
   font-style: normal;
 }
+.network-graph > * > :first-child i {
+  border-radius: 3px 3px 0 0;
+  background: #c6c6cf;
+}
 .network-graph.dense i {
-  border-radius: 1px 1px 0 0;
+  border-radius: 1px;
 }
 .network-graph > span:hover i {
-  background: var(--fg);
+  filter: brightness(1.25);
 }
 .network-graph i > * {
   position: absolute;
-  bottom: calc(100% + 2px);
+  top: calc(100% + 2px);
   left: 50%;
   color: var(--fg);
   font-size: 11px;
   font-weight: 400;
   white-space: nowrap;
   transform: translateX(-50%);
+}
+.network-graph > * > :first-child i > * {
+  top: auto;
+  bottom: calc(100% + 2px);
 }
 /* 棒が細いと量の方が長いので、内側へ伸ばす。 */
 .network-graph.dense i > * {

@@ -46,20 +46,25 @@ function Facts({ facts }: { facts: Fact[] }) {
   );
 }
 
+/** いちばん長い棒の長さと、棒の先に量を書く分（px）。 */
+const LONGEST = 44;
+const LABEL = 18;
 /** すべての棒に量を書く数。これより多いと重なるので、いちばん大きい棒だけに書く。 */
 const ROOMY = 10;
 /** 下に書く時間の数と、その間に入る棒の数。 */
 const MAX_TIMES = 8;
 const TIME_EVERY = [1, 2, 5, 10, 15, 30];
 
-/** 始めからの時間を横に取り、送信と受信を同じ目盛りの棒で並べる。 */
+/** 始めからの時間を横に取り、1本の線の上に送信、下に受信を、同じ目盛りの棒で並べる。 */
 function Graph({ session, row, series: { step, values } }: Props & Pick<Measured, "series">) {
   const t = useT();
   const time = (second: number) =>
     second < 60 ? t("network.seconds", { count: second }) : formatDuration(second * 1000);
   const names = SIDES.map((side) => t(`network.${side}`));
   const peaks = names.map((_, side) => Math.max(...values.map((amounts) => amounts[side])));
-  const most = Math.max(...peaks);
+  const scale = LONGEST / Math.max(...peaks);
+  // 送信だけ、受信だけの通信では、反対側を空けない。
+  const heights = peaks.map((peak) => ({ height: peak * scale + LABEL }));
   const every = TIME_EVERY.find((count) => values.length / count <= MAX_TIMES);
   const isDense = values.length > ROOMY;
   return (
@@ -69,8 +74,10 @@ function Graph({ session, row, series: { step, values } }: Props & Pick<Measured
       aria-label={t("network.graph")}
     >
       <div>
-        {names.map((name) => (
-          <span key={name}>{name}</span>
+        {names.map((name, side) => (
+          <span key={name} style={heights[side]}>
+            {name}
+          </span>
         ))}
       </div>
       {values.map((amounts, index) => {
@@ -91,9 +98,9 @@ function Graph({ session, row, series: { step, values } }: Props & Pick<Measured
             className={index * 2 < values.length ? undefined : "late"}
           >
             {amounts.map((size, side) => (
-              <span key={names[side]}>
+              <span key={names[side]} style={heights[side]}>
                 {size > 0 && (
-                  <i style={{ height: `${(size / most) * 100}%` }}>
+                  <i style={{ height: size * scale }}>
                     {size === peaks[side] ? (
                       <strong>{formatSize(size)}</strong>
                     ) : (

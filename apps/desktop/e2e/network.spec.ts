@@ -56,7 +56,14 @@ test("通信を新しい順に並べ、押すと詳細を開く", async ({ page,
   await expect(detail).toHaveCount(2);
   await expect(detail.first()).toContainText("git-remote-https (91) ← zsh (92) ← claude (90)");
   // 1秒のうちに終わった通信でも、棒を出す。
-  await expect(detail.first().getByRole("img")).toHaveText("送信受信48 KB5 KB0 秒");
+  const short = detail.first().getByRole("img");
+  await expect(short).toHaveText("送信受信48 KB5 KB0 秒");
+  // 1本の線の上に送信、下に受信。
+  const [sent, received] = await short
+    .locator("i")
+    .evaluateAll((bars) => bars.map((bar) => bar.getBoundingClientRect()));
+  expect(received.top - sent.bottom).toBeCloseTo(1);
+  expect(sent.height).toBeGreaterThan(received.height * 5);
   await reply.click();
   await expect(detail).toHaveCount(1);
 });
