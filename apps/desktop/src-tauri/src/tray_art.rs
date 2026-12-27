@@ -165,6 +165,13 @@ impl DesignArt {
             Some(image.retain())
         };
         let frames: Vec<_> = (0..FRAMES).filter_map(frame).collect();
+        // 手前でないディスプレイのメニューバーには、macOS が動きを除いて写す。止まった絵も
+        // 持たせておかないと、そこでは何も見えない。
+        // SAFETY: 層の中身には CGImage を渡せる。
+        unsafe {
+            self.stencil
+                .setContents(frames.first().map(|frame| &**frame))
+        };
         let key = NSString::from_str("contents");
         let animation = CAKeyframeAnimation::animationWithKeyPath(Some(&key));
         // SAFETY: 層の中身には CGImage を渡せる。ほかは QuartzCore が定義している定数。
@@ -277,6 +284,15 @@ mod tests {
         assert_eq!(fast.phase_at(101.75), 0.25);
         let paused = fast.changed(101.75, 0.0);
         assert_eq!(paused.phase_at(500.0), 0.25);
+    }
+
+    /// 手前でないディスプレイには、動きを除いた絵が写る。
+    #[test]
+    fn it_holds_a_still_picture_besides_the_motion() {
+        let mut art = DesignArt::new(&shoherd_core::sheep()).unwrap();
+        art.animate();
+        // SAFETY: 中身があるかを見るだけ。
+        assert!(unsafe { art.stencil.contents() }.is_some());
     }
 
     #[test]
