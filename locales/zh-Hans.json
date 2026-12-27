@@ -132,7 +132,6 @@
   "context.openSession": "打开会话",
   "context.loading": "正在读取上下文…",
   "context.failed": "无法读取：{reason}",
-  "context.unsupported": "暂时无法显示 {tool} 的上下文",
   "source.unknown": "未知应用",
   "summary.compacting": "正在压缩对话",
   "summary.question": "“{text}”",

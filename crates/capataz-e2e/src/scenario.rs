@@ -234,7 +234,7 @@ fn storage(world: &World) {
 }
 
 /// agy の会話の ID は、必ずこの形になる。
-const AGY: &str = "00000000-0000-0000-0000-0000000000a9";
+pub const AGY: &str = "00000000-0000-0000-0000-0000000000a9";
 
 /// コマンドの承認を待っている agy。
 fn agy(world: &World) -> [Connection; 2] {
@@ -244,10 +244,12 @@ fn agy(world: &World) -> [Connection; 2] {
         "brain/{AGY}/.system_generated/logs/transcript.jsonl"
     ));
     let calls = json!([{"name": "run_command", "args": {"CommandLine": "\"cargo bench\""}}]);
+    let prompt = "<USER_REQUEST>\n検索の速さを測って\n</USER_REQUEST>";
     let lines = [
-        json!({"type": "USER_INPUT", "status": "DONE", "created_at": ago(3 * MINUTE),
-               "content": "<USER_REQUEST>\n検索の速さを測って\n</USER_REQUEST>"}),
-        json!({"type": "PLANNER_RESPONSE", "status": "DONE", "created_at": ago(2 * MINUTE), "tool_calls": calls}),
+        json!({"step_index": 0, "type": "USER_INPUT", "status": "DONE",
+               "created_at": ago(3 * MINUTE), "content": prompt}),
+        json!({"step_index": 1, "type": "PLANNER_RESPONSE", "status": "DONE",
+               "created_at": ago(2 * MINUTE), "tool_calls": calls}),
     ];
     world.append(&log, &lines, 2 * MINUTE);
     world.fake.start(70, 1, now() - 10 * MINUTE, &["agy"]);
@@ -278,8 +280,13 @@ fn agy(world: &World) -> [Connection; 2] {
         .execute_batch(
             "PRAGMA journal_mode = WAL;
              CREATE TABLE steps (idx, status);
-             INSERT INTO steps VALUES (0, 3), (1, 9);",
+             INSERT INTO steps VALUES (0, 3), (1, 9);
+             CREATE TABLE gen_metadata (idx, data);",
         )
+        .unwrap();
+    let request = crate::world::agy::request(prompt, 1);
+    steps
+        .execute("INSERT INTO gen_metadata VALUES (0, ?)", [request])
         .unwrap();
     [list, steps]
 }

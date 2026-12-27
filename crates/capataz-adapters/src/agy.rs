@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use capataz_core::{LogFacts, Millis, PendingTool, ToolCall, TurnEnd, first_line};
 use rusqlite::{Connection, OptionalExtension};
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::discover::{entries, modified_at};
 use crate::disk::Stored;
@@ -173,16 +173,20 @@ pub struct AgyParser {
     just_ended: bool,
 }
 
+/// 会話ログの1行。
 #[derive(Deserialize)]
-struct Step {
+pub(crate) struct Step {
+    pub step_index: Option<u64>,
     #[serde(rename = "type")]
-    kind: String,
+    pub kind: String,
     status: String,
-    created_at: Option<String>,
+    pub created_at: Option<String>,
     #[serde(default)]
-    content: String,
+    pub content: String,
     #[serde(default)]
-    tool_calls: Vec<Call>,
+    pub thinking: String,
+    #[serde(default)]
+    pub tool_calls: Vec<Call>,
     #[serde(default)]
     input_tokens: u64,
     #[serde(default)]
@@ -191,16 +195,24 @@ struct Step {
     output_tokens: u64,
 }
 
+impl Step {
+    /// この応答までの、コンテキストの量。
+    pub fn context_tokens(&self) -> Option<u64> {
+        let tokens = self.input_tokens + self.cache_read_tokens + self.output_tokens;
+        (tokens > 0).then_some(tokens)
+    }
+}
+
 #[derive(Deserialize)]
-struct Call {
-    name: String,
+pub(crate) struct Call {
+    pub name: String,
     /// 値は、JSON をもう一度文字列にしたもの
     #[serde(default)]
-    args: HashMap<String, Value>,
+    pub args: Map<String, Value>,
 }
 
 impl Call {
-    fn arg(&self, name: &str) -> Option<String> {
+    pub fn arg(&self, name: &str) -> Option<String> {
         let text = self.args.get(name)?.as_str()?;
         let inner = serde_json::from_str::<String>(text);
         let value = inner.unwrap_or_else(|_| text.to_owned());
@@ -226,7 +238,7 @@ impl Call {
         path.filter(|_| is_edit)
     }
 
-    fn summary(&self) -> ToolCall {
+    pub fn summary(&self) -> ToolCall {
         const DETAILS: [&str; 11] = [
             "CommandLine",
             "TargetFile",
@@ -292,10 +304,7 @@ impl Parser for AgyParser {
             return;
         }
 
-        let context = step.input_tokens + step.cache_read_tokens + step.output_tokens;
-        if context > 0 {
-            facts.context_tokens = Some(context);
-        }
+        facts.context_tokens = step.context_tokens().or(facts.context_tokens);
         if !step.content.trim().is_empty() {
             facts.last_text = Some(step.content);
         }
@@ -353,10 +362,15 @@ impl AgyParser {
 
 /// 利用者が書いた部分。前後に、時刻や設定の変更などが付いている。
 fn request(content: &str) -> &str {
-    let inner = content
-        .split_once("<USER_REQUEST>")
-        .and_then(|(_, rest)| rest.split_once("</USER_REQUEST>"));
-    inner.map_or(content, |(text, _)| text).trim()
+    split_request(content)
+        .map_or(content, |(text, _)| text)
+        .trim()
+}
+
+/// 利用者が書いた部分と、その後ろに付いた文。
+pub(crate) fn split_request(content: &str) -> Option<(&str, &str)> {
+    let (_, rest) = content.split_once("<USER_REQUEST>")?;
+    rest.split_once("</USER_REQUEST>")
 }
 
 /// 会話ログにはない、会話の情報。

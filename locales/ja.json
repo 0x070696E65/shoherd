@@ -132,7 +132,6 @@
   "context.openSession": "セッションを開く",
   "context.loading": "コンテキストを読み込んでいます…",
   "context.failed": "読めませんでした: {reason}",
-  "context.unsupported": "{tool} のコンテキストは、まだ表示できません",
   "source.unknown": "起動元不明",
   "summary.compacting": "会話履歴を圧縮中",
   "summary.question": "「{text}」",

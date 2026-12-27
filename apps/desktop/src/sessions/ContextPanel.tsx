@@ -16,7 +16,6 @@ import { formatTime, formatTokens, shortenHome } from "../common/format";
 import { useT, type Key, type Translator } from "../common/i18n";
 import { useToast } from "../common/toast";
 import { StatusIcon } from "./StatusIcon";
-import { sourceName } from "./text";
 
 interface Props {
   session: Session;
@@ -50,7 +49,7 @@ function useContent(id: string, paused: boolean) {
     gcTime: KEEP_MS,
     refetchOnMount: "always",
     refetchInterval: ({ state: { data } }: { state: { data?: Content } }) =>
-      !paused && data?.context ? Math.max(FOLLOW_MS, data.took * REST) : false,
+      !paused && data ? Math.max(FOLLOW_MS, data.took * REST) : false,
     queryFn: async ({ client, queryKey }): Promise<Content> => {
       const last = client.getQueryData<Content>(queryKey);
       const startedAt = performance.now();
@@ -76,9 +75,7 @@ export function ContextPanel({ session, takenAt, home, paused, onOpen }: Props) 
   const context = error ? undefined : data?.context;
   const note = () => {
     if (error) return t("context.failed", { reason: describeError(error, t) });
-    return context
-      ? totalText(context, t)
-      : t("context.unsupported", { tool: sourceName(session) });
+    return context && totalText(context, t);
   };
 
   const title = session.title ?? t("session.untitled");
@@ -93,19 +90,17 @@ export function ContextPanel({ session, takenAt, home, paused, onOpen }: Props) 
           <div className="context-foot">
             <p>
               <span role="status">{note()}</span>
-              {context !== null && (
-                <button
-                  type="button"
-                  className="context-refresh"
-                  aria-label={t("context.refresh")}
-                  title={t("context.refresh")}
-                  aria-busy={isBusy}
-                  disabled={isBusy}
-                  onClick={renew}
-                >
-                  {isBusy ? <StatusIcon status="running" /> : <RotateCw size={13} aria-hidden />}
-                </button>
-              )}
+              <button
+                type="button"
+                className="context-refresh"
+                aria-label={t("context.refresh")}
+                title={t("context.refresh")}
+                aria-busy={isBusy}
+                disabled={isBusy}
+                onClick={renew}
+              >
+                {isBusy ? <StatusIcon status="running" /> : <RotateCw size={13} aria-hidden />}
+              </button>
             </p>
             {context && (
               <button

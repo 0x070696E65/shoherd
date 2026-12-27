@@ -94,10 +94,9 @@ export interface Session {
 export type MarkColor = "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "gray";
 
 export interface ContextReading {
-  /** 読んだログの印。次に渡すと、ログが変わったときだけ読む */
+  /** 読んだ記録の印。次に渡すと、記録が変わったときだけ読む */
   mark: string;
-  /** まだ読めないツールなら `null` */
-  context: Context | null;
+  context: Context;
 }
 
 /** 今エージェントに送られている内容 */

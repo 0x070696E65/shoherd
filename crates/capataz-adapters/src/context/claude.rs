@@ -6,13 +6,15 @@
 use std::collections::{HashMap, HashSet};
 use std::io::{self, BufRead};
 
-use capataz_core::{Author, Context, ContextDraft, IMAGE_TOKENS, Millis, PartKind, estimate};
+use capataz_core::{
+    Author, Context, ContextDraft, Harness, IMAGE_TOKENS, Millis, PartKind, estimate,
+};
 use memchr::memmem;
 use serde::Deserialize;
 use serde_json::Value;
 use serde_json::value::RawValue;
 
-use super::{Call, body, readable, tag, title_of};
+use super::{Call, add_tool, body, readable, tag, title_of};
 use crate::claude::{Usage, tool_detail};
 use crate::lines::each_line;
 use crate::log::parse_time;
@@ -290,9 +292,12 @@ fn gather(rows: &[Row], mut draft: ContextDraft) -> Context {
         let text = attachment.system_prompt.join("\n\n");
         draft.add(PartKind::System, None, None, &text);
         for tool in &attachment.tools {
-            let schema = serde_json::to_string_pretty(&tool.schema).unwrap_or_default();
-            let text = format!("{}\n\n{schema}", tool.description);
-            draft.add(PartKind::Tools, Some(tool.name.clone()), None, &text);
+            add_tool(
+                &mut draft,
+                tool.name.clone(),
+                &tool.description,
+                &tool.schema,
+            );
         }
     }
     for (call, at) in calls {
@@ -300,7 +305,7 @@ fn gather(rows: &[Row], mut draft: ContextDraft) -> Context {
         let text = format!("{}\n\n{result}", call.input);
         draft.add(PartKind::Results, Some(call.title), at, text.trim_end());
     }
-    draft.finish(tokens, None)
+    draft.finish(Harness::ClaudeCode, tokens, None)
 }
 
 /// 返答の文を加え、ツールの呼び出しを返す。

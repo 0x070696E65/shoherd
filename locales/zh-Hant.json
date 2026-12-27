@@ -132,7 +132,6 @@
   "context.openSession": "打開工作階段",
   "context.loading": "正在讀取上下文…",
   "context.failed": "無法讀取：{reason}",
-  "context.unsupported": "目前還無法顯示 {tool} 的上下文",
   "source.unknown": "不明的應用程式",
   "summary.compacting": "正在壓縮對話",
   "summary.question": "「{text}」",

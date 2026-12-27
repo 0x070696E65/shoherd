@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
+use crate::Harness;
 use crate::mask::mask;
 use crate::session::Millis;
 
@@ -12,9 +13,7 @@ const SHOWN: usize = 4000;
 /// 画像1枚の目安。大きさによって変わるが、記録からは分からない。
 pub const IMAGE_TOKENS: u64 = 1500;
 
-/// 画面とファイルに並べる順。送る順に合わせる。
-///
-/// 発言、ツールの結果、足された文は、送るときは時刻の順に混ざる。
+/// 送られている内容の種類。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum PartKind {
@@ -37,17 +36,29 @@ pub enum PartKind {
 }
 
 impl PartKind {
-    const ALL: [Self; 9] = [
-        Self::Tools,
-        Self::System,
-        Self::Instructions,
-        Self::Summary,
-        Self::Skills,
-        Self::Messages,
-        Self::Results,
-        Self::Added,
-        Self::PastSummaries,
-    ];
+    /// 画面とファイルに並べる順。ハーネスごとの、送る順に合わせる。
+    ///
+    /// 発言、ツールの結果、足された文は、送るときは時刻の順に混ざる。
+    fn sent_by(harness: Harness) -> [Self; 9] {
+        let [first, second, third] = match harness {
+            Harness::ClaudeCode | Harness::Grok => {
+                [Self::Instructions, Self::Summary, Self::Skills]
+            }
+            Harness::Codex => [Self::Skills, Self::Instructions, Self::Summary],
+            Harness::Agy => [Self::Instructions, Self::Skills, Self::Summary],
+        };
+        [
+            Self::Tools,
+            Self::System,
+            first,
+            second,
+            third,
+            Self::Messages,
+            Self::Results,
+            Self::Added,
+            Self::PastSummaries,
+        ]
+    }
 
     /// 文言のキーに使う名前。
     pub fn key(self) -> &'static str {
@@ -205,7 +216,7 @@ impl ContextDraft {
         });
     }
 
-    pub fn finish(mut self, tokens: Option<u64>, limit: Option<u64>) -> Context {
+    pub fn finish(mut self, harness: Harness, tokens: Option<u64>, limit: Option<u64>) -> Context {
         if let Some(past) = self.parts.get_mut(&PartKind::PastSummaries) {
             past.weight = 0;
         }
@@ -217,7 +228,7 @@ impl ContextDraft {
             }
             _ => weight,
         };
-        let parts = PartKind::ALL.into_iter().filter_map(|kind| {
+        let parts = PartKind::sent_by(harness).into_iter().filter_map(|kind| {
             let part = self.parts.remove(&kind).unwrap_or_default();
             (part.count > 0 || kind.is_always_sent()).then(|| ContextPart {
                 kind,
@@ -252,7 +263,7 @@ mod tests {
         draft.add(PartKind::Added, Some("date".into()), None, &"a".repeat(400));
         draft.add_message(Author::User, None, None, &"a".repeat(1000));
         draft.weigh(PartKind::Messages, 50);
-        let context = draft.finish(Some(8000), Some(200_000));
+        let context = draft.finish(Harness::ClaudeCode, Some(8000), Some(200_000));
         let parts: Vec<_> = (context.parts.iter())
             .map(|part| (part.kind, part.tokens, part.count))
             .collect();
@@ -270,13 +281,34 @@ mod tests {
     }
 
     #[test]
+    fn parts_are_listed_in_the_order_each_harness_sends_them() {
+        use PartKind::{Instructions, Messages, PastSummaries, Skills, Summary, System, Tools};
+        let kinds = |harness| {
+            let mut draft = ContextDraft::default();
+            for kind in [PastSummaries, Messages, Skills, Summary, Instructions] {
+                draft.add(kind, None, None, "a");
+            }
+            let context = draft.finish(harness, None, None);
+            let kinds: Vec<_> = context.parts.iter().map(|part| part.kind).collect();
+            assert_eq!(kinds[..2], [Tools, System]);
+            assert_eq!(kinds[5..], [Messages, PastSummaries]);
+            kinds[2..5].to_vec()
+        };
+        let claude = [Instructions, Summary, Skills];
+        assert_eq!(kinds(Harness::ClaudeCode), claude);
+        assert_eq!(kinds(Harness::Grok), claude);
+        assert_eq!(kinds(Harness::Codex), [Skills, Instructions, Summary]);
+        assert_eq!(kinds(Harness::Agy), [Instructions, Skills, Summary]);
+    }
+
+    #[test]
     fn an_entry_keeps_its_id_when_others_are_gone() {
         let ids = |times: &[Millis]| {
             let mut draft = ContextDraft::default();
             for at in times {
                 draft.add(PartKind::Added, None, Some(*at), "a");
             }
-            let context = draft.finish(None, None);
+            let context = draft.finish(Harness::ClaudeCode, None, None);
             let entries = context.parts.into_iter().flat_map(|part| part.entries);
             entries.map(|entry| entry.id).collect::<Vec<_>>()
         };
@@ -293,7 +325,7 @@ mod tests {
         draft.add(PartKind::Results, None, None, "password=hunter2");
         draft.add_message(Author::Agent, None, None, &long);
         draft.add_unreadable(PartKind::Summary, None, 10);
-        let mut context = draft.finish(None, None);
+        let mut context = draft.finish(Harness::ClaudeCode, None, None);
         context.shorten();
         let entries: Vec<_> = context
             .parts

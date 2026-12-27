@@ -16,6 +16,7 @@ mod grok;
 mod lines;
 mod log;
 mod process;
+mod proto;
 mod sqlite;
 mod t3;
 mod tool_data;
@@ -33,7 +34,7 @@ pub use agy::{AgyConversation, AgyReader, is_agy};
 pub use claude::{ClaudeProcess, claude_processes};
 pub use cmux::{CmuxReader, CmuxSurface};
 pub use commands::CommandStore;
-pub use context::read_context;
+pub use context::{context_files, read_context};
 pub use discover::{LogFile, recent_logs};
 pub use disk::{
     Conversation, ConversationGroup, DiskScanner, FileStamp, Memory, Size, Stamps, conversation_at,

@@ -75,7 +75,7 @@ fn connect(path: &Path, options: &str) -> rusqlite::Result<Connection> {
     Connection::open_with_flags(format!("{uri}?{options}"), flags)
 }
 
-fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
+pub fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push(suffix);
     name.into()

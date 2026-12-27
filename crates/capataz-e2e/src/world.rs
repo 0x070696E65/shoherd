@@ -330,6 +330,32 @@ pub mod agy {
         )
         .unwrap();
     }
+
+    /// 応答を作ったときに送った内容。`conversations/<会話 ID>.db` の `gen_metadata` に残る。
+    ///
+    /// `reply` は、返ってきた応答の、会話ログでの番号。
+    pub fn request(prompt: &str, reply: u8) -> Vec<u8> {
+        let section = |name: &str, text: &str| field(16, [field(1, name), field(2, text)].concat());
+        let tool = [field(1, "run_command"), field(2, "動かす"), field(3, "{}")];
+        // 始めの2バイトは、利用者の発言であることを表す。
+        let message = [vec![2 << 3, 1], field(3, prompt)];
+        let sent = [
+            field(2, message.concat()),
+            field(8, tool.concat()),
+            section("identity", "agy として動く"),
+            section("user_rules", "速さを測ってから直す"),
+            section("skills", "計測の手順"),
+        ];
+        [field(1, sent.concat()), field(2, [reply])].concat()
+    }
+
+    /// protobuf の1項目。番号と長さを、いつも2バイトで書く。
+    fn field(id: u16, value: impl AsRef<[u8]>) -> Vec<u8> {
+        let value = value.as_ref();
+        let two = |number: usize| [(number & 0x7f) as u8 | 0x80, (number >> 7) as u8];
+        let key = two(usize::from(id) << 3 | 2);
+        [&key, &two(value.len()), value].concat()
+    }
 }
 
 /// Grok の記録の行。
@@ -358,6 +384,24 @@ pub mod grok {
             update(ended, "agent_message_chunk", text),
         ];
         world.append(&folder.join("updates.jsonl"), &updates, ended);
+
+        let user = |reason: Option<&str>, text: &str| {
+            let content = json!([{"type": "text", "text": text}]);
+            json!({"type": "user", "content": content, "synthetic_reason": reason})
+        };
+        let rules = format!("## From: {}/AGENTS.md\n表で書く", cwd.display());
+        let history = [
+            json!({"type": "system", "content": "Grok として動く"}),
+            user(None, "<user_info>\nmacOS\n</user_info>"),
+            user(Some("project_instructions"), &rules),
+            user(
+                Some("system_reminder"),
+                "The following skills are available",
+            ),
+            user(None, &format!("<user_query>\n{title}\n</user_query>")),
+            json!({"type": "assistant", "content": text}),
+        ];
+        world.append(&folder.join("chat_history.jsonl"), &history, ended);
     }
 }
 

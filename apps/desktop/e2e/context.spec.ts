@@ -206,11 +206,40 @@ test("読めないものは、そのことを示す", async ({ page }) => {
   await expect(panel(page)).toContainText("暗号化されていて読めません");
   await expect(panel(page)).toContainText("ツールの定義記録にありません");
   await expect(panel(page)).toContainText("合計 83k / 272k tokens");
+});
 
-  await expand(page, codex);
+test("agy と Grok の内容も、送る順に並ぶ", async ({ page }) => {
+  const names = () =>
+    panel(page)
+      .locator(".context-name")
+      .evaluateAll((all) => all.map((one) => one.firstChild!.textContent));
+  const agy = "00000000-0000-0000-0000-0000000000a9";
+  await expand(page, agy);
+  await expect(panel(page)).toContainText("ツールの定義");
+  expect(await names()).toEqual([
+    "ツールの定義",
+    "システムプロンプト",
+    "指示ファイル",
+    "スキルと追加の指示",
+    "メッセージ",
+    "ツールの実行結果",
+  ]);
+  await part(page, "指示ファイル").click();
+  await expect(panel(page)).toContainText("速さを測ってから直す");
+
+  await expand(page, agy);
   await expand(page, "grok");
-  await expect(panel(page)).toContainText("Grok CLI のコンテキストは、まだ表示できません");
-  await expect(panel(page).getByRole("button")).toHaveText(["セッションを開く"]);
+  // Grok は、ツールの定義を記録に残さない。
+  await expect(panel(page)).toContainText("ツールの定義記録にありません");
+  expect(await names()).toEqual([
+    "ツールの定義",
+    "システムプロンプト",
+    "指示ファイル",
+    "スキルと追加の指示",
+    "メッセージ",
+    "途中で足された文",
+  ]);
+  await expect(button(page, "コンテキストを開く")).toBeVisible();
 });
 
 test("グリッドでは、カードの段の下に一覧の幅で開く。選択中は閉じる", async ({ page }) => {

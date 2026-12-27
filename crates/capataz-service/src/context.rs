@@ -7,7 +7,7 @@ use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use capataz_adapters::read_context;
+use capataz_adapters::{context_files, read_context};
 use capataz_core::{Context, ContextEntry, ContextPart, Millis, PartKind, Session};
 use serde::Serialize;
 
@@ -20,26 +20,23 @@ const FOLDER: &str = "contexts";
 /// 画面に出す内容。
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Reading {
-    /// 読んだログの印
+    /// 読んだ記録の印
     pub mark: String,
-    /// まだ読めないツールなら `None`
-    pub context: Option<Context>,
+    pub context: Context,
 }
 
 impl Service {
-    /// 画面に出す内容。`seen` に前に読んだときの印を渡すと、ログが変わっていなければ `None` を返す。
+    /// 画面に出す内容。`seen` に前に読んだときの印を渡すと、記録が変わっていなければ `None` を返す。
     pub fn context(&self, id: &str, seen: Option<&str>) -> Result<Option<Reading>, Error> {
         let session = self.session(id)?;
         let log = self.log_of(&session)?;
         // 読む間に増えた行を次に読めるように、印は先に取る。規則は specs/Follow.tla
-        let mark = mark_of(&log)?;
+        let mark = mark_of(&context_files(session.harness, &log));
         if seen == Some(mark.as_str()) {
             return Ok(None);
         }
         let mut context = read_context(session.harness, &log)?;
-        if let Some(context) = &mut context {
-            context.shorten();
-        }
+        context.shorten();
         Ok(Some(Reading { mark, context }))
     }
 
@@ -47,7 +44,6 @@ impl Service {
     pub fn open_context(&self, id: &str) -> Result<(), Error> {
         let session = self.session(id)?;
         let context = read_context(session.harness, &self.log_of(&session)?)?;
-        let context = context.ok_or(Error::NotFound)?;
         let path = self.config.join(FOLDER).join(file_name(&session));
         write_private(&path, &self.document(&session, &context))?;
         Ok(self.ports.opener.open(&Destination::Text(path))?)
@@ -159,12 +155,17 @@ fn file_name(session: &Session) -> String {
     )
 }
 
-/// 更新時刻と大きさ。行が増えると変わる。
-fn mark_of(log: &Path) -> io::Result<String> {
-    let file = fs::metadata(log)?;
-    let changed_at = file.modified()?.duration_since(UNIX_EPOCH);
-    let changed_at = changed_at.unwrap_or_default().as_nanos();
-    Ok(format!("{changed_at}-{}", file.len()))
+/// すべてのファイルの、更新時刻と大きさ。どれかが書き換わると変わる。
+fn mark_of(files: &[PathBuf]) -> String {
+    let marks = files.iter().map(|path| {
+        let Ok(file) = fs::metadata(path) else {
+            return String::new();
+        };
+        let changed_at = file.modified().unwrap_or(UNIX_EPOCH);
+        let changed_at = changed_at.duration_since(UNIX_EPOCH).unwrap_or_default();
+        format!("{}-{}", changed_at.as_nanos(), file.len())
+    });
+    marks.collect::<Vec<_>>().join(" ")
 }
 
 fn write_private(path: &Path, text: &str) -> io::Result<()> {

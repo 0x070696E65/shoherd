@@ -9,6 +9,7 @@
 //! - `subagents/<会話 ID>/` — その会話が始めたサブエージェント
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::io;
 use std::path::{Path, PathBuf};
 
 use capataz_core::{LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd, first_line};
@@ -17,13 +18,14 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 
 use crate::discover::{entries, modified_at};
-use crate::disk::Stored;
+use crate::disk::{Stored, open_log};
+use crate::lines::each_line;
 use crate::log::{Parser, Tail, parse_time, start_turn};
 use crate::process::open_files;
 use crate::{HarnessHomes, ProcessInfo};
 
 const EVENTS: &str = "events.jsonl";
-const UPDATES: &str = "updates.jsonl";
+pub(crate) const UPDATES: &str = "updates.jsonl";
 const ASK: &str = "ask_user_question";
 const SPAWN: &str = "spawn_subagent";
 /// 承認とは別に、利用者の答えを待つ道具
@@ -258,6 +260,8 @@ struct Update<'a> {
     child_session_id: String,
     #[serde(default)]
     is_rate_limited: bool,
+    /// 圧縮した後の、コンテキストの量
+    tokens_after: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -288,21 +292,8 @@ impl Update<'_> {
     }
 
     fn call(self, at: Millis) -> PendingTool {
-        const DETAILS: [&str; 11] = [
-            "command",
-            "file_path",
-            "filePath",
-            "target_file",
-            "target_directory",
-            "pattern",
-            "query",
-            "url",
-            "tool_name",
-            "path",
-            "description",
-        ];
         let input = &self.input;
-        let detail = DETAILS.iter().find_map(|name| input[name].as_str());
+        let detail = tool_detail(input);
         let question = input["questions"][0]["question"].as_str();
         PendingTool {
             id: self.call_id,
@@ -310,11 +301,39 @@ impl Update<'_> {
             timeout: input["timeout"].as_i64().filter(|timeout| *timeout > 0),
             call: ToolCall {
                 name: self.title,
-                detail: detail.and_then(first_line).map(str::to_owned),
+                detail,
             },
             started_at: at,
         }
     }
+}
+
+/// 道具の引数のうち、何をするかが分かるもの。
+pub(crate) fn tool_detail(input: &Value) -> Option<String> {
+    const DETAILS: [&str; 11] = [
+        "command",
+        "file_path",
+        "filePath",
+        "target_file",
+        "target_directory",
+        "pattern",
+        "query",
+        "url",
+        "tool_name",
+        "path",
+        "description",
+    ];
+    let detail = DETAILS.iter().find_map(|name| input[name].as_str());
+    detail.and_then(first_line).map(str::to_owned)
+}
+
+/// 会話のフォルダの記録から、今のコンテキストの量を読む。
+pub(crate) fn context_tokens(conversation: &Path) -> io::Result<Option<u64>> {
+    let mut story = Story::default();
+    each_line(open_log(&conversation.join(UPDATES))?, |line| {
+        story.push(line)
+    })?;
+    Ok(story.facts.context_tokens)
 }
 
 impl Parser for Story {
@@ -401,6 +420,7 @@ impl Parser for Story {
             "auto_compact_started" => facts.compacting = true,
             "auto_compact_completed" | "auto_compact_failed" | "auto_compact_cancelled" => {
                 facts.compacting = false;
+                facts.context_tokens = update.tokens_after.or(facts.context_tokens);
             }
             _ => {}
         }

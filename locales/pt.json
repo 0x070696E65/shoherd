@@ -132,7 +132,6 @@
   "context.openSession": "Abrir sessão",
   "context.loading": "Lendo o contexto…",
   "context.failed": "Não foi possível ler: {reason}",
-  "context.unsupported": "O contexto do {tool} ainda não pode ser exibido",
   "source.unknown": "App desconhecido",
   "summary.compacting": "Compactando a conversa",
   "summary.question": "“{text}”",

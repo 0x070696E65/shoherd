@@ -6,8 +6,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use capataz_core::{Context, PartKind};
-use capataz_e2e::scenario::{self, CODEX, Scenario};
-use capataz_e2e::world::World;
+use capataz_e2e::scenario::{self, AGY, CODEX, Scenario};
+use capataz_e2e::world::{World, agy};
 use capataz_service::{Destination, Error, Service};
 
 struct Scene {
@@ -32,7 +32,7 @@ fn scene() -> Scene {
 }
 
 impl Scene {
-    fn context(&self, id: &str) -> Option<Context> {
+    fn context(&self, id: &str) -> Context {
         self.service.context(id, None).unwrap().unwrap().context
     }
 
@@ -60,7 +60,7 @@ fn counts(context: &Context) -> Vec<(PartKind, usize)> {
 #[test]
 fn the_file_has_everything_and_is_removed_at_the_end() {
     let scene = scene();
-    let context = scene.context("claude-code:run").unwrap();
+    let context = scene.context("claude-code:run");
     assert_eq!(
         counts(&context),
         [
@@ -125,10 +125,54 @@ fn it_is_read_again_only_when_the_log_has_grown() {
 }
 
 #[test]
+fn agy_and_grok_are_read_in_the_order_they_send() {
+    let scene = scene();
+    let agy = scene.context(&format!("agy:{AGY}"));
+    assert_eq!(
+        counts(&agy),
+        [
+            (PartKind::Tools, 1),
+            (PartKind::System, 1),
+            (PartKind::Instructions, 1),
+            (PartKind::Skills, 1),
+            (PartKind::Messages, 1),
+            (PartKind::Results, 1),
+        ]
+    );
+    let (_, text) = scene.open("grok:grok");
+    let at = |part: &str| text.find(part).unwrap_or_else(|| panic!("{part} がない"));
+    let places = [
+        "Grok として動く",
+        "表で書く",
+        "skills are available",
+        "### あなた",
+    ]
+    .map(at);
+    assert!(places.is_sorted(), "{places:?}");
+}
+
+/// agy は、会話ログに書いてから DB を変えるまでに少しかかる。
+#[test]
+fn a_later_change_in_the_database_is_noticed() {
+    let scene = scene();
+    let id = format!("agy:{AGY}");
+    let first = scene.service.context(&id, None).unwrap().unwrap();
+    assert_eq!(scene.service.context(&id, Some(&first.mark)), Ok(None));
+
+    let path = format!("gemini/antigravity-cli/conversations/{AGY}.db");
+    let db = rusqlite::Connection::open(scene.world.root.join(path)).unwrap();
+    let request = agy::request("<USER_REQUEST>\n比べて\n</USER_REQUEST>", 1);
+    db.execute("INSERT INTO gen_metadata VALUES (1, ?)", [request])
+        .unwrap();
+    let second = scene.service.context(&id, Some(&first.mark)).unwrap();
+    assert_ne!(second.unwrap().context, first.context);
+}
+
+#[test]
 fn what_cannot_be_read_is_said_so() {
     let scene = scene();
     let id = format!("codex:{CODEX}");
-    let context = scene.context(&id).unwrap();
+    let context = scene.context(&id);
     assert_eq!(
         (context.tokens, context.limit),
         (Some(83_120), Some(272_000))
@@ -138,11 +182,6 @@ fn what_cannot_be_read_is_said_so() {
     assert!(text.contains("暗号化されていて読めません"));
     assert!(text.contains("- ツールの定義: 記録にありません"));
 
-    assert_eq!(scene.context("grok:grok"), None);
-    assert_eq!(
-        scene.service.open_context("grok:grok"),
-        Err(Error::NotFound)
-    );
     assert_eq!(
         scene.service.context("codex:none", None),
         Err(Error::NotFound)

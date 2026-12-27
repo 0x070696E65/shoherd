@@ -132,7 +132,6 @@
   "context.openSession": "세션 열기",
   "context.loading": "컨텍스트를 읽는 중…",
   "context.failed": "읽을 수 없습니다: {reason}",
-  "context.unsupported": "{tool}의 컨텍스트는 아직 표시할 수 없습니다",
   "source.unknown": "알 수 없는 앱",
   "summary.compacting": "대화를 압축하는 중",
   "summary.question": "“{text}”",

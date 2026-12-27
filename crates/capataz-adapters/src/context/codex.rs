@@ -2,16 +2,17 @@
 //!
 //! 送った内容は `response_item` の行に、送った順に残る。圧縮すると `compacted` の行ができ、そこにある
 //! `replacement_history` に置き換わる。要約は、読める文のことも、暗号化されていることもある。
-//! 圧縮の行は手元に実例がなく、公開されているソースに合わせている。
+//! 圧縮の行は手元に実例がなく、公開されているソースに合わせている。ソースでは、残した指示の最後の
+//! 1つの前に始めの指示を入れ直し、要約を最後に置く。
 
 use std::io::{self, BufRead};
 
-use capataz_core::{Author, Context, ContextDraft, IMAGE_TOKENS, Millis, PartKind};
+use capataz_core::{Author, Context, ContextDraft, Harness, IMAGE_TOKENS, Millis, PartKind};
 use serde::Deserialize;
 use serde_json::Value;
 use serde_json::value::RawValue;
 
-use super::{Call, body, tag, title_of};
+use super::{Call, Calls, body, tag, title_of};
 use crate::codex::tool_call;
 use crate::lines::each_line;
 use crate::log::parse_time;
@@ -133,7 +134,7 @@ impl Reading {
         if let Some((at, text)) = &self.summary {
             draft.add(PartKind::Summary, None, *at, text);
         }
-        let mut calls: Vec<(Call, Option<Millis>, String)> = Vec::new();
+        let mut calls = Calls::default();
         for (at, item) in &self.items {
             match item["type"].as_str().unwrap_or_default() {
                 "message" => self.message(item, *at, &mut draft),
@@ -145,23 +146,18 @@ impl Reading {
                 kind if kind.ends_with("_output") => {
                     let (text, images) = body(&item["output"]);
                     draft.weigh(PartKind::Results, images);
-                    let id = item["call_id"].as_str().unwrap_or_default();
-                    if let Some((_, _, output)) = calls.iter_mut().find(|(call, ..)| call.id == id)
-                    {
-                        *output = text;
-                    }
+                    calls.answer(item["call_id"].as_str().unwrap_or_default(), text);
                 }
                 kind if kind.ends_with("_call") => {
-                    calls.extend(call(item).map(|call| (call, *at, String::new())));
+                    if let Some(call) = call(item) {
+                        calls.push(call, *at);
+                    }
                 }
                 _ => {}
             }
         }
-        for (call, at, output) in calls {
-            let text = format!("{}\n\n{output}", call.input);
-            draft.add(PartKind::Results, Some(call.title), at, text.trim_end());
-        }
-        draft.finish(self.tokens, self.limit)
+        calls.put_in(&mut draft);
+        draft.finish(Harness::Codex, self.tokens, self.limit)
     }
 
     fn message(&self, item: &Value, at: Option<Millis>, draft: &mut ContextDraft) {
@@ -274,6 +270,7 @@ fn call(item: &Value) -> Option<Call> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::tests::shown;
     use super::*;
     use serde_json::json;
 
@@ -341,29 +338,15 @@ mod tests {
         ]
     }
 
-    fn shown(context: &Context) -> Vec<(PartKind, &str, &str)> {
-        let parts = context
-            .parts
-            .iter()
-            .filter(|part| part.kind != PartKind::Tools);
-        parts
-            .flat_map(|part| part.entries.iter().map(|entry| (part.kind, entry)))
-            .map(|(kind, entry)| {
-                let title = entry.title.as_deref().unwrap_or_default();
-                (kind, title, entry.text.as_deref().unwrap_or("読めない"))
-            })
-            .collect()
-    }
-
     const INSTRUCTIONS: [(PartKind, &str, &str); 5] = [
         (PartKind::System, "", "基本"),
+        (PartKind::Skills, "host_skills.instructions", "スキル"),
+        (PartKind::Skills, "tools", "<tools>\nツール"),
         (
             PartKind::Instructions,
             "agents_md.instructions",
             "# AGENTS.md\n規約",
         ),
-        (PartKind::Skills, "host_skills.instructions", "スキル"),
-        (PartKind::Skills, "tools", "<tools>\nツール"),
         (
             PartKind::Added,
             "environments.environment_context",
@@ -376,9 +359,9 @@ mod tests {
         let context = log(&start());
         assert_eq!((context.tokens, context.limit), (Some(900), Some(4000)));
         let mut expected = INSTRUCTIONS.to_vec();
-        expected.push((PartKind::Results, "shell: ls", "{\"cmd\":\"ls\"}\n\na.rs"));
-        expected.push((PartKind::Messages, "", "直して"));
-        expected.sort_by_key(|(kind, ..)| *kind);
+        let results = (PartKind::Results, "shell: ls", "{\"cmd\":\"ls\"}\n\na.rs");
+        let added = expected.len() - 1;
+        expected.splice(added..added, [(PartKind::Messages, "", "直して"), results]);
         assert_eq!(shown(&context), expected);
         let count = |kind| {
             context
@@ -397,8 +380,7 @@ mod tests {
         rows.push(("compacted", json!({"message": "1回目"})));
         let context = log(&rows);
         let mut expected = INSTRUCTIONS.to_vec();
-        expected.push((PartKind::Summary, "", "1回目"));
-        expected.sort_by_key(|(kind, ..)| *kind);
+        expected.insert(expected.len() - 1, (PartKind::Summary, "", "1回目"));
         assert_eq!(shown(&context), expected);
         assert_eq!(context.tokens, None);
 
@@ -412,8 +394,8 @@ mod tests {
             shown(&log(&rows)),
             [
                 (PartKind::System, "", "基本"),
-                (PartKind::Summary, "", "読めない"),
                 (PartKind::Skills, "host_skills.instructions", "新しいスキル"),
+                (PartKind::Summary, "", "読めない"),
                 (PartKind::PastSummaries, "", "1回目"),
             ]
         );
