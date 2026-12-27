@@ -48,6 +48,8 @@ pub trait Desktop: Send + Sync {
     fn play_sound(&self, file: Option<&Path>) -> io::Result<()>;
     fn notify(&self, title: &str, body: &str) -> io::Result<()>;
     fn show_tray(&self, tray: &Tray) -> io::Result<()>;
+    /// アプリのメニューを、`language`（`ja` など）で出す
+    fn show_language(&self, language: &str) -> io::Result<()>;
     /// フォルダかファイルを選ばせ、終わるまで待つ。取り消されたら `None`
     fn pick_path(&self, prompt: &PathPrompt) -> io::Result<Option<PathBuf>>;
     /// 手前にあるアプリのバンドル ID。分からなければ `None`

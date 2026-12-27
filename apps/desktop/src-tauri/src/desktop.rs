@@ -228,18 +228,6 @@ fn status_icon(session: &TraySession) -> Image<'static> {
     }
 }
 
-/// アプリのメニューの「About」の下に「Settings…」を加える。ほかの項目と同じく英語にする。
-#[cfg(target_os = "macos")]
-pub fn add_settings_to_app_menu(app: &AppHandle) -> tauri::Result<()> {
-    let items = app.menu().map(|menu| menu.items()).transpose()?;
-    let first = items.unwrap_or_default().into_iter().next();
-    let Some(submenu) = first.as_ref().and_then(|item| item.as_submenu()) else {
-        return Ok(());
-    };
-    let settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("CmdOrCtrl+,"))?;
-    submenu.insert_items(&[&settings, &PredefinedMenuItem::separator(app)?], 2)
-}
-
 fn icon(state: TrayState) -> Image<'static> {
     match state {
         TrayState::Normal => include_image!("icons/tray/normal.png"),
@@ -370,6 +358,16 @@ impl Desktop for SystemDesktop {
             *shown = Some(tray.clone());
         }
         menu.show(tray).map_err(io::Error::other)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn show_language(&self, language: &str) -> io::Result<()> {
+        crate::app_menu::translate(&self.app, language).map_err(io::Error::other)
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn show_language(&self, _language: &str) -> io::Result<()> {
+        Ok(())
     }
 
     #[cfg(target_os = "macos")]

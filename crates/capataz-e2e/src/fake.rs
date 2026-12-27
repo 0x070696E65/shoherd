@@ -57,6 +57,8 @@ pub struct State {
     /// 次に選ぶフォルダ。なければ取り消す
     pub picked: Option<PathBuf>,
     pub tray: Option<Tray>,
+    /// アプリのメニューの言語
+    pub language: String,
     /// 手前にあるアプリ
     pub frontmost: Option<String>,
 }
@@ -357,6 +359,11 @@ impl Desktop for Fake {
 
     fn show_tray(&self, tray: &Tray) -> io::Result<()> {
         self.state().tray = Some(tray.clone());
+        Ok(())
+    }
+
+    fn show_language(&self, language: &str) -> io::Result<()> {
+        language.clone_into(&mut self.state().language);
         Ok(())
     }
 

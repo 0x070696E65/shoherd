@@ -2,6 +2,8 @@
 
 #[cfg(target_os = "macos")]
 mod app_icon;
+#[cfg(target_os = "macos")]
+mod app_menu;
 mod desktop;
 #[cfg(target_os = "macos")]
 mod menu_icons;
@@ -96,6 +98,8 @@ fn main() {
         );
     #[cfg(not(target_os = "macos"))]
     let app = app.plugin(tauri_plugin_dialog::init());
+    #[cfg(target_os = "macos")]
+    let app = app.menu(app_menu::create);
     app.manage(Screen::default())
         .invoke_handler(tauri::generate_handler![call])
         // トレイとアプリのメニューの両方から届く。
@@ -196,8 +200,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn StdError>> {
         has_tray,
     });
     show_in_dock(app.handle(), in_dock);
-    #[cfg(target_os = "macos")]
-    desktop::add_settings_to_app_menu(app.handle())?;
+    service.show_language();
 
     // トレイがないと画面を出す手段がないので、隠さない。
     if !has_tray || !std::env::args().any(|arg| arg == HIDDEN_ARG) {

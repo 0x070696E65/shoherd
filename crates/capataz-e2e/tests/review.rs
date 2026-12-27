@@ -253,6 +253,21 @@ fn the_tray_lists_recent_sessions_that_are_watched() {
     assert_eq!(sessions[0].status, Status::Completed);
 }
 
+/// メニューの文は、設定で言語を変えると、すぐに変わる。
+#[test]
+fn the_app_menu_follows_the_language_setting() {
+    let scene = scene();
+    let shown = || scene.world.fake.state().language.clone();
+    scene.service.show_language();
+    assert_eq!(shown(), "ja");
+    let french = Settings {
+        language: "fr".into(),
+        ..scene.service.settings()
+    };
+    scene.service.update_settings(french).unwrap();
+    assert_eq!(shown(), "fr");
+}
+
 #[test]
 fn a_log_location_can_start_with_the_home_mark() {
     let scene = scene();

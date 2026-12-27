@@ -106,6 +106,12 @@ impl Service {
             lock(&self.attention).update(&snapshot.sessions, look, (self.ports.now)());
         }
         let _ = self.ports.desktop.show_tray(&self.tray());
+        self.show_language();
+    }
+
+    /// アプリのメニューを、設定の言語に合わせる。
+    pub fn show_language(&self) {
+        let _ = self.ports.desktop.show_language(self.language());
     }
 
     /// 新しく終わったものを見せる画面かメニューを開いた。
@@ -239,8 +245,11 @@ impl Service {
     }
 
     pub fn message(&self, key: &str) -> String {
-        let language = resolve(&self.settings().language, &self.ports.system_language);
-        message(language, key)
+        message(self.language(), key)
+    }
+
+    fn language(&self) -> &'static str {
+        resolve(&self.settings().language, &self.ports.system_language)
     }
 }
 
@@ -302,7 +311,7 @@ fn tray_state(snapshot: &Snapshot) -> (TrayState, usize, usize) {
 }
 
 /// 翻訳した文。訳がなければ英語、それもなければキーをそのまま返す。
-fn message(language: &str, key: &str) -> String {
+pub fn message(language: &str, key: &str) -> String {
     static MESSAGES: OnceLock<HashMap<&str, Value>> = OnceLock::new();
     let messages = MESSAGES.get_or_init(|| {
         macro_rules! load {
@@ -363,11 +372,35 @@ mod tests {
                 "context.sealed",
                 "context.part.summary",
                 "context.part.past-summaries",
+                "appMenu.about",
+                "appMenu.settings",
+                "appMenu.services",
+                "appMenu.hide",
+                "appMenu.hideOthers",
+                "appMenu.quit",
+                "appMenu.file",
+                "appMenu.closeWindow",
+                "appMenu.edit",
+                "appMenu.undo",
+                "appMenu.redo",
+                "appMenu.cut",
+                "appMenu.copy",
+                "appMenu.paste",
+                "appMenu.selectAll",
+                "appMenu.view",
+                "appMenu.fullscreen",
+                "appMenu.window",
+                "appMenu.minimize",
+                "appMenu.zoom",
+                "appMenu.help",
             ] {
                 assert_ne!(message(language, key), key, "{language}");
             }
             assert!(message(language, "tray.summary").contains("{running}"));
             assert!(message(language, "tray.summary").contains("{warnings}"));
+            for key in ["appMenu.about", "appMenu.hide", "appMenu.quit"] {
+                assert!(message(language, key).contains("{app}"), "{language}");
+            }
         }
         assert_eq!(message("ja", "none"), "none");
     }
