@@ -2,7 +2,7 @@
 
 ほかの人の Mac で警告に止められずに開け、新しい版をアプリの中から入れられるようにするための計画。
 
-2026-12-27 に始めた。証明書を作り、次は公証用の API キーを用意する。
+2026-12-27 に始めた。署名と公証までできた。次は自動アップデート。
 
 ## 決まっていること
 
@@ -16,7 +16,7 @@
 - アプリは、作者を示さない仮の署名（ad-hoc）で作っている。`tauri.conf.json` の `signingIdentity` が `-`。
 - 公証に必要な Hardened Runtime は有効になっている。
 - App Store の外で配るための Developer ID Application 証明書は、開発用の Mac のキーチェーンに入っている（2026-12-27）。発行元は G2 で、期限は2028年1月26日。アプリのコピーに署名し、`codesign --verify --deep --strict` が通ることを確かめた。
-- 公証用の API キーはまだない。公証していないので、`spctl` は `Unnotarized Developer ID` として拒む。
+- 公証用の API キーは、開発用の Mac にある。アプリ、`.dmg`、CLI の公証が、それぞれ数分以内に通った（2026-12-27、Apple Silicon 版 0.1.0）。ダウンロードの印を付けた `.dmg` から取り出したアプリが、`spctl`、`stapler validate`、`syspolicy_check distribution` に通ることを確かめた。Finder から開く確認はこれから。
 - 自動アップデートの仕組みは入っていない。
 - リポジトリは非公開。
 
@@ -57,17 +57,19 @@
 
 ### 2. 署名と公証をこの Mac で通す
 
-1. 環境変数を渡して、配布用の `.dmg` を作る。普段のビルドは仮の署名のまま変えない。`APPLE_SIGNING_IDENTITY` は `tauri.conf.json` の値より優先される。
+`pnpm dist` で、配る `.dmg` と CLI を作り、署名と公証をして、受け付けられることまで確かめる（[`scripts/dist.sh`](../scripts/dist.sh)）。普段のビルドは仮の署名のまま変えない。できたものは `target/dist/release/` に入り、使用中のアプリ（`target/release`）は書き換えない。
 
-   | 環境変数 | 値 |
-   | --- | --- |
-   | `APPLE_SIGNING_IDENTITY` | キーチェーンにある Developer ID Application 証明書の名前 |
-   | `APPLE_API_ISSUER` | App Store Connect の Issuer ID |
-   | `APPLE_API_KEY` | API キーの Key ID |
-   | `APPLE_API_KEY_PATH` | `.p8` ファイルの場所 |
+鍵は次の場所から読む。同じ名前の環境変数を渡すと、そちらを使う。
 
-2. CLI（`shoherd`）にも同じ証明書で署名し、公証に出す。Tauri のビルドには含まれないので、別に行う。
-3. 初めての公証は数時間かかることがある。待たずに進めるときは `--skip-stapling` を付ける。
+| 環境変数 | 値 | 渡さないとき |
+| --- | --- | --- |
+| `APPLE_SIGNING_IDENTITY` | Developer ID Application 証明書の名前 | キーチェーンにあるもの |
+| `APPLE_API_KEY_PATH` | `.p8` ファイルの場所 | `~/.appstoreconnect/private_keys/AuthKey_*.p8` |
+| `APPLE_API_KEY` | API キーの Key ID | `.p8` のファイル名から取る |
+| `APPLE_API_ISSUER` | App Store Connect の Issuer ID | `~/.appstoreconnect/issuer_id` |
+
+- 公証は、アプリ、`.dmg`、CLI の3回受ける。CLI には公証の結果を付けられないので、初めて開くときに macOS が Apple に問い合わせる。
+- `.dmg` を開いたときのアイコンの配置と背景は、まだ整えていない。
 
 ### 3. 自動アップデートを作る
 
@@ -98,7 +100,7 @@ GitHub Actions で、版のタグを付けたときにビルド、署名、公�
 ### 5. 確かめる
 
 - [ ] ブラウザでダウンロードした `.dmg` から、警告に止められずに開ける
-- [ ] `spctl -a -vv -t exec ShoHerd.app` と `xcrun stapler validate ShoHerd.app` が通る
+- [x] `spctl -a -vv -t exec ShoHerd.app` と `xcrun stapler validate ShoHerd.app` が通る
 - [ ] メニューバー、通知、効果音、ログイン時の自動起動、Finder やターミナルを開く操作が今までどおり動く
 - [ ] 1つ前の版から更新でき、設定、監視の状態、ウィンドウの位置が残る
 - [ ] 改ざんした更新ファイルを受け付けない
@@ -127,6 +129,7 @@ Developer ID Application 証明書（G2）の期限は約1年で、毎年作り�
 
 ## まだ確かめていないこと
 
+- 動かせる macOS の下限。今の `Info.plist` は Tauri の既定の 10.13 のままで、実際に動く版を調べて直す。
 - Linux の自動アップデート。プラグインは AppImage と `.deb` に対応しているが、`.deb` で管理者の権限を求められるかなど、動きは試していない。
 - CLI の更新。`tauri-plugin-updater` の対象はデスクトップアプリだけなので、`install.sh` をもう一度実行してもらうかを決める。
 - 更新後の再起動と、同時に1つしか起動しない仕組み（`tauri-plugin-single-instance`）が両立するか。
