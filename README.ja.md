@@ -1,10 +1,29 @@
-# ShoHerd
+<h1 align="center">
+  <img src="apps/desktop/app-icon.svg" width="96" alt=""><br>
+  ShoHerd
+</h1>
 
-[English](README.md) | 日本語
+<p align="center">PC で動く AI コーディングエージェントの今が、ひと目でわかる</p>
 
-![ShoHerd のセッション一覧。状態、経過時間、衝突の警告が並ぶ](docs/images/hero.ja.webp)
+<p align="center">
+  <a href="#インストール">インストール</a> ·
+  <a href="#できること">できること</a> ·
+  <a href="#対応しているツール">対応しているツール</a> ·
+  <a href="#プライバシー">プライバシー</a> ·
+  <a href="CONTRIBUTING.ja.md">開発に参加する</a>
+</p>
 
-ShoHerd は、PC で動いている AI コーディングエージェントの様子を見せるアプリです。Claude Code、Codex、Antigravity、Grok のセッションを1か所に並べ、止まっているものがあれば知らせ、エージェントが使った容量の片付けも手伝います。名前は「群れ」を意味する英語の herd から付けました。
+<p align="center"><a href="README.md">English</a> · 日本語</p>
+
+<p align="center">
+  <a href="#インストール"><img src="https://img.shields.io/badge/macOS-Apple_silicon-8a8a8a?style=flat-square" alt="macOS: Apple silicon"></a>
+  <a href="#インストール"><img src="https://img.shields.io/badge/Linux-x64_%C2%B7_arm64-8a8a8a?style=flat-square" alt="Linux: x64, arm64"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5e9e1f?style=flat-square" alt="license: MIT"></a>
+</p>
+
+<p align="center"><img src="docs/images/sessions.ja.webp" alt="ShoHerd のセッション一覧。状態、経過時間、衝突の警告が並ぶ"></p>
+
+ShoHerd は、Claude Code、Codex、Antigravity、Grok のセッションを1か所に並べ、止まっているものがあれば知らせ、エージェントが使った容量の片付けも手伝います。名前は「群れ」を意味する英語の herd から付けました。
 
 macOS と Linux のデスクトップアプリで、メニューバーに常駐します。ターミナルで使う `shoherd` コマンドもあります。すべて手元の PC で動き、アカウントの登録も利用状況の送信もありません。
 

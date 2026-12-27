@@ -1,10 +1,29 @@
-# ShoHerd
+<h1 align="center">
+  <img src="apps/desktop/app-icon.svg" width="96" alt=""><br>
+  ShoHerd
+</h1>
 
-English | [日本語](README.ja.md)
+<p align="center">See what every AI coding agent on your machine is doing</p>
 
-![ShoHerd listing coding agent sessions with their status, elapsed time, and a conflict warning](docs/images/hero.en.webp)
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#what-you-can-do">Features</a> ·
+  <a href="#supported-tools">Supported tools</a> ·
+  <a href="#privacy">Privacy</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
-ShoHerd shows what the AI coding agents on your machine are doing. It lists the sessions of Claude Code, Codex, Antigravity, and Grok in one place, tells you when one gets stuck, and helps you clean up the disk space they use. The name comes from "herd": it keeps your herd of agents in view.
+<p align="center">English · <a href="README.ja.md">日本語</a></p>
+
+<p align="center">
+  <a href="#install"><img src="https://img.shields.io/badge/macOS-Apple_silicon-8a8a8a?style=flat-square" alt="macOS: Apple silicon"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/Linux-x64_%C2%B7_arm64-8a8a8a?style=flat-square" alt="Linux: x64, arm64"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5e9e1f?style=flat-square" alt="license: MIT"></a>
+</p>
+
+<p align="center"><img src="docs/images/sessions.en.webp" alt="ShoHerd listing coding agent sessions with their status, elapsed time, and a conflict warning"></p>
+
+ShoHerd lists the sessions of Claude Code, Codex, Antigravity, and Grok in one place, tells you when one gets stuck, and helps you clean up the disk space they use. The name comes from "herd": it keeps your herd of agents in view.
 
 It is a desktop app for macOS and Linux that stays in the menu bar, plus a `shoherd` command. Everything runs on your machine. There is no account and no telemetry.
 

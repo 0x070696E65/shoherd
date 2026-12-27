@@ -142,7 +142,7 @@ Tauri の公式の `tauri-plugin-updater` を使う。2026-12-27 に入れた。
 - [ ] CLI だけを配るときも、使用しているライブラリのライセンスを添える（アプリには入っている）
 - [ ] Linux の AppImage に同梱される GTK や WebKitGTK（LGPL など）のライセンスを確かめて添える
 - [ ] 公式サイト（ダウンロードページ）とプライバシーポリシーのページを作り、設定の「アプリについて」からつなぐ（`shoherd-service` の `Link` と `AboutCard.tsx`）
-- [ ] 最初の版を配ったら、README の「インストール」に、`.dmg` のリンクと `install.sh` のコマンドを載せる
+- [ ] 最初の版を配ったら、README の「インストール」に、`.dmg` のリンクと `install.sh` のコマンドを載せ、先頭に最新の版のバッジを加える
 - [ ] 公開した `install.sh` を、URL から実行して入れられる（手元のファイルでは確認済み）
 - [ ] GitHub Actions で、`pnpm release` から下書きができるところまで通る（スクリプトは手元で確認済み）
 - [ ] GitHub Actions の公開される記録に、証明書の名義とチーム ID が出ていない
