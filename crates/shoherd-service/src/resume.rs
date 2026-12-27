@@ -187,7 +187,7 @@ mod tests {
 
     #[test]
     fn an_id_cannot_become_another_argument() {
-        assert!(is_plain("01a2a83e-5d64-74d3-843e-5a65bcbf3a0d"));
+        assert!(is_plain("00000000-0000-7000-8000-000000000001"));
         for id in ["", "--last", "a b", "a;b", "$(a)", "a\nb"] {
             assert!(!is_plain(id), "{id}");
         }
