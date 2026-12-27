@@ -5,6 +5,8 @@
 <p align="center">Your agents are busy. Do you know what they're doing?</p>
 
 <p align="center">
+  <a href="https://github.com/hukusuke1007/shoherd/releases/latest"><img src="https://img.shields.io/github/v/release/hukusuke1007/shoherd?label=release" alt="latest release"></a>
+  <a href="https://github.com/hukusuke1007/shoherd/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/hukusuke1007/shoherd/ci.yml?branch=main&label=CI" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
   <a href="#install"><img src="https://img.shields.io/badge/macOS-supported-blue" alt="macOS: supported"></a>
   <a href="#install"><img src="https://img.shields.io/badge/Linux-preview-blue" alt="Linux: preview"></a>
@@ -51,8 +53,7 @@ It works with Claude Code, Codex, Antigravity, and Grok. You don't have to chang
 
 It is a desktop app for macOS and Linux that stays in the menu bar, plus a `shoherd` command. Everything runs on your machine. There is no account and no telemetry.
 
-> [!NOTE]
-> v0.1 is still in development, and there is nothing to download yet. You can [build it from source](#install).
+**[Download for macOS](https://github.com/hukusuke1007/shoherd/releases/latest/download/ShoHerd.dmg)** (Apple silicon). For Linux and other ways to install, see [Install](#install).
 
 ## What you can do
 
@@ -100,25 +101,39 @@ Sessions started from T3 Code, cmux, Orca, or Herdr are listed under that app, a
 
 ## Install
 
-There is no release yet, so you need to build ShoHerd yourself. You need [Rust](https://rustup.rs) 1.92 or later, [Node.js](https://nodejs.org) 24 or later, [pnpm](https://pnpm.io), and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS.
+### macOS
+
+You need a Mac with Apple silicon. Download [ShoHerd.dmg](https://github.com/hukusuke1007/shoherd/releases/latest/download/ShoHerd.dmg), open it, and drag ShoHerd to your Applications folder. ShoHerd tells you when a new version is available.
+
+ShoHerd finds your tools' data on its own, including locations set with `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. You can add other locations and accounts in Settings.
+
+### Install with a command
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hukusuke1007/shoherd/main/install.sh | sh
+```
+
+On macOS, this installs the app and the `shoherd` command. On Linux (x64 and arm64), it installs only the `shoherd` command. It never asks for your password. Run it again to update. If you only want the command on macOS, end the line with `| sh -s -- --cli-only`.
+
+### Build from source
+
+You need [Rust](https://rustup.rs) 1.92 or later, [Node.js](https://nodejs.org) 24 or later, [pnpm](https://pnpm.io), and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS.
 
 ```sh
 git clone https://github.com/hukusuke1007/shoherd.git
 cd shoherd
 pnpm install
-pnpm build --bundles app    # macOS
+pnpm build --bundles app                               # macOS
+cargo install --locked --path crates/shoherd-cli       # The shoherd command
 ```
 
-Then move `target/release/bundle/macos/ShoHerd.app` to your Applications folder. On Linux, start the app with `pnpm dev` for now, because the packages have not been tested.
-
-ShoHerd finds your tools' data on its own, including locations set with `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. You can add other locations and accounts in Settings.
+Then move `target/release/bundle/macos/ShoHerd.app` to your Applications folder. There is no Linux package of the app yet, so start it with `pnpm dev` for now.
 
 ### Command line
 
 The `shoherd` command shows the same sessions in a terminal.
 
 ```sh
-cargo install --locked --path crates/shoherd-cli
 shoherd watch           # Keep showing sessions (--once to print once, --json for JSON)
 shoherd status          # Show where each tool's data was found
 ```

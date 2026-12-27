@@ -5,6 +5,8 @@
 <p align="center">그 에이전트, 지금 뭐 하고 있나요?</p>
 
 <p align="center">
+  <a href="https://github.com/hukusuke1007/shoherd/releases/latest"><img src="https://img.shields.io/github/v/release/hukusuke1007/shoherd?label=release" alt="latest release"></a>
+  <a href="https://github.com/hukusuke1007/shoherd/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/hukusuke1007/shoherd/ci.yml?branch=main&label=CI" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
   <a href="#설치"><img src="https://img.shields.io/badge/macOS-supported-blue" alt="macOS: supported"></a>
   <a href="#설치"><img src="https://img.shields.io/badge/Linux-preview-blue" alt="Linux: preview"></a>
@@ -51,8 +53,7 @@ Claude Code, Codex, Antigravity, Grok을 지원합니다. 평소 사용 방식�
 
 메뉴 막대에 상주하는 macOS·Linux용 데스크톱 앱이며, 터미널에서 쓰는 `shoherd` 명령도 있습니다. 모든 것이 내 컴퓨터에서 실행됩니다. 계정도 필요 없고, 사용 정보를 수집하지도 않습니다.
 
-> [!NOTE]
-> v0.1은 아직 개발 중이며 내려받을 수 있는 파일이 없습니다. [소스에서 빌드](#설치)하면 사용할 수 있습니다.
+**[macOS용 다운로드](https://github.com/hukusuke1007/shoherd/releases/latest/download/ShoHerd.dmg)** (Apple 실리콘). Linux와 다른 설치 방법은 [설치](#설치)를 참고하세요.
 
 ## 할 수 있는 일
 
@@ -100,25 +101,39 @@ T3 Code, cmux, Orca, Herdr에서 시작한 세션은 해당 앱의 세션으로 
 
 ## 설치
 
-아직 배포한 버전이 없으므로 직접 빌드해야 합니다. [Rust](https://rustup.rs) 1.92 이상, [Node.js](https://nodejs.org) 24 이상, [pnpm](https://pnpm.io), 그리고 운영체제에 맞는 [Tauri 필수 구성 요소](https://v2.tauri.app/start/prerequisites/)가 필요합니다.
+### macOS
+
+Apple 실리콘 Mac이 필요합니다. [ShoHerd.dmg](https://github.com/hukusuke1007/shoherd/releases/latest/download/ShoHerd.dmg)를 내려받아 열고 ShoHerd를 응용 프로그램 폴더로 드래그하세요. 새 버전이 나오면 ShoHerd가 알려 줍니다.
+
+ShoHerd는 각 도구의 데이터를 자동으로 찾습니다. `CLAUDE_CONFIG_DIR`과 `CODEX_HOME`으로 바꾼 위치도 찾습니다. 다른 위치와 계정은 설정에서 추가할 수 있습니다.
+
+### 명령으로 설치
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hukusuke1007/shoherd/main/install.sh | sh
+```
+
+macOS에서는 앱과 `shoherd` 명령을, Linux(x64, arm64)에서는 `shoherd` 명령만 설치합니다. 암호를 묻지 않습니다. 다시 실행하면 최신 버전으로 업데이트됩니다. macOS에서 명령만 설치하려면 줄 끝을 `| sh -s -- --cli-only`로 바꾸세요.
+
+### 소스에서 빌드
+
+[Rust](https://rustup.rs) 1.92 이상, [Node.js](https://nodejs.org) 24 이상, [pnpm](https://pnpm.io), 그리고 운영체제에 맞는 [Tauri 필수 구성 요소](https://v2.tauri.app/start/prerequisites/)가 필요합니다.
 
 ```sh
 git clone https://github.com/hukusuke1007/shoherd.git
 cd shoherd
 pnpm install
-pnpm build --bundles app    # macOS
+pnpm build --bundles app                               # macOS
+cargo install --locked --path crates/shoherd-cli       # shoherd 명령
 ```
 
-만들어진 `target/release/bundle/macos/ShoHerd.app`을 응용 프로그램 폴더로 옮깁니다. Linux 패키지는 아직 시험하지 않았으므로, 지금은 `pnpm dev`로 앱을 실행하세요.
-
-ShoHerd는 각 도구의 데이터를 자동으로 찾습니다. `CLAUDE_CONFIG_DIR`과 `CODEX_HOME`으로 바꾼 위치도 찾습니다. 다른 위치와 계정은 설정에서 추가할 수 있습니다.
+만들어진 `target/release/bundle/macos/ShoHerd.app`을 응용 프로그램 폴더로 옮깁니다. Linux용 앱 패키지는 아직 없으므로, 지금은 `pnpm dev`로 앱을 실행하세요.
 
 ### 명령줄
 
 `shoherd` 명령은 같은 세션을 터미널에 보여 줍니다.
 
 ```sh
-cargo install --locked --path crates/shoherd-cli
 shoherd watch           # 세션을 계속 표시 (--once: 한 번만, --json: JSON)
 shoherd status          # 각 도구의 데이터를 찾은 위치 표시
 ```

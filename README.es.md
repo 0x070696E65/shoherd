@@ -5,6 +5,8 @@
 <p align="center">Tus agentes están ocupados. ¿Sabes qué están haciendo?</p>
 
 <p align="center">
+  <a href="https://github.com/hukusuke1007/shoherd/releases/latest"><img src="https://img.shields.io/github/v/release/hukusuke1007/shoherd?label=release" alt="latest release"></a>
+  <a href="https://github.com/hukusuke1007/shoherd/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/hukusuke1007/shoherd/ci.yml?branch=main&label=CI" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
   <a href="#instalación"><img src="https://img.shields.io/badge/macOS-supported-blue" alt="macOS: supported"></a>
   <a href="#instalación"><img src="https://img.shields.io/badge/Linux-preview-blue" alt="Linux: preview"></a>
@@ -51,8 +53,7 @@ Funciona con Claude Code, Codex, Antigravity y Grok. No tienes que cambiar tu fo
 
 Es una app de escritorio para macOS y Linux que permanece en la barra de menús, y también incluye el comando `shoherd`. Todo se ejecuta en tu equipo. No necesitas una cuenta y no hay telemetría.
 
-> [!NOTE]
-> La versión 0.1 sigue en desarrollo y todavía no hay nada que descargar. Puedes [compilarla desde el código fuente](#instalación).
+**[Descargar para macOS](https://github.com/hukusuke1007/shoherd/releases/latest/download/ShoHerd.dmg)** (Apple Silicon). Para Linux y otras formas de instalarlo, consulta [Instalación](#instalación).
 
 ## Qué puedes hacer
 
@@ -100,25 +101,39 @@ Las sesiones iniciadas desde T3 Code, cmux, Orca o Herdr aparecen bajo esa app, 
 
 ## Instalación
 
-Todavía no hay ninguna versión publicada, así que tienes que compilar ShoHerd. Necesitas [Rust](https://rustup.rs) 1.92 o posterior, [Node.js](https://nodejs.org) 24 o posterior, [pnpm](https://pnpm.io) y los [requisitos previos de Tauri](https://v2.tauri.app/start/prerequisites/) para tu sistema.
+### macOS
+
+Necesitas un Mac con Apple Silicon. Descarga [ShoHerd.dmg](https://github.com/hukusuke1007/shoherd/releases/latest/download/ShoHerd.dmg), ábrelo y arrastra ShoHerd a la carpeta Aplicaciones. ShoHerd te avisa cuando hay una versión nueva.
+
+ShoHerd encuentra por sí solo los datos de tus herramientas, incluidas las ubicaciones definidas con `CLAUDE_CONFIG_DIR` y `CODEX_HOME`. Puedes añadir otras ubicaciones y cuentas en Ajustes.
+
+### Instalar con un comando
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hukusuke1007/shoherd/main/install.sh | sh
+```
+
+En macOS instala la app y el comando `shoherd`. En Linux (x64 y arm64) instala solo el comando `shoherd`. Nunca pide tu contraseña. Ejecútalo de nuevo para actualizar. Si en macOS solo quieres el comando, termina la línea con `| sh -s -- --cli-only`.
+
+### Compilar desde el código fuente
+
+Necesitas [Rust](https://rustup.rs) 1.92 o posterior, [Node.js](https://nodejs.org) 24 o posterior, [pnpm](https://pnpm.io) y los [requisitos previos de Tauri](https://v2.tauri.app/start/prerequisites/) para tu sistema.
 
 ```sh
 git clone https://github.com/hukusuke1007/shoherd.git
 cd shoherd
 pnpm install
-pnpm build --bundles app    # macOS
+pnpm build --bundles app                               # macOS
+cargo install --locked --path crates/shoherd-cli       # El comando shoherd
 ```
 
-Después, mueve `target/release/bundle/macos/ShoHerd.app` a la carpeta Aplicaciones. En Linux, por ahora inicia la app con `pnpm dev`, porque los paquetes aún no se han probado.
-
-ShoHerd encuentra por sí solo los datos de tus herramientas, incluidas las ubicaciones definidas con `CLAUDE_CONFIG_DIR` y `CODEX_HOME`. Puedes añadir otras ubicaciones y cuentas en Ajustes.
+Después, mueve `target/release/bundle/macos/ShoHerd.app` a la carpeta Aplicaciones. Todavía no hay un paquete de la app para Linux, así que por ahora iníciala con `pnpm dev`.
 
 ### Línea de comandos
 
 El comando `shoherd` muestra las mismas sesiones en un terminal.
 
 ```sh
-cargo install --locked --path crates/shoherd-cli
 shoherd watch           # Muestra las sesiones continuamente (--once: una sola vez, --json: JSON)
 shoherd status          # Muestra dónde se encontraron los datos de cada herramienta
 ```

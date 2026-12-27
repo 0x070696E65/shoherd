@@ -5,6 +5,8 @@
 <p align="center">你的代理，現在在做什麼？</p>
 
 <p align="center">
+  <a href="https://github.com/hukusuke1007/shoherd/releases/latest"><img src="https://img.shields.io/github/v/release/hukusuke1007/shoherd?label=release" alt="latest release"></a>
+  <a href="https://github.com/hukusuke1007/shoherd/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/hukusuke1007/shoherd/ci.yml?branch=main&label=CI" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
   <a href="#安裝"><img src="https://img.shields.io/badge/macOS-supported-blue" alt="macOS: supported"></a>
   <a href="#安裝"><img src="https://img.shields.io/badge/Linux-preview-blue" alt="Linux: preview"></a>
@@ -51,8 +53,7 @@ ShoHerd 讓你交給代理、卻看不見的工作重新清晰可見。
 
 它是一款常駐選單列的 macOS 和 Linux 桌面應用程式，另外還提供 `shoherd` 指令。一切都在你的電腦上執行，不需要帳號，也不收集使用資料。
 
-> [!NOTE]
-> v0.1 仍在開發中，目前還沒有可下載的檔案。你可以[從原始碼建置](#安裝)。
+**[下載 macOS 版](https://github.com/hukusuke1007/shoherd/releases/latest/download/ShoHerd.dmg)**（Apple 晶片）。Linux 及其他安裝方式請參閱[安裝](#安裝)。
 
 ## 功能
 
@@ -100,25 +101,39 @@ ShoHerd 讓你交給代理、卻看不見的工作重新清晰可見。
 
 ## 安裝
 
-目前還沒有發布版本，需要你自行建置。你需要 [Rust](https://rustup.rs) 1.92 或更新版本、[Node.js](https://nodejs.org) 24 或更新版本、[pnpm](https://pnpm.io)，以及適用於你的作業系統的 [Tauri 必要條件](https://v2.tauri.app/start/prerequisites/)。
+### macOS
+
+需要搭載 Apple 晶片的 Mac。下載並打開 [ShoHerd.dmg](https://github.com/hukusuke1007/shoherd/releases/latest/download/ShoHerd.dmg)，然後把 ShoHerd 拖到「應用程式」資料夾。有新版本時，ShoHerd 會通知你。
+
+ShoHerd 會自動找到各工具的資料，包括以 `CLAUDE_CONFIG_DIR` 和 `CODEX_HOME` 指定的位置。你可以在設定中加入其他位置和帳號。
+
+### 用指令安裝
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hukusuke1007/shoherd/main/install.sh | sh
+```
+
+在 macOS 上會安裝應用程式和 `shoherd` 指令，在 Linux（x64 和 arm64）上只安裝 `shoherd` 指令。安裝過程不會要求輸入密碼。再次執行即可更新。如果在 macOS 上只需要指令，請把行尾改為 `| sh -s -- --cli-only`。
+
+### 從原始碼建置
+
+你需要 [Rust](https://rustup.rs) 1.92 或更新版本、[Node.js](https://nodejs.org) 24 或更新版本、[pnpm](https://pnpm.io)，以及適用於你的作業系統的 [Tauri 必要條件](https://v2.tauri.app/start/prerequisites/)。
 
 ```sh
 git clone https://github.com/hukusuke1007/shoherd.git
 cd shoherd
 pnpm install
-pnpm build --bundles app    # macOS
+pnpm build --bundles app                               # macOS
+cargo install --locked --path crates/shoherd-cli       # shoherd 指令
 ```
 
-然後把 `target/release/bundle/macos/ShoHerd.app` 移到「應用程式」資料夾。Linux 的安裝套件尚未測試，目前請用 `pnpm dev` 啟動應用程式。
-
-ShoHerd 會自動找到各工具的資料，包括以 `CLAUDE_CONFIG_DIR` 和 `CODEX_HOME` 指定的位置。你可以在設定中加入其他位置和帳號。
+然後把 `target/release/bundle/macos/ShoHerd.app` 移到「應用程式」資料夾。Linux 版應用程式尚未提供安裝套件，目前請用 `pnpm dev` 啟動。
 
 ### 命令列
 
 `shoherd` 指令會在終端機中顯示同樣的工作階段。
 
 ```sh
-cargo install --locked --path crates/shoherd-cli
 shoherd watch           # 持續顯示工作階段（--once 只顯示一次，--json 輸出 JSON）
 shoherd status          # 顯示各工具資料所在的位置
 ```

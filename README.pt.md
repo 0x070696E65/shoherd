@@ -5,6 +5,8 @@
 <p align="center">Seus agentes estão ocupados. Você sabe o que eles estão fazendo?</p>
 
 <p align="center">
+  <a href="https://github.com/hukusuke1007/shoherd/releases/latest"><img src="https://img.shields.io/github/v/release/hukusuke1007/shoherd?label=release" alt="latest release"></a>
+  <a href="https://github.com/hukusuke1007/shoherd/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/hukusuke1007/shoherd/ci.yml?branch=main&label=CI" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
   <a href="#instalação"><img src="https://img.shields.io/badge/macOS-supported-blue" alt="macOS: supported"></a>
   <a href="#instalação"><img src="https://img.shields.io/badge/Linux-preview-blue" alt="Linux: preview"></a>
@@ -51,8 +53,7 @@ Funciona com Claude Code, Codex, Antigravity e Grok. Você não precisa mudar a 
 
 É um app de desktop para macOS e Linux que fica na barra de menus, além de um comando `shoherd`. Tudo roda no seu computador. Não há conta nem telemetria.
 
-> [!NOTE]
-> A versão 0.1 ainda está em desenvolvimento e não há nada para baixar por enquanto. Você pode [compilá-la a partir do código-fonte](#instalação).
+**[Baixar para macOS](https://github.com/hukusuke1007/shoherd/releases/latest/download/ShoHerd.dmg)** (Apple Silicon). Para Linux e outras formas de instalar, veja [Instalação](#instalação).
 
 ## O que você pode fazer
 
@@ -100,25 +101,39 @@ As sessões iniciadas pelo T3 Code, cmux, Orca ou Herdr aparecem como sendo dess
 
 ## Instalação
 
-Ainda não há uma versão publicada, então você precisa compilar o ShoHerd. São necessários [Rust](https://rustup.rs) 1.92 ou mais recente, [Node.js](https://nodejs.org) 24 ou mais recente, [pnpm](https://pnpm.io) e os [pré-requisitos do Tauri](https://v2.tauri.app/start/prerequisites/) para o seu sistema.
+### macOS
+
+Você precisa de um Mac com Apple Silicon. Baixe o [ShoHerd.dmg](https://github.com/hukusuke1007/shoherd/releases/latest/download/ShoHerd.dmg), abra-o e arraste o ShoHerd para a pasta Aplicativos. O ShoHerd avisa quando há uma versão nova.
+
+O ShoHerd encontra sozinho os dados das suas ferramentas, inclusive nos locais definidos com `CLAUDE_CONFIG_DIR` e `CODEX_HOME`. Você pode adicionar outros locais e contas em Ajustes.
+
+### Instalar com um comando
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hukusuke1007/shoherd/main/install.sh | sh
+```
+
+No macOS, instala o app e o comando `shoherd`. No Linux (x64 e arm64), instala apenas o comando `shoherd`. Ele nunca pede sua senha. Execute-o de novo para atualizar. Se no macOS você quiser só o comando, termine a linha com `| sh -s -- --cli-only`.
+
+### Compilar a partir do código-fonte
+
+São necessários [Rust](https://rustup.rs) 1.92 ou mais recente, [Node.js](https://nodejs.org) 24 ou mais recente, [pnpm](https://pnpm.io) e os [pré-requisitos do Tauri](https://v2.tauri.app/start/prerequisites/) para o seu sistema.
 
 ```sh
 git clone https://github.com/hukusuke1007/shoherd.git
 cd shoherd
 pnpm install
-pnpm build --bundles app    # macOS
+pnpm build --bundles app                               # macOS
+cargo install --locked --path crates/shoherd-cli       # O comando shoherd
 ```
 
-Depois, mova `target/release/bundle/macos/ShoHerd.app` para a pasta Aplicativos. No Linux, por enquanto inicie o app com `pnpm dev`, porque os pacotes ainda não foram testados.
-
-O ShoHerd encontra sozinho os dados das suas ferramentas, inclusive nos locais definidos com `CLAUDE_CONFIG_DIR` e `CODEX_HOME`. Você pode adicionar outros locais e contas em Ajustes.
+Depois, mova `target/release/bundle/macos/ShoHerd.app` para a pasta Aplicativos. Ainda não há um pacote do app para Linux, então por enquanto inicie-o com `pnpm dev`.
 
 ### Linha de comando
 
 O comando `shoherd` mostra as mesmas sessões em um terminal.
 
 ```sh
-cargo install --locked --path crates/shoherd-cli
 shoherd watch           # Mostra as sessões continuamente (--once: uma única vez, --json: JSON)
 shoherd status          # Mostra onde os dados de cada ferramenta foram encontrados
 ```

@@ -5,6 +5,8 @@
 <p align="center">Vos agents sont occupés. Savez-vous ce qu’ils font ?</p>
 
 <p align="center">
+  <a href="https://github.com/hukusuke1007/shoherd/releases/latest"><img src="https://img.shields.io/github/v/release/hukusuke1007/shoherd?label=release" alt="latest release"></a>
+  <a href="https://github.com/hukusuke1007/shoherd/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/hukusuke1007/shoherd/ci.yml?branch=main&label=CI" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
   <a href="#installation"><img src="https://img.shields.io/badge/macOS-supported-blue" alt="macOS: supported"></a>
   <a href="#installation"><img src="https://img.shields.io/badge/Linux-preview-blue" alt="Linux: preview"></a>
@@ -51,8 +53,7 @@ Compatible avec Claude Code, Codex, Antigravity et Grok. Vous n’avez rien à c
 
 C’est une app de bureau pour macOS et Linux qui reste dans la barre des menus, accompagnée d’une commande `shoherd`. Tout s’exécute sur votre machine. Il n’y a ni compte ni télémétrie.
 
-> [!NOTE]
-> La version 0.1 est encore en développement et il n’y a rien à télécharger pour l’instant. Vous pouvez [la compiler depuis les sources](#installation).
+**[Télécharger pour macOS](https://github.com/hukusuke1007/shoherd/releases/latest/download/ShoHerd.dmg)** (puce Apple). Pour Linux et les autres méthodes, consultez [Installation](#installation).
 
 ## Ce que vous pouvez faire
 
@@ -100,25 +101,39 @@ Les sessions lancées depuis T3 Code, cmux, Orca ou Herdr sont affichées sous l
 
 ## Installation
 
-Aucune version n’est encore publiée : vous devez donc compiler ShoHerd vous-même. Il vous faut [Rust](https://rustup.rs) 1.92 ou plus récent, [Node.js](https://nodejs.org) 24 ou plus récent, [pnpm](https://pnpm.io) et les [prérequis de Tauri](https://v2.tauri.app/start/prerequisites/) pour votre système.
+### macOS
+
+Il vous faut un Mac avec une puce Apple. Téléchargez [ShoHerd.dmg](https://github.com/hukusuke1007/shoherd/releases/latest/download/ShoHerd.dmg), ouvrez-le et faites glisser ShoHerd dans le dossier Applications. ShoHerd vous prévient quand une nouvelle version est disponible.
+
+ShoHerd trouve tout seul les données de vos outils, y compris aux emplacements définis par `CLAUDE_CONFIG_DIR` et `CODEX_HOME`. Vous pouvez ajouter d’autres emplacements et comptes dans les Réglages.
+
+### Installer avec une commande
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hukusuke1007/shoherd/main/install.sh | sh
+```
+
+Sous macOS, elle installe l’app et la commande `shoherd`. Sous Linux (x64 et arm64), elle n’installe que la commande `shoherd`. Elle ne demande jamais votre mot de passe. Relancez-la pour mettre à jour. Si vous ne voulez que la commande sous macOS, terminez la ligne par `| sh -s -- --cli-only`.
+
+### Compiler depuis les sources
+
+Il vous faut [Rust](https://rustup.rs) 1.92 ou plus récent, [Node.js](https://nodejs.org) 24 ou plus récent, [pnpm](https://pnpm.io) et les [prérequis de Tauri](https://v2.tauri.app/start/prerequisites/) pour votre système.
 
 ```sh
 git clone https://github.com/hukusuke1007/shoherd.git
 cd shoherd
 pnpm install
-pnpm build --bundles app    # macOS
+pnpm build --bundles app                               # macOS
+cargo install --locked --path crates/shoherd-cli       # La commande shoherd
 ```
 
-Placez ensuite `target/release/bundle/macos/ShoHerd.app` dans le dossier Applications. Sous Linux, lancez pour l’instant l’app avec `pnpm dev`, car les paquets n’ont pas encore été testés.
-
-ShoHerd trouve tout seul les données de vos outils, y compris aux emplacements définis par `CLAUDE_CONFIG_DIR` et `CODEX_HOME`. Vous pouvez ajouter d’autres emplacements et comptes dans les Réglages.
+Placez ensuite `target/release/bundle/macos/ShoHerd.app` dans le dossier Applications. Il n’y a pas encore de paquet de l’app pour Linux : lancez-la pour l’instant avec `pnpm dev`.
 
 ### Ligne de commande
 
 La commande `shoherd` affiche les mêmes sessions dans un terminal.
 
 ```sh
-cargo install --locked --path crates/shoherd-cli
 shoherd watch           # Affiche les sessions en continu (--once : une seule fois, --json : JSON)
 shoherd status          # Affiche où les données de chaque outil ont été trouvées
 ```
