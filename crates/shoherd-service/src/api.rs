@@ -127,7 +127,7 @@ pub enum Request {
         request: String,
         refine: bool,
     },
-    CustomIcon,
+    IconPreviews,
     AdoptIcon,
 }
 
@@ -224,7 +224,7 @@ impl Service {
                 request,
                 refine,
             } => json(&self.create_icon(&maker, &request, refine)?),
-            Request::CustomIcon => json(&self.custom_icon_preview()),
+            Request::IconPreviews => json(&self.icon_previews()),
             Request::AdoptIcon => json(&self.adopt_icon()?),
         }
     }

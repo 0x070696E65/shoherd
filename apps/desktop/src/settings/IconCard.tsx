@@ -1,12 +1,19 @@
+import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type IconPreview, type Info, type Settings } from "../api";
+import { api, type IconPreview, type Info, type Settings, type TrayIcon } from "../api";
 import { describeError } from "../common/errors";
 import { useT } from "../common/i18n";
 import { MenuButton } from "../common/Menu";
 import { useToast } from "../common/toast";
 import { Creator } from "./Creator";
 import { Card, Row, Toggle } from "./fields";
+
+interface Choice {
+  kind: TrayIcon;
+  name: string;
+  picture: ReactNode;
+}
 
 interface Props {
   settings: Settings;
@@ -16,32 +23,37 @@ interface Props {
   change: (patch: Partial<Settings>) => void;
 }
 
+const PREVIEWS = ["icon-previews"];
+
 export function IconCard({ settings, info, isShown, change }: Props) {
   const t = useT();
   const toast = useToast();
   const client = useQueryClient();
-  const { data: preview } = useQuery({
-    queryKey: ["custom-icon"],
-    queryFn: api.customIcon,
+  const { data: previews } = useQuery({
+    queryKey: PREVIEWS,
+    queryFn: api.iconPreviews,
     gcTime: 0,
   });
   const fail = (error: unknown) => toast(t("icon.failed", { reason: describeError(error, t) }));
-  const { trayAnimation, useCustomIcon, customIcon } = settings;
+  const { trayAnimation, trayIcon, customIcon } = settings;
   // Linux では、アイコンを動かせない。
   const canMove = info.platform === "macos";
   const isMoving = canMove && trayAnimation;
-  const standard = {
-    isCustom: false,
-    name: t("icon.standard"),
-    picture: <Wave isMoving={isMoving} />,
+  const picture = (preview: IconPreview | null | undefined) =>
+    preview && <Picture preview={preview} isMoving={isMoving} />;
+  const sheep: Choice = {
+    kind: "sheep",
+    name: t("icon.sheep"),
+    picture: picture(previews?.sheep),
   };
-  const custom = customIcon !== null && {
-    isCustom: true,
-    name: customIcon,
-    picture: preview && <Picture preview={preview} isMoving={isMoving} />,
-  };
-  const icons = custom ? [standard, custom] : [standard];
-  const chosen = (useCustomIcon && custom) || standard;
+  const icons: Choice[] = [
+    sheep,
+    { kind: "wave", name: t("icon.wave"), picture: <Wave isMoving={isMoving} /> },
+  ];
+  if (customIcon !== null) {
+    icons.push({ kind: "custom", name: customIcon, picture: picture(previews?.custom) });
+  }
+  const chosen = icons.find((icon) => icon.kind === trayIcon) ?? sheep;
 
   return (
     <Card title={t("icon.card")}>
@@ -69,11 +81,11 @@ export function IconCard({ settings, info, isShown, change }: Props) {
           >
             {icons.map((icon) => (
               <button
-                key={String(icon.isCustom)}
+                key={icon.kind}
                 type="button"
                 className="choice icon-choice"
                 aria-pressed={icon === chosen}
-                onClick={() => change({ useCustomIcon: icon.isCustom })}
+                onClick={() => change({ trayIcon: icon.kind })}
               >
                 {icon.picture}
                 <span>{icon.name}</span>
@@ -91,10 +103,8 @@ export function IconCard({ settings, info, isShown, change }: Props) {
         onSelect={(iconMaker) => change({ iconMaker })}
         create={api.createIcon}
         canRefine
-        adopt={() =>
-          api.adoptIcon().then(() => client.invalidateQueries({ queryKey: ["custom-icon"] }))
-        }
-        onAdopt={(name) => change({ customIcon: name, useCustomIcon: true })}
+        adopt={() => api.adoptIcon().then(() => client.invalidateQueries({ queryKey: PREVIEWS }))}
+        onAdopt={(name) => change({ customIcon: name, trayIcon: "custom" })}
         fail={fail}
       >
         {(created, title) => (
@@ -108,7 +118,7 @@ export function IconCard({ settings, info, isShown, change }: Props) {
 }
 
 /**
- * 標準の波。形は `icons/tray/normal.png` に合わせる。
+ * 波。形は `icons/tray/normal.png` に合わせる。
  * 左右の線は、流れても途切れない長さにし、はみ出す分は CSS で隠す。
  */
 function Wave({ isMoving }: { isMoving: boolean }) {
@@ -125,7 +135,7 @@ interface PictureProps {
   label?: string;
 }
 
-/** 作ったアイコンの見本。 */
+/** 羊や、作ったアイコンの見本。 */
 function Picture({ preview, isMoving, label = "" }: PictureProps) {
   return (
     <picture>

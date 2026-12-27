@@ -11,7 +11,10 @@ use shoherd_core::{
     DiskKind, DiskView, FolderKind, InUse, Load, Origin, ProcessState, Status, TerminateBlock,
 };
 use shoherd_e2e::world::{MINUTE, World, ago, agy, claude, codex, grok, now};
-use shoherd_service::{DesignError, Destination, Error, Maker, Service, Settings, TerminateResult};
+use shoherd_service::{
+    DesignError, Destination, Error, IconPreviews, Maker, Service, Settings, TerminateResult,
+    TrayIcon,
+};
 
 const A: &str = "00000000-0000-0000-0000-00000000000a";
 const B: &str = "00000000-0000-0000-0000-00000000000b";
@@ -528,20 +531,21 @@ fn an_icon_is_shown_only_after_it_is_adopted() {
     };
     let shown = |scene: &Scene| scene.service.tray().icon.map(|icon| icon.title());
     let asked = || scene.world.fake.state().asked.last().unwrap().clone();
-    let choose = |use_custom_icon| {
+    let choose = |tray_icon| {
         let settings = Settings {
-            use_custom_icon,
+            tray_icon,
             custom_icon: Some("猫".into()),
             ..scene.service.settings()
         };
         scene.service.update_settings(settings).unwrap();
     };
 
+    assert_eq!(shown(&scene).as_deref(), Some("羊"));
     // 作っただけでは変わらない。作れなかったときは、前の案が残る。
     assert_eq!(create(Some(design("猫", 20.0)), false).unwrap().name, "猫");
     assert!(!asked().contains("The current icon is below"));
-    choose(true);
-    assert_eq!(shown(&scene), None);
+    choose(TrayIcon::Custom);
+    assert_eq!(shown(&scene).as_deref(), Some("羊"));
     let empty = json!({"name": "空", "parts": []});
     let failed = |error| Err(Error::Icon(error));
     assert_eq!(create(Some(empty), false), failed(DesignError::Unusable));
@@ -550,20 +554,25 @@ fn an_icon_is_shown_only_after_it_is_adopted() {
         failed(DesignError::Unusable)
     );
     assert_eq!(create(None, false), failed(DesignError::Refused));
-    assert_eq!(scene.service.custom_icon_preview(), None);
+    assert_eq!(scene.service.icon_previews().custom, None);
 
     scene.service.adopt_icon().unwrap();
-    choose(true);
+    choose(TrayIcon::Custom);
     assert_eq!(shown(&scene).as_deref(), Some("猫"));
-    let preview = scene.service.custom_icon_preview().unwrap();
-    assert!(preview.moving.starts_with("data:image/png;base64,"));
+    let IconPreviews { sheep, custom } = scene.service.icon_previews();
+    for preview in [sheep, custom] {
+        let moving = preview.unwrap().moving;
+        assert!(moving.starts_with("data:image/png;base64,"));
+    }
 
     // 直すときは、今の案を添えて頼む。使うと決めるまでは、前のアイコンのまま。
     create(Some(design("子猫", 21.0)), false).unwrap();
     create(Some(design("太い猫", 22.0)), true).unwrap();
     assert!(asked().contains("子猫"));
     assert_eq!(shown(&scene).as_deref(), Some("猫"));
-    choose(false);
+    choose(TrayIcon::Sheep);
+    assert_eq!(shown(&scene).as_deref(), Some("羊"));
+    choose(TrayIcon::Wave);
     assert_eq!(shown(&scene), None);
 }
 

@@ -185,7 +185,7 @@ export interface Settings {
   language: string;
   showInDock: boolean;
   trayAnimation: boolean;
-  useCustomIcon: boolean;
+  trayIcon: TrayIcon;
   /** 作ったアイコンの名前 */
   customIcon: string | null;
   iconMaker: Maker | null;
@@ -345,10 +345,18 @@ type TerminateResult =
   | { kind: "ended" | "unconfirmed" }
   | { kind: "remaining"; targets: Target[]; denied: number };
 
+/** メニューバーに出すアイコン。`custom` は、AI に作ってもらったもの */
+export type TrayIcon = "sheep" | "wave" | "custom";
+
 /** アイコンの見本（`data:` の URL）。黒い線で、背景は透明 */
 export interface IconPreview {
   moving: string;
   still: string;
+}
+
+interface IconPreviews {
+  sheep: IconPreview | null;
+  custom: IconPreview | null;
 }
 
 export interface Created {
@@ -418,7 +426,7 @@ export const api = {
   adoptSound: () => call<null>("adopt-sound"),
   createIcon: (maker: Maker, request: string, refine: boolean) =>
     call<CreatedIcon>("create-icon", { maker, request, refine }),
-  customIcon: () => call<IconPreview | null>("custom-icon"),
+  iconPreviews: () => call<IconPreviews>("icon-previews"),
   adoptIcon: () => call<null>("adopt-icon"),
 };
 

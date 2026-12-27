@@ -12,6 +12,7 @@ mod judge;
 mod load;
 mod mask;
 mod session;
+mod sheep;
 mod text;
 mod tone;
 
@@ -27,6 +28,7 @@ pub use judge::{Judged, Thresholds, judge};
 pub use load::Load;
 pub use mask::mask;
 pub use session::*;
+pub use sheep::sheep;
 pub use text::{display_line, first_line, plain_text};
 pub use tone::{Recipe, recipe_schema};
 

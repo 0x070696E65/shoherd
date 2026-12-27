@@ -23,7 +23,7 @@ use objc2_foundation::{NSRunLoop, NSRunLoopCommonModes, NSTimer};
 use objc2_quartz_core::{CALayer, CATransaction};
 use shoherd_core::{Badge, IconDesign, Load};
 
-use crate::tray_art::{Art, CustomArt, Scene, WaveArt};
+use crate::tray_art::{Art, DesignArt, Scene, WaveArt};
 
 /// スリープの後などに、1回で大きく進めない
 const LONGEST_STEP: Duration = Duration::from_millis(100);
@@ -35,7 +35,7 @@ const FAR: f64 = 10_000.0;
 pub struct Show {
     pub load: Load,
     pub badge: Option<Badge>,
-    /// `None` なら標準の波
+    /// `None` なら波
     pub icon: Option<Arc<IconDesign>>,
 }
 
@@ -115,10 +115,10 @@ fn run(overlay: Rc<RefCell<Overlay>>, interval: f64) -> Retained<NSTimer> {
     }
 }
 
-/// 描けない設計図なら、標準の波にする。
+/// 描けない設計図なら、波にする。
 fn art(show: &Show) -> Box<dyn Art> {
-    let custom = show.icon.as_deref().and_then(CustomArt::new);
-    custom.map_or_else(
+    let drawn = show.icon.as_deref().and_then(DesignArt::new);
+    drawn.map_or_else(
         || Box::new(WaveArt::new()) as Box<dyn Art>,
         |art| Box::new(art),
     )

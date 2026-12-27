@@ -1,4 +1,4 @@
-//! メニューバーで動かす絵。標準の波と、AI に作ってもらったアイコン。
+//! メニューバーで動かす絵。波と、設計図から描くもの（羊と、AI に作ってもらったアイコン）。
 
 use std::ptr::null;
 
@@ -16,7 +16,7 @@ use shoherd_core::{Badge, IconArt, IconDesign, Load, icon_png};
 use crate::wave::{SIDE, Wave};
 
 const LINE_WIDTH: f64 = 3.6;
-/// 作ったアイコンの、1回りのコマの数
+/// 設計図から描く絵の、1回りのコマの数
 const FRAMES: u16 = 48;
 /// 1辺の画素数。表示の2倍にして、画素の境目からずれてもぼやけないようにする
 const PIXELS: u16 = 72;
@@ -133,8 +133,8 @@ impl Scene {
     }
 }
 
-/// 作ったアイコン。先に描いておいたコマを、色を付けた層の型抜きに使う。
-pub struct CustomArt {
+/// 設計図から描く絵。先に描いておいたコマを、色を付けた層の型抜きに使う。
+pub struct DesignArt {
     art: IconArt,
     layer: Retained<CALayer>,
     stencil: Retained<CALayer>,
@@ -143,7 +143,7 @@ pub struct CustomArt {
     phase: f64,
 }
 
-impl CustomArt {
+impl DesignArt {
     pub fn new(design: &IconDesign) -> Option<Self> {
         let (layer, stencil) = (CALayer::new(), CALayer::new());
         // SAFETY: `stencil` は、この層にだけ使う。
@@ -158,7 +158,7 @@ impl CustomArt {
     }
 }
 
-impl Art for CustomArt {
+impl Art for DesignArt {
     fn layer(&self) -> &CALayer {
         &self.layer
     }
@@ -188,7 +188,7 @@ impl Art for CustomArt {
     }
 }
 
-/// 作ったアイコンが1秒に動く回数。使用量が多いほど速くする。
+/// 設計図から描く絵が1秒に動く回数。使用量が多いほど速くする。
 fn turns(load: Load) -> f64 {
     match load {
         Load::Calm => 0.0,

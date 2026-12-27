@@ -23,6 +23,17 @@ const fn hours(hours: u32) -> Millis {
     hours as Millis * 60 * 60_000
 }
 
+/// メニューバーに出すアイコン。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TrayIcon {
+    #[default]
+    Sheep,
+    Wave,
+    /// AI に作ってもらったもの
+    Custom,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -71,8 +82,7 @@ pub struct Settings {
     pub show_in_dock: bool,
     /// 監視中のセッションのメモリに合わせて、メニューバーのアイコンを動かす
     pub tray_animation: bool,
-    /// 標準の波の代わりに、作ったアイコンを出す
-    pub use_custom_icon: bool,
+    pub tray_icon: TrayIcon,
     /// 作ったアイコンの名前。まだなければ `None`
     pub custom_icon: Option<String>,
     /// アイコンを頼む相手。まだ選んでいなければ `None`
@@ -117,7 +127,7 @@ impl Default for Settings {
             language: "auto".into(),
             show_in_dock: false,
             tray_animation: true,
-            use_custom_icon: false,
+            tray_icon: TrayIcon::default(),
             custom_icon: None,
             icon_maker: None,
             welcomed: false,

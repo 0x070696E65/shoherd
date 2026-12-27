@@ -21,14 +21,16 @@ async function openProvider(page: Page, name: string) {
   await provider(page, name).locator(".provider-head").click();
 }
 
-/** 標準の波と作ったアイコンの絵が、どちらも動いているか、どちらも止まっているか。 */
+/** 羊、波、作ったアイコンの絵が、どれも動いているか、どれも止まっているか。 */
 async function expectMotion(icons: Locator, isMoving: boolean) {
   const wave = icons.locator("svg.icon-picture path");
   await expect.poll(() => wave.evaluate((path) => path.getAnimations().length)).toBe(+isMoving);
   // 動く PNG には、コマの数を表す acTL がある。
   const isAnimated = (image: HTMLImageElement) =>
     atob(image.src.slice(image.src.indexOf(",") + 1)).includes("acTL");
-  await expect.poll(() => icons.locator("img").evaluate(isAnimated)).toBe(isMoving);
+  for (const image of await icons.locator("img").all()) {
+    await expect.poll(() => image.evaluate(isAnimated)).toBe(isMoving);
+  }
 }
 
 test("初回の案内は、閉じると起動し直しても出ない", async ({ page, app }) => {
@@ -594,7 +596,7 @@ test("アイコンを言葉で頼んで描いてもらい、直してから使�
   const picture = page.getByRole("img", { name: "ボール" });
   await expect(picture).toBeVisible();
   expect(await picture.evaluate((one: HTMLImageElement) => one.naturalWidth)).toBe(96);
-  expect((await app.control("state")).trayIcon).toBe(null);
+  expect((await app.control("state")).trayIcon).toBe("羊");
 
   await request.fill("もっと大きく");
   await app.control("answer", { answer: icon("大きなボール") });
@@ -613,7 +615,8 @@ test("アイコンを言葉で頼んで描いてもらい、直してから使�
   // 一覧にも、それぞれの絵を出す。
   await choice.click();
   const icons = page.getByRole("dialog", { name: "表示するアイコン" });
-  await expect(icons.locator("img")).toHaveCount(1);
+  await expect(icons.getByRole("button")).toHaveText(["羊", "波", "大きなボール"]);
+  await expect(icons.locator("img")).toHaveCount(2);
   await expect(icons.locator("svg.icon-picture")).toHaveCount(1);
   await expectMotion(icons, process.platform === "darwin");
   if (process.platform === "darwin") {
@@ -622,9 +625,13 @@ test("アイコンを言葉で頼んで描いてもらい、直してから使�
     await choice.click();
     await expectMotion(icons, false);
   }
-  await saveSettings(page, () => button(icons, "標準の波").click());
-  await expect(page.getByLabel("表示するアイコン: 標準の波")).toBeVisible();
+  await saveSettings(page, () => button(icons, "波").click());
+  await expect(page.getByLabel("表示するアイコン: 波")).toBeVisible();
   expect((await app.control("state")).trayIcon).toBe(null);
+  await page.getByLabel("表示するアイコン: 波").click();
+  await saveSettings(page, () => button(icons, "羊").click());
+  await expect(page.getByLabel("表示するアイコン: 羊")).toBeVisible();
+  expect((await app.control("state")).trayIcon).toBe("羊");
 });
 
 test("設定の左のメニューで項目を切り替え、頼みかけの文は残る", async ({ page }) => {

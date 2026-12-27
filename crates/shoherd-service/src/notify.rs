@@ -19,7 +19,7 @@ pub struct Tray {
     pub state: TrayState,
     /// アイコンの動きの激しさ。`Calm` なら動かさない
     pub load: Load,
-    /// 作ったアイコン。標準の波なら `None`
+    /// 設計図から描くアイコン。波なら `None`
     pub icon: Option<Arc<IconDesign>>,
     pub summary: String,
     /// 監視中のうち、直近に動いたもの

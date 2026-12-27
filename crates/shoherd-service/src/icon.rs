@@ -1,16 +1,19 @@
-//! メニューバーのアイコン。標準の波か、AI に設計してもらった絵を出す。
+//! メニューバーのアイコン。標準の羊、波、AI に設計してもらった絵のどれかを出す。
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use base64::{Engine, prelude::BASE64_STANDARD};
 use serde::Serialize;
-use shoherd_core::{IconArt, IconDesign, icon_png, icon_schema};
+use shoherd_core::{IconArt, IconDesign, icon_png, icon_schema, sheep};
 
 use crate::design::{DesignError, begin};
 use crate::provider::Maker;
 use crate::service::{Error, Service, lock};
+use crate::settings::TrayIcon;
+
+static SHEEP: LazyLock<Arc<IconDesign>> = LazyLock::new(|| Arc::new(sheep()));
 
 const GUIDE: &str = include_str!("icon_guide.md");
 
@@ -24,6 +27,14 @@ const PREVIEW_SECONDS: f32 = 1.4;
 pub struct IconPreview {
     pub moving: String,
     pub still: String,
+}
+
+/// 選ぶ一覧に出す見本。波は画面が描く
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct IconPreviews {
+    pub sheep: Option<IconPreview>,
+    /// 作って使うと決めたもの。まだなければ `None`
+    pub custom: Option<IconPreview>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -80,16 +91,22 @@ impl Service {
         Ok(())
     }
 
-    /// 作って使っているアイコンの見本。まだなければ `None`
-    pub fn custom_icon_preview(&self) -> Option<IconPreview> {
-        let design = lock(&self.icon).clone()?;
-        preview(&design)
+    pub fn icon_previews(&self) -> IconPreviews {
+        let custom = lock(&self.icon).clone();
+        IconPreviews {
+            sheep: preview(&SHEEP),
+            custom: custom.and_then(|design| preview(&design)),
+        }
     }
 
-    /// 設定で選んでいるアイコン。標準の波なら `None`
+    /// 設定で選んでいるアイコン。波なら `None`
     pub(crate) fn tray_icon(&self) -> Option<Arc<IconDesign>> {
-        let chosen = self.settings().use_custom_icon;
-        chosen.then(|| lock(&self.icon).clone()).flatten()
+        let custom = match self.settings().tray_icon {
+            TrayIcon::Wave => return None,
+            TrayIcon::Custom => lock(&self.icon).clone(),
+            TrayIcon::Sheep => None,
+        };
+        Some(custom.unwrap_or_else(|| Arc::clone(&SHEEP)))
     }
 
     fn candidate_icon(&self) -> PathBuf {

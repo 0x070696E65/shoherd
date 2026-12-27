@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::thread;
 
-use shoherd_core::{Badge, IconArt, Status, painted};
+use shoherd_core::{Badge, IconArt, IconDesign, Status, painted, sheep};
 use shoherd_service::{Desktop, PathPrompt, Tray, TraySession, TrayState};
 use tauri::image::Image;
 use tauri::menu::{IconMenuItem, Menu, MenuItem, PredefinedMenuItem};
@@ -75,7 +75,7 @@ impl TrayMenu {
             &[&summary, &line()?, &open, &settings, &line()?, &quit],
         )?;
         let icon = TrayIconBuilder::new()
-            .icon_templated(icon(TrayState::Normal))
+            .icon_templated(drawn(&sheep(), TrayState::Normal).unwrap_or(wave(TrayState::Normal)))
             .menu(&menu)
             .build(app)?;
         #[cfg(target_os = "macos")]
@@ -127,7 +127,9 @@ impl TrayMenu {
         self.settings.set_text(&tray.settings)?;
         self.quit.set_text(&tray.quit)?;
         // 色は付けず、メニューバーの明暗に合わせる。警告と衝突は、右上の印の形で見分ける。
-        let image = custom_icon(tray).unwrap_or_else(|| icon(tray.state));
+        let design = tray.icon.as_deref();
+        let image = design.and_then(|design| drawn(design, tray.state));
+        let image = image.unwrap_or_else(|| wave(tray.state));
         self.icon.set_icon_templated(Some(image))?;
         self.show_count(tray.unnoticed)?;
         #[cfg(target_os = "macos")]
@@ -228,7 +230,8 @@ fn status_icon(session: &TraySession) -> Image<'static> {
     }
 }
 
-fn icon(state: TrayState) -> Image<'static> {
+/// 波の、止まった絵。
+fn wave(state: TrayState) -> Image<'static> {
     match state {
         TrayState::Normal => include_image!("icons/tray/normal.png"),
         TrayState::Paused => include_image!("icons/tray/paused.png"),
@@ -245,15 +248,14 @@ fn badge(state: TrayState) -> Option<Badge> {
     }
 }
 
-/// AI に作ってもらったアイコンの、止まった絵。
-fn custom_icon(tray: &Tray) -> Option<Image<'static>> {
+/// 羊や、AI に作ってもらったアイコンの、止まった絵。
+fn drawn(design: &IconDesign, state: TrayState) -> Option<Image<'static>> {
     const SIDE: u16 = 44;
-    /// 標準のアイコンと同じ色。明るい背景でも暗い背景でも見える
+    /// 波の絵と同じ色。明るい背景でも暗い背景でも見える
     const PLAIN: [u8; 3] = [160; 3];
-    let badge = badge(tray.state);
-    let mut alpha = IconArt::new(tray.icon.as_deref()?)?.alpha(0.0, SIDE, badge);
-    if tray.state == TrayState::Paused {
-        // 標準のアイコンと同じく、止めている間は薄くする。
+    let mut alpha = IconArt::new(design)?.alpha(0.0, SIDE, badge(state));
+    if state == TrayState::Paused {
+        // 波の絵と同じく、止めている間は薄くする。
         for one in &mut alpha {
             *one = (u16::from(*one) * 115 / 255) as u8;
         }
