@@ -20,9 +20,11 @@ import { Bone } from "../common/Bone";
 import { describeError } from "../common/errors";
 import { formatSize } from "../common/format";
 import { useT } from "../common/i18n";
+import { Tip } from "../common/Tip";
 import { useToast } from "../common/toast";
 import { DetailFoot } from "./DetailFoot";
-import { describe, formatClock, formatSeconds } from "./network";
+import { describe, formatClock, formatSeconds, SIDES } from "./network";
+import { NetworkContents } from "./NetworkContents";
 import { NetworkDetail } from "./NetworkDetail";
 import type { DetailProps } from "./SessionDetail";
 import { StatusIcon } from "./StatusIcon";
@@ -105,6 +107,7 @@ export function NetworkPanel({ session, takenAt, range, paused, onOpen }: Detail
               {parts.map(({ rows }, index) => (
                 <Rows
                   key={index === 0 ? "latest" : rows[0]?.id}
+                  session={session.id}
                   rows={rows}
                   above={dayOf(parts[index - 1]?.rows.at(-1)?.at ?? takenAt)}
                   now={rows.some((row) => row.live) ? takenAt : 0}
@@ -240,6 +243,7 @@ function Heads() {
 }
 
 interface RowsProps {
+  session: string;
   rows: NetworkRow[];
   /** すぐ上の行の日付 */
   above: string;
@@ -248,7 +252,7 @@ interface RowsProps {
 }
 
 /** 続けて読んだ、ひとまとまりの行。 */
-const Rows = memo(function Rows({ rows, above, now }: RowsProps) {
+const Rows = memo(function Rows({ session, rows, above, now }: RowsProps) {
   const t = useT();
   const day = (at: number) =>
     new Date(at).toLocaleDateString(t.language, { month: "long", day: "numeric" });
@@ -260,7 +264,7 @@ const Rows = memo(function Rows({ rows, above, now }: RowsProps) {
           {days[index] !== (days[index - 1] ?? above) && (
             <p className="network-break">{day(row.at)}</p>
           )}
-          <Row row={row} now={row.live ? now : 0} />
+          <Row session={session} row={row} now={row.live ? now : 0} />
           {row.measuredFrom !== null && (
             <p className="network-break">
               {t("network.measuredFrom", { time: formatClock(row.measuredFrom).slice(0, 5) })}
@@ -272,8 +276,14 @@ const Rows = memo(function Rows({ rows, above, now }: RowsProps) {
   );
 });
 
-/** `now` は、続いている通信の長さを出すときだけ使う。 */
-const Row = memo(function Row({ row, now }: { row: NetworkRow; now: number }) {
+interface RowProps {
+  session: string;
+  row: NetworkRow;
+  /** 続いている通信の長さを出すときだけ使う */
+  now: number;
+}
+
+const Row = memo(function Row({ session, row, now }: RowProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const { measured, live, failed } = row;
@@ -305,11 +315,21 @@ const Row = memo(function Row({ row, now }: { row: NetworkRow; now: number }) {
           )}
           {measured?.shared && <i title={t("network.sharedNote")}>{t("network.shared")}</i>}
         </span>
-        <span>{measured ? formatSize(measured.sent) : "—"}</span>
-        <span>{measured ? formatSize(measured.received) : "—"}</span>
+        {SIDES.map((side) => {
+          const size = measured && formatSize(measured[side]);
+          return (
+            <Tip
+              key={side}
+              title={[t(`network.${side}`), size].filter(Boolean).join(" ")}
+              body={<NetworkContents session={session} row={row} side={side} max={5} />}
+            >
+              {size ?? "—"}
+            </Tip>
+          );
+        })}
         <span>{duration === null ? "—" : formatSeconds(duration, t)}</span>
       </button>
-      {open && <NetworkDetail row={row} />}
+      {open && <NetworkDetail session={session} row={row} />}
     </>
   );
 });

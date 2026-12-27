@@ -13,7 +13,7 @@ use rusqlite::OptionalExtension;
 use serde_json::{Map, Value};
 use shoherd_core::{Author, Context, ContextDraft, Harness, Millis, PartKind, estimate};
 
-use super::{Call, Calls, add_tool, readable, tag, title_of};
+use super::{Call, Calls, Said, add_tool, readable, tag, title_of};
 use crate::agy::{self, Step, conversation_database, split_request};
 use crate::disk::open_log;
 use crate::lines::each_line;
@@ -23,7 +23,7 @@ use crate::sqlite::{read_any, with_suffix};
 
 /// 会話ログのうち、長い文を省いていないもの。
 const FULL: &str = "transcript_full.jsonl";
-const CHECKPOINT: &str = "CHECKPOINT";
+pub const CHECKPOINT: &str = "CHECKPOINT";
 
 pub fn files(log: &Path) -> Vec<PathBuf> {
     let database = conversation_database(log);
@@ -175,7 +175,7 @@ impl Reader {
             let at = message.number(18).and_then(|step| times.get(&step));
             let (at, text) = (at.copied(), message.text(3));
             match message.number(2) {
-                Some(1) => said(&text, at, draft),
+                Some(1) => put_said(&text, at, draft),
                 Some(2) => {
                     let calls = message.all(6).filter_map(Record::read);
                     let calls = calls.map(|call| {
@@ -193,7 +193,7 @@ impl Reader {
     fn step(&mut self, step: &Step, draft: &mut ContextDraft) {
         let (at, text) = (time(step), &step.content);
         match step.kind.as_str() {
-            "USER_INPUT" | "SYSTEM_MESSAGE" => said(text, at, draft),
+            "USER_INPUT" | "SYSTEM_MESSAGE" => put_said(text, at, draft),
             CHECKPOINT => draft.add(PartKind::Summary, None, at, text),
             "PLANNER_RESPONSE" => {
                 let calls = step.tool_calls.iter().map(|call| (String::new(), call));
@@ -221,7 +221,7 @@ impl Reader {
     }
 }
 
-fn shown(id: String, call: &agy::Call) -> Call {
+pub fn shown(id: String, call: &agy::Call) -> Call {
     let value = |name: &String, value: &Value| call.arg(name).map_or(value.clone(), Value::String);
     let input: Map<_, _> = (call.args.iter())
         .map(|(name, one)| (name.clone(), value(name, one)))
@@ -234,22 +234,24 @@ fn shown(id: String, call: &agy::Call) -> Call {
 }
 
 /// 利用者の側から送った文。利用者の指示には、時刻や設定の変更などが付いている。
-fn said(text: &str, at: Option<Millis>, draft: &mut ContextDraft) {
-    let mut add = |kind, text: &str| {
-        let title = tag(text).map(str::to_owned);
-        draft.add(kind, title, at, text);
-    };
+pub fn said(text: &str) -> Vec<Said> {
+    let added = |text| Said::added(tag(text), text);
+    if text.contains("<SYSTEM_MESSAGE>") {
+        return vec![added(text)];
+    }
+    let (request, rest) = split_request(text).unwrap_or((text, ""));
+    let rest = Some(rest.trim()).filter(|rest| !rest.is_empty());
+    let own = Said::own(request.trim());
+    rest.map(added).into_iter().chain([own]).collect()
+}
+
+fn put_said(text: &str, at: Option<Millis>, draft: &mut ContextDraft) {
     if text.trim_start().starts_with("<CONTEXT_SUMMARY>") {
         return draft.add(PartKind::Summary, None, at, text);
     }
-    if text.contains("<SYSTEM_MESSAGE>") {
-        return add(PartKind::Added, text);
+    for one in said(text) {
+        one.put_in(at, draft);
     }
-    let (request, rest) = split_request(text).unwrap_or((text, ""));
-    if !rest.trim().is_empty() {
-        add(PartKind::Added, rest.trim());
-    }
-    draft.add_remark(Author::User, None, at, request.trim());
 }
 
 #[cfg(test)]

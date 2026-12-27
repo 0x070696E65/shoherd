@@ -2,6 +2,9 @@ import type { Measured, ModelFailure, NetworkAction, NetworkKind, NetworkRow } f
 import { formatDuration, formatSize, formatTokens } from "../common/format";
 import type { Key, Translator } from "../common/i18n";
 
+/** 通信の向き。画面に並べる順 */
+export const SIDES = ["sent", "received"] as const;
+
 /** `claude-opus-5-6` を「Opus 5.6」にする。ほかの名前は、そのまま出す。 */
 export function modelName(id: string): string {
   const [, family, major, minor] =

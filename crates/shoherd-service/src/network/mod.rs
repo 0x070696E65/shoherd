@@ -12,10 +12,10 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-use shoherd_adapters::{CallReader, HarnessHomes, Moment, Resolver, mcp_hosts};
+use shoherd_adapters::{CallReader, HarnessHomes, Moment, Resolver, mcp_hosts, read_contents};
 use shoherd_core::{
-    Action, ActionKind, Call, Exchange, Harness, Kin, Material, Millis, ProcessState, Session,
-    Trip, exchanges,
+    Action, ActionKind, Call, Contents, Exchange, Harness, Kin, Material, Millis, ProcessState,
+    Session, Trip, exchanges,
 };
 
 use self::log::{Span, TrafficLog};
@@ -294,6 +294,13 @@ impl Service {
             sent,
             received,
         }))
+    }
+
+    /// 1つの行で、送った内容と受け取った内容。
+    pub fn network_contents(&self, id: &str, row: &Place) -> Result<Contents, Error> {
+        let session = self.session(id)?;
+        let log = self.log_of(&session)?;
+        Ok(read_contents(session.harness, &log, &row.id, row.at)?)
     }
 
     fn network_mark(&self, session: &Session, log: &Path) -> String {

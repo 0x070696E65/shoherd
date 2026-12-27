@@ -7,10 +7,12 @@ use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::Value;
 use serde_json::value::RawValue;
-use shoherd_core::{Action, Call, Failure, Millis, ModelCall};
+use shoherd_core::{Action, Call, Failure, Millis, ModelCall, PieceKind};
 
 use super::{Book, CallParser, command, mcp, status_in, web};
 use crate::claude::Usage;
+use crate::context::claude::{call, rendered_text, said};
+use crate::context::{Said, body};
 use crate::log::parse_time;
 
 #[derive(Deserialize)]
@@ -24,6 +26,10 @@ struct Line<'a> {
     request_id: Option<String>,
     forked_from: Option<IgnoredAny>,
     #[serde(default)]
+    is_meta: bool,
+    #[serde(default)]
+    is_compact_summary: bool,
+    #[serde(default)]
     is_api_error_message: bool,
     api_error_status: Option<Value>,
     #[serde(borrow)]
@@ -31,9 +37,16 @@ struct Line<'a> {
     #[serde(borrow)]
     params: Option<&'a RawValue>,
     #[serde(borrow)]
+    thread: Option<&'a RawValue>,
+    #[serde(borrow)]
     error: Option<&'a RawValue>,
     #[serde(borrow)]
     tool_use_result: Option<&'a RawValue>,
+    /// 指示に足した文と、その送ったときの形
+    #[serde(borrow)]
+    attachment: Option<&'a RawValue>,
+    #[serde(borrow)]
+    rendered: Option<&'a RawValue>,
     retry_attempt: Option<u32>,
     retry_in_ms: Option<f64>,
     tool_use_id: Option<String>,
@@ -45,6 +58,13 @@ struct Line<'a> {
 #[derive(Deserialize)]
 struct Params {
     model: Option<String>,
+}
+
+/// サーバーに残っている会話の、続きとして送ったか。
+#[derive(Deserialize)]
+struct Thread {
+    #[serde(rename = "type")]
+    kind: String,
 }
 
 #[derive(Deserialize)]
@@ -66,6 +86,14 @@ struct Reason {
 #[derive(Deserialize)]
 struct Connection {
     code: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Attachment {
+    #[serde(rename = "type")]
+    kind: String,
+    #[serde(default)]
+    prompt: Value,
 }
 
 #[derive(Deserialize)]
@@ -134,6 +162,7 @@ impl CallParser for Parser {
                 }
             }
             "user" => self.returned(&line, at),
+            "attachment" => self.attached(&line),
             "system" if line.subtype.as_deref() == Some("api_error") => self.refused(&line, at),
             _ => {}
         }
@@ -141,6 +170,10 @@ impl CallParser for Parser {
 
     fn collect(&self, calls: &mut Vec<Call>) {
         self.book.collect(calls);
+    }
+
+    fn book(&mut self) -> &mut Book {
+        &mut self.book
     }
 }
 
@@ -153,6 +186,11 @@ impl Parser {
         }
         let model = parse::<Params>(line.params).and_then(|params| params.model);
         self.ask(id, at, model);
+        if let Some(notes) = &mut self.book.notes
+            && let Some(thread) = parse::<Thread>(line.thread)
+        {
+            notes.sent_whole(id, thread.kind == "create");
+        }
     }
 
     fn ask(&mut self, id: &str, at: Millis, model: Option<String>) {
@@ -193,14 +231,18 @@ impl Parser {
                     call.output = Some(usage.output_tokens);
                 }
             }
+            self.noted_reply(&id, &message.content);
             self.answering = Some((id, reply.clone()));
         }
         for block in message.content.as_array().into_iter().flatten() {
+            if let Some(notes) = &mut self.book.notes {
+                call(block).iter().for_each(|call| notes.used(call));
+            }
             let name = block["name"].as_str().unwrap_or_default();
             if block["type"] == "tool_use"
                 && let Some(id) = block["id"]
                     .as_str()
-                    .filter(|id| !self.book.0.contains_key(*id))
+                    .filter(|id| !self.book.calls.contains_key(*id))
                 && let Some(action) = action(name, &block["input"])
             {
                 self.book.open(id, at, action);
@@ -211,6 +253,7 @@ impl Parser {
     fn returned(&mut self, line: &Line, at: Millis) {
         let content = parse::<Message>(line.message).map(|message| message.content);
         let content = content.unwrap_or_default();
+        self.noted_words(line, &content);
         let blocks = content.as_array().map(Vec::as_slice).unwrap_or_default();
         for block in blocks {
             let Some(id) = block["tool_use_id"].as_str() else {
@@ -231,6 +274,66 @@ impl Parser {
             self.book.close(&asked, at);
         }
         self.prompted_at = Some(at);
+    }
+
+    fn noted_reply(&mut self, id: &str, content: &Value) {
+        let Some(notes) = &mut self.book.notes else {
+            return;
+        };
+        for block in content.as_array().into_iter().flatten() {
+            let text = |key: &str| block[key].as_str().unwrap_or_default();
+            match text("type") {
+                "text" => notes.replied(id, PieceKind::Reply, text("text")),
+                "thinking" => notes.replied(id, PieceKind::Thinking, text("thinking")),
+                _ => {
+                    if let Some(call) = call(block) {
+                        notes.called(id, &call);
+                    }
+                }
+            }
+        }
+    }
+
+    /// 次の依頼で送る、指示とツールの結果。
+    fn noted_words(&mut self, line: &Line, content: &Value) {
+        let Some(notes) = &mut self.book.notes else {
+            return;
+        };
+        let is_added = line.is_meta || line.is_compact_summary;
+        let mut say = |text: &str| {
+            for one in said(text, is_added) {
+                notes.say(&one);
+            }
+        };
+        let Value::Array(blocks) = content else {
+            return say(content.as_str().unwrap_or_default());
+        };
+        for block in blocks {
+            if let Some(text) = block["text"].as_str() {
+                say(text);
+            }
+        }
+        for block in blocks {
+            if let Some(id) = block["tool_use_id"].as_str() {
+                notes.returned(id, &body(&block["content"]).0);
+            }
+        }
+    }
+
+    fn attached(&mut self, line: &Line) {
+        // 送ったときの形がないものは、送られていない。
+        if let Some(notes) = &mut self.book.notes
+            && let Some(attachment) = parse::<Attachment>(line.attachment)
+            && let Some(rendered) = parse::<Value>(line.rendered)
+        {
+            let (prompt, _) = body(&attachment.prompt);
+            // 処理中に送った指示も、ここに記録される。
+            notes.say(&if prompt.is_empty() {
+                Said::added(Some(&attachment.kind), &rendered_text(&rendered))
+            } else {
+                Said::own(&prompt)
+            });
+        }
     }
 
     /// 応答をもらえず、少し待って同じ依頼をやり直す。やり直しには `api-request` ができない。

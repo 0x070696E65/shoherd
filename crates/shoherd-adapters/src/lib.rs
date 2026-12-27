@@ -40,7 +40,7 @@ use std::path::{Path, PathBuf};
 use shoherd_core::{Harness, LogSource, SourceState};
 
 pub use agy::{AgyConversation, AgyReader, is_agy};
-pub use calls::CallReader;
+pub use calls::{CallReader, read_contents};
 pub use claude::{ClaudeProcess, claude_processes};
 pub use cmux::{CmuxReader, CmuxSurface};
 pub use commands::CommandStore;

@@ -5,6 +5,7 @@
 mod agy;
 mod claude;
 mod codex;
+mod contents;
 mod grok;
 
 use std::collections::HashMap;
@@ -16,6 +17,8 @@ use serde::Deserialize;
 use serde_json::Value;
 use shoherd_core::{Action, Call, Harness, Millis, ModelCall};
 
+use self::contents::Notes;
+pub use self::contents::read_contents;
 use crate::discover::entries;
 use crate::lines::{next_line_start, read_lines};
 use crate::log::parse_time;
@@ -93,6 +96,11 @@ impl CallReader {
 trait CallParser: Send {
     fn push(&mut self, line: &[u8]);
     fn collect(&self, calls: &mut Vec<Call>);
+    fn book(&mut self) -> &mut Book;
+    /// 送ったことが、まだ `Book` にない依頼。
+    fn waiting(&self) -> Option<String> {
+        None
+    }
 }
 
 fn parser(harness: Harness) -> Box<dyn CallParser> {
@@ -200,34 +208,43 @@ fn time_in(value: &Value) -> Option<Millis> {
 
 /// 覚えているやりとり。
 #[derive(Default)]
-struct Book(HashMap<String, Call>);
+struct Book {
+    calls: HashMap<String, Call>,
+    /// 送受信した内容。1つのやりとりを詳しく見るときだけ集める
+    notes: Option<Notes>,
+}
 
 impl Book {
     fn open(&mut self, id: &str, started_at: Millis, action: Action) {
+        if let Some(notes) = &mut self.notes
+            && matches!(action, Action::Model(_))
+        {
+            notes.asked(id);
+        }
         let call = Call {
             id: id.to_owned(),
             started_at,
             ended_at: None,
             action,
         };
-        self.0.insert(id.to_owned(), call);
+        self.calls.insert(id.to_owned(), call);
     }
 
     fn close(&mut self, id: &str, at: Millis) {
-        if let Some(call) = self.0.get_mut(id) {
+        if let Some(call) = self.calls.get_mut(id) {
             call.ended_at = Some(at.max(call.started_at));
         }
     }
 
     fn model(&mut self, id: &str) -> Option<&mut ModelCall> {
-        match &mut self.0.get_mut(id)?.action {
+        match &mut self.calls.get_mut(id)?.action {
             Action::Model(call) => Some(call),
             _ => None,
         }
     }
 
     fn set_status(&mut self, id: &str, found: u16) {
-        if let Some(call) = self.0.get_mut(id)
+        if let Some(call) = self.calls.get_mut(id)
             && let Action::Web { status, .. } = &mut call.action
         {
             *status = Some(found);
@@ -235,7 +252,7 @@ impl Book {
     }
 
     fn collect(&self, calls: &mut Vec<Call>) {
-        calls.extend(self.0.values().cloned());
+        calls.extend(self.calls.values().cloned());
     }
 }
 

@@ -210,6 +210,20 @@ export type NetworkPlace = Pick<NetworkRow, "at" | "id">;
 /** 新しいほうから、この行まで、この行より古いもの、のどれを読むか */
 type NetworkPart = "latest" | { until: NetworkPlace } | { before: NetworkPlace };
 
+/** 送受信した内容の1件。通信は暗号化されているので、会話の記録から読んだもの。 */
+export interface NetworkPiece {
+  kind: "prompt" | "added" | "result" | "reply" | "thinking" | "call" | "input" | "output";
+  title: string | null;
+  text: string;
+}
+
+interface NetworkContents {
+  /** これまでの会話も、まとめて送り直したか。記録になければ `null` */
+  isWhole: boolean | null;
+  sent: NetworkPiece[];
+  received: NetworkPiece[];
+}
+
 export interface NetworkReading {
   mark: string;
   /** 新しい順 */
@@ -485,6 +499,8 @@ export const api = {
   network: (id: string, kind: NetworkKind | null, part: NetworkPart, seen?: string) =>
     call<NetworkReading | null>("network", { id, kind, part, seen }),
   /** 選んだ場所に書き出す。取り消したら `false` */
+  networkContents: (id: string, row: NetworkPlace) =>
+    call<NetworkContents>("network-contents", { id, row: { at: row.at, id: row.id } }),
   exportNetwork: (id: string) => call<boolean>("export-network", { id }),
   terminateTargets: (id: string) => call<Target[]>("terminate-targets", { id }),
   terminate: (id: string, force: boolean) => call<TerminateResult>("terminate", { id, force }),

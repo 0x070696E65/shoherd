@@ -168,6 +168,16 @@ dialog[data-quiet] :is(button, [type="checkbox"]):focus-visible {
 .tip span {
   color: #c3c7cf;
 }
+/* 送受信した内容など、長いもの */
+.tip.wide {
+  gap: 6px;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 16px));
+}
+.tip p {
+  margin: 0;
+  color: #c3c7cf;
+}
 .toast {
   position: fixed;
   right: 14px;

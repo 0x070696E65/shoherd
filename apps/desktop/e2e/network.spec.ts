@@ -48,13 +48,50 @@ test("通信を新しい順に並べ、押すと詳細を開く", async ({ page,
   const graph = detail.getByRole("img", { name: "送信と受信の移り変わり" });
   await expect(graph).toHaveText("送信受信92 KB0 秒1 秒6 KB2 秒3 秒4 秒5 秒400 B21 KB6 秒");
   await graph.getByText("6 秒").hover();
-  await expect(page.getByRole("tooltip")).toHaveText("6 秒送信 400 B · 受信 21 KB");
+  await expect(page.getByRole("tooltip")).toHaveText(
+    /^6 秒送信 400 Bここまでの会話42k tokens.*受信 21 KBエージェント確かめました。$/,
+  );
   // ほかの行を開いても、閉じない。
   await line(page, /git push/).click();
   await expect(detail).toHaveCount(2);
   await expect(detail.first()).toContainText("git-remote-https (91) ← zsh (92) ← claude (90)");
   await reply.click();
   await expect(detail).toHaveCount(1);
+});
+
+test("送信と受信の量に合わせると、会話の記録にある内容を見せる", async ({ page, app }) => {
+  await app.control("traffic");
+  await openNetwork(page);
+  const tip = page.getByRole("tooltip");
+  const point = (name: RegExp, amount: string) =>
+    line(page, name).getByText(amount, { exact: true }).hover();
+
+  const reply = /42k → 1\.8k 92 KB/;
+  await point(reply, "92 KB");
+  await expect(tip).toHaveText(
+    "送信 92 KBここまでの会話42k tokensツールの実行結果WebSearch: 計測の方法結果",
+  );
+  await point(reply, "27 KB");
+  await expect(tip).toHaveText("受信 27 KBエージェント確かめました。");
+
+  await point(/git push/, "48 KB");
+  await expect(tip).toHaveText("送信 48 KB渡した内容command: git push origin main");
+  await point(/git push/, "5 KB");
+  await expect(tip).toHaveText("受信 5 KBコマンドの出力結果");
+  await point(/www\.example\.org/, "900 B");
+  await expect(tip).toContainText("token=***");
+
+  await point(/利用状況の送信/, "22 KB");
+  await expect(tip).toHaveText("送信 22 KB暗号化されていて、中身は見えません");
+  await point(/529/, "1 KB");
+  await expect(tip).toHaveText("受信 1 KB529 混雑 · 再試行 1 回目");
+  // まだ応答が届いていない依頼。
+  await lines(page).first().locator("> :nth-child(6)").hover();
+  await expect(tip).toHaveText(/応答を待っています$/);
+  // 押せば、これまでと同じように詳細が開く。
+  await point(/git push/, "48 KB");
+  await line(page, /git push/).click();
+  await expect(panel(page).locator(".network-detail")).toBeVisible();
 });
 
 test("種類で絞り込める", async ({ page, app }) => {

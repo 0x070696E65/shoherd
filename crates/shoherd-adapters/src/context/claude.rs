@@ -14,7 +14,7 @@ use shoherd_core::{
     Author, Context, ContextDraft, Harness, IMAGE_TOKENS, Millis, PartKind, estimate,
 };
 
-use super::{Call, add_tool, body, readable, tag, title_of};
+use super::{Call, Said, add_tool, body, readable, tag, title_of};
 use crate::claude::{Usage, tool_detail};
 use crate::lines::each_line;
 use crate::log::parse_time;
@@ -189,7 +189,7 @@ fn row(line: Line) -> Option<Row> {
     })
 }
 
-fn rendered_text(rendered: &Value) -> String {
+pub fn rendered_text(rendered: &Value) -> String {
     let parts = rendered.as_array().into_iter().flatten();
     let texts = parts.map(|part| body(&part["content"]).0);
     texts.collect::<Vec<_>>().join("\n")
@@ -280,7 +280,9 @@ fn gather(rows: &[Row], mut draft: ContextDraft) -> Context {
             }
             Body::User { is_meta, content } => {
                 for (text, is_text) in user(content, &mut draft, &mut results) {
-                    said(&text, *is_meta || !is_text, row.at, &mut draft);
+                    for one in said(&text, *is_meta || !is_text) {
+                        one.put_in(row.at, &mut draft);
+                    }
                 }
             }
             Body::Note { attachment, text } => note(attachment, text, row.at, &mut draft),
@@ -332,17 +334,19 @@ fn reply<'a>(
             _ => {}
         }
     }
-    blocks
-        .iter()
-        .filter(|block| block["type"] == "tool_use")
-        .filter_map(|block| {
-            let name = block["name"].as_str()?;
-            Some(Call {
-                id: block["id"].as_str()?.to_owned(),
-                title: title_of(name, tool_detail(&block["input"], None).as_deref()),
-                input: readable(&block["input"]),
-            })
-        })
+    blocks.iter().filter_map(call)
+}
+
+pub fn call(block: &Value) -> Option<Call> {
+    if block["type"] != "tool_use" {
+        return None;
+    }
+    let name = block["name"].as_str()?;
+    Some(Call {
+        id: block["id"].as_str()?.to_owned(),
+        title: title_of(name, tool_detail(&block["input"], None).as_deref()),
+        input: readable(&block["input"]),
+    })
 }
 
 /// ツールの結果を分け、残りの文を返す。
@@ -372,14 +376,14 @@ fn user(
 const REMINDER: (&str, &str) = ("<system-reminder>", "</system-reminder>");
 
 /// 利用者の発言と、そこに足された文を分ける。
-fn said(text: &str, is_added: bool, at: Option<Millis>, draft: &mut ContextDraft) {
+pub fn said(text: &str, is_added: bool) -> Vec<Said> {
+    let mut found = Vec::new();
     let mut own = String::new();
     let mut rest = text;
     while let Some((before, after)) = rest.split_once(REMINDER.0) {
         let (reminder, after) = after.split_once(REMINDER.1).unwrap_or((after, ""));
         own.push_str(before);
-        let title = Some("system-reminder".to_owned());
-        draft.add(PartKind::Added, title, at, reminder.trim());
+        found.push(Said::added(Some("system-reminder"), reminder.trim()));
         rest = after;
     }
     own.push_str(rest);
@@ -392,10 +396,11 @@ fn said(text: &str, is_added: bool, at: Option<Millis>, draft: &mut ContextDraft
     });
     if own.is_empty() {
     } else if is_added || name.is_some() {
-        draft.add(PartKind::Added, name.map(str::to_owned), at, own);
+        found.push(Said::added(name, own));
     } else {
-        draft.add_remark(Author::User, None, at, own);
+        found.push(Said::own(own));
     }
+    found
 }
 
 fn note(attachment: &Attachment, text: &str, at: Option<Millis>, draft: &mut ContextDraft) {

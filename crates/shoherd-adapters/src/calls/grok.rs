@@ -4,9 +4,11 @@
 
 use serde::Deserialize;
 use serde_json::Value;
-use shoherd_core::{Action, Call, Failure, Millis, ModelCall};
+use shoherd_core::{Action, Call, Failure, Millis, ModelCall, PieceKind};
 
 use super::{Book, CallParser, command, mcp, status_in, web};
+use crate::context::{Call as ToolUse, body, readable, title_of};
+use crate::grok::tool_detail;
 use crate::log::parse_time;
 
 #[derive(Default)]
@@ -54,6 +56,8 @@ struct Update {
     title: String,
     #[serde(default)]
     raw_input: Value,
+    #[serde(default)]
+    content: Value,
     status: Option<String>,
     #[serde(rename = "type")]
     state: Option<String>,
@@ -100,6 +104,10 @@ impl CallParser for Parser {
             }
         }
     }
+
+    fn book(&mut self) -> &mut Book {
+        &mut self.book
+    }
 }
 
 impl Parser {
@@ -135,6 +143,7 @@ impl Parser {
             // この行の時刻は、秒より下が切り捨てられている。
             self.refused.extend(status.map(|status| (at + 999, status)));
         }
+        self.noted(&update, at);
         let Some(id) = update.tool_call_id else {
             return;
         };
@@ -145,6 +154,33 @@ impl Parser {
         }
         if matches!(update.status.as_deref(), Some("completed" | "failed")) {
             self.book.close(&id, at);
+        }
+    }
+
+    fn noted(&mut self, update: &Update, at: Millis) {
+        let Some(notes) = &mut self.book.notes else {
+            return;
+        };
+        let text = update.content["text"].as_str().unwrap_or_default();
+        match (update.kind.as_str(), &update.tool_call_id) {
+            ("user_message_chunk", _) => notes.say_at(at, PieceKind::Prompt, text),
+            ("agent_message_chunk", _) => notes.say_at(at, PieceKind::Reply, text),
+            ("agent_thought_chunk", _) => notes.say_at(at, PieceKind::Thinking, text),
+            ("tool_call", Some(id)) => {
+                let detail = tool_detail(&update.raw_input);
+                let call = ToolUse {
+                    id: id.clone(),
+                    title: title_of(&update.title, detail.as_deref()),
+                    input: readable(&update.raw_input),
+                };
+                notes.call_at(at, &call);
+            }
+            (_, Some(id)) if matches!(update.status.as_deref(), Some("completed" | "failed")) => {
+                let parts = update.content.as_array().into_iter().flatten();
+                let parts = parts.map(|part| part["content"].clone()).collect();
+                notes.return_at(at, id, &body(&Value::Array(parts)).0);
+            }
+            _ => {}
         }
     }
 }

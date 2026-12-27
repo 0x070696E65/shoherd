@@ -9,7 +9,7 @@ const SPIN_MS = 800;
 export const KEEP_MS = 10 * 60_000;
 
 /** 開いている間は、一覧と同じ間隔でログを見て、変わっていれば読み直す。 */
-const FOLLOW_MS = 2000;
+export const FOLLOW_MS = 2000;
 
 /** 大きなログは、読むのに時間がかかる。次に読むまで、かかった時間のこれだけ倍は空ける。 */
 const REST = 20;

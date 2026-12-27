@@ -146,6 +146,42 @@
   border-top: 1px solid #1d1d21;
 }
 
+/* 吹き出しに出す、送受信した内容 */
+.network-contents,
+.tip section {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.tip section + section {
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.network-contents > div {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 8px;
+}
+.network-contents dt {
+  color: #c3c7cf;
+}
+.network-contents dd {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.network-contents .text {
+  display: -webkit-box;
+  grid-column: 1 / -1;
+  color: #c3c7cf;
+  font: 11px/1.55 var(--mono);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
 /* 押した行の詳細 */
 .network-detail {
   padding: 12px var(--row-end) 14px calc(var(--inset) + 24px);

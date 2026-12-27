@@ -5,6 +5,7 @@
 mod alerts;
 mod attention;
 mod badge;
+mod contents;
 mod context;
 mod disk;
 mod icon;
@@ -21,6 +22,7 @@ mod traffic;
 pub use alerts::{Alert, AlertKind, AlertTracker};
 pub use attention::{Attention, Look};
 pub use badge::Badge;
+pub use contents::{Contents, Piece, PieceKind};
 pub use context::{
     Author, Context, ContextDraft, ContextEntry, ContextPart, IMAGE_TOKENS, PartKind, estimate,
 };

@@ -6,10 +6,12 @@ use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use shoherd_core::{Action, Call, Failure, Millis, ModelCall};
+use shoherd_core::{Action, Call, Failure, Millis, ModelCall, PieceKind};
 
 use super::{Book, CallParser, command, status_in, web};
 use crate::agy::{self, Step};
+use crate::context::Said;
+use crate::context::agy::{CHECKPOINT, said, shown};
 use crate::log::parse_time;
 use crate::proto::{Record, varint};
 use crate::sqlite::{read_any, with_suffix};
@@ -19,7 +21,7 @@ pub struct Parser {
     book: Book,
     /// 応答を待っている依頼の、名前と始まり
     asked: Option<(String, Millis)>,
-    /// まだ終わっていないツール
+    /// まだ終わっていないツール。外と通信しないものも含む
     tools: Vec<String>,
     /// 始まった時刻が、まだ書かれていないツールの数
     waiting: usize,
@@ -72,8 +74,17 @@ impl CallParser for Parser {
                 self.book.close(&id, at);
                 self.asked = Some((name_of(index + 1), at));
             }
+            "USER_INPUT" | "SYSTEM_MESSAGE" | CHECKPOINT => {
+                if let Some(notes) = &mut self.book.notes {
+                    match step.kind == CHECKPOINT {
+                        true => notes.say(&Said::added(None, &step.content)),
+                        false => said(&step.content).iter().for_each(|one| notes.say(one)),
+                    }
+                }
+                self.asked = Some((name_of(index + 1), at));
+            }
             _ => {
-                self.started(at);
+                self.started(&step, at);
                 self.asked = Some((name_of(index + 1), at));
             }
         }
@@ -90,6 +101,14 @@ impl CallParser for Parser {
             });
         }
     }
+
+    fn book(&mut self) -> &mut Book {
+        &mut self.book
+    }
+
+    fn waiting(&self) -> Option<String> {
+        self.asked.as_ref().map(|(id, _)| id.clone())
+    }
 }
 
 impl Parser {
@@ -104,23 +123,36 @@ impl Parser {
             ..ModelCall::default()
         };
         self.book.open(&id, at, Action::Model(call));
+        if let Some(notes) = &mut self.book.notes {
+            if !step.thinking.is_empty() {
+                notes.replied(&id, PieceKind::Thinking, &step.thinking);
+            }
+            notes.replied(&id, PieceKind::Reply, &step.content);
+        }
         for (number, call) in step.tool_calls.iter().enumerate() {
-            let Some(action) = action(call) else { continue };
-            let id = format!("{id}-{number}");
-            self.book.open(&id, at, action);
-            self.tools.push(id);
+            let tool = format!("{id}-{number}");
+            if let Some(action) = action(call) {
+                self.book.open(&tool, at, action);
+            }
+            if let Some(notes) = &mut self.book.notes {
+                notes.called(&id, &shown(tool.clone(), call));
+            }
+            self.tools.push(tool);
         }
         self.waiting = self.tools.len();
     }
 
     /// ツールを動かし始めた。その前の応答は、もう終わっている。
-    fn started(&mut self, at: Millis) {
+    fn started(&mut self, step: &Step, at: Millis) {
         if self.waiting == 0 {
             return;
         }
         let id = &self.tools[self.tools.len() - self.waiting];
-        if let Some(call) = self.book.0.get_mut(id) {
+        if let Some(call) = self.book.calls.get_mut(id) {
             call.started_at = at;
+        }
+        if let Some(notes) = &mut self.book.notes {
+            notes.returned(id, &step.content);
         }
         self.waiting -= 1;
     }

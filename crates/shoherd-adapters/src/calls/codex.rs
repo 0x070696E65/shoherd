@@ -6,9 +6,11 @@
 use serde::Deserialize;
 use serde_json::Value;
 use serde_json::value::RawValue;
-use shoherd_core::{Action, Call, Failure, Millis, ModelCall};
+use shoherd_core::{Action, Call, Failure, Millis, ModelCall, PieceKind};
 
 use super::{Book, CallParser, command, web};
+use crate::context::codex::{call, said};
+use crate::context::{body, readable};
 use crate::log::parse_time;
 
 #[derive(Deserialize)]
@@ -78,6 +80,9 @@ impl CallParser for Parser {
                 self.model = model["model"].as_str().map(str::to_owned);
             }
             "event_msg" | "response_item" => {
+                if line.kind == "response_item" {
+                    self.noted_item(payload);
+                }
                 let kind = serde_json::from_str::<Kind>(payload).ok();
                 match kind.and_then(|one| one.kind).as_deref() {
                     Some("task_started" | "custom_tool_call_output" | "function_call_output") => {
@@ -119,6 +124,14 @@ impl CallParser for Parser {
                 action,
             });
         }
+    }
+
+    fn book(&mut self) -> &mut Book {
+        &mut self.book
+    }
+
+    fn waiting(&self) -> Option<String> {
+        self.asked_at.map(request)
     }
 }
 
@@ -197,6 +210,60 @@ impl Parser {
         let started_at = done.started_at_ms.unwrap_or(ended_at);
         self.book.open(&id, started_at, action);
         self.book.close(&id, ended_at);
+        self.noted_tool(&id, item);
+    }
+
+    /// 送ったものと、応答の一部。
+    fn noted_item(&mut self, payload: &str) {
+        let Some(notes) = &mut self.book.notes else {
+            return;
+        };
+        let item = serde_json::from_str::<Value>(payload).unwrap_or_default();
+        let asked = self.asked_at.map(request).unwrap_or_default();
+        match item["type"].as_str().unwrap_or_default() {
+            "message" if item["role"] == "assistant" => {
+                notes.replied(&asked, PieceKind::Reply, &body(&item["content"]).0);
+            }
+            "message" => said(&item).for_each(|one| notes.say(&one)),
+            "reasoning" => {
+                notes.replied(&asked, PieceKind::Thinking, &body(&item["summary"]).0);
+            }
+            kind if kind.ends_with("_output") => {
+                let id = item["call_id"].as_str().unwrap_or_default();
+                notes.returned(id, &body(&item["output"]).0);
+            }
+            kind if kind.ends_with("_call") => {
+                if let Some(call) = call(&item) {
+                    notes.called(&asked, &call);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// ツールに渡したものと、返ったもの。
+    fn noted_tool(&mut self, id: &str, item: &Value) {
+        let Some(notes) = &mut self.book.notes else {
+            return;
+        };
+        let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+        match item["type"].as_str() {
+            Some("CommandExecution") => {
+                let args = item["command"].as_array().and_then(|args| args.last());
+                notes.passed(id, None, &args.map(text).unwrap_or_default());
+                notes.gave(id, None, &text(&item["aggregated_output"]));
+            }
+            Some("McpToolCall") => {
+                notes.passed(id, None, &readable(&item["arguments"]));
+                notes.gave(id, None, &body(&item["result"]["content"]).0);
+            }
+            _ => {
+                notes.passed(id, None, &readable(&item["action"]));
+                for page in item["results"].as_array().into_iter().flatten() {
+                    notes.gave(id, page["title"].as_str(), &text(&page["snippet"]));
+                }
+            }
+        }
     }
 }
 

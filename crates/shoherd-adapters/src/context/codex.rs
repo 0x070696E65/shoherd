@@ -12,7 +12,7 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 use shoherd_core::{Author, Context, ContextDraft, Harness, IMAGE_TOKENS, Millis, PartKind};
 
-use super::{Call, Calls, body, tag, title_of};
+use super::{Call, Calls, Said, body, tag, title_of};
 use crate::codex::tool_call;
 use crate::lines::each_line;
 use crate::log::parse_time;
@@ -184,13 +184,28 @@ impl Reading {
                     continue;
                 }
             };
-            let title = kind.filter(|kind| *kind != "unknown").or_else(|| tag(text));
-            draft.add(part, title.map(str::to_owned), at, text);
+            draft.add(part, title(text, kind).map(str::to_owned), at, text);
         }
         let images = item["content"].as_array().into_iter().flatten();
         let images = images.filter(|part| part["type"] == "input_image").count();
         draft.weigh(PartKind::Remarks, images as u64 * IMAGE_TOKENS);
     }
+}
+
+/// 応答でない文を、利用者の発言と、足された文に分ける。
+pub fn said(item: &Value) -> impl Iterator<Item = Said> {
+    let is_user = item["role"] == "user";
+    texts(item).map(move |(text, kind)| {
+        if is_user && !is_agents_md(text, kind) && !is_added(text, kind) {
+            Said::own(text)
+        } else {
+            Said::added(title(text, kind), text)
+        }
+    })
+}
+
+fn title<'a>(text: &'a str, kind: Option<&'a str>) -> Option<&'a str> {
+    kind.filter(|kind| *kind != "unknown").or_else(|| tag(text))
 }
 
 /// 部品ごとの文と、`skills.instructions` のような種類。
@@ -255,7 +270,7 @@ fn tools(item: &Value, draft: &mut ContextDraft) {
     }
 }
 
-fn call(item: &Value) -> Option<Call> {
+pub fn call(item: &Value) -> Option<Call> {
     let input = item["arguments"]
         .as_str()
         .or(item["input"].as_str())

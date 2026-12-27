@@ -1,15 +1,15 @@
 //! 会話ログから、今エージェントに送られている内容を組み立てる。
 
-mod agy;
-mod claude;
-mod codex;
+pub(crate) mod agy;
+pub(crate) mod claude;
+pub(crate) mod codex;
 mod grok;
 
 use std::io;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use shoherd_core::{Context, ContextDraft, Harness, IMAGE_TOKENS, Millis, PartKind};
+use shoherd_core::{Author, Context, ContextDraft, Harness, IMAGE_TOKENS, Millis, PartKind};
 
 use crate::disk::open_log;
 
@@ -32,10 +32,44 @@ pub fn context_files(harness: Harness, log: &Path) -> Vec<PathBuf> {
 }
 
 /// ツールの呼び出し。
-struct Call {
-    id: String,
-    title: String,
-    input: String,
+pub(crate) struct Call {
+    pub id: String,
+    pub title: String,
+    pub input: String,
+}
+
+/// 利用者の側から送った文の一部。
+pub(crate) struct Said {
+    /// 利用者が書いたものか、足されたものか
+    pub is_own: bool,
+    pub title: Option<String>,
+    pub text: String,
+}
+
+impl Said {
+    pub fn own(text: &str) -> Self {
+        Self {
+            is_own: true,
+            title: None,
+            text: text.to_owned(),
+        }
+    }
+
+    pub fn added(title: Option<&str>, text: &str) -> Self {
+        Self {
+            is_own: false,
+            title: title.map(str::to_owned),
+            text: text.to_owned(),
+        }
+    }
+
+    fn put_in(self, at: Option<Millis>, draft: &mut ContextDraft) {
+        if self.is_own {
+            draft.add_remark(Author::User, None, at, &self.text);
+        } else {
+            draft.add(PartKind::Added, self.title, at, &self.text);
+        }
+    }
 }
 
 /// 呼び出した順の、ツールの呼び出しと結果。
@@ -83,7 +117,7 @@ fn add_tool(draft: &mut ContextDraft, name: String, description: &str, schema: &
 }
 
 /// 引数を、1つずつ `名前: 値` の行にする。
-fn readable(input: &Value) -> String {
+pub(crate) fn readable(input: &Value) -> String {
     let line = |(name, value): (&String, &Value)| format!("{name}: {}", plain(value));
     match input {
         Value::Object(values) => values.iter().map(line).collect::<Vec<_>>().join("\n"),
@@ -98,7 +132,7 @@ fn plain(value: &Value) -> String {
 }
 
 /// 文字列か、`text` などの部品の並び。文と、文にならない分の量を返す。
-fn body(content: &Value) -> (String, u64) {
+pub(crate) fn body(content: &Value) -> (String, u64) {
     let Value::Array(blocks) = content else {
         return (content.as_str().unwrap_or_default().to_owned(), 0);
     };
@@ -118,7 +152,7 @@ fn body(content: &Value) -> (String, u64) {
     (text, images * IMAGE_TOKENS)
 }
 
-fn title_of(name: &str, detail: Option<&str>) -> String {
+pub(crate) fn title_of(name: &str, detail: Option<&str>) -> String {
     match detail {
         Some(detail) => format!("{name}: {detail}"),
         None => name.to_owned(),
@@ -126,7 +160,7 @@ fn title_of(name: &str, detail: Option<&str>) -> String {
 }
 
 /// `<skills_instructions>` のように、文を囲むタグの名前。
-fn tag(text: &str) -> Option<&str> {
+pub(crate) fn tag(text: &str) -> Option<&str> {
     let (name, _) = text.trim_start().strip_prefix('<')?.split_once('>')?;
     let is_name = |c: char| c.is_ascii_alphanumeric() || "_- ".contains(c);
     (!name.is_empty() && name.len() <= 40 && name.chars().all(is_name)).then_some(name)
