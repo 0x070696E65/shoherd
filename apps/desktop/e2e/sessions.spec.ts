@@ -743,7 +743,8 @@ test("フォルダのアイコンと行のメニューから、作業フォル�
   // マウスで開いたときは、どの項目にも枠を出さない。
   await expect(button(page, "ターミナルで開く")).toBeFocused();
   await expect(button(page, "ターミナルで開く")).toHaveCSS("outline-style", "none");
-  await button(page, "Finder で開く").click();
+  const files = process.platform === "darwin" ? "Finder" : "ファイルマネージャー";
+  await button(page, `${files} で開く`).click();
   await expect
     .poll(async () => (await app.control("state")).opened.join())
     .toMatch(/Folder.*web-ui/);

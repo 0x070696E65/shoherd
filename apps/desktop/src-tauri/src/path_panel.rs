@@ -3,7 +3,7 @@
 //! ログの場所は `.claude`、コマンドは `.local/bin` のような隠しフォルダにあるので、隠しフォルダも見せる。
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Sender, channel};
 
 use block2::RcBlock;
@@ -22,13 +22,20 @@ pub fn pick(app: &AppHandle, prompt: &PathPrompt) -> io::Result<Option<PathBuf>>
     })
 }
 
-/// 保存する場所を選ばせる。同じ名前のファイルがあれば、macOS が上書きするかを聞く。
-pub fn save(app: &AppHandle, name: &str) -> io::Result<Option<PathBuf>> {
+/// 書き出したファイルを保存する場所を選ばせる。同じ名前のファイルがあれば、macOS が上書きするかを聞く。
+///
+/// 何も決めないと、設定でログの場所に選んだフォルダ（`.claude` など）から始まる。初めては `start` から、
+/// 次からは前に保存した場所から始める。
+pub fn save(app: &AppHandle, name: &str, start: &Path) -> io::Result<Option<PathBuf>> {
     let name = name.to_owned();
+    let start = start.to_owned();
     ask(app, move |main| {
         let panel = NSSavePanel::savePanel(main);
         panel.setNameFieldStringValue(&NSString::from_str(&name));
         panel.setCanCreateDirectories(true);
+        panel.setDirectoryURL(NSURL::from_directory_path(&start).as_deref());
+        // 名前を付けると、前に使った場所が、ほかの画面と分けて残る。残っていれば、上の場所に代わる。
+        panel.setIdentifier(Some(&NSString::from_str("export")));
         panel
     })
 }

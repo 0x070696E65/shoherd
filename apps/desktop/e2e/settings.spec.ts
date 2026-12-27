@@ -361,10 +361,12 @@ test("監視するアプリと、一覧に出す期間を選べる", async ({ pa
   // オフにしたアプリは、行も、絞り込みの選択肢も出ない。
   await openSettings(page, "監視");
   const apps = page.locator(".card", { has: page.getByRole("heading", { name: "アプリ" }) });
-  await expect(apps.getByRole("switch")).toHaveCount(6);
+  // cmux は macOS だけのアプリ
+  const names = process.platform === "darwin" ? ["A", "T", "O", "c", "H"] : ["A", "T", "O", "H"];
+  await expect(apps.getByRole("switch")).toHaveCount(names.length + 1);
   // 入っているアプリはアイコン、ほかは頭文字
   await expect(apps.locator("img.tool-icon")).toHaveCount(1);
-  await expect(apps.locator("span.tool-icon")).toHaveText(["A", "T", "O", "c", "H"]);
+  await expect(apps.locator("span.tool-icon")).toHaveText(names);
   await saveSettings(page, () => apps.getByLabel("ChatGPT").click());
   await button(page, "セッション").click();
   await expect(page.locator(".session-count")).toHaveText(String(count - 1));

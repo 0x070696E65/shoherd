@@ -13,7 +13,7 @@ use shoherd_service::{Desktop, PathPrompt, Tray, TraySession, TrayState};
 use tauri::image::Image;
 use tauri::menu::{IconMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
-use tauri::{AppHandle, Wry, include_image};
+use tauri::{AppHandle, Manager, Wry, include_image};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_notification::NotificationExt;
 
@@ -60,6 +60,13 @@ impl SystemDesktop {
                 crate::menu_icons::watch_frontmost(move || crate::front_changed(&app))
             },
         })
+    }
+
+    /// 書き出したファイルの、初めの置き場所。
+    fn downloads(&self) -> PathBuf {
+        let path = self.app.path();
+        let found = path.download_dir().or_else(|_| path.home_dir());
+        found.unwrap_or_default()
     }
 }
 
@@ -398,13 +405,15 @@ impl Desktop for SystemDesktop {
 
     #[cfg(target_os = "macos")]
     fn pick_save(&self, name: &str) -> io::Result<Option<PathBuf>> {
-        crate::path_panel::save(&self.app, name)
+        crate::path_panel::save(&self.app, name, &self.downloads())
     }
 
     #[cfg(not(target_os = "macos"))]
     fn pick_save(&self, name: &str) -> io::Result<Option<PathBuf>> {
         use tauri_plugin_dialog::DialogExt;
-        let mut dialog = self.app.dialog().file().set_file_name(name);
+        let mut dialog = (self.app.dialog().file())
+            .set_file_name(name)
+            .set_directory(self.downloads());
         if let Some(window) = crate::window::get(&self.app) {
             dialog = dialog.set_parent(&window);
         }
