@@ -20,11 +20,9 @@ test("ストレージは、エージェントが作ったフォルダを先に�
   const largest = created.locator(".disk-row").first();
   await expect(largest).toContainText("~/photo-app/node_modules");
   await expect(largest).toContainText("Claude Code · 調査結果をまとめて · 最終更新");
-  // 作り直せるか分からないものは移せない。
-  const results = page.locator(entry("~/photo-app/results"));
-  await expect(results.locator(".cleanup")).toHaveCount(0);
-  await results.locator(".disk-lock").click();
-  await expect(page.locator(".toast")).toContainText("作り直せるか分からない");
+  // どれも移せる。
+  await expect(created.locator(".cleanup")).toHaveCount(6);
+  await expect(created.locator(".disk-lock")).toHaveCount(0);
 
   // 見出しを押すと開閉し、画面を切り替えても残る。
   const heading = created.getByRole("button", { name: /^エージェントが作ったフォルダ/ });
@@ -231,6 +229,16 @@ test("ゴミ箱に移す前に、対象を確かめられる", async ({ page, ap
   await expect(button(page, "キャンセル")).toBeFocused();
   await button(page, "キャンセル").click();
   await expect(dialog).toHaveCount(0);
+  await page.getByLabel("~/photo-app/results をゴミ箱に移す").click();
+  await expect(dialog).toContainText("作り直せないものが入っているかもしれません");
+  await expect(button(page, "削除")).toBeEnabled();
+  await button(page, "キャンセル").click();
+  // 進行中のセッションがある作業ツリーは移さない。
+  await button(page, "ほか 1 件を表示").click();
+  await page.getByLabel(/fix-login をゴミ箱に移す$/).click();
+  await expect(dialog).toContainText("使用中の可能性があるため、削除できません");
+  await expect(button(page, "削除")).toBeDisabled();
+  await button(page, "キャンセル").click();
 
   await button(page, "会話履歴").click();
   await page.getByLabel("~/web-ui をゴミ箱に移す").click();

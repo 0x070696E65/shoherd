@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use capataz_adapters::ProcessPlace;
-use capataz_core::{CleanupResult, DiskEntry, DiskKind, DiskLock, DiskSource, DiskView, InUse};
+use capataz_core::{
+    CleanupResult, DiskEntry, DiskKind, DiskLock, DiskSource, DiskView, FolderKind, InUse,
+};
 use capataz_e2e::world::{MINUTE, World, agy, claude, codex, grok, now, touch};
 use capataz_service::{Destination, DiskPlace, Error, OpenWith, Service};
 
@@ -64,6 +66,23 @@ impl Scene {
         self.service
             .plan_cleanup(DiskView::History, &entry.id, None)
             .unwrap()
+    }
+
+    /// `cwd` で動く、偽のプロセス。
+    fn start(&self, (pid, parent): (u32, u32), command: &[&str], cwd: &Path, program: &Path) {
+        self.world.fake.start(pid, parent, now() - OLD, command);
+        self.world.fake.state().places.push(ProcessPlace {
+            pid,
+            cwd: Some(cwd.to_owned()),
+            program: Some(program.to_owned()),
+            files: Vec::new(),
+        });
+    }
+
+    /// 最後に始めた、偽のプロセスを終える。
+    fn stop(&self, pid: u32) {
+        self.world.fake.state().places.pop();
+        self.world.fake.state().exit(pid);
     }
 
     fn listed(&self) -> Vec<String> {
@@ -297,23 +316,15 @@ fn a_made_folder_is_left_while_a_process_may_use_it() {
             .plan_cleanup(DiskView::Storage, &entry.id, None)
             .unwrap()
     };
-    let start = |pid: u32, parent: u32, command: &[&str], cwd: &Path, program: &Path| {
-        scene.world.fake.start(pid, parent, now() - OLD, command);
-        scene.world.fake.state().places.push(ProcessPlace {
-            pid,
-            cwd: Some(cwd.to_owned()),
-            program: Some(program.to_owned()),
-        });
-    };
     let bin = Path::new("/usr/bin/a");
 
     // 開いたままのシェル、ハーネス、MCP サーバーと、別の場所のものは、使っているとは限らない。
-    start(20, 1, &["-zsh"], &repo, bin);
-    start(21, 20, &["claude"], &repo, bin);
+    scene.start((20, 1), &["-zsh"], &repo, bin);
+    scene.start((21, 20), &["claude"], &repo, bin);
     scene.world.record_claude(21, "other", now() - OLD);
-    start(22, 21, &["npm", "exec", "docs-mcp"], &repo, bin);
-    start(23, 22, &["node", "server.js"], &repo, bin);
-    start(24, 1, &["node", "server.js"], &elsewhere, bin);
+    scene.start((22, 21), &["npm", "exec", "docs-mcp"], &repo, bin);
+    scene.start((23, 22), &["node", "server.js"], &repo, bin);
+    scene.start((24, 1), &["node", "server.js"], &elsewhere, bin);
     assert_eq!((plan().count, plan().in_use), (1, Vec::new()));
 
     let folder = repo.join("node_modules");
@@ -327,19 +338,17 @@ fn a_made_folder_is_left_while_a_process_may_use_it() {
         (&["mcp", "node_modules/.bin/mcp"], &repo, bin),
     ];
     for (command, cwd, program) in cases {
-        start(30, 1, command, cwd, program);
+        scene.start((30, 1), command, cwd, program);
         let found = plan();
         assert_eq!((found.count, &found.in_use), (0, &in_use), "{command:?}");
-        scene.world.fake.state().places.pop();
-        scene.world.fake.state().exit(30);
+        scene.stop(30);
     }
 
     // 確認した後に動き始めたもの。
     let ready = plan();
-    start(30, 1, &["node", "server.js"], &repo, bin);
+    scene.start((30, 1), &["node", "server.js"], &repo, bin);
     assert_eq!(scene.service.cleanup(ready.plan_id), Ok(result(0, 0, 1)));
-    scene.world.fake.state().exit(30);
-    scene.world.fake.state().places.pop();
+    scene.stop(30);
 
     // 進行中のセッションは、これからコマンドを動かすかもしれない。
     let lines = [claude::prompt(0, &repo, "other", "直して")];
@@ -351,44 +360,77 @@ fn a_made_folder_is_left_while_a_process_may_use_it() {
 }
 
 #[test]
-fn locked_entries_and_unknown_ids_are_refused() {
+fn every_made_folder_can_be_moved() {
     let scene = scene(false);
     let repo = made(&scene);
+    // Git が無視していないもの、Git の状態が分からないもの、作業ツリー。
+    let (results, modules) = (repo.join("results"), scene.repo.join("node_modules"));
+    let tree = scene.world.root.join("work/tree");
+    let link = format!("gitdir: {}", repo.join(".git/worktrees/tree").display());
+    scene.world.write(&tree.join(".git"), &link, 0);
+    scene.world.write(&scene.repo.join("package.json"), "{}", 0);
+    for folder in [&results, &modules, &tree] {
+        scene.world.folder(folder, 1);
+    }
+    for (id, cwd) in [("s2", &scene.repo), ("s3", &tree)] {
+        let lines = claude::command(OLD / 2, 0, cwd);
+        scene.world.append(&scene.log(id), &lines, OLD);
+    }
+
+    let cases = [
+        ("web/node_modules", FolderKind::Rebuildable),
+        ("web/results", FolderKind::Unknown),
+        ("app/node_modules", FolderKind::Unknown),
+        ("work/tree", FolderKind::Worktree),
+    ];
+    for (count, (name, kind)) in (1..).zip(cases) {
+        let entry = scene.entry(DiskView::Storage, name);
+        assert_eq!((entry.folder, entry.lock), (Some(kind), None), "{name}");
+        let plan = || {
+            scene
+                .service
+                .plan_cleanup(DiskView::Storage, &entry.id, None)
+                .unwrap()
+        };
+        // 離れた場所のプロセスでも、相対パスで渡されたり、中のファイルを開いていたりする。
+        let (work, bin) = (scene.world.root.join("work"), Path::new("/usr/bin/a"));
+        let inside = format!("--data={}/a", name.trim_start_matches("work/"));
+        for (arg, file) in [
+            (&*inside, work.join("other")),
+            ("a", entry.location.join("0")),
+        ] {
+            scene.start((30, 1), &["node", arg], &work, bin);
+            scene.world.fake.state().places[0].files.push(file);
+            assert_eq!(plan().in_use, [(InUse::Project, 1)], "{name} {arg}");
+            scene.stop(30);
+        }
+
+        let ready = plan();
+        assert_eq!((ready.count, ready.bytes), (1, entry.bytes), "{name}");
+        assert_eq!(scene.service.cleanup(ready.plan_id), Ok(result(1, 0, 0)));
+        assert_eq!(scene.trashed(), count);
+        assert!(!entry.location.exists(), "{name}");
+    }
+}
+
+#[test]
+fn locked_entries_and_unknown_ids_are_refused() {
+    let scene = scene(false);
     let codex = scene.world.root.join("codex");
     scene.world.write(&codex.join("logs_2.sqlite"), "x", 0);
     scene.world.write(&codex.join("logs_2.sqlite-wal"), "xx", 0);
-    // Git が無視していないものと、Git の状態が分からないもの。
-    scene.world.folder(&repo.join("results"), 1);
-    scene.world.write(&scene.repo.join("package.json"), "{}", 0);
-    scene.world.folder(&scene.repo.join("node_modules"), 1);
-    let lines = claude::command(OLD / 2, 0, &scene.repo);
-    scene.world.append(&scene.log("s2"), &lines, OLD);
-
     let entries = scene.service.measure(DiskView::Storage).entries;
-    let find = |kind: DiskKind, name: &str| {
-        let mut entries = entries.iter();
-        let is = |entry: &&DiskEntry| entry.kind == kind && entry.location.ends_with(name);
-        entries.find(is).unwrap()
-    };
-    let database = find(DiskKind::Sqlite, "codex");
-    assert_eq!(database.count, 2);
-    for (entry, lock) in [
-        (database, DiskLock::Database),
-        (
-            find(DiskKind::CreatedFolder, "web/results"),
-            DiskLock::NotRebuildable,
-        ),
-        (
-            find(DiskKind::CreatedFolder, "app/node_modules"),
-            DiskLock::Unverified,
-        ),
-    ] {
-        assert_eq!(entry.lock, Some(lock));
-        let plan = scene
-            .service
-            .plan_cleanup(DiskView::Storage, &entry.id, None);
-        assert_eq!(plan, Err(Error::NotFound));
-    }
+    let mut entries = entries.iter();
+    let database = entries.find(|entry| entry.kind == DiskKind::Sqlite);
+    let database = database.unwrap();
+    assert_eq!(
+        (database.count, database.lock),
+        (2, Some(DiskLock::Database))
+    );
+    let locked = scene
+        .service
+        .plan_cleanup(DiskView::Storage, &database.id, None);
+    assert_eq!(locked, Err(Error::NotFound));
     let made_up = scene
         .service
         .plan_cleanup(DiskView::History, "/etc/passwd", None);

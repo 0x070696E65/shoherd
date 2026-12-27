@@ -38,7 +38,7 @@ pub use context::{context_files, read_context};
 pub use discover::{LogFile, recent_logs};
 pub use disk::{
     Conversation, ConversationGroup, DiskScanner, FileStamp, Memory, Size, Stamps, conversation_at,
-    folder_stamp, free_space, size_of, stamps_of, usage_of,
+    folder_stamp, free_space, size_of, stamps_of,
 };
 pub use folders::MadeFolder;
 pub use grok::{GrokConversation, GrokReader, is_grok};

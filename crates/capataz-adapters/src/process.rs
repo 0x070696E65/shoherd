@@ -58,12 +58,14 @@ fn quoted(arg: &str) -> String {
     }
 }
 
-/// プロセスの作業フォルダと実行ファイル。ほかの利用者のものは分からない。
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// プロセスが使っている場所。ほかの利用者のものは分からない。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ProcessPlace {
     pub pid: u32,
     pub cwd: Option<PathBuf>,
     pub program: Option<PathBuf>,
+    /// 開いているファイル
+    pub files: Vec<PathBuf>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -245,12 +247,20 @@ impl ProcessSource for SystemProcesses {
             .with_exe(UpdateKind::Always);
         let mut system = System::new();
         system.refresh_processes_specifics(ProcessesToUpdate::All, true, kind);
+        // 自分は計測のために開いているだけで、使ってはいない。
+        let files_of = |pid| {
+            if pid == std::process::id() {
+                return Vec::new();
+            }
+            open_files(pid)
+        };
         let processes = system.processes().values();
         processes
             .map(|process| ProcessPlace {
                 pid: process.pid().as_u32(),
                 cwd: process.cwd().map(Path::to_owned),
                 program: process.exe().map(Path::to_owned),
+                files: files_of(process.pid().as_u32()),
             })
             .collect()
     }
@@ -532,5 +542,22 @@ mod tests {
         let own = table.get(std::process::id()).unwrap();
         assert!(own.memory > 0 && own.started_at > 0 && !own.args.is_empty());
         assert!(source.machine().cores > 0 && source.machine().memory > 0);
+    }
+
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[test]
+    fn files_kept_open_by_another_process_are_known() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().canonicalize().unwrap().join("data");
+        std::fs::write(&path, "").unwrap();
+        let file = std::fs::File::open(&path).unwrap();
+        let mut command = std::process::Command::new("sleep");
+        let mut child = command.arg("30").stdin(file).spawn().unwrap();
+        let places = SystemProcesses::default().places();
+        child.kill().unwrap();
+        child.wait().unwrap();
+        let mut opened = places.iter().filter(|place| place.files.contains(&path));
+        assert_eq!(opened.next().map(|place| place.pid), Some(child.id()));
+        assert_eq!(opened.next(), None);
     }
 }

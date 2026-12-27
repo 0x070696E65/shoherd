@@ -23,22 +23,30 @@ pub fn uses_folder(running: &Running, folder: &MadeFolder) -> bool {
             |path: Option<&Path>, dir: &Path| path.is_some_and(|path| path.starts_with(dir));
         if is_in(place.program.as_deref(), &folder.path)
             || is_in(place.cwd.as_deref(), &folder.path)
+            || place
+                .files
+                .iter()
+                .any(|file| file.starts_with(&folder.path))
         {
             return true;
         }
         let is_near = is_in(place.cwd.as_deref(), &folder.project);
         table.get(place.pid).is_some_and(|process| {
-            is_near && !idle.contains(&place.pid) || mentions(process, folder, is_near)
+            is_near && !idle.contains(&place.pid)
+                || mentions(process, place.cwd.as_deref(), folder, is_near)
         })
     })
 }
 
-/// 引数にフォルダの場所が書かれているか。近くで動いていれば、相対パスの名前も見る。
-fn mentions(process: &ProcessInfo, folder: &MadeFolder, is_near: bool) -> bool {
+/// 引数にフォルダの場所が書かれているか。近くで動いていれば、途中の名前だけでも見る。
+fn mentions(process: &ProcessInfo, cwd: Option<&Path>, folder: &MadeFolder, is_near: bool) -> bool {
     let name = folder.path.file_name().unwrap_or_default();
     let full = folder.path.to_string_lossy();
     process.args.iter().any(|arg| {
+        // `--data=results` のような形でも渡される。
+        let value = arg.rsplit('=').next().unwrap_or_default();
         arg.contains(&*full)
+            || cwd.is_some_and(|cwd| cwd.join(value).starts_with(&folder.path))
             || is_near
                 && Path::new(arg)
                     .components()

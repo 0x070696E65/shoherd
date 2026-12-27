@@ -89,6 +89,12 @@ export function cleanupTarget(
   return t("cleanup.historyTarget", { path, count: count ?? entry.count });
 }
 
+const FOLDER_NOTES = {
+  rebuildable: "cleanup.folderNote",
+  worktree: "cleanup.worktreeNote",
+  unknown: "cleanup.unknownNote",
+} as const;
+
 /** 確認画面に出す、移すとどうなるか。 */
 export function cleanupNote({ entry, part }: Cleanup, t: Translator): string {
   if (entry.kind === "history") {
@@ -97,6 +103,11 @@ export function cleanupNote({ entry, part }: Cleanup, t: Translator): string {
     // 一覧の DB は agy が管理していて、Capataz からは変えない。
     return `${note} ${t("cleanup.appNote", { app: SOURCE_NAMES.agy })}`;
   }
-  if (entry.kind !== "memory") return t("cleanup.folderNote");
+  if (entry.folder) {
+    const note = t(FOLDER_NOTES[entry.folder]);
+    if (entry.source !== "t3-code") return note;
+    // 作業ツリーを使っていたスレッドは、T3 Code に残る。
+    return `${note} ${t("cleanup.appNote", { app: SOURCE_NAMES["t3-code"] })}`;
+  }
   return t(entry.source === "codex" ? "cleanup.codexMemoryNote" : "cleanup.memoryNote");
 }

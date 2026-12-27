@@ -15,7 +15,7 @@ v0.1 is under development and has not been released yet. The macOS app and the C
 - **Sessions:** Lists running sessions and recently active ones (the last 24 hours by default; you can change this in Settings), with their status, a summary of the work, and CPU and memory use. It notifies you about sessions that stop responding, leftover processes, interruptions, and sessions changing the same working tree at the same time. From a row you can open the original tool or end the session's processes. CLI sessions that have already ended resume in a terminal.
 - **Storage:** Shows the size of folders created by agents and of the data each tool keeps.
 - **Agent memory and conversation history:** Totals disk usage per directory.
-- **Cleanup:** Moves folders that can be rebuilt (such as `node_modules` and `target`), agent memory, and conversation history you no longer need to the system Trash. It never deletes anything permanently.
+- **Cleanup:** Moves folders that agents created (such as `node_modules`, `target`, and worktrees), agent memory, and conversation history you no longer need to the system Trash. It never deletes anything permanently.
 - **Menu bar:** Stays in the menu bar (the tray on Linux) and keeps monitoring after you close the window.
 - **`capataz watch`:** Shows the same monitoring results in the terminal.
 

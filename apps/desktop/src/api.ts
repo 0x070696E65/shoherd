@@ -278,7 +278,9 @@ export type ToolDataKind =
   | "sqlite"
   | "other";
 export type DiskKind = ToolDataKind | "created-folder" | "memory" | "history";
-type DiskLock = "database" | "managed" | "worktree" | "not-rebuildable" | "unverified";
+type DiskLock = "database" | "managed";
+/** エージェントが作ったフォルダの種類。移すと何を失うかが違う */
+type FolderKind = "rebuildable" | "worktree" | "unknown";
 
 export interface DiskPart {
   name: string;
@@ -303,6 +305,8 @@ export interface DiskEntry {
   parts: DiskPart[];
   count: number;
   lock: DiskLock | null;
+  /** エージェントが作ったフォルダだけが持つ */
+  folder: FolderKind | null;
 }
 
 export interface DiskReport {

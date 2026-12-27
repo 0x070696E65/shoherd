@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use capataz_adapters::ProcessInfo;
 use capataz_core::{
-    DiskKind, DiskLock, DiskView, InUse, Load, Origin, ProcessState, Status, TerminateBlock,
+    DiskKind, DiskView, FolderKind, InUse, Load, Origin, ProcessState, Status, TerminateBlock,
 };
 use capataz_e2e::world::{MINUTE, World, ago, agy, claude, codex, grok, now};
 use capataz_service::{DesignError, Destination, Error, Maker, Service, Settings, TerminateResult};
@@ -345,18 +345,18 @@ fn tracked_folders_are_not_listed_whatever_their_names_look_like() {
     let lines = claude::command(MINUTE, 0, &scene.repo);
     let log = scene.world.claude_log(&scene.repo, "s1");
     scene.world.append(&log, &lines, 0);
-    let locks = || {
+    let kinds = || {
         let entries = scene.service.measure(DiskView::Storage).entries;
         let made = entries
             .into_iter()
             .filter(|entry| entry.kind == DiskKind::CreatedFolder);
-        made.map(|entry| entry.lock).collect::<Vec<_>>()
+        made.map(|entry| entry.folder).collect::<Vec<_>>()
     };
-    assert_eq!(locks(), [Some(DiskLock::NotRebuildable); 2]);
+    assert_eq!(kinds(), [Some(FolderKind::Unknown); 2]);
     scene.git(&["add", "."]);
-    assert_eq!(locks(), []);
+    assert_eq!(kinds(), []);
     fs::rename(scene.repo.join("Assets"), scene.repo.join("assets")).unwrap();
-    assert_eq!(locks(), []);
+    assert_eq!(kinds(), []);
 }
 
 #[test]

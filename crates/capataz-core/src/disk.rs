@@ -62,12 +62,18 @@ pub enum DiskLock {
     Database,
     /// ツールが自分で管理しているデータ
     Managed,
-    /// 消すと Git の登録と未コミットの変更が失われる作業ツリー
+}
+
+/// エージェントが作ったフォルダの種類。移すと何を失うかが違う。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum FolderKind {
+    /// ビルドやインストールで作り直せる
+    Rebuildable,
+    /// `git worktree` で作った作業ツリー。コミットしていない変更が入っていることがある
     Worktree,
-    /// コマンドで作り直せると分かっていないフォルダ
-    NotRebuildable,
-    /// Git の状態を確かめられない
-    Unverified,
+    /// 作り直せるか分からない
+    Unknown,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -103,6 +109,8 @@ pub struct DiskEntry {
     /// 省略する前の内訳の件数
     pub count: usize,
     pub lock: Option<DiskLock>,
+    /// エージェントが作ったフォルダだけが持つ
+    pub folder: Option<FolderKind>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]

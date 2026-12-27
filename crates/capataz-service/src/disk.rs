@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 
 use capataz_adapters::{
     CommandStore, Conversation, ConversationGroup, DiskScanner, HarnessHomes, MadeFolder, Memory,
-    Size, Stamps, ToolData, conversation_at, folder_stamp, free_space, is_agy, is_codex, size_of,
-    stamps_of, tool_data, usage_of,
+    Stamps, ToolData, conversation_at, folder_stamp, free_space, is_agy, is_codex, size_of,
+    stamps_of, tool_data,
 };
 use capataz_core::{
     CleanupPlan, CleanupResult, DiskEntry, DiskKind, DiskLock, DiskPart, DiskReport, DiskSource,
@@ -192,8 +192,11 @@ impl Service {
             .collect();
         if settings.t3_code {
             let worktrees = self.lock_monitor().t3_worktrees(homes);
-            let entries = worktrees.into_iter().filter_map(worktree_entry);
-            found.extend(entries.map(|entry| (entry, None)));
+            let folders = worktrees
+                .into_iter()
+                .filter_map(|(path, title)| MadeFolder::t3_worktree(&path, title))
+                .filter(|folder| folder.size.files > 0);
+            found.extend(folders.map(made_entry));
         }
 
         let harnesses: Vec<_> = [
@@ -223,10 +226,7 @@ impl Service {
         ];
         let skip = tools.iter().flat_map(|harness| homes.of(*harness));
         let skip: Vec<_> = skip.chain([&*homes.t3]).map(Path::to_owned).collect();
-        found.extend(commands.folders(&skip).into_iter().map(|folder| {
-            let entry = made_entry(&folder);
-            (entry, folder.lock.is_none().then_some(Target::Made(folder)))
-        }));
+        found.extend(commands.folders(&skip).into_iter().map(made_entry));
         found
     }
 
@@ -313,7 +313,7 @@ impl Service {
                 found.push((Content::Memory, vec![folder], Some(root)));
             }
             Target::Made(folder) => {
-                if !folder.is_movable() {
+                if !folder.is_same() {
                     return Err(Error::NotFound);
                 }
                 let paths = vec![folder.path.clone()];
@@ -476,7 +476,7 @@ fn stamps(content: &Content, paths: &[PathBuf]) -> io::Result<Stamps> {
 
 fn is_unchanged(unit: &Unit) -> bool {
     let is_same_folder = match &unit.content {
-        Content::Made(folder) => folder.is_movable(),
+        Content::Made(folder) => folder.is_same(),
         Content::Conversation(_) | Content::Memory => true,
     };
     is_same_folder && stamps(&unit.content, &unit.paths).is_ok_and(|now| now == unit.stamps)
@@ -652,6 +652,7 @@ fn memory_entry(memory: Memory) -> (DiskEntry, Option<Target>) {
         parts,
         count,
         lock: None,
+        folder: None,
     };
     (entry, Some(Target::Memory(memory.location)))
 }
@@ -682,49 +683,29 @@ fn history_entry(group: ConversationGroup) -> (DiskEntry, Option<Target>) {
         parts,
         count,
         lock: None,
+        folder: None,
     };
     (entry, Some(Target::Conversations(group.conversations)))
 }
 
-fn made_entry(folder: &MadeFolder) -> DiskEntry {
-    let title = folder.title.as_deref();
-    folder_entry(
-        &folder.path,
-        title,
-        folder.harness.into(),
-        folder.size,
-        folder.lock,
-    )
-}
-
-/// T3 Code が作った作業ツリー。
-fn worktree_entry((path, title): (PathBuf, Option<String>)) -> Option<DiskEntry> {
-    let size = usage_of(&path);
-    let (source, lock) = (DiskSource::T3Code, Some(DiskLock::Worktree));
-    (size.files > 0).then(|| folder_entry(&path, title.as_deref(), source, size, lock))
-}
-
-fn folder_entry(
-    path: &Path,
-    title: Option<&str>,
-    source: DiskSource,
-    size: Size,
-    lock: Option<DiskLock>,
-) -> DiskEntry {
-    DiskEntry {
-        id: format!("folder:{}", path.display()),
-        source,
+fn made_entry(folder: MadeFolder) -> (DiskEntry, Option<Target>) {
+    let title = folder.title.as_deref().and_then(display_line);
+    let entry = DiskEntry {
+        id: format!("folder:{}", folder.path.display()),
+        source: folder.source,
         kind: DiskKind::CreatedFolder,
-        path: Some(path.to_owned()),
+        path: Some(folder.path.clone()),
         has_no_project: false,
-        location: path.to_owned(),
-        title: title.and_then(display_line).map(|title| mask(&title)),
-        bytes: size.allocated,
-        modified_at: Some(size.modified_at),
+        location: folder.path.clone(),
+        title: title.map(|title| mask(&title)),
+        bytes: folder.size.allocated,
+        modified_at: Some(folder.size.modified_at),
         parts: Vec::new(),
         count: 0,
-        lock,
-    }
+        lock: None,
+        folder: Some(folder.kind),
+    };
+    (entry, Some(Target::Made(folder)))
 }
 
 /// ツールが自分で管理しているデータ。この画面からは移さない。
@@ -759,6 +740,7 @@ fn tool_entry(data: ToolData) -> DiskEntry {
         } else {
             DiskLock::Managed
         }),
+        folder: None,
     }
 }
 

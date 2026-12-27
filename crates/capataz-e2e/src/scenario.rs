@@ -294,6 +294,9 @@ fn agy(world: &World) -> [Connection; 2] {
 fn t3(world: &World) -> Connection {
     let worktree = world.root.join("t3/worktrees/web-ui/fix-login");
     world.write(&worktree.join("README.md"), &"x".repeat(20_000), MINUTE);
+    let link = world.root.join("work/web-ui/.git/worktrees/fix-login");
+    let link = format!("gitdir: {}\n", link.display());
+    world.write(&worktree.join(".git"), &link, MINUTE);
     let lines = [
         claude::prompt(7 * MINUTE, &worktree, "t3", "ログイン画面を直して"),
         claude::call(

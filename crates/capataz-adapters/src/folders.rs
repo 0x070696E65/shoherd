@@ -1,4 +1,4 @@
-//! エージェントが作ったフォルダを探し、ゴミ箱に移してよいかを見分ける。
+//! エージェントが作ったフォルダを探し、ゴミ箱に移すと何を失うかを見分ける。
 //!
 //! 作ったフォルダの名前は、ログに残らない。コマンドを動かしていた間に、その場所にできたフォルダを、
 //! エージェントが作ったとみなす。
@@ -11,17 +11,15 @@ use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
-use capataz_core::{DiskLock, Harness, Millis};
+use capataz_core::{DiskSource, FolderKind, Millis};
 
-use crate::commands::{CommandStore, Maker, Timeline, WORKERS};
+use crate::commands::{CommandStore, Timeline, WORKERS};
 use crate::discover::to_millis;
 use crate::disk::{Size, usage_of};
 use crate::git::{is_linked_worktree, worktree_of};
 
 /// 片付ける意味のない、小さなものは出さない。
 const SMALLEST: u64 = 1_000_000;
-/// この深さまでにリポジトリがあれば、まとめて1つのフォルダとは扱わない。
-const DEPTH: usize = 3;
 
 /// コマンドが作り直すフォルダの名前と、作り直す元になるファイル。元はどれか1つが隣にあればよい。
 #[rustfmt::skip]
@@ -62,7 +60,7 @@ const PACKAGES: [&str; 3] = ["node_modules", ".venv", "venv"];
 /// エージェントが作ったと考えられ、今も残っているフォルダ。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MadeFolder {
-    pub harness: Harness,
+    pub source: DiskSource,
     /// リンクを解決した場所
     pub path: PathBuf,
     /// 作った会話の作業名
@@ -71,15 +69,31 @@ pub struct MadeFolder {
     born_at: Millis,
     /// 作り直す元があるフォルダ。ここでプロセスが動いていれば、使っているかもしれない
     pub project: PathBuf,
-    pub lock: Option<DiskLock>,
+    pub kind: FolderKind,
 }
 
 impl MadeFolder {
-    /// 調べたときと同じフォルダで、今も移してよいか。
-    pub fn is_movable(&self) -> bool {
+    /// T3 Code が作った作業ツリー。
+    pub fn t3_worktree(path: &Path, title: Option<String>) -> Option<Self> {
+        let path = path.canonicalize().ok()?;
+        let (project, kind) = classify(&path, &mut GitFolders::default())?;
+        Some(Self {
+            source: DiskSource::T3Code,
+            title,
+            size: usage_of(&path),
+            born_at: born_at(&path)?,
+            project,
+            kind,
+            path,
+        })
+    }
+
+    /// 調べたときと同じフォルダで、失うものも変わっていないか。
+    pub fn is_same(&self) -> bool {
         self.path.canonicalize().is_ok_and(|real| real == self.path)
             && born_at(&self.path) == Some(self.born_at)
-            && lock_of(&self.path, &mut GitFolders::default()).1.is_none()
+            && classify(&self.path, &mut GitFolders::default())
+                .is_some_and(|(_, kind)| kind == self.kind)
     }
 }
 
@@ -146,7 +160,12 @@ impl Search<'_> {
     fn look(&mut self, root: &Path) {
         let mut pending = vec![root.to_owned()];
         while let Some(dir) = pending.pop() {
-            if self.skip.contains(&dir) || self.take(&dir) {
+            if self.skip.contains(&dir) {
+                continue;
+            }
+            // 調べない場所を含むフォルダは、まとめて移せない。
+            let holds_skipped = self.skip.iter().any(|skip| skip.starts_with(&dir));
+            if !holds_skipped && self.take(&dir) {
                 continue;
             }
             for entry in fs::read_dir(&dir).into_iter().flatten().flatten() {
@@ -166,47 +185,19 @@ impl Search<'_> {
             let name = dir.file_name().unwrap_or_default();
             return PACKAGES.iter().any(|package| name == *package);
         };
-        if dir.join(".git").exists() {
-            // リポジトリは成果物なので、その中だけを見る。
-            if !is_linked_worktree(dir) {
-                return false;
-            }
-            self.add(
-                dir,
-                born_at,
-                maker,
-                (dir.to_owned(), Some(DiskLock::Worktree)),
-            );
-            return true;
-        }
-        // Git で管理しているファイルが入っていれば、成果物とみなす。
-        if self.git.tracks(dir) == Some(true) {
+        let Some((project, kind)) = classify(dir, &mut self.git) else {
             return false;
-        }
-        let kind = lock_of(dir, &mut self.git);
-        if kind.1 == Some(DiskLock::NotRebuildable) && holds_repository(dir, DEPTH) {
-            return false;
-        }
-        self.add(dir, born_at, maker, kind);
-        true
-    }
-
-    fn add(
-        &mut self,
-        path: &Path,
-        born_at: Millis,
-        maker: Maker,
-        (project, lock): (PathBuf, Option<DiskLock>),
-    ) {
+        };
         self.found.push(MadeFolder {
-            harness: maker.harness,
-            path: path.to_owned(),
+            source: maker.harness.into(),
+            path: dir.to_owned(),
             title: maker.title.map(str::to_owned),
             size: Size::default(),
             born_at,
             project,
-            lock,
+            kind,
         });
+        true
     }
 }
 
@@ -217,28 +208,43 @@ fn born_at(path: &Path) -> Option<Millis> {
     to_millis(metadata.created()).ok()
 }
 
-fn holds_repository(dir: &Path, depth: usize) -> bool {
+/// どの深さでも、中にリポジトリがあるか。道具が作り直すフォルダの中は、部品なので見ない。
+fn holds_repository(dir: &Path) -> bool {
     let entries = fs::read_dir(dir).into_iter().flatten().flatten();
     let mut folders = entries.filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()));
     folders.any(|entry| {
         let path = entry.path();
-        path.join(".git").exists() || (depth > 1 && holds_repository(&path, depth - 1))
+        path.join(".git").exists()
+            || !matches!(rebuilt_from(&path), Some((_, false))) && holds_repository(&path)
     })
 }
 
-/// 使っているプロセスを探す場所と、移せない理由。
-fn lock_of(path: &Path, git: &mut GitFolders) -> (PathBuf, Option<DiskLock>) {
+/// 使っているプロセスを探す場所と種類。1つのフォルダとして移せない成果物なら `None`
+fn classify(dir: &Path, git: &mut GitFolders) -> Option<(PathBuf, FolderKind)> {
+    if dir.join(".git").exists() {
+        return is_linked_worktree(dir).then(|| (dir.to_owned(), FolderKind::Worktree));
+    }
+    // Git で管理しているファイルが入っていれば、成果物とみなす。
+    if git.tracks(dir) == Some(true) {
+        return None;
+    }
+    let (project, kind) = kind_of(dir, git);
+    (kind == FolderKind::Rebuildable || !holds_repository(dir)).then_some((project, kind))
+}
+
+fn kind_of(path: &Path, git: &mut GitFolders) -> (PathBuf, FolderKind) {
     let Some((project, is_common_name)) = rebuilt_from(path) else {
-        return (path.to_owned(), Some(DiskLock::NotRebuildable));
+        return (path.to_owned(), FolderKind::Unknown);
     };
-    let is_rebuildable = match git.tracks(path) {
-        None => return (project.to_owned(), Some(DiskLock::Unverified)),
-        Some(true) => false,
-        // Git が無視していないものは、まだ登録していない成果物かもしれない。
-        Some(false) => git.ignores(path).unwrap_or(!is_common_name),
+    // Git が無視していないものは、まだ登録していない成果物かもしれない。
+    let is_rebuildable =
+        git.tracks(path) == Some(false) && git.ignores(path).unwrap_or(!is_common_name);
+    let kind = if is_rebuildable {
+        FolderKind::Rebuildable
+    } else {
+        FolderKind::Unknown
     };
-    let lock = (!is_rebuildable).then_some(DiskLock::NotRebuildable);
-    (project.to_owned(), lock)
+    (project.to_owned(), kind)
 }
 
 /// コマンドで作り直せるフォルダか、その中なら、作り直す元があるフォルダと、人も付けそうな名前か。
@@ -353,6 +359,7 @@ fn tracked_folders(_: &Path) -> io::Result<HashSet<FileId>> {
 
 #[cfg(all(test, unix))]
 mod tests {
+    use capataz_core::Harness;
     use serde_json::json;
 
     use super::*;
@@ -395,13 +402,13 @@ mod tests {
 
         let mut store = CommandStore::default();
         store.refresh(&homes, home, &[Harness::ClaudeCode], |_| {});
-        let mut found = store.folders(&[home.join("work/skipped")]);
+        let mut found = store.folders(&[home.join("work/holder/skipped")]);
         found.sort_by(|a, b| a.path.cmp(&b.path));
         found
     }
 
     #[test]
-    fn only_folders_that_a_tool_makes_again_are_movable() {
+    fn what_is_lost_by_moving_a_folder_is_told_apart() {
         let dir = tempfile::tempdir().unwrap();
         let home = dir.path().canonicalize().unwrap();
         let work = home.join("work");
@@ -419,8 +426,13 @@ mod tests {
         // 作業フォルダの直下で、Git の外にあるもの。
         fill(&work.join("notes"));
         fill(&work.join("target"));
-        fill(&work.join("skipped/node_modules"));
+        fill(&work.join("holder/skipped/node_modules"));
         fs::create_dir_all(work.join("tiny")).unwrap();
+        // 奥にリポジトリがあるものは、まとめて1つにはしない。部品として取り寄せたものは数えない。
+        fill(&work.join("clones/a/b/c/d/repo/.git"));
+        fill(&work.join("clones/logs"));
+        fill(&work.join("trial/node_modules/a/.git"));
+        fs::write(work.join("trial/package.json"), "{}").unwrap();
         fs::create_dir_all(work.join("game/build")).unwrap();
         fill(&work.join("game/build"));
         fs::write(work.join("game/project.godot"), "").unwrap();
@@ -446,57 +458,62 @@ mod tests {
             .map(|one| {
                 (
                     one.path.strip_prefix(&work).unwrap().to_str().unwrap(),
-                    one.lock,
+                    one.kind,
                 )
             })
             .collect();
-        let locked = Some(DiskLock::NotRebuildable);
+        let (rebuildable, unknown) = (FolderKind::Rebuildable, FolderKind::Unknown);
         assert_eq!(
             names,
             [
-                ("app/build", None),
-                ("app/data", locked),
+                ("app/build", rebuildable),
+                ("app/data", unknown),
                 // Git が無視していないものは、これから登録する成果物かもしれない。
-                ("app/dist", locked),
-                ("app/node_modules", None),
-                ("app/src/assets", locked),
+                ("app/dist", unknown),
+                ("app/node_modules", rebuildable),
+                ("app/src/assets", unknown),
+                ("clones/logs", unknown),
                 // 書き出したゲームのほかに、動画などを置くことがある。
-                ("game", locked),
-                ("notes", locked),
+                ("game", unknown),
+                ("notes", unknown),
                 // 隣に Cargo.toml などがない。
-                ("target", locked),
-                ("tree", Some(DiskLock::Worktree)),
+                ("target", unknown),
+                ("tree", FolderKind::Worktree),
+                ("trial", unknown),
             ]
         );
         assert_eq!(found[3].project, app);
         assert!(found[3].size.allocated >= 1_200_000);
-        assert!(found[3].is_movable());
-        assert!(!found[1].is_movable());
+        assert!(found.iter().all(MadeFolder::is_same));
 
         // 作り直されたフォルダは、調べたときのものではない。
         fs::remove_dir_all(app.join("build")).unwrap();
-        assert!(!found[0].is_movable());
+        assert!(!found[0].is_same());
         std::thread::sleep(std::time::Duration::from_millis(5));
         fill(&app.join("build"));
-        assert!(!found[0].is_movable());
-        // 後から Git に登録されたものも移さない。
-        run(&app, &["add", "-f", "node_modules/a/b/data"]);
-        assert!(!found[3].is_movable());
+        assert!(!found[0].is_same());
+        // 後から Git に登録されたもの、中にリポジトリができたもの、作り直せなくなったものも移さない。
+        run(&app, &["add", "-f", "data"]);
+        run(&work.join("notes"), &["init", "-q"]);
+        fs::remove_file(app.join("package.json")).unwrap();
+        for index in [1, 7, 3] {
+            assert!(!found[index].is_same(), "{index}");
+        }
     }
 
     /// Git で管理していない場所では、道具だけが付ける名前のものに限る。
     #[test]
-    fn common_names_are_locked_outside_a_repository() {
+    fn common_names_are_not_trusted_outside_a_repository() {
         let dir = tempfile::tempdir().unwrap();
         let project = dir.path().canonicalize().unwrap();
         fs::write(project.join("package.json"), "{}").unwrap();
-        let lock = |name: &str| {
+        let kind = |name: &str| {
             fs::create_dir_all(project.join(name)).unwrap();
-            lock_of(&project.join(name), &mut GitFolders::default())
+            kind_of(&project.join(name), &mut GitFolders::default())
         };
-        assert_eq!(lock("node_modules"), (project.clone(), None));
-        let locked = Some(DiskLock::NotRebuildable);
-        assert_eq!(lock("out"), (project.clone(), locked));
+        let rebuildable = FolderKind::Rebuildable;
+        assert_eq!(kind("node_modules"), (project.clone(), rebuildable));
+        assert_eq!(kind("out"), (project.clone(), FolderKind::Unknown));
     }
 
     /// 知らない場所のリポジトリも調べるので、その設定に書かれたコマンドは動かさない。
@@ -531,8 +548,8 @@ mod tests {
             run(&app, &["config", key, value]);
         }
 
-        let (_, lock) = lock_of(&app.join("web/node_modules"), &mut GitFolders::default());
-        assert_eq!(lock, Some(DiskLock::NotRebuildable));
+        let (_, kind) = kind_of(&app.join("web/node_modules"), &mut GitFolders::default());
+        assert_eq!(kind, FolderKind::Unknown);
         assert!(!trace.exists());
     }
 
