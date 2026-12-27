@@ -47,6 +47,8 @@ jobs:
     needs: version
     # 手元と同じ世代の SDK でビルドする。古い SDK では、メニューなどの見た目が変わる。
     runs-on: xcode-27
+    # 鍵はここに置く。main と v* のタグで動いたときだけ読める（scripts/release-secrets.sh）。
+    environment: release
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
