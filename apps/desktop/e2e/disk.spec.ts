@@ -128,6 +128,8 @@ test("計測中は、調べ終えた件数と全部の件数を出す", async ({
   scanning = { done: 1313, total: 3358 };
   await expect(progress).toHaveText("計測中… 1,313 / 3,358 件");
   answer();
+  // 問い合わせの途中でサーバーを止めない。
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 for (const name of ["会話履歴", "エージェントメモリ", "ストレージ"]) {
