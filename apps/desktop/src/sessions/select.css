@@ -42,6 +42,9 @@
   position: static;
   translate: none;
 }
+.grid.selecting .progress {
+  grid-column-start: 3;
+}
 .grid.selecting .resource {
   grid-column-end: 4;
 }

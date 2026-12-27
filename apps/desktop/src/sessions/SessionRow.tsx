@@ -123,7 +123,6 @@ export const SessionRow = memo(function SessionRow(props: Props) {
         >
           ⋯
         </button>
-        <Source {...props} label={openLabel} onOpen={openSource} />
         <div className="work">
           {/* button 要素の中の文字は、WebKit では選択できない。押すと行のクリックになる。 */}
           <span
@@ -160,6 +159,7 @@ export const SessionRow = memo(function SessionRow(props: Props) {
             )}
           </div>
         </div>
+        <Source {...props} label={openLabel} onOpen={openSource} />
         <div className="progress">
           <State session={session} />
           <time title={t("row.updatedNote")} dateTime={new Date(session.lastIo).toISOString()}>

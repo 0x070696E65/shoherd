@@ -12,7 +12,7 @@ use shoherd_core::{ActionKind, DiskView, Harness, LogSource, MarkColor, Origin};
 
 use crate::logo::Logo;
 use crate::network::{Part, Place};
-use crate::open::{DiskPlace, Link, OpenWith, bundle_id};
+use crate::open::{DiskPlace, GROK_BUILD, Link, OpenWith, bundle_id};
 use crate::provider::Maker;
 use crate::service::{Error, Service};
 use crate::settings::Settings;
@@ -192,11 +192,12 @@ const WITH_ICON: [Origin; 5] = [
     Origin::Antigravity,
 ];
 
-/// 各ツールの、アイコンを借りるアプリ。Grok Build にはアプリがない。
-const TOOL_APPS: [(Harness, Option<&str>); 3] = [
+/// 各ツールの、アイコンを借りるアプリ。
+const TOOL_APPS: [(Harness, Option<&str>); 4] = [
     (Harness::ClaudeCode, Some("com.anthropic.claudefordesktop")),
     (Harness::Codex, bundle_id(Origin::ChatGpt)),
     (Harness::Agy, bundle_id(Origin::Antigravity)),
+    (Harness::Grok, Some(GROK_BUILD)),
 ];
 
 impl Service {

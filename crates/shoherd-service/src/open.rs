@@ -206,11 +206,10 @@ impl Opener for SystemOpener {
     }
 }
 
-const EDITORS: [&str; 3] = [
-    "com.microsoft.VSCode",
-    "com.todesktop.230313mzl4w4u92", // Cursor
-    "dev.zed.Zed",
-];
+/// Grok Build のデスクトップ版。Cursor から名前が変わったが、バンドル ID とマークは同じ。
+pub(crate) const GROK_BUILD: &str = "com.todesktop.230313mzl4w4u92";
+
+const EDITORS: [&str; 3] = ["com.microsoft.VSCode", GROK_BUILD, "dev.zed.Zed"];
 
 fn open_on_mac(destination: &Destination) -> io::Result<()> {
     let open = || Command::new("/usr/bin/open");

@@ -115,7 +115,7 @@ export const sourceName = (session: Session) =>
 /** ハーネスのアイコンだけで、どこから使っているかが分かるもの */
 const PLAIN: Origin[] = ["claude-cli", "codex-cli", "agy-cli", "grok-cli", "unknown"];
 
-/** 行の左端に出すアイコンと、名前も書かないと使っているツールが分からないか。 */
+/** 行に出すアイコンと、名前も書かないと使っているツールが分からないか。 */
 export function sourceIcon(
   { origin, harness }: Session,
   { appIcons, toolIcons }: Pick<Info, "appIcons" | "toolIcons">,
