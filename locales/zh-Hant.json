@@ -63,7 +63,7 @@
   "exclude.undone": "已恢復監看",
   "exclude.undoneMany": "已恢復監看 {count} 個工作階段",
   "exclude.resume": "恢復監看",
-  "usage.whole": "合計",
+  "usage.recent": "最近 5 分鐘的變化",
   "usage.wholeCpu": "CPU 總使用率（監視中 {count} 個）",
   "usage.wholeCpuNote": "用滿一個核心為 100%。相當於整台電腦（{cores} 核心）的 {rate}。",
   "usage.wholeMemory": "記憶體總使用量（監視中 {count} 個）",

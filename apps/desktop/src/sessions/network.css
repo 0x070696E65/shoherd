@@ -9,17 +9,17 @@
   color: var(--sub);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-  line-height: 36px;
+  line-height: 40px;
 }
 .network-kinds {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  padding: 8px calc(var(--inset) - 8px);
+  padding: 0 calc(var(--inset) - 6px) 8px;
 }
 .network-kinds button {
   padding: 3px 8px;
-  border-radius: 5px;
+  border-radius: var(--round-item);
   color: var(--sub);
   font-size: 11.5px;
 }
@@ -44,7 +44,7 @@
   width: 100%;
   height: 28px;
   padding: 0 var(--row-end) 0 var(--inset);
-  border-bottom: 1px solid #1d1d21;
+  border-bottom: 1px solid var(--border);
   font-variant-numeric: tabular-nums;
   text-align: left;
 }
@@ -143,7 +143,7 @@
   border-bottom: 0;
 }
 .network-rows + .network-rows {
-  border-top: 1px solid #1d1d21;
+  border-top: 1px solid var(--border);
 }
 
 /* 吹き出しに出す、送受信した内容 */
@@ -186,7 +186,7 @@
 .network-detail {
   padding: 12px var(--row-end) 14px calc(var(--inset) + 24px);
   border-bottom: 1px solid var(--border);
-  background: #0e0e11;
+  background: var(--bg);
 }
 /* 列が1つの時間。線の上が送信、下が受信で、その下に始めからの時間。 */
 .network-graph {

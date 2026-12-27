@@ -1,6 +1,6 @@
 // セッションの内容を、画面に出す文にする。
 
-import type { Harness, Origin, Session, Summary, ToolCall, UsageWindow } from "../api";
+import type { Harness, Info, Origin, Session, Summary, ToolCall, UsageWindow } from "../api";
 import { formatTime, plain, present, type Text } from "../common/format";
 import type { Key, Translator } from "../common/i18n";
 
@@ -61,15 +61,11 @@ function summaryText(summary: Summary, now: number, t: Translator): Text {
 export const placeName = (session: Session, t: Translator) =>
   session.project || t(session.hasNoProject ? "row.noProject" : "row.noWorkspace");
 
-/** 委譲の状況を前に付けたサマリー。 */
+/** 委譲した親を前に付けたサマリー。 */
 export function rowSummary(session: Session, now: number, t: Translator): string[] {
   const parts: string[] = [];
   const { delegation } = session;
   if (delegation?.parentTitle) parts.push(t("summary.parent", { title: delegation.parentTitle }));
-  if (delegation?.childrenTotal) {
-    const { childrenDone: done, childrenTotal: total } = delegation;
-    parts.push(t("summary.children", { done, total }));
-  }
   return present(parts.concat(summaryText(session.summary, now, t)));
 }
 
@@ -113,6 +109,19 @@ const harnessName = (session: Session) => HARNESS_NAMES[session.harness];
 
 export const sourceName = (session: Session) =>
   session.origin === "unknown" ? harnessName(session) : ORIGIN_NAMES[session.origin];
+
+/** ハーネスのアイコンだけで、どこから使っているかが分かるもの */
+const PLAIN: Origin[] = ["claude-cli", "codex-cli", "agy-cli", "grok-cli", "unknown"];
+
+/** 行の左端に出すアイコンと、名前も書かないと使っているツールが分からないか。 */
+export function sourceIcon(
+  { origin, harness }: Session,
+  { appIcons, toolIcons }: Pick<Info, "appIcons" | "toolIcons">,
+) {
+  const app = appIcons[origin];
+  const icon = app ?? toolIcons[harness];
+  return { icon, named: !icon || (!app && !PLAIN.includes(origin)) };
+}
 
 /** 会話を一覧で管理しているアプリ。ログを移しても、アプリの一覧には残る。 */
 const KEEPS_THREADS: Origin[] = ["t3-code", "chat-gpt", "orca", "agy-cli", "antigravity"];

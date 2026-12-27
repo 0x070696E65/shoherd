@@ -11,7 +11,7 @@ import {
   suitable,
   type Selection,
 } from "./providers";
-import { ToolIcon } from "./ToolIcon";
+import { ToolIcon } from "../common/ToolIcon";
 
 interface Props {
   providers: Provider[];

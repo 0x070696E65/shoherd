@@ -1,4 +1,12 @@
-import type { DiskEntry, DiskKind, DiskPart, DiskSource, DiskView, ToolDataKind } from "../api";
+import type {
+  DiskEntry,
+  DiskKind,
+  DiskPart,
+  DiskSource,
+  DiskView,
+  Info,
+  ToolDataKind,
+} from "../api";
 import { formatTime } from "../common/format";
 import type { Translator } from "../common/i18n";
 
@@ -12,6 +20,14 @@ export const SOURCE_NAMES: Record<DiskSource, string> = {
   agy: "Antigravity (agy)",
   grok: "Grok",
 };
+
+type Icons = Pick<Info, "appIcons" | "toolIcons">;
+
+/** Claude Desktop は、Claude Code と同じアプリのアイコンで示す。 */
+export function sourceIcon(source: DiskSource, { appIcons, toolIcons }: Icons) {
+  if (source === "claude-desktop") return toolIcons["claude-code"];
+  return { ...appIcons, ...toolIcons }[source];
+}
 
 const HISTORY_SOURCES: DiskSource[] = ["claude-code", "codex", "agy", "grok"];
 

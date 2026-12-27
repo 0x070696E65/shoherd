@@ -1,11 +1,11 @@
 /* 行の下に開く、コンテキストとネットワーク */
 .session-item.expanded {
-  background-color: var(--hover);
+  background-color: var(--card-hover);
 }
 .session-detail {
   /* 長い一覧は、この高さの中でスクロールする。 */
   --list-height: min(388px, 60vh);
-  border-top: 1px solid var(--border);
+  overflow: hidden;
   background: var(--code);
   font-size: 12px;
 }
@@ -25,23 +25,20 @@
 }
 .detail-tabs {
   display: flex;
-  gap: 18px;
-  height: 36px;
-  padding: 0 var(--inset);
-  border-bottom: 1px solid var(--border);
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 0 calc(var(--inset) - 6px);
 }
 .detail-tabs button {
-  margin-bottom: -1px;
-  border-bottom: 2px solid transparent;
-  color: var(--sub);
-  font-weight: 550;
-}
-.detail-tabs button:hover {
-  background: none;
+  padding: 4px 10px;
+  border-radius: var(--round-item);
+  color: var(--mid);
 }
 .detail-tabs button[aria-pressed="true"] {
-  border-color: var(--fg);
+  background: var(--active);
   color: var(--fg);
+  font-weight: 600;
 }
 .session-detail [aria-expanded] > svg {
   color: var(--sub);
@@ -86,7 +83,6 @@
   }
 }
 .btn.main {
-  border-color: var(--primary);
   background: var(--primary);
   color: var(--primary-fg);
 }

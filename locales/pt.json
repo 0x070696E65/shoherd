@@ -63,7 +63,7 @@
   "exclude.undone": "Monitorando novamente",
   "exclude.undoneMany": "Monitorando {count} sessões novamente",
   "exclude.resume": "Voltar a monitorar",
-  "usage.whole": "Total",
+  "usage.recent": "Últimos 5 minutos",
   "usage.wholeCpu": "Uso total de CPU ({count} monitoradas)",
   "usage.wholeCpuNote": "Um núcleo totalmente usado equivale a 100%. Isto é {rate} do computador ({cores} núcleos).",
   "usage.wholeMemory": "Uso total de memória ({count} monitoradas)",

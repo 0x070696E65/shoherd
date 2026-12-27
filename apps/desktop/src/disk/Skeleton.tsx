@@ -13,25 +13,23 @@ const ROWS = [
 /** 初めて調べている間に、結果と同じ場所へ出す形。進み具合は文で伝えるので、読み上げない。 */
 export function Skeleton() {
   return (
-    <div className="disk-rows skeleton" aria-hidden>
-      {ROWS.map(([path, note]) => (
-        <div key={path} className="skeleton-row">
-          <div className="disk-icon">
-            <Bone width="18px" height="18px" />
-          </div>
-          <div className="disk-body">
-            <Bone width={`${path}%`} />
-            <Bone width="58px" />
-            <Bone width={`${note}%`} />
-            <Bone width="36px" />
+    <div className="surface skeleton" aria-hidden>
+      <div className="disk-rows">
+        {ROWS.map(([path, note]) => (
+          <div key={path} className="skeleton-row">
+            <Bone width="28px" height="28px" />
+            <div className="disk-body">
+              <Bone width={`${path}%`} />
+              <Bone width={`${note}%`} />
+            </div>
             <div className="disk-track" />
-            <Bone width="92px" />
+            <div className="disk-size">
+              <Bone width="58px" />
+              <Bone width="36px" />
+            </div>
           </div>
-          <div className="disk-icon">
-            <Bone width="18px" height="18px" />
-          </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }
@@ -39,7 +37,7 @@ export function Skeleton() {
 export function TotalSkeleton() {
   return (
     <div className="skeleton skeleton-total" aria-hidden>
-      <Bone width="86px" height="20px" />
+      <Bone width="104px" height="22px" />
       <Bone width="180px" />
     </div>
   );

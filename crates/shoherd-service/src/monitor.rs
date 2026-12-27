@@ -9,7 +9,8 @@ use shoherd_adapters::{
     recent_logs,
 };
 use shoherd_core::{
-    Alert, AlertKind, AlertTracker, Harness, Millis, Session, Snapshot, TerminateBlock,
+    Alert, AlertKind, AlertTracker, Footprint, Harness, Millis, Recent, Session, Snapshot,
+    TerminateBlock,
 };
 
 use crate::codex_cli::CodexCli;
@@ -43,6 +44,7 @@ pub struct Monitor {
     tracker: ProcessTracker,
     codex_cli: CodexCli,
     alerts: AlertTracker,
+    recent: Recent,
     t3: T3Reader,
     cmux: CmuxReader,
     agy: AgyReader,
@@ -100,6 +102,7 @@ impl Monitor {
             tracker: ProcessTracker::default(),
             codex_cli: CodexCli::default(),
             alerts: AlertTracker::default(),
+            recent: Recent::default(),
             t3: T3Reader::default(),
             cmux: CmuxReader::default(),
             agy: AgyReader::default(),
@@ -180,11 +183,13 @@ impl Monitor {
         alerts.retain(|alert| {
             alert.kind != AlertKind::Completed || !side_chats.contains(&alert.session_id)
         });
+        self.recent.add(now, Footprint::of(&sessions));
         let snapshot = Snapshot {
             taken_at: now,
             ready: true,
             sessions,
             machine: self.source.machine(),
+            recent: self.recent.list(),
         };
         (snapshot, alerts)
     }

@@ -1,14 +1,28 @@
-/* セッションの行 */
+/* セッションの行。左から、ツールのアイコン、作業、状態、使用量、時間を、それぞれ2段で並べる。 */
 .session-list {
+  --inset: 12px;
   /* 行の右端に置く矢印とメニューの幅。下に開くコンテキストの数字も、ここで揃える。 */
   --row-end: calc(var(--inset) + 24px);
+  /* 作業名の位置 */
+  --text-start: calc(var(--inset) + 44px);
+}
+.session-list:not(.grid) .session-grid {
+  border-radius: var(--round-card);
+  background: var(--card);
+}
+.session-list:not(.grid) .session-grid > :first-child {
+  border-top-left-radius: var(--round-card);
+  border-top-right-radius: var(--round-card);
+}
+.session-list:not(.grid) .session-grid > :last-child {
+  border-bottom-right-radius: var(--round-card);
+  border-bottom-left-radius: var(--round-card);
 }
 .session-item {
   cursor: pointer;
-  border-top: 1px solid var(--border);
 }
 .session-item:hover {
-  background-color: var(--hover);
+  background-color: var(--card-hover);
 }
 .session-item.running,
 .session-item.compacting {
@@ -33,24 +47,77 @@
   position: relative;
   display: grid;
   align-items: center;
-  gap: 14px;
-  grid-template-columns: 108px minmax(0, 1fr) 108px 148px 150px;
-  padding: 14px var(--row-end) 14px var(--inset);
+  gap: 0 16px;
+  grid-template-columns: 28px minmax(0, 1fr) 132px 76px 132px;
+  padding: 9px var(--row-end) 9px var(--inset);
   font-size: 12px;
+  line-height: 19px;
+}
+/* 行の境目。アイコンの下は空け、作業名の位置から引く。 */
+.session-list:not(.grid) .session-grid > * + .session-item > .session-row::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: calc(var(--text-start) + var(--check, 0px));
+  height: 1px;
+  background: var(--border);
+  content: "";
+}
+.source-open {
+  border-radius: var(--round-item);
+}
+.source-open:hover:not(:disabled) {
+  background: none;
+  opacity: 0.8;
+}
+.source-open > .tool-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--round-item);
+  font-size: 13px;
+}
+.work {
+  min-width: 0;
+}
+.session-title {
+  display: block;
+  /* 文字のない所は行の開閉に使うので、幅を文字に合わせる。 */
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 2px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.session-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  color: var(--sub);
+  font-size: 11.5px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.session-title:hover,
+.session-line .summary:hover {
+  text-decoration: underline;
 }
 .ws-wrap {
   display: flex;
-  min-width: 0;
-  justify-self: start;
-  max-width: calc(100% + 5px);
-  margin-left: -5px;
+  flex: none;
+  max-width: 45%;
+  /* 押せる範囲を文字より広くとり、その分は行の高さに含めない。 */
+  margin: -4px -3px -4px -5px;
 }
 .ws-folder,
 .ws-tag {
-  padding: 5px;
-  border-radius: 4px;
-  color: var(--sub);
-  font-size: 12px;
+  padding: 4px 5px;
+  border-radius: 5px;
+  color: var(--mid);
 }
 .ws-folder {
   flex: none;
@@ -60,155 +127,87 @@
 }
 .ws-tag {
   min-width: 0;
-  padding-left: 2px;
+  padding-inline: 1px 3px;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* 「プロジェクトなし」は、途中で切ると意味が変わるので折り返す。
-   日本語は、訳文に入れた幅のない空白（U+200B）でだけ折る。 */
-.ws-tag.missing {
-  text-align: left;
-  white-space: normal;
-  word-break: keep-all;
 }
 .ws-wrap button:hover:not(:disabled) {
-  background: var(--border);
+  background: var(--active);
 }
 .ws-tag:hover:not(:disabled) {
   text-decoration: underline;
 }
-.work {
-  min-width: 0;
+.delegated {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  color: var(--mid);
+  font-variant-numeric: tabular-nums;
 }
-.session-title {
-  display: inline-block;
-  max-width: 100%;
-  border-radius: 2px;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 550;
-  overflow-wrap: anywhere;
+.delegated i {
+  width: 8px;
+  height: 4px;
+  border-radius: 1.5px;
+  background: rgb(255 255 255 / 0.17);
 }
-.summary {
-  display: block;
-  /* 文字のない所は行の開閉に使うので、幅を文字に合わせる。 */
-  width: fit-content;
-  max-width: 100%;
-  margin-top: 4px;
-  overflow: hidden;
-  color: var(--sub);
-  font-size: 11.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.delegated i.done {
+  background: var(--fg);
 }
-.session-title:hover,
-.work .summary:hover {
-  text-decoration: underline;
+.delegated i:last-of-type {
+  margin-right: 4px;
 }
 .conflict-note {
   display: flex;
   align-items: center;
-  gap: 5px;
-  margin-top: 4px;
+  gap: 6px;
+  min-width: 0;
   color: var(--alert);
-  font-size: 11.5px;
 }
-.conflict-note :is(svg, .kind) {
+.conflict-note > .kind {
   flex: none;
-}
-.conflict-note .kind {
-  background: #3a2529;
+  padding: 0 6px;
+  background: rgb(245 139 144 / 0.15);
   color: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 16px;
 }
-.source,
-.metrics {
-  display: grid;
-  gap: 4px;
+.conflict-note > span:last-child,
+.source-name,
+.summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 狭いときは、衝突の相手を先に見せる。 */
+.conflict-note + .summary {
+  flex-shrink: 100;
+}
+.progress,
+.metrics,
+.resource {
   font-variant-numeric: tabular-nums;
 }
-.source {
-  color: var(--sub);
-}
-.source-open {
-  justify-self: start;
-  max-width: 100%;
-  border-radius: 6px;
-  text-align: left;
-}
-.source-open:hover:not(:disabled) {
-  background: none;
-  opacity: 0.8;
-}
-.source-icon {
+.progress > time {
   display: block;
-  width: 24px;
-  height: 24px;
-  object-fit: contain;
-}
-.source time,
-.duration-label,
-.metrics small {
+  margin-left: 21px;
   color: var(--sub);
   font-size: 11px;
-}
-.metrics {
-  text-align: right;
-  white-space: nowrap;
-}
-.metrics small {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-}
-.duration-label {
-  margin-right: 6px;
-}
-.running .duration,
-.compacting .duration {
-  color: var(--state);
-}
-.metric {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-.metric + .metric {
-  margin-left: 9px;
-}
-.metric svg {
-  flex: none;
-  opacity: 0.8;
-}
-.usage {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  margin-right: 7px;
-}
-.metrics .resource.high,
-.usage.high {
-  color: var(--warn);
-}
-.usage.full {
-  color: var(--alert);
 }
 .state {
   display: flex;
   align-items: center;
   gap: 6px;
+  font-weight: 500;
 }
 .state svg {
   flex: none;
+  order: -1;
   color: var(--state);
 }
 .excluded .state {
   color: var(--sub);
-}
-@media (min-width: 641px) {
-  .state svg {
-    order: -1;
-  }
 }
 .unread {
   flex: none;
@@ -217,11 +216,70 @@
   border-radius: 50%;
   background: var(--state);
 }
-.waiting .state svg {
-  width: 17px;
-  height: 17px;
+.metrics,
+.resource {
+  text-align: right;
 }
-/* 利用者が付ける色。背景として描き、カードの角の丸みに沿わせる。 */
+.metric {
+  display: block;
+  white-space: nowrap;
+}
+.resource {
+  color: var(--mid);
+  font-size: 12px;
+}
+.resource > .memory,
+.resource.none {
+  color: var(--sub);
+  font-size: 11px;
+}
+.resource.none {
+  line-height: 1.4;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+.metrics {
+  white-space: nowrap;
+}
+.metrics small {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 19px;
+  font-size: 11px;
+}
+/* 行で最も見たい数字。ほかより大きくし、太さは上げない。 */
+.duration {
+  font-size: 15px;
+  font-weight: 450;
+  letter-spacing: -0.2px;
+}
+/* 進行中かどうかは色で示す。読み上げる言葉は残す。 */
+.duration-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.running .duration,
+.compacting .duration {
+  color: var(--state);
+}
+.usage {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 7px;
+}
+.resource.high > .metric,
+.usage.high {
+  color: var(--warn);
+}
+.usage.full {
+  color: var(--alert);
+}
+/* 利用者が付ける色。背景として描き、行の角の丸みに沿わせる。 */
 .red {
   --mark: #e5534b;
 }
@@ -249,8 +307,8 @@
 }
 .session-chevron {
   position: absolute;
-  right: calc(var(--inset) - 2px);
-  padding: 8px 2px;
+  right: calc(var(--inset) - 4px);
+  padding: 8px 4px;
   border-radius: 5px;
   color: var(--sub);
 }
@@ -268,15 +326,15 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .session-list {
-    --row-end: 60px;
+    --row-end: 62px;
   }
   .session-more {
     display: block;
     position: absolute;
     right: 30px;
-    width: 30px;
-    height: 30px;
-    border-radius: 5px;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--round-item);
     opacity: 0;
     color: var(--sub);
     font-size: 18px;
@@ -285,48 +343,70 @@
   .session-more:focus-visible {
     opacity: 1;
   }
-  .session-chevron {
-    right: 12px;
-  }
 }
 
 @media (max-width: 860px) {
+  .session-list {
+    --text-start: calc(var(--inset) + 38px);
+  }
   .session-row {
-    grid-template-columns: 100px minmax(0, 1fr) 148px 150px;
-    gap: 8px;
-  }
-  .source {
-    grid-column: 1;
-    grid-row: 2;
-    font-size: 11px;
-  }
-  .work {
-    grid-column: 2;
-    grid-row: 1 / 3;
-  }
-  .ws-wrap button {
-    padding-block: 0;
-  }
-  .session-row > :is(.metrics, .state) {
-    grid-row: 1 / 3;
+    grid-template-columns: 28px minmax(0, 1fr) 104px 62px 122px;
+    gap: 0 10px;
   }
 }
+/* 狭いときは、使用量と時間を3段目に並べる。 */
 @media (max-width: 640px) {
-  .session-row {
-    grid-template-columns: minmax(0, auto) 1fr auto;
-    padding-block: 12px;
+  .session-list {
+    --inset: 10px;
+    margin-inline: 4px;
   }
-  .session-row > .state {
+  .session-list:not(.grid) .session-row {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+  }
+  .session-list:not(.grid) :is(.work, .progress) {
+    display: contents;
+  }
+  .session-list:not(.grid) .source-open {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+  .session-list:not(.grid) .session-title {
+    grid-area: 1 / 2;
+  }
+  .session-list:not(.grid) .state {
     grid-area: 1 / 3;
+    white-space: nowrap;
     justify-self: end;
   }
-  .work {
-    grid-area: 2 / 1 / 3 / -1;
+  .session-list:not(.grid) .session-line {
+    grid-area: 2 / 2;
   }
-  .source {
-    grid-area: 3 / 1 / 4 / 3;
+  .session-list:not(.grid) .progress > time {
+    grid-area: 2 / 3;
+    justify-self: end;
   }
-  .session-row > .metrics {
-    grid-area: 3 / 3 / 4 / -1;
+  .session-list:not(.grid) .ws-wrap {
+    max-width: 60%;
+  }
+  /* 3段目は、右端の矢印とメニューの下まで使う。 */
+  .session-list:not(.grid) :is(.resource, .metrics) {
+    display: flex;
+    grid-area: 3 / 2 / 4 / 4;
+    align-items: center;
+    gap: 8px;
+    margin-right: calc(var(--inset) - var(--row-end));
+  }
+  .session-list:not(.grid) .resource {
+    justify-self: start;
+    font-size: 11px;
+  }
+  .session-list:not(.grid) .metrics {
+    flex-direction: row-reverse;
+    justify-self: end;
+  }
+  .session-list:not(.grid) :is(.session-more, .session-chevron) {
+    top: 14px;
+  }
+  .session-list:not(.grid) .duration {
+    font-size: 13px;
   }
 }

@@ -63,7 +63,7 @@
   "exclude.undone": "監視対象に戻しました",
   "exclude.undoneMany": "{count}件を監視対象に戻しました",
   "exclude.resume": "監視を再開",
-  "usage.whole": "合計",
+  "usage.recent": "直近5分の動き",
   "usage.wholeCpu": "CPU 使用率の合計（監視中 {count} 件）",
   "usage.wholeCpuNote": "1コアを使い切ると 100% です。PC 全体（{cores} コア）では {rate} にあたります。",
   "usage.wholeMemory": "メモリ使用量の合計（監視中 {count} 件）",

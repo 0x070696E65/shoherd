@@ -237,11 +237,20 @@ export interface NetworkReading {
   received: number;
 }
 
+/** CPU とメモリの使用量 */
+export interface Footprint {
+  /** 1コアを100とした使用率 */
+  cpu: number;
+  memory: number;
+}
+
 export interface Snapshot {
   takenAt: number;
   ready: boolean;
   sessions: Session[];
   machine: { cores: number; memory: number };
+  /** 直近5分の、監視中のセッションの合計。古い順で、測っていなかった間は `null` */
+  recent: (Footprint | null)[];
 }
 
 export interface Settings {

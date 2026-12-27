@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Origin, Session } from "../api";
 import { translator } from "../common/i18n";
-import { conversationNote, momentOf, placeName } from "./text";
+import { conversationNote, momentOf, placeName, sourceIcon } from "./text";
 
 test("会話をゴミ箱に移すとき、一覧に残るアプリの名前を添える", () => {
   const note = (origin: Origin) => conversationNote({ origin } as Session, translator("ja"));
@@ -12,6 +12,18 @@ test("会話をゴミ箱に移すとき、一覧に残るアプリの名前を�
   // 端末から動かしたものには、残る一覧がない。
   expect(note("claude-cli")).not.toContain("一覧");
   expect(note("cmux")).not.toContain("一覧");
+});
+
+test("アイコンだけではどのツールか分からないときは、名前も書く", () => {
+  const icons = { appIcons: { "t3-code": "t3.png" }, toolIcons: { "claude-code": "claude.png" } };
+  const shown = (origin: Origin, harness = "claude-code") =>
+    sourceIcon({ origin, harness } as Session, icons);
+  expect(shown("t3-code")).toEqual({ icon: "t3.png", named: false });
+  expect(shown("claude-cli")).toEqual({ icon: "claude.png", named: false });
+  // 代わりにハーネスのアイコンを出すもの。
+  expect(shown("herdr")).toEqual({ icon: "claude.png", named: true });
+  // 頭文字だけでは、Claude Code と Codex を見分けられない。
+  expect(shown("codex-cli", "codex")).toEqual({ icon: undefined, named: true });
 });
 
 test("行を描き直すのは、時刻によって行の内容が変わるときだけ", () => {

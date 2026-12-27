@@ -1,28 +1,41 @@
+/* 一覧を置く面。中に、行を並べた面を入れる。 */
+.surface {
+  margin: 0;
+  padding: 4px;
+  border-radius: var(--round-panel);
+  background: var(--panel);
+}
+p.surface {
+  padding: 13px 16px;
+  color: var(--sub);
+}
 /* 押すと中身を開閉する見出し。 */
 .group {
   margin: 0;
-  background: var(--code);
   font-size: 12px;
-  font-weight: 550;
-}
-p.group {
-  padding: 11px var(--inset);
+  font-weight: 600;
 }
 .group-toggle {
   display: flex;
   align-items: center;
   width: 100%;
-  padding: 11px var(--inset);
+  min-height: 34px;
+  padding: 0 12px 2px 9px;
+  text-align: left;
+  border-radius: var(--round-card);
+}
+.group-toggle:hover {
+  background: none;
 }
 .group-toggle > svg {
-  margin-right: 8px;
+  margin-right: 7px;
   color: var(--sub);
 }
 .group-toggle[aria-expanded="false"] > svg {
   transform: rotate(-90deg);
 }
 .group-toggle > span {
-  margin-left: 4px;
+  margin-left: 6px;
   color: var(--sub);
   font-weight: 400;
   font-variant-numeric: tabular-nums;

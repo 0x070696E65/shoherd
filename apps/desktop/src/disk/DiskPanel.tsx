@@ -1,4 +1,4 @@
-import { Folder, Lock, SquareArrowOutUpRight, Trash2 } from "lucide-react";
+import { ChevronDown, Folder, Lock, SquareArrowOutUpRight, Trash2 } from "lucide-react";
 import { useCallback, useId, useState, type ReactNode } from "react";
 import {
   api,
@@ -14,12 +14,13 @@ import {
 } from "../api";
 import { Divided } from "../common/Divided";
 import { describeError } from "../common/errors";
-import { formatSize, formatTime, present, shortenHome, type Text } from "../common/format";
+import { formatSize, formatTime, plain, present, shortenHome, type Text } from "../common/format";
 import { Group } from "../common/Group";
 import { useT, type Key } from "../common/i18n";
 import { Menu, MenuItem, type Anchor } from "../common/Menu";
 import { oneOf, useStored } from "../common/stored";
 import { useToast } from "../common/toast";
+import { ToolIcon } from "../common/ToolIcon";
 import { CleanupDialog } from "./CleanupDialog";
 import { Skeleton, TotalSkeleton } from "./Skeleton";
 import {
@@ -28,6 +29,7 @@ import {
   entryName,
   entryNote,
   isToolData,
+  sourceIcon,
   SOURCE_NAMES,
   sourcesOf,
   type Cleanup,
@@ -81,6 +83,7 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
       <DiskRow
         key={entry.id}
         entry={entry}
+        icon={sourceIcon(entry.source, info)}
         name={entryName(entry, shorten, t)}
         note={entryNote(entry, now, shorten, t)}
         share={total ? (entry.bytes / total) * 100 : 0}
@@ -142,8 +145,11 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
                 aria-pressed={chosenSource === value}
                 onClick={() => setSource(value)}
               >
+                {value && <ToolIcon name={SOURCE_NAMES[value]} icon={sourceIcon(value, info)} />}
                 {value ? SOURCE_NAMES[value] : t("disk.all")}{" "}
-                {formatSize(sum(all.filter((entry) => !value || entry.source === value)))}
+                <span>
+                  {formatSize(sum(all.filter((entry) => !value || entry.source === value)))}
+                </span>
               </button>
             ))}
           </div>
@@ -153,32 +159,34 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
 
       <div className="disk-list">
         {loading && <Skeleton />}
-        {view === "storage" ? (
-          report?.measuredAt != null && (
-            <>
-              <Section name="created" entries={created}>
-                {created.length === 0 && <p>{t("disk.nothingCreated")}</p>}
-                {rows(created.slice(0, showAll ? MAX_ROWS : FIRST_ROWS))}
-                {!showAll && created.length > FIRST_ROWS && (
-                  <button type="button" className="btn disk-all" onClick={() => setShowAll(true)}>
-                    {t("disk.showAll", { count: created.length - FIRST_ROWS })}
-                  </button>
-                )}
-                {showAll && more(created)}
-              </Section>
-              <Section name="managed" entries={managed}>
-                {managed.length === 0 && <p>{t("disk.empty")}</p>}
-                {rows(managed)}
-              </Section>
-            </>
-          )
-        ) : (
-          <div className="disk-rows">
-            {report?.measuredAt != null && entries.length === 0 && <p>{t("disk.empty")}</p>}
-            {rows(entries.slice(0, MAX_ROWS))}
-            {more(entries)}
-          </div>
-        )}
+        {view === "storage"
+          ? report?.measuredAt != null && (
+              <>
+                <Section name="created" entries={created}>
+                  {created.length === 0 && <p>{t("disk.nothingCreated")}</p>}
+                  {rows(created.slice(0, showAll ? MAX_ROWS : FIRST_ROWS))}
+                  {!showAll && created.length > FIRST_ROWS && (
+                    <button type="button" className="disk-all" onClick={() => setShowAll(true)}>
+                      {t("disk.showAll", { count: created.length - FIRST_ROWS })}
+                    </button>
+                  )}
+                  {showAll && more(created)}
+                </Section>
+                <Section name="managed" entries={managed}>
+                  {managed.length === 0 && <p>{t("disk.empty")}</p>}
+                  {rows(managed)}
+                </Section>
+              </>
+            )
+          : report?.measuredAt != null && (
+              <div className="surface">
+                <div className="disk-rows">
+                  {entries.length === 0 && <p>{t("disk.empty")}</p>}
+                  {rows(entries.slice(0, MAX_ROWS))}
+                  {more(entries)}
+                </div>
+              </div>
+            )}
       </div>
 
       {open?.anchor && (
@@ -301,7 +309,7 @@ function Section({ name, entries, children }: SectionProps) {
   const [state, setState] = useStored(`storage.${name}`, "open", isSectionState);
   const isOpen = state === "open";
   return (
-    <section className="disk-rows" aria-label={t(`disk.${name}`)}>
+    <section aria-label={t(`disk.${name}`)}>
       <Group
         label={t(`disk.${name}`)}
         count={
@@ -310,7 +318,7 @@ function Section({ name, entries, children }: SectionProps) {
         open={isOpen}
         onToggle={() => setState(isOpen ? "closed" : "open")}
       >
-        {children}
+        <div className="disk-rows">{children}</div>
       </Group>
     </section>
   );
@@ -320,6 +328,7 @@ const isSectionState = oneOf(["open", "closed"]);
 
 interface RowProps {
   entry: DiskEntry;
+  icon: string | undefined;
   name: string;
   note: string[];
   share: number;
@@ -335,10 +344,11 @@ interface RowProps {
 
 function DiskRow(props: RowProps) {
   const t = useT();
-  const { entry, name, note, share, readOnly, onOpen } = props;
+  const { entry, icon, name, note, share, readOnly, onOpen } = props;
   const [isOpen, setIsOpen] = useState(false);
   const detailsId = useId();
   const hasDetails = entry.parts.length > 0;
+  const detailsLabel = t(DETAILS[entry.kind] ?? "disk.whatIsThis");
   return (
     <div
       className="disk-row"
@@ -351,17 +361,18 @@ function DiskRow(props: RowProps) {
         else onOpen("shown");
       }}
     >
-      <button
-        type="button"
-        className="disk-icon"
-        aria-label={t("disk.openLabel", { path: name })}
-        aria-haspopup="dialog"
-        onClick={(event) => props.onMenu(event.currentTarget)}
-      >
-        <Folder size={18} strokeWidth={1.7} aria-hidden />
-      </button>
+      <ToolIcon name={SOURCE_NAMES[entry.source]} icon={icon} />
       <div className="disk-body">
         <div className="disk-name">
+          <button
+            type="button"
+            className="disk-icon disk-folder"
+            aria-label={t("disk.openLabel", { path: name })}
+            aria-haspopup="dialog"
+            onClick={(event) => props.onMenu(event.currentTarget)}
+          >
+            <Folder size={14} aria-hidden />
+          </button>
           <button type="button" className="disk-path">
             {isToolData(entry) ? (
               <>
@@ -373,24 +384,16 @@ function DiskRow(props: RowProps) {
             )}
           </button>
         </div>
-        <b>{formatSize(entry.bytes)}</b>
-        <small>
-          <Divided items={note} />
+        <small title={plain(note)}>
+          <Divided items={note} oneLine />
         </small>
+      </div>
+      <div className="disk-track" aria-hidden>
+        <i style={{ width: `${share}%` }} />
+      </div>
+      <div className="disk-size">
+        <b>{formatSize(entry.bytes)}</b>
         <span>{share < 0.1 ? t("disk.tiny") : `${share.toFixed(1)}%`}</span>
-        <div className="disk-track" aria-hidden>
-          <i style={{ width: `${share}%` }} />
-        </div>
-        {hasDetails && (
-          <button
-            type="button"
-            className="disk-toggle"
-            aria-expanded={isOpen}
-            aria-controls={detailsId}
-          >
-            {t(DETAILS[entry.kind] ?? "disk.whatIsThis")}
-          </button>
-        )}
       </div>
       {entry.lock ? (
         <button
@@ -400,7 +403,7 @@ function DiskRow(props: RowProps) {
           title={t(`disk.lock.${entry.lock}`)}
           onClick={() => props.onLock(t(`disk.lock.${entry.lock!}`))}
         >
-          <Lock size={16} strokeWidth={1.7} aria-hidden />
+          <Lock size={15} strokeWidth={1.7} aria-hidden />
         </button>
       ) : (
         <button
@@ -411,7 +414,19 @@ function DiskRow(props: RowProps) {
           aria-disabled={readOnly}
           onClick={() => props.onCleanup()}
         >
-          <Trash2 size={17} strokeWidth={1.8} aria-hidden />
+          <Trash2 size={15} strokeWidth={1.8} aria-hidden />
+        </button>
+      )}
+      {hasDetails && (
+        <button
+          type="button"
+          className="disk-toggle"
+          aria-label={detailsLabel}
+          aria-expanded={isOpen}
+          aria-controls={detailsId}
+          title={detailsLabel}
+        >
+          <ChevronDown size={14} aria-hidden />
         </button>
       )}
       {isOpen && <Details {...props} id={detailsId} />}

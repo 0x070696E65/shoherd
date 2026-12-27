@@ -1,16 +1,20 @@
 /* ストレージ、エージェントメモリ、会話履歴 */
 /* 見出しは動かさず、一覧だけをスクロールする。 */
 .disk-list {
+  display: grid;
   flex: 1;
+  align-content: start;
+  gap: 8px;
   min-height: 0;
-  padding: 0 var(--inset) var(--inset);
+  margin: 0 8px 8px;
+  border-radius: var(--round-panel);
   overflow-y: auto;
 }
 .disk-head {
   display: grid;
-  gap: 4px;
-  padding: 10px var(--inset);
-  border-bottom: 1px solid var(--border);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 2px calc(var(--inset) - 6px) 10px var(--inset);
 }
 .disk-title {
   display: flex;
@@ -24,77 +28,129 @@
 }
 .disk-tools {
   display: flex;
-  flex: none;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+}
+/* 狭いときは、エージェントの選択欄を縮める。 */
+.disk-tools:has(select) {
+  min-width: 0;
 }
 .disk-tools select {
-  padding: 6px;
-  border-radius: 6px;
+  min-width: 0;
+  padding: 0 8px;
+  border-radius: var(--round-item);
   background: var(--hover);
+  font-size: 12px;
 }
+/* 画面で最も見たい数字。ほかより大きくし、太さは上げない。 */
 .disk-total {
   margin-right: 6px;
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.4px;
+  font-size: 26px;
+  font-weight: 450;
+  letter-spacing: -0.8px;
+  line-height: 34px;
+  font-variant-numeric: tabular-nums;
 }
 .disk-categories {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-block: 6px;
+  gap: 2px;
+  margin: 4px 0 4px -8px;
 }
 .disk-categories button {
-  padding: 4px 9px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--sub);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 27px;
+  padding: 0 8px;
+  border-radius: var(--round-item);
+  color: var(--mid);
   font-size: 12px;
+  white-space: nowrap;
+}
+.disk-categories .tool-icon {
+  width: 15px;
+  height: 15px;
+}
+.disk-categories button > span:last-child {
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
 }
 .disk-categories button[aria-pressed="true"] {
-  background: var(--primary);
-  color: var(--primary-fg);
+  background: var(--active);
+  color: var(--fg);
+  font-weight: 600;
 }
-.disk-rows > .group {
-  margin-inline: calc(-1 * var(--inset));
-}
-/* 上の線と重ねない。 */
-.disk-list > .disk-rows:first-child > :first-child,
-.group + div > .disk-row:first-child {
-  border-top: 0;
-}
-.disk-all {
-  margin: 10px 0;
+.disk-categories button[aria-pressed="true"] > span:last-child {
+  font-weight: 400;
 }
 .disk-progress {
   margin: 0;
   color: var(--sub);
-  font-size: 12px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
-/* 内訳は2段目に出す。開いても、左右のアイコンの位置が変わらない。 */
-.disk-row {
+.disk-rows {
+  border-radius: var(--round-card);
+  background: var(--card);
+  overflow: hidden;
+}
+/* 左から、ツール、場所、割合、容量、ごみ箱、矢印。内訳は2段目に出し、開いても、ほかの位置を変えない。 */
+.disk-row,
+.skeleton-row {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) 36px;
+  grid-template-columns: 28px minmax(0, 1fr) 140px 76px 28px 22px;
   align-items: center;
-  gap: 0 10px;
-  margin-inline: calc(-1 * var(--inset));
-  padding: 12px var(--inset);
-  border-top: 1px solid var(--border);
+  gap: 0 12px;
+  padding: 9px 8px 9px 12px;
+}
+.disk-row {
   cursor: pointer;
 }
-.disk-row:hover:not(:has(.disk-lock:hover)) {
-  background: var(--hover);
+.disk-row:hover:not(:has(.disk-lock:hover)),
+.disk-all:hover {
+  background: var(--card-hover);
+}
+/* 行の境目。アイコンの下は空ける。 */
+.disk-rows > * {
+  position: relative;
+}
+.disk-rows > * + *::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 52px;
+  height: 1px;
+  background: var(--border);
+  content: "";
+}
+.disk-rows > p {
+  margin: 0;
+  padding: 13px 12px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.disk-all {
+  width: 100%;
+  padding: 10px 12px 10px 52px;
+  color: var(--mid);
+  font-size: 12px;
+  text-align: left;
+}
+.disk-row > .tool-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--round-item);
+  font-size: 13px;
 }
 .disk-icon {
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 6px;
-  color: #b8bec8;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--round-item);
+  color: var(--sub);
 }
 .disk-lock {
   cursor: default;
@@ -103,7 +159,7 @@
   background: none;
 }
 button.disk-icon:hover:not(:disabled) {
-  background: var(--border);
+  background: var(--active);
 }
 .disk-row button.disk-icon[aria-disabled="true"] {
   opacity: 0.4;
@@ -113,34 +169,40 @@ button.disk-icon:hover:not(:disabled) {
   color: var(--alert);
 }
 .disk-body {
-  display: grid;
-  flex: 1;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 5px 10px;
   min-width: 0;
 }
-.disk-body :is(code, small) {
-  overflow-wrap: anywhere;
-}
-.disk-body > :is(b, span) {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.disk-body > span {
-  color: var(--sub);
-  font-size: 12px;
+.disk-body > small {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 11.5px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* 押すと開くのは文字とアイコンの上だけ。その右は、行のほかの場所と同じ動きにする。 */
 .disk-name {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 4px;
   min-width: 0;
+  line-height: 19px;
+}
+/* 押せる範囲を絵より広くとり、その分は行の高さに含めない。 */
+.disk-name > .disk-folder {
+  width: 24px;
+  height: 24px;
+  margin: -3px -2px -3px -5px;
+  color: var(--mid);
 }
 .disk-path {
-  text-align: left;
   font-size: 13px;
+  text-align: left;
+}
+.disk-path code {
+  font: 500 12.5px/19px var(--mono);
+  letter-spacing: -0.1px;
+  overflow-wrap: anywhere;
 }
 .disk-path:hover {
   background: none;
@@ -149,6 +211,8 @@ button.disk-icon:hover:not(:disabled) {
 }
 .disk-path .kind {
   margin-left: 4px;
+  padding-block: 0;
+  line-height: 18px;
 }
 .disk-details .disk-path {
   color: inherit;
@@ -156,44 +220,53 @@ button.disk-icon:hover:not(:disabled) {
   overflow-wrap: anywhere;
 }
 .disk-track {
-  grid-column: 1 / -1;
-  height: 6px;
-  border-radius: 5px;
-  background: var(--border);
+  height: 5px;
+  border-radius: 3px;
+  background: var(--hover);
 }
 .disk-track i {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--primary);
+  background: #8b8b94;
 }
-/* 押せる範囲を文字より広くとり、その分は行の高さに含めない。 */
+.disk-size {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.disk-size > :is(b, span) {
+  display: block;
+}
+.disk-size > b {
+  font-size: 15px;
+  font-weight: 450;
+  letter-spacing: -0.2px;
+  line-height: 20px;
+}
+.disk-size > span {
+  color: var(--sub);
+  font-size: 11px;
+  line-height: 19px;
+}
 .disk-toggle {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  grid-column: 1 / -1;
-  justify-self: start;
-  margin: -3px 0 -3px -8px;
-  padding: 3px 8px;
-  border-radius: 6px;
-  font-size: 12px;
-}
-.disk-toggle::before {
-  border: 4px solid transparent;
-  border-left: 7px solid;
-  border-right: 0;
-  content: "";
-}
-.disk-toggle[aria-expanded="true"]::before {
-  rotate: 90deg;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 28px;
+  border-radius: 5px;
+  color: var(--sub);
 }
 .disk-row .disk-toggle:hover {
   background: var(--active);
 }
+.disk-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+/* 右端は容量に揃える。 */
 .disk-details {
-  grid-column: 2;
-  padding-top: 5px;
+  grid-column: 2 / 5;
+  padding-top: 6px;
   color: var(--sub);
   font-size: 12px;
   overflow-wrap: anywhere;
@@ -220,16 +293,56 @@ button.disk-icon:hover:not(:disabled) {
   margin-left: 12px;
   text-align: right;
 }
-:is(.disk-details, .disk-name) .disk-icon {
+.disk-details .disk-name {
+  align-items: center;
+}
+.disk-details .disk-icon {
   width: 26px;
   height: 24px;
 }
-/* 行の高さは、アイコンがない行と揃える。 */
-.disk-body .disk-edit {
-  margin-block: -3px;
+.disk-details p {
+  margin: 4px 0 0;
 }
-/* 狭い画面では、名前の下に並べる。 */
+/* 狭い画面では、割合の棒を省き、内訳は名前の下に並べる。 */
+@media (max-width: 860px) {
+  .disk-row,
+  .skeleton-row {
+    grid-template-columns: 28px minmax(0, 1fr) 80px 70px 28px 22px;
+    gap: 0 10px;
+  }
+  .disk-rows > * + *::before {
+    left: 50px;
+  }
+  .disk-all {
+    padding-left: 50px;
+  }
+}
 @media (max-width: 640px) {
+  .disk-list {
+    margin-inline: 4px;
+  }
+  .disk-row,
+  .skeleton-row {
+    grid-template-columns: 28px minmax(0, 1fr) auto 28px 18px;
+    gap: 0 8px;
+    padding: 9px 6px 9px 10px;
+  }
+  .disk-rows > * + *::before {
+    left: 46px;
+  }
+  .disk-row > .disk-track,
+  .skeleton-row > .disk-track {
+    display: none;
+  }
+  .disk-all {
+    padding-left: 46px;
+  }
+  .disk-toggle {
+    width: 18px;
+  }
+  .disk-details {
+    grid-column: 2 / 4;
+  }
   .disk-details li > :first-child {
     grid-column: 1 / -1;
   }
@@ -239,46 +352,38 @@ button.disk-icon:hover:not(:disabled) {
     text-align: left;
   }
 }
-.disk-details p {
-  margin: 4px 0 0;
-}
 
 /* 計測中の仮の形 */
 .skeleton-total {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 29px;
+  height: 34px;
 }
-.skeleton-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-inline: calc(-1 * var(--inset));
-  padding: 12px var(--inset);
-  border-top: 1px solid var(--border);
-}
-.skeleton-row .disk-body > .bone {
-  margin-block: 3px;
+.skeleton-row > :is(.disk-body, .disk-size) {
+  display: grid;
+  gap: 8px;
+  padding-block: 4px 3px;
 }
 /* 容量と割合は、右に寄せる。 */
-.skeleton-row .disk-body > .bone:is(:nth-child(2), :nth-child(4)) {
-  justify-self: end;
+.skeleton-row > .disk-size {
+  justify-items: end;
 }
-.renewing :is(.disk-total, .disk-body > b, .disk-body > span) {
+.renewing :is(.disk-total, .disk-size > b, .disk-size > span) {
   color: transparent;
   background: var(--active);
   clip-path: inset(3px 0 round 4px);
 }
-.renewing .disk-body > :is(b, span) {
-  justify-self: end;
+.renewing .disk-size > :is(b, span) {
+  width: fit-content;
+  margin-left: auto;
 }
 .renewing .disk-track i {
   visibility: hidden;
 }
 @media (prefers-reduced-motion: no-preference) {
   .skeleton .disk-track,
-  .renewing :is(.disk-total, .disk-body > b, .disk-body > span, .disk-track) {
+  .renewing :is(.disk-total, .disk-size > b, .disk-size > span, .disk-track) {
     animation: skeleton-pulse 1.4s ease-in-out infinite;
   }
 }

@@ -63,7 +63,7 @@
   "exclude.undone": "Supervisando de nuevo",
   "exclude.undoneMany": "Supervisando de nuevo {count} sesiones",
   "exclude.resume": "Volver a supervisar",
-  "usage.whole": "Total",
+  "usage.recent": "Últimos 5 minutos",
   "usage.wholeCpu": "Uso total de CPU ({count} supervisadas)",
   "usage.wholeCpuNote": "Un núcleo usado por completo es el 100 %. Esto es el {rate} del equipo ({cores} núcleos).",
   "usage.wholeMemory": "Uso total de memoria ({count} supervisadas)",

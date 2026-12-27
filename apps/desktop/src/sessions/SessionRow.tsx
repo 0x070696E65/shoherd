@@ -1,4 +1,4 @@
-import { ChevronDown, Cpu, EyeOff, Folder, MemoryStick } from "lucide-react";
+import { ChevronDown, EyeOff, Folder } from "lucide-react";
 import { memo, type MouseEvent } from "react";
 import type { Session } from "../api";
 import { useNow } from "../common/clock";
@@ -12,7 +12,8 @@ import {
   present,
 } from "../common/format";
 import { useT } from "../common/i18n";
-import { Tip } from "../common/Tip";
+import { ToolIcon } from "../common/ToolIcon";
+import { Metric } from "./Metric";
 import { StatusIcon } from "./StatusIcon";
 import { currentUsage, limitTitle, momentOf, placeName, rowSummary, sourceName } from "./text";
 import { isProcessing, isWarning } from "./view";
@@ -29,8 +30,10 @@ export interface RowActions {
 interface Props {
   session: Session;
   takenAt: number;
-  /** ツールのアイコン。なければ名前を出す */
+  /** 開いているアプリか、使っているツールのアイコン。なければ頭文字を出す */
   icon: string | undefined;
+  /** ツールの名前も書くか */
+  named: boolean;
   /** 衝突している相手の作業名を並べたもの */
   peers: string;
   expanded: boolean;
@@ -120,7 +123,7 @@ export const SessionRow = memo(function SessionRow(props: Props) {
         >
           ⋯
         </button>
-        <Workspace {...props} label={openLabel} onOpen={openSource} />
+        <Source {...props} label={openLabel} onOpen={openSource} />
         <div className="work">
           {/* button 要素の中の文字は、WebKit では選択できない。押すと行のクリックになる。 */}
           <span
@@ -137,29 +140,39 @@ export const SessionRow = memo(function SessionRow(props: Props) {
           >
             {title}
           </span>
-          <span className="summary" title={plain(summary)}>
-            <Divided items={summary} oneLine />
-          </span>
-          {session.conflicts.length > 0 && (
-            <span
-              className="conflict-note"
-              title={plain(present([session.worktree, session.id, ...session.conflicts]))}
-            >
-              <StatusIcon status="conflict" />
-              <span className="kind">{t("status.conflict")}</span>{" "}
-              <span>{t("row.conflict", { peers })}</span>
-            </span>
-          )}
+          <div className="session-line">
+            <Workspace {...props} label={openLabel} onOpen={openSource} />
+            {props.named && <span className="source-name">{sourceName(session)}</span>}
+            <Delegated session={session} />
+            {session.conflicts.length > 0 && (
+              <span
+                className="conflict-note"
+                title={plain(present([session.worktree, session.id, ...session.conflicts]))}
+              >
+                <span className="kind">{t("status.conflict")}</span>{" "}
+                <span>{t("row.conflict", { peers })}</span>
+              </span>
+            )}
+            {summary.length > 0 && (
+              <span className="summary" title={plain(summary)}>
+                <Divided items={summary} oneLine />
+              </span>
+            )}
+          </div>
         </div>
-        <Source {...props} label={openLabel} onOpen={openSource} />
-        <State session={session} />
+        <div className="progress">
+          <State session={session} />
+          <time title={t("row.updatedNote")} dateTime={new Date(session.lastIo).toISOString()}>
+            {formatTime(session.lastIo, takenAt, t.language)}
+          </time>
+        </div>
+        <Resource {...props} />
         <div className="metrics">
           <Duration session={session} takenAt={takenAt} paused={props.paused} />
           <small title={t("row.tokensNote")}>
             <UsageGauge session={session} takenAt={takenAt} />
             {session.contextTokens !== null && t("row.tokens", { count: session.contextTokens })}
           </small>
-          <Resource {...props} />
         </div>
         <button
           type="button"
@@ -218,24 +231,40 @@ function Workspace({ session, selecting, actions, label, onOpen }: SourceProps) 
   );
 }
 
-function Source({ session, takenAt, icon, selecting, label, onOpen }: SourceProps) {
+function Source({ session, icon, selecting, label, onOpen }: SourceProps) {
   const t = useT();
   const source = sourceName(session);
   return (
-    <span className="source">
-      <button
-        type="button"
-        className="source-open"
-        aria-label={label}
-        title={t("menu.openIn", { app: source })}
-        disabled={selecting}
-        onClick={onOpen}
-      >
-        {icon ? <img className="source-icon" src={icon} alt={source} /> : source}
-      </button>
-      <time title={t("row.updatedNote")} dateTime={new Date(session.lastIo).toISOString()}>
-        {formatTime(session.lastIo, takenAt, t.language)}
-      </time>
+    <button
+      type="button"
+      className="source-open"
+      aria-label={label}
+      title={t("menu.openIn", { app: source })}
+      disabled={selecting}
+      onClick={onOpen}
+    >
+      <ToolIcon name={source} icon={icon} />
+    </button>
+  );
+}
+
+/** これより多い作業は、割合だけを示す。 */
+const MAX_STEPS = 6;
+
+/** 委譲した作業のうち、終わったもの。 */
+function Delegated({ session }: { session: Session }) {
+  const t = useT();
+  const { childrenDone: done = 0, childrenTotal: total = 0 } = session.delegation ?? {};
+  if (!total) return null;
+  const steps = Math.min(total, MAX_STEPS);
+  const filled = Math.floor((done / total) * steps);
+  const label = t("summary.children", { done, total });
+  return (
+    <span className="delegated" title={label} role="img" aria-label={label}>
+      {Array.from({ length: steps }, (_, order) => (
+        <i key={order} className={order < filled ? "done" : undefined} />
+      ))}
+      {done}/{total}
     </span>
   );
 }
@@ -320,16 +349,16 @@ function Resource({ session, cpuWarning, memoryWarning }: Props) {
   if (cpu === null || memory === null) {
     const ended = state === "ended";
     return (
-      <small className="resource" title={t(ended ? "block.ended" : "usage.unknownNote")}>
+      <div className="resource none" title={t(ended ? "block.ended" : "usage.unknownNote")}>
         {t(ended ? "usage.ended" : "usage.unknown")}
-      </small>
+      </div>
     );
   }
   const shared = state === "shared" ? t("usage.sharedNote") : undefined;
   // 共有のプロセスの値はアプリ全体のもので、1つのセッションの基準とは比べられない。
   const high = !shared && (cpu >= cpuWarning || memory >= memoryWarning);
   return (
-    <small className={high ? "resource high" : "resource"}>
+    <div className={high ? "resource high" : "resource"}>
       <Metric
         kind="cpu"
         value={formatCpu(cpu)}
@@ -342,31 +371,6 @@ function Resource({ session, cpuWarning, memoryWarning }: Props) {
         tip={t("usage.rowMemory")}
         note={shared ?? t("usage.rowMemoryNote")}
       />
-    </small>
-  );
-}
-
-interface MetricProps {
-  kind: "cpu" | "memory";
-  value: string;
-  /** 吹き出しに出す、何の値かと補足 */
-  tip: string;
-  note: string;
-}
-
-export function Metric({ kind, value, tip, note }: MetricProps) {
-  const t = useT();
-  const Icon = kind === "cpu" ? Cpu : MemoryStick;
-  return (
-    <Tip
-      className={`metric ${kind}`}
-      role="img"
-      aria-label={`${t(`usage.${kind}`)} ${value}`}
-      title={tip}
-      note={note}
-    >
-      <Icon size={12} aria-hidden />
-      <span>{value}</span>
-    </Tip>
+    </div>
   );
 }

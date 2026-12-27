@@ -5,7 +5,7 @@ import { useEventListener } from "../effects/useEventListener";
 import { appsOn } from "../sessions/view";
 import { DownloadButton } from "./DownloadButton";
 import { Card, Toggle } from "./fields";
-import { ToolIcon } from "./ToolIcon";
+import { ToolIcon } from "../common/ToolIcon";
 
 interface Props {
   settings: Settings;

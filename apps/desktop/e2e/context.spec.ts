@@ -295,7 +295,7 @@ test("グリッドでは、カードの段の下に一覧の幅で開く。選�
   });
   await expect(button(page, "コンテキストを開く")).toBeVisible();
   const { card, panel: opened, grid } = await boxes();
-  expect(opened.y).toBeCloseTo(card.y + card.height + 10, 0);
+  expect(opened.y).toBeCloseTo(card.y + card.height + 4, 0);
   expect(opened.width).toBeGreaterThan(grid.width - 60);
   // 開いた段にも、すき間なくカードが並ぶ。
   const tops = await page

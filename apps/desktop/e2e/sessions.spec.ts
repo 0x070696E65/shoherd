@@ -34,18 +34,23 @@ test("一覧に状態と概要が出て、秘密情報は伏せられる", async
   await expect(row(page, "run")).toContainText("pnpm test --token ***");
   await expect(row(page, "c1")).toContainText("衝突警告 テストを追加 と同じ作業ツリーを変更中");
   await expect(row(page, "wait")).toContainText("「既存のデータも移しますか？」");
-  await expect(row(page, "t3")).toContainText("委譲 3件中1件完了");
+  const delegated = row(page, "t3").getByRole("img", { name: "委譲 3件中1件完了" });
+  await expect(delegated).toHaveText("1/3");
   await expect(row(page, "orphan")).toContainText("PID 42 node server.js");
   await expect(page.locator("body")).not.toContainText("abc123");
 });
 
-test("ツールは、入っているアプリのアイコンで示し、なければ名前を出す", async ({ page }) => {
-  const icon = page.locator(".source").getByAltText("ChatGPT");
+test("ツールは、入っているアプリのアイコンで示し、なければ頭文字と名前を出す", async ({ page }) => {
+  const icon = page.getByTitle("ChatGPT で開く").locator("img");
   await expect(icon).toBeVisible();
   // CSP に止められると、枠だけになる。
   expect(await icon.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(32);
-  await expect(row(page, "t3").locator(".source")).toContainText("T3 Code");
-  await expect(row(page, "t3").locator(".source img")).toHaveCount(0);
+  const letter = row(page, "t3").locator(".source-open");
+  await expect(letter).toHaveText("T");
+  await expect(letter).toHaveAttribute("title", "T3 Code で開く");
+  await expect(letter.locator("img")).toHaveCount(0);
+  await expect(row(page, "t3").locator(".source-name")).toHaveText("T3 Code");
+  await expect(row(page, "u1").locator(".source-name")).toHaveCount(0);
 });
 
 test("CPU とメモリに合わせると、何の値かを吹き出しで示す", async ({ page }) => {
@@ -128,7 +133,7 @@ test("agy の承認待ちを示し、使っている間は会話を移さない"
   await pickTool(page, "agy");
   expect(await titles(page)).toEqual(["検索の速さを計測"]);
   await expect(agy).toContainText("cargo bench");
-  await expect(agy.locator(".source")).toContainText("agy");
+  await expect(agy.locator(".source-open")).toHaveAttribute("title", /^agy/);
   await agy.hover();
   await agy.locator(".session-more").click();
   await expect(button(page, "プロセスを終了する")).toBeVisible();
@@ -144,8 +149,7 @@ test("agy の承認待ちを示し、使っている間は会話を移さない"
 test("終わった Grok の会話は、アイコンを押すとターミナルで続きから開く", async ({ page, app }) => {
   await pickTool(page, "Grok");
   expect(await titles(page)).toEqual(["テストの重複を整理"]);
-  await expect(row(page, "grok").locator(".source")).toContainText("Grok CLI");
-  await row(page, "grok").locator(".source-open").click();
+  await row(page, "grok").getByTitle("Grok CLI で開く").click();
   await expect
     .poll(async () => (await app.control("state")).opened)
     .toEqual([expect.stringMatching(/^Run .*"grok", "--resume", "grok"/)]);
@@ -654,19 +658,25 @@ test("終了できないセッションのメニューには、終了を出さ�
   await expect(button(page, "プロセスを終了する")).toHaveCount(0);
 });
 
-test("CPU とメモリは、見出しの合計と行で縦に揃う", async ({ page }) => {
-  const edges = (scope: string) =>
-    page.locator(`${scope} .metric`).evaluateAll((items) =>
-      items.map((item) => {
-        const icon = item.querySelector("svg")!.getBoundingClientRect();
-        return [Math.round(icon.left), Math.round(item.getBoundingClientRect().right)];
-      }),
-    );
+test("使用量と時間は、どの行でも右端が縦に揃う", async ({ page }) => {
   await row(page, "run").waitFor();
-  const [cpu, memory] = await edges(".group-usage");
-  const rows = await edges(".session-item");
-  expect(rows.length).toBeGreaterThan(4);
-  rows.forEach((edge, index) => expect(edge).toEqual(index % 2 ? memory : cpu));
+  for (const column of [".metric.cpu", ".metric.memory", ".duration"]) {
+    const edges = await page
+      .locator(`.session-item ${column}`)
+      .evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().right)));
+    expect(edges.length).toBeGreaterThan(4);
+    expect(new Set(edges).size).toBe(1);
+  }
+});
+
+test("監視中の見出しに、CPU とメモリの直近5分の動きを棒で出す", async ({ page }) => {
+  const usage = page.locator(".group-usage");
+  await expect(usage.locator(".usage-bars")).toHaveCount(2);
+  await expect(usage.getByTitle("直近5分の動き").first()).toBeVisible();
+  // 絞り込むと合計が変わるので、全部を見ているときだけ出す。
+  await pickTool(page, "ChatGPT");
+  await expect(usage.locator(".metric.cpu")).toBeVisible();
+  await expect(usage.locator(".usage-bars")).toHaveCount(0);
 });
 
 /** 行の左端に描かれている色。なければ空 */

@@ -63,7 +63,7 @@
   "exclude.undone": "Watching again",
   "exclude.undoneMany": "Watching {count} sessions again",
   "exclude.resume": "Watch again",
-  "usage.whole": "Total",
+  "usage.recent": "Last 5 minutes",
   "usage.wholeCpu": "Total CPU use ({count} watched)",
   "usage.wholeCpuNote": "One fully used core is 100%. This is {rate} of the whole computer ({cores} cores).",
   "usage.wholeMemory": "Total memory use ({count} watched)",

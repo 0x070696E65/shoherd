@@ -10,7 +10,7 @@ import {
   type Snapshot,
 } from "../api";
 import { describeError } from "../common/errors";
-import { formatCpu, formatMemory, formatRange } from "../common/format";
+import { formatRange } from "../common/format";
 import { useT } from "../common/i18n";
 import type { Anchor } from "../common/Menu";
 import { Group } from "../common/Group";
@@ -22,9 +22,9 @@ import { useEventListener } from "../effects/useEventListener";
 import { useStatusAnimation } from "../effects/useStatusAnimation";
 import { SessionDetail } from "./SessionDetail";
 import { SessionMenu, WorkspaceMenu } from "./SessionMenus";
-import { Metric, SessionRow, type RowActions } from "./SessionRow";
+import { SessionRow, type RowActions } from "./SessionRow";
 import { TerminateDialog } from "./TerminateDialog";
-import { conversationNote, placeName } from "./text";
+import { conversationNote, placeName, sourceIcon } from "./text";
 import { ToolFilter } from "./ToolFilter";
 import { useDragSort } from "./useDragSort";
 import { useManualOrder } from "./useManualOrder";
@@ -36,11 +36,11 @@ import {
   matchesTools,
   SORTS,
   STATE_TABS,
-  totalUsage,
   watchedTools,
   type Sort,
   type StateTab,
 } from "./view";
+import { WholeUsage } from "./WholeUsage";
 
 const COLUMNS = { pc: [2, 3, 4, 5, 6], tablet: [2, 3, 4], mobile: [2] };
 const DEFAULT_COLUMNS = { pc: 4, tablet: 3, mobile: 2 };
@@ -201,7 +201,7 @@ export function SessionsPanel(props: Props) {
       <SessionRow
         session={session}
         takenAt={snapshot.takenAt}
-        icon={info.appIcons[session.origin]}
+        {...sourceIcon(session, info)}
         peers={session.conflicts.map((id) => titleOf(byId.get(id))).join(", ")}
         expanded={!selecting && expanded.includes(session.id)}
         selecting={selecting && !session.excluded}
@@ -313,11 +313,11 @@ export function SessionsPanel(props: Props) {
             type="button"
             className="select-toggle"
             aria-label={t("select.start")}
+            title={t("select.start")}
             aria-pressed={selecting}
             onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
           >
-            <SquareCheck size={15} strokeWidth={1.8} aria-hidden />
-            <span>{t("select.start")}</span>
+            <SquareCheck size={16} strokeWidth={1.7} aria-hidden />
           </button>
         </div>
 
@@ -341,14 +341,20 @@ export function SessionsPanel(props: Props) {
 
       <div className={`session-list ${listClass}`} style={listStyle} {...dragging}>
         <div className="session-content">
-          {tab !== "all" && rows.length > 0 && grid}
+          {tab !== "all" && rows.length > 0 && <div className="surface">{grid}</div>}
           {tab === "all" && rows.length > 0 && (
             <Group
               label={t("group.watching")}
               count={rows.length}
               open={!collapsed.includes("watching")}
               onToggle={() => toggleGroup("watching")}
-              aside={<WholeUsage sessions={rows} machine={snapshot.machine} />}
+              aside={
+                <WholeUsage
+                  sessions={rows}
+                  machine={snapshot.machine}
+                  recent={rows.length === watched.length ? snapshot.recent : undefined}
+                />
+              }
             >
               {grid}
             </Group>
@@ -366,7 +372,7 @@ export function SessionsPanel(props: Props) {
             </Group>
           )}
           {rows.length === 0 && (tab !== "all" || excluded.length === 0) && (
-            <p className="group">{t(snapshot.ready ? "group.empty" : "monitor.starting")}</p>
+            <p className="surface">{t(snapshot.ready ? "group.empty" : "monitor.starting")}</p>
           )}
         </div>
       </div>
@@ -446,36 +452,6 @@ function tabLabel(tab: StateTab, t: ReturnType<typeof useT>): string {
   if (tab === "completed" || tab === "conflict") return t(`status.${tab}`);
   const status = tab.slice("status:".length) as "running" | "waiting" | "stalled";
   return t(`status.${status}`);
-}
-
-function WholeUsage({ sessions, machine }: { sessions: Session[]; machine: Snapshot["machine"] }) {
-  const t = useT();
-  const { cpu, memory, count } = totalUsage(sessions);
-  if (!machine.cores || !machine.memory) return null;
-  const percent = (rate: number) => (rate < 10 ? `${rate.toFixed(1)}%` : formatCpu(rate));
-  return (
-    <span className="group-usage">
-      {t("usage.whole")}
-      <Metric
-        kind="cpu"
-        value={formatCpu(cpu)}
-        tip={t("usage.wholeCpu", { count })}
-        note={t("usage.wholeCpuNote", {
-          cores: machine.cores,
-          rate: percent(cpu / machine.cores),
-        })}
-      />
-      <Metric
-        kind="memory"
-        value={formatMemory(memory)}
-        tip={t("usage.wholeMemory", { count })}
-        note={t("usage.wholeMemoryNote", {
-          total: formatMemory(machine.memory),
-          rate: percent((memory / machine.memory) * 100),
-        })}
-      />
-    </span>
-  );
 }
 
 const QUERIES: [Screen, string][] = [

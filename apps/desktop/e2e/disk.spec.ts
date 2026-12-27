@@ -40,7 +40,7 @@ test("ストレージは、エージェントが作ったフォルダを先に�
   // いちばん大きいものが先頭に来て、何のデータかと減らし方が分かる。
   const machine = managed.locator(".disk-row").first();
   await expect(machine).toContainText("Claude Desktop 仮想マシン");
-  await machine.getByText("これは何？").click();
+  await button(machine, "これは何？").click();
   await expect(machine).toContainText("/storage");
   await expect(machine).toContainText("vm_bundles");
   await machine.locator(".disk-lock").click();
@@ -58,7 +58,7 @@ test("ストレージは、エージェントが作ったフォルダを先に�
 
 for (const name of ["会話履歴", "エージェントメモリ", "ストレージ"]) {
   test(`${name}の見出しは、一覧をスクロールしても動かない`, async ({ page }) => {
-    await page.setViewportSize({ width: 1100, height: 480 });
+    await page.setViewportSize({ width: 1100, height: 360 });
     await button(page, name).click();
     await expect(button(page, "再計測")).toBeEnabled();
     const head = page.locator(".disk-head");
@@ -159,7 +159,7 @@ test("再計測を押すと、一覧を残したまま、測り直す数字だ�
   await button(page, "会話履歴").click();
   await expect(button(page, "再計測")).toBeEnabled();
   const rows = await page.locator(".disk-row").count();
-  const size = page.locator(".disk-row .disk-body > b").first();
+  const size = page.locator(".disk-row .disk-size > b").first();
   const color = () => size.evaluate((item) => getComputedStyle(item).color);
   const shown = await color();
 
@@ -213,7 +213,7 @@ test("行を押すと内訳を開閉し、内訳のファイルを押すと Find
   await expect(details).toBeVisible();
   await line.locator(".disk-body > small").click();
   await expect(details).toHaveCount(0);
-  await line.locator(".disk-body > b").click();
+  await line.locator(".disk-size > b").click();
   await expect(details).toBeVisible();
   expect(await opened()).toEqual([]);
 
@@ -275,7 +275,7 @@ test("ゴミ箱に移す前に、対象を確かめられる", async ({ page, ap
 test("エージェントメモリと会話履歴は、内訳を開ける", async ({ page }) => {
   await button(page, "エージェントメモリ").click();
   const memory = page.locator(entry("~/web-ui"));
-  await memory.getByText("メモリファイル").click();
+  await button(memory, "メモリファイル").click();
   await expect(memory).toContainText("style.md");
   await expect(page.locator(".disk-row")).toHaveCount(2);
   await button(page, "会話履歴").click();
@@ -292,7 +292,7 @@ test("会話履歴は、agy と Grok の会話も出し、まだ会話がない�
   await expect(page.locator(".disk-row")).toHaveCount(1);
   const agy = page.locator(entry("~/search-api"));
   await expect(agy).toContainText("Antigravity (agy) 会話 2 件");
-  await agy.getByText("会話ファイル", { exact: true }).click();
+  await button(agy, "会話ファイル").click();
   await expect(agy.locator("li")).toContainText([
     /conversations\/\S+\.db/,
     /conversations\/\S+\.db/,
@@ -310,9 +310,7 @@ test("会話履歴は、agy と Grok の会話も出し、まだ会話がない�
   await expect(page.locator(".disk-row")).toContainText("Grok 会話 1 件");
 });
 
-test("内訳の見出しは、押せる範囲の色が変わる。開いても、左右のアイコンは動かない", async ({
-  page,
-}) => {
+test("内訳の矢印は、押せる範囲の色が変わる。開いても、行の中のものは動かない", async ({ page }) => {
   await button(page, "会話履歴").click();
   const line = page.locator(".disk-row").first();
   const toggle = line.locator(".disk-toggle");
@@ -323,8 +321,8 @@ test("内訳の見出しは、押せる範囲の色が変わる。開いても�
   expect(await color()).not.toBe(plain);
 
   const places = async () => [
-    await line.locator("> .disk-icon").first().boundingBox(),
-    await line.locator("> .disk-icon").last().boundingBox(),
+    await line.locator(".disk-folder").boundingBox(),
+    await line.locator("> .cleanup").boundingBox(),
     await toggle.boundingBox(),
   ];
   const closed = await places();
@@ -338,7 +336,7 @@ test("内訳の見出しは、押せる範囲の色が変わる。開いても�
       .locator(selector)
       .first()
       .evaluate((item) => item.getBoundingClientRect().right);
-  const edge = await right(".disk-body > b");
+  const edge = await right(".disk-size > b");
   expect(Math.abs((await right(".disk-details li")) - edge)).toBeLessThanOrEqual(1);
   expect((await right(".disk-details ul")) - edge).toBeGreaterThanOrEqual(16);
   await toggle.click();

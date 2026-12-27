@@ -63,7 +63,7 @@
   "exclude.undone": "Surveillance rétablie",
   "exclude.undoneMany": "Surveillance rétablie pour {count} sessions",
   "exclude.resume": "Surveiller à nouveau",
-  "usage.whole": "Total",
+  "usage.recent": "5 dernières minutes",
   "usage.wholeCpu": "CPU total ({count} surveillées)",
   "usage.wholeCpuNote": "Un cœur pleinement utilisé vaut 100 %. Cela représente {rate} de l’ordinateur ({cores} cœurs).",
   "usage.wholeMemory": "Mémoire totale ({count} surveillées)",

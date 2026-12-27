@@ -19,7 +19,7 @@ import { DownloadButton } from "./DownloadButton";
 import { Card, DraftInput } from "./fields";
 import { LoginButton, LoginCode, LogoutButton, useIsLoggingIn } from "./LoginButton";
 import { isMissing, PROVIDER_NAMES, useProviders } from "./providers";
-import { ToolIcon } from "./ToolIcon";
+import { ToolIcon } from "../common/ToolIcon";
 
 interface Tool {
   harness: Harness;

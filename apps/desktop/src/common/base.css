@@ -2,13 +2,27 @@
 :root {
   color-scheme: dark;
   --fg: #e8ecf2;
-  /* 読み込む前の窓の色（tauri.conf.json の backgroundColor）と揃える */
-  --bg: #17171a;
-  --hover: #222226;
-  --active: #343438;
-  --border: #2b2b30;
-  --code: #121215;
-  --sub: #a6a6af;
+  /* 見出しに次ぐ文字 */
+  --mid: #bcbcc5;
+  --sub: #9b9ba5;
+  /* 奥から順に、窓、一覧を置く面、その中の行。
+     窓は、読み込む前の色（tauri.conf.json の backgroundColor）と揃える。 */
+  --bg: #141416;
+  --panel: #1d1d20;
+  --card: #26262a;
+  --card-hover: #2e2e33;
+  /* 行の下に開く内容 */
+  --code: #19191c;
+  /* メニューや吹き出しなど、上に重ねるもの */
+  --float: #28282d;
+  /* どの面にも重ねられるよう、透ける白で表す。 */
+  --hover: rgb(255 255 255 / 0.06);
+  --active: rgb(255 255 255 / 0.11);
+  --border: rgb(255 255 255 / 0.08);
+  /* 内側の丸みは、外側の丸みから余白を引いた値にする。 */
+  --round-panel: 14px;
+  --round-card: 10px;
+  --round-item: 7px;
   --primary: #e8ecf2;
   --primary-fg: #121215;
   --switch-on: #2f6bff;
@@ -60,6 +74,22 @@ small {
   font-size: 12px;
   color: var(--sub);
 }
+/* アプリやツールのアイコン。なければ頭文字を出す。 */
+.tool-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  background: var(--active);
+  font-size: 10px;
+  font-weight: 700;
+}
+img.tool-icon {
+  background: none;
+  object-fit: contain;
+}
 [hidden] {
   display: none !important;
 }
@@ -69,11 +99,10 @@ small {
 }
 
 .btn {
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--hover);
-  font-size: 11px;
+  padding: 0 11px;
+  border-radius: var(--round-item);
+  background: var(--active);
+  font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -84,8 +113,8 @@ small {
   box-sizing: border-box;
   height: 30px;
 }
-.btn:hover:not(:disabled) {
-  border-color: var(--primary);
+.btn:not(.main, .danger-fill):hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.17);
 }
 .btn:disabled {
   opacity: 0.45;
@@ -95,7 +124,6 @@ small {
 }
 .btn.danger-fill {
   background: #d9534f;
-  border-color: #d9534f;
   color: #fff;
 }
 

@@ -5,10 +5,10 @@
   min-width: 196px;
   max-width: min(280px, 95vw);
   margin: 0;
-  padding: 5px;
+  padding: 4px;
   border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--bg);
+  border-radius: var(--round-card);
+  background: var(--float);
   color: var(--fg);
   box-shadow: 0 8px 28px #0006;
 }
@@ -27,8 +27,8 @@ dialog[data-quiet] :is(button, [type="checkbox"]):focus-visible {
 .menu-item {
   display: block;
   width: 100%;
-  padding: 8px 10px;
-  border-radius: 5px;
+  padding: 7px 10px;
+  border-radius: 6px;
   font-size: 13px;
   text-align: left;
 }
@@ -37,7 +37,7 @@ dialog[data-quiet] :is(button, [type="checkbox"]):focus-visible {
   align-items: center;
   gap: 9px;
   padding: 6px 10px;
-  border-radius: 5px;
+  border-radius: 6px;
   cursor: pointer;
 }
 .menu-choice:hover {
@@ -78,7 +78,7 @@ dialog[data-quiet] :is(button, [type="checkbox"]):focus-visible {
   flex: 1;
   place-items: center;
   height: 28px;
-  border-radius: 5px;
+  border-radius: 6px;
 }
 .color::before {
   content: "";
@@ -112,8 +112,8 @@ dialog[data-quiet] :is(button, [type="checkbox"]):focus-visible {
   max-height: calc(100vh - 32px);
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg);
+  border-radius: var(--round-panel);
+  background: var(--panel);
   color: var(--fg);
   box-shadow: 0 12px 40px #0008;
 }
@@ -144,8 +144,8 @@ dialog[data-quiet] :is(button, [type="checkbox"]):focus-visible {
   gap: 6px 14px;
   margin: 0 0 12px;
   padding: 10px 12px;
-  border-radius: 6px;
-  background: var(--code);
+  border-radius: 8px;
+  background: var(--card);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -190,8 +190,8 @@ dialog[data-quiet] :is(button, [type="checkbox"]):focus-visible {
   max-width: 280px;
   padding: 7px 10px;
   border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--active);
+  border-radius: 8px;
+  background: var(--float);
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.4);
   color: var(--fg);
   font-size: 11.5px;
@@ -225,9 +225,9 @@ dialog[data-quiet] :is(button, [type="checkbox"]):focus-visible {
   max-width: calc(100% - 28px);
   padding: 8px 12px;
   overflow: hidden;
-  border: 1px solid var(--primary);
-  border-radius: 8px;
-  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--round-card);
+  background: var(--float);
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
   font-size: 11.5px;
 }

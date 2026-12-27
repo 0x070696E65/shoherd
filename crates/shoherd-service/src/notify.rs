@@ -1,11 +1,11 @@
 //! 通知、効果音、トレイの表示。文は画面と同じ翻訳から取る。
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
 use serde_json::Value;
 use shoherd_core::{
-    Alert, AlertKind, IconDesign, Load, Look, ProcessState, Session, Snapshot, Status,
+    Alert, AlertKind, Footprint, IconDesign, Load, Look, ProcessState, Session, Snapshot, Status,
 };
 
 use crate::language::resolve;
@@ -286,22 +286,11 @@ fn load(snapshot: &Snapshot, settings: &Settings) -> Load {
         cpu.into_iter()
             .chain(memory.map(|memory| Load::over(memory, memory_warning)))
     });
-    let whole = Load::of_whole(watched_memory(snapshot), snapshot.machine.memory);
+    let whole = Load::of_whole(
+        Footprint::of(&snapshot.sessions).memory,
+        snapshot.machine.memory,
+    );
     rows.fold(working.max(whole), Load::max)
-}
-
-/// 監視中のセッションが使うメモリ。画面の「合計」と同じく、共有するプロセスは1回だけ数える。
-fn watched_memory(snapshot: &Snapshot) -> u64 {
-    let mut shared = HashSet::new();
-    let watched = snapshot.sessions.iter().filter(|session| !session.excluded);
-    watched
-        .map(|session| &session.process)
-        .filter(|process| {
-            process.state != ProcessState::Shared
-                || process.pid.is_none_or(|pid| shared.insert(pid))
-        })
-        .filter_map(|process| process.memory)
-        .sum()
 }
 
 /// 画面の「進行中」タブと同じ数え方。応答なしは、警告にだけ数える。

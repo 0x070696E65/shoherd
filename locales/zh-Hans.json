@@ -63,7 +63,7 @@
   "exclude.undone": "已恢复监视",
   "exclude.undoneMany": "已恢复监视 {count} 个会话",
   "exclude.resume": "恢复监视",
-  "usage.whole": "合计",
+  "usage.recent": "最近 5 分钟的变化",
   "usage.wholeCpu": "CPU 总使用率（监视中 {count} 个）",
   "usage.wholeCpuNote": "用满一个核心为 100%。相当于整台电脑（{cores} 核）的 {rate}。",
   "usage.wholeMemory": "内存总使用量（监视中 {count} 个）",

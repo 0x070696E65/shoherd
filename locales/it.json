@@ -63,7 +63,7 @@
   "exclude.undone": "Monitoraggio ripristinato",
   "exclude.undoneMany": "Monitoraggio ripristinato per {count} sessioni",
   "exclude.resume": "Monitora di nuovo",
-  "usage.whole": "Totale",
+  "usage.recent": "Ultimi 5 minuti",
   "usage.wholeCpu": "CPU totale ({count} monitorate)",
   "usage.wholeCpuNote": "Un core usato al massimo vale 100%. Corrisponde al {rate} dell’intero computer ({cores} core).",
   "usage.wholeMemory": "Memoria totale ({count} monitorate)",

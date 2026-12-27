@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::Harness;
+use crate::{Footprint, Harness};
 
 /// 1970年からのミリ秒。
 pub type Millis = i64;
@@ -319,4 +319,6 @@ pub struct Snapshot {
     pub ready: bool,
     pub sessions: Vec<Session>,
     pub machine: Machine,
+    /// 直近5分の、監視中のセッションの合計。古い順で、測っていなかった間は `None`
+    pub recent: Vec<Option<Footprint>>,
 }

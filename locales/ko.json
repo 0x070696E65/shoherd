@@ -63,7 +63,7 @@
   "exclude.undone": "다시 감시합니다",
   "exclude.undoneMany": "{count}개 세션을 다시 감시합니다",
   "exclude.resume": "다시 감시",
-  "usage.whole": "합계",
+  "usage.recent": "최근 5분간의 변화",
   "usage.wholeCpu": "CPU 사용률 합계(감시 중 {count}개)",
   "usage.wholeCpuNote": "코어 하나를 모두 쓰면 100%입니다. PC 전체({cores}코어)의 {rate}에 해당합니다.",
   "usage.wholeMemory": "메모리 사용량 합계(감시 중 {count}개)",

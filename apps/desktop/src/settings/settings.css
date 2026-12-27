@@ -8,9 +8,7 @@
   flex: 0 0 200px;
   flex-direction: column;
   gap: 2px;
-  padding: 16px 12px;
-  border-right: 1px solid var(--border);
-  background: #1b1b1f;
+  padding: 4px 12px 16px 8px;
   overflow-y: auto;
 }
 .settings-menu .tab {
@@ -26,36 +24,43 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
-  padding: 24px var(--inset);
+  padding: 8px var(--inset) 24px;
   overflow-y: auto;
 }
 /* メニューを除いた幅の中央に置く。 */
 .settings-section {
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  gap: 28px;
   max-width: 770px;
   margin: 0 auto;
 }
 .card > h2 {
-  margin: 0 0 12px;
+  margin: 0 0 9px;
   padding: 0 14px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 .card-rows {
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--round-panel);
+  background: var(--panel);
 }
 .card-rows:empty {
   display: none;
 }
 .card-rows > * {
+  position: relative;
   margin: 0;
-  padding: 13px 14px;
+  padding: 12px 14px;
 }
-.card-rows > * + * {
-  border-top: 1px solid var(--border);
+.card-rows > * + *::before {
+  position: absolute;
+  top: 0;
+  right: 14px;
+  left: 14px;
+  height: 1px;
+  background: var(--border);
+  content: "";
 }
 /* アプリについて。アイコンと名前を中央に大きく置き、後ろからうっすら照らす。 */
 .about-sign {
@@ -68,7 +73,7 @@
 .about-sign::before {
   content: "";
   position: absolute;
-  top: -24px;
+  top: -8px;
   width: min(560px, 100%);
   height: 260px;
   background: radial-gradient(closest-side, rgb(232 236 242 / 12%), transparent);
@@ -105,18 +110,16 @@
   gap: 8px;
   height: 36px;
   padding: 0 15px;
-  border: 1px solid #3a3a40;
   border-radius: 18px;
-  background: #1f1f23;
+  background: var(--card);
   font-size: 12.5px;
   font-weight: 600;
 }
 .about-links button:hover {
-  background: var(--border);
+  background: var(--card-hover);
 }
 .about-links button:disabled {
-  border-style: dashed;
-  background: none;
+  background: var(--panel);
   color: var(--sub);
 }
 .about-links small {
@@ -134,7 +137,7 @@
   text-align: left;
 }
 .card-rows > .link-row:first-child {
-  border-radius: 9px 9px 0 0;
+  border-radius: var(--round-panel) var(--round-panel) 0 0;
 }
 .link-row > span:last-of-type {
   margin-left: auto;
@@ -155,8 +158,8 @@
   padding: 0;
 }
 .libraries > .link-row {
-  padding: 13px 14px;
-  border-radius: 0 0 9px 9px;
+  padding: 12px 14px;
+  border-radius: 0 0 var(--round-panel) var(--round-panel);
 }
 .libraries > .link-row[aria-expanded="true"] {
   border-radius: 0;
@@ -223,10 +226,10 @@
   white-space: nowrap;
 }
 .field {
-  padding: 5px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--hover);
+  padding: 5px 9px;
+  border: 0;
+  border-radius: var(--round-item);
+  background: var(--active);
   color: var(--fg);
   font-size: 12px;
 }
@@ -235,7 +238,7 @@ select.field {
   min-width: 140px;
   padding-right: 28px;
   appearance: none;
-  background: var(--hover)
+  background: var(--active)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23a6a6af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
     no-repeat right 8px center;
 }
@@ -260,8 +263,8 @@ select.field {
 }
 .creator-result {
   padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--hover);
+  border-radius: var(--round-card);
+  background: var(--card);
   font-size: 12px;
 }
 .creator-result .setting-note {
@@ -307,20 +310,6 @@ select.field {
   }
 }
 /* 頼むツールとモデル */
-.tool-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 17px;
-  height: 17px;
-  border-radius: 4px;
-  background: var(--active);
-  font-size: 10px;
-  font-weight: 700;
-}
-img.tool-icon {
-  background: none;
-}
 .model-button {
   display: inline-flex;
   align-items: center;
@@ -658,12 +647,10 @@ svg.icon-picture path {
   .settings-menu {
     flex: none;
     flex-flow: row wrap;
-    padding: 8px var(--inset);
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
+    padding: 0 calc(var(--inset) - 4px) 8px;
   }
   .settings-body {
-    padding: 12px var(--inset);
+    padding: 8px 4px 12px;
   }
   .provider-details,
   .provider > .login-code {

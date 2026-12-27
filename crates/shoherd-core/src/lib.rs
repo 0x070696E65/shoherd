@@ -7,6 +7,7 @@ mod attention;
 mod contents;
 mod context;
 mod disk;
+mod footprint;
 mod icon;
 mod judge;
 mod load;
@@ -25,6 +26,7 @@ pub use context::{
     Author, Context, ContextDraft, ContextEntry, ContextPart, IMAGE_TOKENS, PartKind, estimate,
 };
 pub use disk::*;
+pub use footprint::{Footprint, Recent};
 pub use icon::{IconArt, IconDesign, icon_png, icon_schema, painted};
 pub use judge::{Judged, Thresholds, judge};
 pub use load::Load;

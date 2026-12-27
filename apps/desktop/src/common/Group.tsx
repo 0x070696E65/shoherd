@@ -10,10 +10,10 @@ interface GroupProps {
   children: ReactNode;
 }
 
-/** 押すと中身を開閉する見出し。 */
+/** 1つの面に置いた一覧。見出しを押すと中身を開閉する。 */
 export function Group({ label, count, open, onToggle, aside, children }: GroupProps) {
   return (
-    <>
+    <div className="surface">
       <h2 className="group">
         <button type="button" className="group-toggle" aria-expanded={open} onClick={onToggle}>
           <ChevronDown size={14} aria-hidden />
@@ -23,6 +23,6 @@ export function Group({ label, count, open, onToggle, aside, children }: GroupPr
         </button>
       </h2>
       <div hidden={!open}>{open && children}</div>
-    </>
+    </div>
   );
 }

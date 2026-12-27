@@ -17,72 +17,86 @@
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
   /* 開いたコンテキストは、カードのある段のすぐ下に、一覧の幅いっぱいに出す。 */
   grid-auto-flow: dense;
-  gap: 10px;
-  padding: 10px var(--inset) 14px;
+  gap: 4px;
 }
 .grid .session-detail {
   --row-end: var(--inset);
   grid-column: 1 / -1;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  overflow: hidden;
+  border-radius: var(--round-card);
 }
 .grid .session-chevron {
-  right: 10px;
-  bottom: 4px;
+  right: 8px;
+  bottom: 6px;
 }
 .grid .session-item {
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--round-card);
+  background-color: var(--card);
 }
+.grid .session-item:hover {
+  background-color: var(--card-hover);
+}
+/* 上からアイコンと状態、作業、使用量と時間。 */
 .grid .session-row {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-content: start;
-  gap: 8px;
+  grid-template-rows: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 9px 9px;
+  height: 100%;
   padding: 12px;
 }
-.grid .session-row > .ws-wrap {
-  grid-area: 1 / 1;
-  justify-self: stretch;
-  margin-left: 0;
-}
-.grid .ws-folder {
-  padding-left: 0;
-}
-.grid .ws-tag {
-  padding-right: 0;
-}
-.grid .session-row > .state {
-  grid-area: 1 / 2;
-  justify-self: end;
-}
-.grid .state svg {
-  order: 1;
-}
-.grid .session-row > .work {
-  grid-area: 2 / 1 / 3 / -1;
-}
-.grid .session-row > .source {
-  grid-area: 3 / 1 / 4 / -1;
+.grid .progress {
   display: flex;
+  grid-column: 2 / -1;
   align-items: center;
-  gap: 8px;
-  font-size: 11px;
+  justify-content: flex-end;
+  gap: 9px;
 }
-.grid .session-row > .metrics {
-  grid-area: 4 / 1 / 5 / -1;
-  justify-items: start;
+.grid .progress > time {
+  margin: 0;
+}
+.grid .state {
+  white-space: nowrap;
+}
+.grid .work {
+  grid-area: 2 / 1 / 3 / -1;
+  align-self: start;
+}
+.grid .session-title {
+  display: -webkit-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.grid .session-line {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.grid .ws-wrap {
+  max-width: 100%;
+}
+.grid .resource {
+  grid-area: 3 / 1 / 4 / 3;
   text-align: left;
 }
-.grid .metrics small {
-  flex-wrap: wrap;
-  justify-content: flex-start;
+.grid .metrics {
+  grid-area: 3 / 3;
 }
 @media (hover: hover) and (pointer: fine) {
   .grid .session-row {
-    padding-right: 38px;
+    padding-right: 36px;
   }
   .grid .session-more {
+    top: 12px;
     right: 4px;
+  }
+}
+@media (max-width: 640px) {
+  .grid .progress {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+  }
+  .grid .metrics small {
+    display: none;
   }
 }
