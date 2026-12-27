@@ -1,8 +1,11 @@
 //! メニューバーのアイコンに、動く絵を重ねる。絵そのものは `tray_art.rs` が描く。
 //!
 //! ボタンの画像を差し替え続けると、macOS がメニューバー全体を作り直し、CPU を1割近く使う。
-//! そこで画像は止まったまま残して隠し、同じ場所に重ねた層にだけ描く。使っていない画面の
-//! メニューバーには、macOS がこの層を、動きを除いて写す。
+//! そこで画像は止まったまま残して隠し、同じ場所に重ねた層にだけ描く。
+//!
+//! 使っていない画面のメニューバーには、macOS がアイコンの写しを、層の動きを除いて出す。
+//! 絵を見せる指定と画像を隠す指定は動きとして付け、写しには止まったアイコンが、ほかの
+//! アイコンと同じ薄さで出るようにする。
 //! Linux ではアイコンを変えるたびにファイルを書くことになるため、動かさない。
 
 use std::cell::RefCell;
@@ -19,8 +22,8 @@ use objc2_app_kit::{
     NSWindowOcclusionState, NSWorkspace,
 };
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_foundation::{NSRunLoop, NSRunLoopCommonModes, NSTimer};
-use objc2_quartz_core::{CALayer, CATransaction};
+use objc2_foundation::{NSNumber, NSRunLoop, NSRunLoopCommonModes, NSString, NSTimer};
+use objc2_quartz_core::{CABasicAnimation, CALayer, CAMediaTiming, CATransaction};
 use shoherd_core::{IconDesign, Load};
 
 use crate::tray_art::{Art, DesignArt, Scene, WaveArt};
@@ -140,6 +143,11 @@ impl Overlay {
         button.layer().and(parent.layer())?;
         let window = CALayer::new();
         window.setBackgroundColor(Some(&NSColor::blackColor().CGColor()));
+        // 動きがなければ、ボタンをすべて見せる。
+        window.setFrame(CGRect::new(
+            CGPoint::new(-FAR / 2.0, 0.0),
+            CGSize::new(FAR, FAR),
+        ));
         Some(Self {
             button,
             parent,
@@ -217,15 +225,16 @@ impl Overlay {
             return;
         };
         if !is_placed {
+            root.setOpacity(0.0);
+            hold(root, "opacity", 1.0);
             above.addSublayer(root);
             // SAFETY: `window` は、このボタンの層にだけ使う。
             unsafe { layer.setMask(Some(&self.window)) };
         }
         let icon = cell.imageRectForBounds(bounds);
         root.setFrame(self.button.convertRect_toView(icon, Some(&self.parent)));
-        let right = CGPoint::new(icon.origin.x + icon.size.width, 0.0);
-        self.window
-            .setFrame(CGRect::new(right, CGSize::new(FAR, FAR)));
+        let right = icon.origin.x + icon.size.width;
+        hold(&self.window, "position.x", right + FAR / 2.0);
         (self.placed_in, self.is_stale) = (bounds, true);
     }
 
@@ -239,6 +248,21 @@ impl Overlay {
             }
         });
     }
+}
+
+/// 使っている画面でだけ、`key` を `value` にする。使っていない画面の写しでは、元の値になる。
+fn hold(layer: &CALayer, key: &str, value: f64) {
+    let (key, value) = (NSString::from_str(key), NSNumber::new_f64(value));
+    let animation = CABasicAnimation::animationWithKeyPath(Some(&key));
+    // SAFETY: `opacity` と `position.x` の値は数値。
+    unsafe {
+        animation.setFromValue(Some(&value));
+        animation.setToValue(Some(&value));
+    }
+    animation.setDuration(1.0);
+    animation.setRepeatCount(f32::INFINITY);
+    animation.setRemovedOnCompletion(false);
+    layer.addAnimation_forKey(&animation, Some(&key));
 }
 
 /// 変えた値へ、自動で動きが付かないようにする。
