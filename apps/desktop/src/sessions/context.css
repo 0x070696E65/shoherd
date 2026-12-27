@@ -4,7 +4,7 @@
 }
 .context-head {
   display: grid;
-  grid-template-columns: 14px minmax(0, 1fr) 110px 64px;
+  grid-template-columns: 14px minmax(0, 1fr) 110px 70px;
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -60,10 +60,11 @@ div.context-head > .context-name {
 .skeleton .context-bar i {
   background: var(--active);
 }
+/* 列より長い表記は、右端を揃えたまま左の余白に伸ばす。 */
 .context-size {
+  justify-self: end;
   color: var(--sub);
   font-variant-numeric: tabular-nums;
-  text-align: right;
   white-space: nowrap;
 }
 .context-entries {
@@ -129,7 +130,7 @@ div.context-head > .context-name {
 }
 @media (max-width: 640px) {
   .context-head {
-    grid-template-columns: 14px minmax(0, 1fr) 60px;
+    grid-template-columns: 14px minmax(0, 1fr) 70px;
   }
   .context-name {
     white-space: normal;

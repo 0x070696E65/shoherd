@@ -335,3 +335,30 @@ test.describe("狭い画面", () => {
     expect(await parts.evaluate((area) => area.scrollWidth - area.clientWidth)).toBe(0);
   });
 });
+
+for (const language of ["pt-BR", "es-ES", "en-US"]) {
+  test.describe(language, () => {
+    test.use({ args: ["--language", language] });
+    test("量の表記が長くても、右端が揃い、棒に重ならない", async ({ page }) => {
+      // 3桁の量まで確かめる。
+      await page.route("**/call", async (route) => {
+        const response = await route.fetch();
+        const body = (await response.text()).replace(/"tokens":4\d{4}\b/g, '"tokens":188000');
+        await route.fulfill({ response, body });
+      });
+      await expand(page, "run");
+      const long = page.locator(".context-head", { hasText: "188k" });
+      await expect(long).toHaveCount(1);
+      const end = await row(page, "run").locator(".metrics").boundingBox();
+      const bar = await long.locator(".context-bar").boundingBox();
+      const text = await long.locator(".context-size").evaluate((size) => {
+        const range = document.createRange();
+        range.selectNodeContents(size);
+        const { left, right } = range.getBoundingClientRect();
+        return { left, right };
+      });
+      expect(text.right).toBeCloseTo(end!.x + end!.width, 0);
+      expect(text.left - (bar!.x + bar!.width)).toBeGreaterThan(8);
+    });
+  });
+}

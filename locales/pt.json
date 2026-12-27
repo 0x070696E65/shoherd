@@ -128,7 +128,7 @@
   "context.missing": "Não consta no log",
   "context.sealed": "Criptografado, não pode ser lido",
   "context.cut": "Texto reduzido. Use “Abrir contexto” para ver tudo",
-  "context.about": "Cerca de {count}",
+  "context.about": "Aprox. {count}",
   "context.total": "{count} tokens no total",
   "context.totalOf": "{count} de {limit} tokens",
   "context.estimate": "O tamanho de cada parte é estimado",
