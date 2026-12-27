@@ -580,6 +580,19 @@ mod tests {
         }
     }
 
+    /// 遅い機械では、起動した直後のプロセスがまだ見えない。見えるまで調べ直す。
+    #[cfg(unix)]
+    fn once_seen<T>(mut look: impl FnMut() -> T, is_seen: impl Fn(&T) -> bool) -> T {
+        let limit = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            let found = look();
+            if is_seen(&found) || std::time::Instant::now() > limit {
+                return found;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+
     /// Codex に見えるよう、このテスト自身を名前を変えて動かす。
     #[cfg(unix)]
     #[test]
@@ -603,7 +616,10 @@ mod tests {
             .stdout(std::process::Stdio::null())
             .spawn()
             .unwrap();
-        let table = SystemProcesses::default().list().unwrap();
+        let table = once_seen(
+            || SystemProcesses::default().list().unwrap(),
+            |table| (table.get(codex.id())).is_some_and(|process| process.cwd.is_some()),
+        );
         drop(codex.stdin.take());
         codex.wait().unwrap();
         assert_eq!(table.get(codex.id()).unwrap().cwd, Some(folder));
@@ -628,7 +644,10 @@ mod tests {
         let file = std::fs::File::open(&path).unwrap();
         let mut command = std::process::Command::new("sleep");
         let mut child = command.arg("30").stdin(file).spawn().unwrap();
-        let places = SystemProcesses::default().places();
+        let places = once_seen(
+            || SystemProcesses::default().places(),
+            |places| places.iter().any(|place| place.files.contains(&path)),
+        );
         child.kill().unwrap();
         child.wait().unwrap();
         let mut opened = places.iter().filter(|place| place.files.contains(&path));
