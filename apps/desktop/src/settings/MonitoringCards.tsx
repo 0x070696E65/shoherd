@@ -1,6 +1,6 @@
 import type { Info, Settings } from "../api";
-import { formatRange } from "../common/format";
 import { useT } from "../common/i18n";
+import { RangeSelect } from "../common/RangeSelect";
 import { AppCard } from "./AppCard";
 import { Card, DraftInput, Row, Toggle } from "./fields";
 import { ProviderCard } from "./ProviderCard";
@@ -13,14 +13,9 @@ interface Props {
   change: (patch: Partial<Settings>) => void;
 }
 
-/** 一覧に出す期間（時間） */
-const RANGES = [6, 12, 24, 72, 168, 336, 720];
-
 /** 監視するプロバイダーとアプリ、期間、異常とみなすしきい値。 */
 export function MonitoringCards({ settings, info, isShown, change }: Props) {
   const t = useT();
-  // 設定のファイルを直接書き換えたときの値も、選んだままにする。
-  const ranges = [...new Set([...RANGES, settings.listedHours])].sort((a, b) => a - b);
 
   return (
     <>
@@ -32,20 +27,7 @@ export function MonitoringCards({ settings, info, isShown, change }: Props) {
           onChange={(monitoring) => change({ monitoring })}
         />
         <Row label={t("settings.range")}>
-          {(id) => (
-            <select
-              id={id}
-              className="field"
-              value={settings.listedHours}
-              onChange={(event) => change({ listedHours: Number(event.target.value) })}
-            >
-              {ranges.map((hours) => (
-                <option key={hours} value={hours}>
-                  {formatRange(hours, t)}
-                </option>
-              ))}
-            </select>
-          )}
+          {(id) => <RangeSelect className="field" {...{ id, settings, change }} />}
         </Row>
       </Card>
 

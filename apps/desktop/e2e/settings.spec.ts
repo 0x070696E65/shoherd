@@ -354,8 +354,9 @@ test("ブラウザに出たコードを貼り付けて、ログインを終え�
 });
 
 test("監視するアプリと、一覧に出す期間を選べる", async ({ page }) => {
-  const range = page.locator(".topbar .session-range");
-  await expect(range).toHaveText("直近24時間");
+  const range = page.getByRole("combobox", { name: "一覧に出す期間" });
+  const chosen = range.locator("option:checked");
+  await expect(chosen).toHaveText("直近24時間");
   await pickTool(page, "Antigravity");
   await expect(page.getByText("該当するセッションはありません。")).toBeVisible();
 
@@ -363,7 +364,7 @@ test("監視するアプリと、一覧に出す期間を選べる", async ({ pa
   await openSettings(page, "監視");
   await saveSettings(page, () => page.getByLabel("一覧に出す期間").selectOption("7日"));
   await button(page, "セッション").click();
-  await expect(range).toHaveText("直近7日");
+  await expect(chosen).toHaveText("直近7日");
   await expect(page.locator(".session-row")).toHaveCount(1);
   await pickTool(page, "ChatGPT");
   await expect(page.locator(".session-row")).toHaveCount(1);
@@ -384,6 +385,38 @@ test("監視するアプリと、一覧に出す期間を選べる", async ({ pa
   await button(page, "セッション").click();
   await expect(page.locator(".session-count")).toHaveText(String(count - 1));
   await expect((await openTools(page)).getByLabel("ChatGPT")).toHaveCount(0);
+});
+
+test("セッションの画面でも、一覧に出す期間を切り替えられる", async ({ page, app }) => {
+  const range = page.getByRole("combobox", { name: "一覧に出す期間" });
+  const count = page.locator(".session-count");
+  await expect(range).toHaveCount(1);
+  await expect(range.locator("option")).toHaveText(
+    ["6時間", "12時間", "24時間", "3日", "7日", "14日", "30日"].map((one) => `直近${one}`),
+  );
+  const before = Number(await count.textContent());
+
+  // 一覧の途中で変えても、先頭から見せる。
+  await page.setViewportSize({ width: 1100, height: 420 });
+  const list = page.locator(".session-list");
+  await list.evaluate((item) => item.scrollTo(0, 300));
+  await saveSettings(page, () => range.selectOption("直近7日"));
+  await expect(count).toHaveText(String(before + 1));
+  expect(await list.evaluate((item) => item.scrollTop)).toBe(0);
+
+  // 見出しのない狭い幅では、下の帯で変える。
+  await page.setViewportSize({ width: 400, height: 500 });
+  await expect(range).toHaveCount(1);
+  await expect(page.locator(".live-state .session-range")).toBeVisible();
+  await expect(range).toHaveValue("168");
+  await saveSettings(page, () => range.selectOption("直近3日"));
+
+  // 設定の画面と同じ値で、起動し直しても残る。
+  await openSettings(page, "監視");
+  await expect(range.locator("option:checked")).toHaveText("3日");
+  await app.control("restart");
+  await page.reload();
+  await expect(range).toHaveValue("72");
 });
 
 test("入っていないツールとアプリの公式ページを開け、入れて戻るとボタンが消える", async ({

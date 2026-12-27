@@ -14,6 +14,7 @@ import { formatCpu, formatMemory, formatRange } from "../common/format";
 import { useT } from "../common/i18n";
 import type { Anchor } from "../common/Menu";
 import { Group } from "../common/Group";
+import { RangeSelect } from "../common/RangeSelect";
 import { isRecord, isStrings, oneOf, useStored } from "../common/stored";
 import { useToast } from "../common/toast";
 import { CleanupDialog } from "../disk/CleanupDialog";
@@ -56,6 +57,7 @@ interface Props {
   settings: Settings;
   info: Info;
   refresh: () => Promise<unknown>;
+  change: (patch: Partial<Settings>) => void;
   /** 元のツールを開く */
   openSource: (session: Session) => void;
 }
@@ -65,7 +67,7 @@ type Open =
   | { kind: "terminate" | "trash"; session: Session };
 
 export function SessionsPanel(props: Props) {
-  const { snapshot, settings, info, refresh, openSource } = props;
+  const { snapshot, settings, info, refresh, change, openSource } = props;
   const t = useT();
   const toast = useToast();
   const [tab, setTab] = useStored<StateTab>("tab", "all", oneOf(STATE_TABS));
@@ -230,6 +232,14 @@ export function SessionsPanel(props: Props) {
     apply();
     list.current?.scrollTo(0, 0);
   };
+  const rangeSelect = (
+    <RangeSelect
+      latest
+      className="session-range"
+      settings={settings}
+      change={(patch) => relist(() => change(patch))}
+    />
+  );
 
   const listStyle = Object.fromEntries(
     Object.entries(columns).map(([size, count]) => [`--cols-${size}`, count]),
@@ -243,8 +253,8 @@ export function SessionsPanel(props: Props) {
         <div className="topbar">
           <h2>
             {t("nav.sessions")} <span className="session-count">{matching.length}</span>
-            <span className="session-range">{range}</span>
           </h2>
+          {rangeSelect}
           <ToolFilter
             harnesses={harnesses}
             apps={apps}
@@ -395,7 +405,7 @@ export function SessionsPanel(props: Props) {
       <footer className="live-state">
         <span className={settings.monitoring ? "pulse" : "pulse paused"} />
         <span>{t(settings.monitoring ? "monitor.watching" : "monitor.paused")}</span>
-        <span className="session-range">{range}</span>
+        {rangeSelect}
         <span className="sources">{t("monitor.sources", { count: sources })}</span>
       </footer>
 

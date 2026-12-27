@@ -34,10 +34,18 @@
   font-weight: 400;
 }
 .session-range {
-  margin-left: 8px;
+  position: relative;
+  /* 選択欄の文字は枠の中央より上に寄るので、見出しの中央に合わせて下げる。 */
+  top: 1px;
+  margin-left: -6px;
+  padding: 5px 0;
+  /* 短い期間を選んでも、矢印との間を空けない。 */
+  field-sizing: content;
   color: var(--sub);
   font-size: 11px;
-  font-weight: 400;
+}
+.session-range:hover {
+  color: var(--fg);
 }
 .live-state .session-range {
   display: none;
@@ -206,12 +214,14 @@ button.tool {
   .topbar {
     column-gap: 8px;
   }
-  .topbar h2 {
+  .topbar h2,
+  .topbar .session-range {
     display: none;
   }
   .live-state .session-range {
-    display: inline;
-    margin: 0;
+    top: 0.5px;
+    display: block;
+    margin: -5px 0;
   }
   /* 余白の分だけ左に出し、文字を左端に揃える。 */
   .tool:not(.sort) {

@@ -135,6 +135,8 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
           void client.invalidateQueries({ queryKey: PROVIDERS });
           setInfo(await api.info());
         }
+        // セッションの画面で変えたときに、次に取りに行くのを待たせない。
+        if ("listedHours" in patch) await refresh();
       } catch (error) {
         toast(t("settings.failed", { reason: describeError(error, t) }));
         const saved = await api.settings();
@@ -188,7 +190,7 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
           </p>
         )}
         {screen === "sessions" && snapshot && (
-          <SessionsPanel {...{ snapshot, settings, info, refresh, openSource }} />
+          <SessionsPanel {...{ snapshot, settings, info, refresh, change, openSource }} />
         )}
         {(screen === "storage" || screen === "memory" || screen === "history") && (
           <DiskPanel key={screen} view={screen} info={info} />
