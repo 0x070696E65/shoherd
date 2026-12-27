@@ -20,6 +20,7 @@ mod pointer;
 mod tray_art;
 #[cfg(target_os = "macos")]
 mod tray_overlay;
+mod update;
 #[cfg(any(target_os = "macos", test))]
 mod wave;
 #[cfg(target_os = "macos")]
@@ -41,6 +42,7 @@ use shoherd_service::{
 use tauri::{AppHandle, Manager, RunEvent, State, WindowEvent};
 
 use crate::desktop::{SESSION_ITEM, SystemDesktop, tray_available};
+use crate::update::SystemUpdater;
 use crate::window::Screen;
 
 /// 画面が見えている間と、隠れている間の監視の間隔。
@@ -91,6 +93,7 @@ fn main() {
         // 二重に起動したら、先に動いているほうの画面を出す。最初に登録する必要がある。
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_autostart::Builder::new()
                 .args([HIDDEN_ARG])
@@ -106,6 +109,7 @@ fn main() {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show(app),
             "settings" => show_settings(app),
+            "update" => update::install(app),
             "quit" => app.exit(0),
             id => {
                 if let Some(id) = id.strip_prefix(SESSION_ITEM) {
@@ -182,6 +186,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn StdError>> {
             opener: Box::new(SystemOpener),
             desktop: Box::new(desktop),
             agent: Box::new(SystemAgent),
+            updater: Box::new(SystemUpdater(app.handle().clone())),
             traffic: Box::<SystemTraffic>::default(),
             resolver: Arc::new(SystemResolver),
             now: Box::new(|| jiff::Timestamp::now().as_millisecond()),
@@ -205,9 +210,13 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn StdError>> {
     show_in_dock(app.handle(), in_dock);
     service.show_language();
 
-    // トレイがないと画面を出す手段がないので、隠さない。
-    if !has_tray || !std::env::args().any(|arg| arg == HIDDEN_ARG) {
+    // トレイがないと画面を出す手段がないので、隠さない。更新した後も、済んだことを見せる。
+    let updated = service.take_updated();
+    if !has_tray || updated.is_some() || !std::env::args().any(|arg| arg == HIDDEN_ARG) {
         show(app.handle());
+    }
+    if let Some(version) = updated {
+        window::tell(app.handle(), "updated", &json!(version));
     }
 
     let handle = app.handle().clone();
@@ -217,9 +226,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn StdError>> {
     Ok(())
 }
 
-fn watch(app: &AppHandle, service: &Service, woken: &Receiver<()>) {
+fn watch(app: &AppHandle, service: &Arc<Service>, woken: &Receiver<()>) {
     loop {
         pooled(|| service.step());
+        update::check_if_due(service);
         window::release_unused(app);
         window::observe_place(app);
         let shown = window::get(app).is_some_and(|window| window.is_visible().unwrap_or(true));

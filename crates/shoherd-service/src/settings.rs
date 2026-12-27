@@ -87,6 +87,8 @@ pub struct Settings {
     pub custom_icon: Option<String>,
     /// アイコンを頼む相手。まだ選んでいなければ `None`
     pub icon_maker: Option<Maker>,
+    /// 新しい版を自動で調べる
+    pub check_updates: bool,
     pub welcomed: bool,
 }
 
@@ -130,6 +132,7 @@ impl Default for Settings {
             tray_icon: TrayIcon::default(),
             custom_icon: None,
             icon_maker: None,
+            check_updates: true,
             welcomed: false,
         }
     }
@@ -262,6 +265,8 @@ struct Stored {
     unread_since: Option<Millis>,
     /// 確認済みの完了の時刻
     seen: BTreeMap<String, Millis>,
+    /// 更新して開き直している間だけ残す、更新する前の版
+    updated_from: Option<String>,
 }
 
 /// 設定の読み書き。CLI は読むだけにするため、`open_read_only` を使う。
@@ -310,6 +315,14 @@ impl Store {
 
     pub fn color(&self, id: &str) -> Option<MarkColor> {
         self.stored.colors.get(id).copied()
+    }
+
+    pub fn updated_from(&self) -> Option<&str> {
+        self.stored.updated_from.as_deref()
+    }
+
+    pub fn set_updated_from(&mut self, version: Option<String>) -> io::Result<()> {
+        self.change(|stored| stored.updated_from = version)
     }
 
     pub fn terminated(&self) -> &[Terminated] {

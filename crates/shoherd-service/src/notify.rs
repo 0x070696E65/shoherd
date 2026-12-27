@@ -27,9 +27,18 @@ pub struct Tray {
     pub sessions: Vec<TraySession>,
     /// 終わったことに、まだ気づいていないセッションの数
     pub unnoticed: usize,
+    /// 新しい版があるときの項目
+    pub update: Option<TrayUpdate>,
     pub open: String,
     pub settings: String,
     pub quit: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrayUpdate {
+    pub text: String,
+    /// 入れ替えている途中で、押せない
+    pub is_busy: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -202,10 +211,24 @@ impl Service {
                 let ids = snapshot.sessions.iter().map(|session| &session.id);
                 ids.filter(|id| attention.contains(id)).count()
             },
+            update: self.tray_update(),
             open: self.message("tray.open"),
             settings: self.message("nav.settings"),
             quit: self.message("tray.quit"),
         }
+    }
+
+    fn tray_update(&self) -> Option<TrayUpdate> {
+        let update = self.update();
+        let version = update.offer?;
+        let is_busy = update.progress.is_some();
+        let key = if is_busy {
+            "update.installing"
+        } else {
+            "update.installVersion"
+        };
+        let text = self.message(key).replace("{version}", &version);
+        Some(TrayUpdate { text, is_busy })
     }
 
     fn tray_sessions(&self, snapshot: &Snapshot) -> Vec<TraySession> {

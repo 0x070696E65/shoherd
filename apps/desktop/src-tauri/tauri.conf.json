@@ -36,5 +36,12 @@
     "category": "DeveloperTool",
     "macOS": { "signingIdentity": "-" },
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns"]
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/hukusuke1007/shoherd/releases/latest/download/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENEODM3NzVBNTcyNjhGRTkKUldUcGp5WlhXbmVEelcvRGVRVmhia0E1M283dHNyVDY5RjUrUzFxTnhVV0U4ckRKQ3p2VWVqY3cK",
+      "requireSignedVersion": true
+    }
   }
 }

@@ -63,7 +63,7 @@ T3 Code / Orca / Herdr / Vibe Kanban など「並列で動かす・隔離する�
 
 - 要件定義書: [`REQUIREMENTS.md`](REQUIREMENTS.md)
 - 技術スタック方針: [`TECH-STACK.md`](TECH-STACK.md)（**Rust コア ＋ Tauri v2（Web UI）**、macOS / Linux、OSS、`curl | sh` 配布）
-- 配布の計画: [`RELEASE.md`](RELEASE.md)（署名、公証、自動アップデート。未着手）
+- 配布の計画: [`RELEASE.md`](RELEASE.md)（署名、公証、自動アップデート）
 - ビジュアル版（初期3案の比較 HTML）: [`abc-diagram.html`](abc-diagram.html)
 
 ### 共通基盤とデータの流れ（A + C 統合ループ）

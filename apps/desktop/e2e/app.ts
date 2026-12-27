@@ -27,6 +27,10 @@ interface Happened {
   /** 貼り付けて渡したコード */
   loginCodes: string[];
   tray: string;
+  /** メニューに出している、更新の項目 */
+  trayUpdate: string | null;
+  /** 更新して開き直した回数 */
+  restarts: number;
   /** 匿名のデータを置いた一時フォルダ */
   root: string;
 }
@@ -106,7 +110,7 @@ export const button = (page: Page | Locator, name: string) =>
   page.getByRole("button", { name, exact: true });
 
 /** 画面に知らせる。Rust 側の `window.rs` と同じ形で渡す。 */
-export const tell = (page: Page, type: string, detail: object | null = null) =>
+export const tell = (page: Page, type: string, detail: object | string | null = null) =>
   page.evaluate(
     (notice) => {
       const inbox = window as { notices?: object[] };

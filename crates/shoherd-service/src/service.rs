@@ -30,6 +30,7 @@ use crate::settings::{Settings, Store};
 use crate::terminate::{Sent, Signals};
 use crate::trash::Trash;
 use crate::unread::Fronts;
+use crate::update::{Updater, Updates};
 
 /// フォルダかファイルを選ぶ画面に出す内容。
 #[derive(Debug, Clone)]
@@ -69,6 +70,7 @@ pub struct Ports {
     pub opener: Box<dyn Opener>,
     pub desktop: Box<dyn Desktop>,
     pub agent: Box<dyn Agent>,
+    pub updater: Box<dyn Updater>,
     pub traffic: Box<dyn TrafficSource>,
     pub resolver: Arc<dyn Resolver>,
     pub now: Box<dyn Fn() -> Millis + Send + Sync>,
@@ -89,6 +91,8 @@ pub enum Error {
     Blocked(TerminateBlock),
     Sound(DesignError),
     Icon(DesignError),
+    /// ディスクイメージの中など、アプリを入れ替えられない場所で動いている
+    Misplaced,
     Failed(String),
 }
 
@@ -117,6 +121,7 @@ pub struct Service {
     resumed: Mutex<Resumed>,
     pub(crate) logins: Logins,
     pub(crate) network: Network,
+    pub(crate) updates: Updates,
     read_only: bool,
 }
 
@@ -148,6 +153,7 @@ impl Service {
             resumed: Mutex::default(),
             logins: Logins::default(),
             network: Network::new(config, Arc::clone(&ports.resolver)),
+            updates: Updates::default(),
             disk: Disk::default(),
             ports,
             read_only,

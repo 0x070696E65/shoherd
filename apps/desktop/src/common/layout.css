@@ -63,6 +63,34 @@ main {
   margin-left: auto;
   padding: 8px;
 }
+/* 新しい版があるときに、設定の左に出す。 */
+.app-update {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin: 0 -12px 0 auto;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-fg);
+  font-size: 11.5px;
+  font-weight: 600;
+  /* 進み具合の桁が増えても、幅を変えない。 */
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.app-update:hover {
+  background: #fff;
+  color: var(--primary-fg);
+}
+.app-update:disabled {
+  background: var(--active);
+  color: var(--sub);
+}
+.app-update + .tab.settings {
+  margin-left: 0;
+}
 .panel {
   display: flex;
   flex-direction: column;
@@ -104,6 +132,12 @@ main {
   }
   .window-buttons:not(.fullscreen) .brand {
     margin-left: 88px;
+  }
+  .app-update {
+    padding: 0 8px;
+  }
+  .app-update > span {
+    display: none;
   }
   /* 画面が4つあるため、狭い幅では切り替えを2段目に置く。 */
   .tabs {

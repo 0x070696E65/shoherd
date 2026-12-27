@@ -288,6 +288,8 @@ export interface Settings {
   /** 作ったアイコンの名前 */
   customIcon: string | null;
   iconMaker: Maker | null;
+  /** 新しい版を自動で調べる */
+  checkUpdates: boolean;
   welcomed: boolean;
 }
 
@@ -468,12 +470,23 @@ interface CreatedIcon extends Created {
   preview: IconPreview;
 }
 
+/** アプリの版と、見つけた新しい版 */
+export interface Update {
+  version: string;
+  /** 自分を入れ替えられる形で動いているか */
+  isSupported: boolean;
+  checkedAt: number | null;
+  offer: string | null;
+  /** 入れ替えている間の、受け取った割合（0〜100） */
+  progress: number | null;
+}
+
 export type OpenWith = "files" | "terminal" | "editor";
 /** 行に表示しているパス、データの保存先、内訳の1つ（値はその名前） */
 export type DiskPlace = "shown" | "storage" | { part: string };
 
 type ApiError =
-  | { kind: "read-only" | "not-found" }
+  | { kind: "read-only" | "not-found" | "misplaced" }
   | { kind: "blocked"; detail: TerminateBlock }
   | { kind: "sound" | "icon"; detail: "busy" | "timeout" | "refused" | "unusable" }
   | { kind: "failed"; detail: string };
@@ -534,6 +547,10 @@ export const api = {
     call<CreatedIcon>("create-icon", { maker, request, refine }),
   iconPreviews: () => call<IconPreviews>("icon-previews"),
   adoptIcon: () => call<null>("adopt-icon"),
+  update: () => call<Update>("update"),
+  checkUpdate: () => call<Update>("check-update"),
+  /** 入れ替えられたら、アプリが開き直す */
+  installUpdate: () => call<null>("install-update"),
 };
 
 export const isApiError = (error: unknown): error is ApiError =>

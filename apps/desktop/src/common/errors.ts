@@ -9,6 +9,8 @@ export function describeError(error: unknown, t: Translator): string {
       return t("app.readOnlyNote");
     case "not-found":
       return t("open.notFound");
+    case "misplaced":
+      return t("update.misplaced");
     case "blocked":
       return t(`block.${error.detail}`);
     case "sound":

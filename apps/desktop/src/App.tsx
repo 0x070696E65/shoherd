@@ -15,6 +15,7 @@ import { SessionsPanel } from "./sessions/SessionsPanel";
 import { useOpenSession } from "./sessions/useOpenSession";
 import { PROVIDERS } from "./settings/providers";
 import { SettingsPanel } from "./settings/SettingsPanel";
+import { UpdateButton } from "./update/UpdateButton";
 
 const TABS = ["sessions", "history", "memory", "storage"] as const;
 const SCREENS = [...TABS, "settings"] as const;
@@ -104,8 +105,16 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
   const { snapshot, failure, refresh } = useSnapshot(screen === "sessions");
   const { open: openSource, onOpened, guide } = useOpenSession(refresh, info.home);
   useNotices((notice) => {
-    if (notice.type === "open-settings") setScreen("settings");
-    else void onOpened(notice.detail);
+    switch (notice.type) {
+      case "open-settings":
+        return setScreen("settings");
+      case "session-opened":
+        return void onOpened(notice.detail);
+      case "updated":
+        return toast(t("update.done", { version: notice.detail }));
+      case "update-failed":
+        return toast(t("update.failed", { reason: describeError(notice.detail, t) }));
+    }
   });
   const latest = useRef(settings);
   const saving = useRef(Promise.resolve());
@@ -156,6 +165,7 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
             </button>
           ))}
         </div>
+        <UpdateButton />
         <button
           type="button"
           className="tab settings"

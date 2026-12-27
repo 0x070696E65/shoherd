@@ -66,6 +66,7 @@ impl World {
             opener: Box::new(self.fake.clone()),
             desktop: Box::new(self.fake.clone()),
             agent: Box::new(self.fake.clone()),
+            updater: Box::new(self.fake.clone()),
             traffic: Box::new(self.fake.clone()),
             resolver: Arc::new(self.fake.clone()),
             now: Box::new(now),

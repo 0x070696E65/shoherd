@@ -9,7 +9,7 @@ use std::sync::Mutex;
 use std::thread;
 
 use shoherd_core::{IconArt, IconDesign, Status, painted, sheep};
-use shoherd_service::{Desktop, PathPrompt, Tray, TraySession};
+use shoherd_service::{Desktop, PathPrompt, Tray, TraySession, TrayUpdate};
 use tauri::image::Image;
 use tauri::menu::{IconMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
@@ -38,6 +38,8 @@ struct TrayMenu {
     sessions: Mutex<Vec<SessionItem>>,
     #[cfg(target_os = "macos")]
     shown_items: Arc<Mutex<crate::menu_icons::Shown>>,
+    /// 新しい版があるときだけ、「開く」の上に出す
+    update: Mutex<Option<MenuItem<Wry>>>,
     open: MenuItem<Wry>,
     settings: MenuItem<Wry>,
     quit: MenuItem<Wry>,
@@ -104,6 +106,7 @@ impl TrayMenu {
             sessions: Mutex::default(),
             #[cfg(target_os = "macos")]
             shown_items,
+            update: Mutex::default(),
             open,
             settings,
             quit,
@@ -114,6 +117,7 @@ impl TrayMenu {
     fn show(&self, tray: &Tray) -> tauri::Result<()> {
         self.summary.set_text(&tray.summary)?;
         self.show_sessions(&tray.sessions)?;
+        self.show_update(tray.update.as_ref(), tray.sessions.len())?;
         #[cfg(target_os = "macos")]
         {
             let running =
@@ -166,6 +170,35 @@ impl TrayMenu {
     fn show_count(&self, count: usize) -> tauri::Result<()> {
         self.icon
             .set_title((count > 0).then(|| format!("● {count}")))
+    }
+
+    /// `sessions` は、上に並んでいるセッションの数。
+    fn show_update(&self, update: Option<&TrayUpdate>, sessions: usize) -> tauri::Result<()> {
+        let mut shown = self
+            .update
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let Some(update) = update else {
+            return match shown.take() {
+                Some(item) => self.menu.remove(&item),
+                None => Ok(()),
+            };
+        };
+        if let Some(item) = &*shown {
+            item.set_text(&update.text)?;
+            return item.set_enabled(!update.is_busy);
+        }
+        let item = MenuItem::with_id(
+            &self.app,
+            "update",
+            &update.text,
+            !update.is_busy,
+            None::<&str>,
+        )?;
+        // セッションの下には区切り線がある。
+        self.menu.insert(&item, FIRST_SESSION + sessions + 1)?;
+        *shown = Some(item);
+        Ok(())
     }
 
     fn show_sessions(&self, sessions: &[TraySession]) -> tauri::Result<()> {

@@ -253,6 +253,18 @@ impl App {
             "cannot-open" => world.fake.state().cannot_open = true,
             "traffic" => scenario::traffic(world, body["past"].as_i64().unwrap_or(0)),
             "request" => scenario::request(world),
+            // 配布元に新しい版が出る。`stuck` なら、入れ替えが途中で止まる。
+            "release" => {
+                let updates = &mut world.fake.state().updates;
+                updates.server = body["version"].as_str().map(str::to_owned);
+                updates.is_offline = body["offline"].as_bool().unwrap_or(false);
+                updates.is_stuck = body["stuck"].as_bool().unwrap_or(false);
+                updates.cannot_install = body["broken"].as_bool().unwrap_or(false);
+            }
+            // アプリが自動で調べる。
+            "check-update" => {
+                let _ = self.service().check_update();
+            }
             // 設定と監視対象外が、起動し直しても残ることを確かめる。
             "restart" => {
                 let next = service(world, &self.language, self.read_only);
@@ -280,6 +292,8 @@ impl App {
             "root": world.root,
             "trayIcon": state.tray.as_ref().and_then(|tray| tray.icon.as_ref().map(|icon| icon.title())),
             "tray": state.tray.as_ref().map(|tray| &tray.summary),
+            "trayUpdate": state.tray.as_ref().and_then(|tray| tray.update.as_ref().map(|one| &one.text)),
+            "restarts": state.updates.restarts,
         })
     }
 }

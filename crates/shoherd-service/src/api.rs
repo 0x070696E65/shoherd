@@ -148,6 +148,11 @@ pub enum Request {
     },
     IconPreviews,
     AdoptIcon,
+    /// アプリの版と、見つけた新しい版
+    Update,
+    CheckUpdate,
+    /// 入れ替えて開き直す
+    InstallUpdate,
 }
 
 /// 画面が起動時に必要とする、設定以外の情報。
@@ -253,6 +258,9 @@ impl Service {
             } => json(&self.create_icon(&maker, &request, refine)?),
             Request::IconPreviews => json(&self.icon_previews()),
             Request::AdoptIcon => json(&self.adopt_icon()?),
+            Request::Update => json(&self.update()),
+            Request::CheckUpdate => json(&self.check_update()?),
+            Request::InstallUpdate => json(&self.install_update()?),
         }
     }
 

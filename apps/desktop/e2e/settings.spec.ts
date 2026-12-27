@@ -651,7 +651,7 @@ test("アイコンを言葉で頼んで描いてもらい、直してから使�
 test("設定の左のメニューで項目を切り替え、頼みかけの文は残る", async ({ page }) => {
   await button(page, "設定").click();
   const menu = page.getByRole("navigation", { name: "設定の項目" });
-  const names = ["監視", "通知", "言語", "起動", "効果音", "アイコン"];
+  const names = ["監視", "通知", "言語", "起動", "効果音", "アイコン", "アップデート"];
   await expect(menu.getByRole("button")).toHaveText(names);
   await expect(page.getByLabel("応答なし")).toBeVisible();
 
@@ -663,6 +663,7 @@ test("設定の左のメニューで項目を切り替え、頼みかけの文�
     ["通知", "完了時の OS 通知"],
     ["言語", "表示言語"],
     ["アイコン", "表示するアイコン"],
+    ["アップデート", "新しいバージョンを自動で確認"],
   ]) {
     await button(page, name).click();
     await expect(page.getByLabel(item)).toBeVisible();

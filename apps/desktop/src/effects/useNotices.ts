@@ -6,8 +6,15 @@ export interface Opened {
   error: unknown;
 }
 
-/** Rust 側からの知らせ。`open-settings` は、メニューの「設定」が選ばれたとき。 */
-type Notice = { type: "open-settings" } | { type: "session-opened"; detail: Opened };
+/** Rust 側からの知らせ。 */
+type Notice =
+  /** メニューの「設定」が選ばれた */
+  | { type: "open-settings" }
+  | { type: "session-opened"; detail: Opened }
+  /** 更新して開き直した。`detail` は、今の版 */
+  | { type: "updated"; detail: string }
+  /** メニューから頼んだ更新ができなかった。`detail` は、その理由 */
+  | { type: "update-failed"; detail: unknown };
 
 declare global {
   interface Window {

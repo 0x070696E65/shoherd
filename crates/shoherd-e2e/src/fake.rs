@@ -6,6 +6,8 @@ use std::io;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread;
+use std::time::Duration;
 
 use serde_json::Value;
 use shoherd_adapters::{
@@ -13,8 +15,8 @@ use shoherd_adapters::{
 };
 use shoherd_core::{Harness, Machine, Millis};
 use shoherd_service::{
-    Agent, Answer, AskError, Choice, Desktop, Destination, Effort, Inspection, LoginRun, Model,
-    Opener, PathPrompt, Signals, Tool, Trash, Tray,
+    Agent, Answer, AskError, Choice, Desktop, Destination, Effort, Error, Inspection, LoginRun,
+    Model, Offer, Opener, PathPrompt, Signals, Tool, Trash, Tray, Updater,
 };
 
 /// 起きたことの記録と、次に起こすこと。
@@ -69,7 +71,32 @@ pub struct State {
     pub is_measuring: bool,
     /// 名前と、その IP アドレス
     pub hosts: Vec<(String, IpAddr)>,
+    pub updates: Updates,
 }
+
+/// 配布元と、アプリの入れ替え。
+#[derive(Default)]
+pub struct Updates {
+    /// 配布元にある版。なければ、今の版が最新
+    pub server: Option<String>,
+    pub is_offline: bool,
+    /// 調べた回数
+    pub checks: usize,
+    /// 調べた答えが届く前に起きること
+    pub during_check: Option<Event>,
+    /// 入れ替えが、42% で止まっている
+    pub is_stuck: bool,
+    /// 入れ替えている途中に起きること
+    pub during_install: Option<Event>,
+    pub cannot_install: bool,
+    /// 入れ替えた版
+    pub installed: Vec<String>,
+    pub restarts: usize,
+    /// 開き直して、動いている版
+    pub running: Option<String>,
+}
+
+type Event = Box<dyn FnOnce() + Send>;
 
 type Hook = Box<dyn FnOnce(&mut State) + Send>;
 
@@ -336,6 +363,70 @@ impl LoginRun for FakeLogin {
 impl Drop for FakeLogin {
     fn drop(&mut self) {
         self.fake.state().waiting_logins -= 1;
+    }
+}
+
+impl Updater for Fake {
+    fn version(&self) -> String {
+        let running = self.state().updates.running.clone();
+        running.unwrap_or_else(|| "0.1.0".into())
+    }
+
+    fn is_supported(&self) -> bool {
+        true
+    }
+
+    fn check(&self) -> Result<Option<Arc<dyn Offer>>, Error> {
+        let (found, during) = {
+            let updates = &mut self.state().updates;
+            updates.checks += 1;
+            let found = (!updates.is_offline).then(|| updates.server.clone());
+            (found, updates.during_check.take())
+        };
+        if let Some(event) = during {
+            event();
+        }
+        let found = found.ok_or_else(|| Error::Failed("offline".into()))?;
+        let running = self.version();
+        let offer = found.filter(|version| *version != running);
+        Ok(offer.map(|version| {
+            let fake = self.clone();
+            Arc::new(FakeOffer { fake, version }) as Arc<dyn Offer>
+        }))
+    }
+
+    fn restart(&self) {
+        let updates = &mut self.state().updates;
+        updates.restarts += 1;
+        updates.running = updates.installed.last().cloned();
+    }
+}
+
+struct FakeOffer {
+    fake: Fake,
+    version: String,
+}
+
+impl Offer for FakeOffer {
+    fn version(&self) -> &str {
+        &self.version
+    }
+
+    fn install(&self, progress: &dyn Fn(u8)) -> Result<(), Error> {
+        progress(42);
+        let during = self.fake.state().updates.during_install.take();
+        if let Some(event) = during {
+            event();
+        }
+        while self.fake.state().updates.is_stuck {
+            thread::sleep(Duration::from_millis(10));
+        }
+        let updates = &mut self.fake.state().updates;
+        if updates.cannot_install {
+            return Err(Error::Failed("broken".into()));
+        }
+        updates.installed.push(self.version.clone());
+        Ok(())
     }
 }
 
