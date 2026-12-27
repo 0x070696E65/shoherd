@@ -19,7 +19,7 @@ import { useToast } from "../common/toast";
 import { CleanupDialog } from "../disk/CleanupDialog";
 import { useEventListener } from "../effects/useEventListener";
 import { useStatusAnimation } from "../effects/useStatusAnimation";
-import { ContextPanel } from "./ContextPanel";
+import { SessionDetail } from "./SessionDetail";
 import { SessionMenu, WorkspaceMenu } from "./SessionMenus";
 import { Metric, SessionRow, type RowActions } from "./SessionRow";
 import { TerminateDialog } from "./TerminateDialog";
@@ -79,7 +79,7 @@ export function SessionsPanel(props: Props) {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [open, setOpen] = useState<Open>();
-  /** コンテキストを開いている行 */
+  /** 下に詳細を開いている行 */
   const [expanded, setExpanded] = useState<string[]>([]);
 
   const { harnesses, apps } = watchedTools(settings, info.platform);
@@ -211,10 +211,11 @@ export function SessionsPanel(props: Props) {
         actions={actions}
       />
       {!selecting && expanded.includes(session.id) && (
-        <ContextPanel
+        <SessionDetail
           session={session}
           takenAt={snapshot.takenAt}
           home={info.home}
+          range={range}
           paused={!settings.monitoring}
           onOpen={openSource}
         />

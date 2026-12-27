@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
 use serde_json::{Value, json};
+use shoherd_adapters::Moment;
+use shoherd_core::{Counter, Flow, Kin, Route};
 
 use crate::world::{MINUTE, World, ago, claude, codex, grok, now};
 
@@ -333,4 +335,119 @@ fn t3(world: &World) -> Connection {
         .unwrap();
     }
     db
+}
+
+/// ひととおりの種類の通信をした、進行中の会話。始めの2つは、測り始める前のもの。
+pub fn traffic(world: &World) {
+    const SECOND: i64 = 1000;
+    let repo = world.repo("net");
+    let servers =
+        json!({"mcpServers": {"docs": {"type": "http", "url": "https://mcp.example.com/mcp"}}});
+    world.write(&repo.join(".mcp.json"), &servers.to_string(), 0);
+    let tool = |at: i64, end: i64, id: &str, name: &str, input: Value| {
+        let [call, _] = claude::called(at, id, name, &input, "");
+        let [_, result] = claude::called(end, id, name, &input, "結果");
+        [call, result]
+    };
+    let mut lines = vec![claude::prompt(200 * SECOND, &repo, "net", "通信を確かめて")];
+    lines.extend(claude::asked(190 * SECOND, 180 * SECOND, "r0"));
+    let search = json!({"query": "計測の方法"});
+    lines.extend(tool(180 * SECOND, 175 * SECOND, "t0", "WebSearch", search));
+    lines.extend(claude::asked(50 * SECOND, 41 * SECOND, "r1"));
+    let question = json!({"query": "設定"});
+    lines.extend(tool(
+        40 * SECOND,
+        39 * SECOND,
+        "t1",
+        "mcp__docs__search",
+        question,
+    ));
+    lines.extend(claude::busy(37 * SECOND, 36 * SECOND));
+    let page = json!({"url": "https://www.example.org/guide?token=abc123"});
+    lines.extend(tool(30 * SECOND, 28 * SECOND, "t2", "WebFetch", page));
+    let push = json!({"command": "git push origin main"});
+    lines.extend(tool(26 * SECOND, 22 * SECOND, "t3", "Bash", push));
+    let [asked, _] = claude::asked(9 * SECOND, 0, "r2");
+    lines.push(asked);
+    world.append(&log(world, &repo, "net"), &claude::chain(lines), 0);
+    world.run_claude(90, "net", now() - 10 * MINUTE);
+
+    let mut state = world.fake.state();
+    let hosts = [
+        ("api.anthropic.com", MODEL),
+        ("mcp.example.com", "192.0.2.20"),
+        ("www.example.org", "192.0.2.30"),
+        ("github.com", "192.0.2.40"),
+        ("http-intake.logs.us5.datadoghq.com", "192.0.2.50"),
+        ("index.crates.io", "192.0.2.60"),
+    ];
+    let hosts = hosts.map(|(name, address)| (name.to_owned(), address.parse().unwrap()));
+    state.hosts.extend(hosts);
+    let push = [
+        (91, "git-remote-https", 25_500),
+        (92, "zsh", 26_000),
+        CLAUDE,
+    ];
+    state.traffic.extend([
+        moment(50, &[CLAUDE], MODEL, 1, (92_000, 0)),
+        moment(48, &[CLAUDE], MODEL, 1, (0, 6_000)),
+        moment(44, &[CLAUDE], MODEL, 1, (400, 21_000)),
+        moment(40, &[CLAUDE], "192.0.2.20", 2, (1200, 18_400)),
+        moment(37, &[CLAUDE], MODEL, 1, (9_800, 1_100)),
+        moment(30, &[CLAUDE], "192.0.2.30", 3, (900, 42_600)),
+        moment(25, &push, "192.0.2.40", 4, (48_200, 5_100)),
+        moment(18, &[CLAUDE], "192.0.2.50", 5, (21_500, 366)),
+        moment(9, &[CLAUDE], MODEL, 1, (98_000, 2_000)),
+    ]);
+}
+
+/// `traffic` の会話に、今始まった通信を1つ足す。
+pub fn request(world: &World) {
+    let mut state = world.fake.state();
+    let one = moment(1, &[CLAUDE], "192.0.2.60", 6, (3000, 9000));
+    state.traffic.push(one);
+}
+
+const MODEL: &str = "192.0.2.10";
+/// プロセスの番号と名前、始まってからの時間
+type Relative<'a> = (u32, &'a str, i64);
+const CLAUDE: Relative = (90, "claude", 10 * MINUTE);
+
+/// `ago` 秒前に、`kin` の始めのプロセスが送り、受け取った量。`line` は、手元のポートを分ける番号
+fn moment(
+    ago: i64,
+    kin: &[Relative],
+    address: &str,
+    line: u16,
+    (sent, received): (u64, u64),
+) -> Moment {
+    let (pid, name, _) = kin[0];
+    let counter = Counter {
+        route: Some(Route {
+            protocol: "tcp4".into(),
+            local: format!("192.0.2.1:{}", 50_000 + line),
+            address: address.into(),
+            port: "443".into(),
+        }),
+        interface: "en0".into(),
+        sent,
+        received,
+        resent: 0,
+        rtt: Some(12.6),
+    };
+    let family = kin.iter().map(|(pid, name, started)| Kin {
+        pid: *pid,
+        name: (*name).into(),
+        started_at: Some(now() - started),
+    });
+    Moment {
+        at: now() - ago * 1000,
+        flows: vec![Flow {
+            pid,
+            name: name.into(),
+            counter,
+        }],
+        kin: [(pid, family.collect())].into(),
+        is_first: false,
+    }
 }

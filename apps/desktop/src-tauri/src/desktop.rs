@@ -397,6 +397,24 @@ impl Desktop for SystemDesktop {
     }
 
     #[cfg(target_os = "macos")]
+    fn pick_save(&self, name: &str) -> io::Result<Option<PathBuf>> {
+        crate::path_panel::save(&self.app, name)
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn pick_save(&self, name: &str) -> io::Result<Option<PathBuf>> {
+        use tauri_plugin_dialog::DialogExt;
+        let mut dialog = self.app.dialog().file().set_file_name(name);
+        if let Some(window) = crate::window::get(&self.app) {
+            dialog = dialog.set_parent(&window);
+        }
+        let picked = dialog.blocking_save_file();
+        picked
+            .map(|path| path.into_path().map_err(io::Error::other))
+            .transpose()
+    }
+
+    #[cfg(target_os = "macos")]
     fn app_icon(&self, bundle_id: &str) -> Option<Vec<u8>> {
         crate::app_icon::png(bundle_id)
     }

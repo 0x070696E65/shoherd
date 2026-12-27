@@ -1,0 +1,233 @@
+/* セッションの、外との通信 */
+.network-sum {
+  position: absolute;
+  top: 0;
+  right: var(--inset);
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  color: var(--sub);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 36px;
+}
+.network-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px calc(var(--inset) - 8px);
+}
+.network-kinds button {
+  padding: 3px 8px;
+  border-radius: 5px;
+  color: var(--sub);
+  font-size: 11.5px;
+}
+.network-kinds button[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--fg);
+}
+.network-kinds span {
+  margin-left: 4px;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+.network-line {
+  display: grid;
+  grid-template-columns: 14px 54px minmax(130px, 22%) minmax(0, 1fr) 56px 56px 50px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 28px;
+  padding: 0 var(--row-end) 0 var(--inset);
+  border-bottom: 1px solid #1d1d21;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.network-line > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.network-line > :nth-child(n + 5) {
+  justify-self: end;
+  max-width: 100%;
+}
+.network-head {
+  height: 24px;
+  border-color: var(--border);
+  color: var(--sub);
+  font-size: 11px;
+}
+.network-line > time {
+  color: var(--sub);
+}
+.network-line[aria-expanded="true"] {
+  background: var(--active);
+}
+.network-what {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.network-what > svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--sub);
+}
+.network-what > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.network-what small {
+  margin-left: 8px;
+  font-size: 11.5px;
+}
+.network-what i {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--active);
+  color: var(--sub);
+  font-size: 10.5px;
+  font-style: normal;
+}
+.network-line.live > :nth-child(n + 5),
+.network-line.live .network-what svg {
+  color: var(--running);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .network-line.live .network-what svg {
+    animation: rotate 1s linear infinite;
+  }
+}
+.network-line.failed .network-what,
+.network-line.failed .network-what svg {
+  color: var(--alert);
+}
+/* 日付の境目と、測り始めた所 */
+.network-break {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 7px var(--row-end) 7px var(--inset);
+  color: var(--sub);
+  font-size: 11px;
+}
+.network-break::before,
+.network-break::after {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+  content: "";
+}
+.network-empty {
+  margin: 0;
+  padding: 20px var(--inset);
+  color: var(--sub);
+}
+.network-more {
+  width: 100%;
+  padding: 8px;
+  color: var(--sub);
+}
+
+/* 下の列の線と重ねない。 */
+.network-rows > :last-child {
+  border-bottom: 0;
+}
+
+/* 押した行の詳細 */
+.network-detail {
+  padding: 12px var(--row-end) 14px calc(var(--inset) + 24px);
+  border-bottom: 1px solid var(--border);
+  background: #0e0e11;
+}
+.network-detail figure {
+  margin: 0 0 10px;
+}
+.network-detail figcaption {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 4px;
+  color: var(--sub);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.network-detail figcaption .sent::before,
+.network-detail figcaption .received::before {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 2px;
+  background: var(--fg);
+  content: "";
+}
+.network-detail figcaption .received::before {
+  background: #8b8b94;
+}
+.network-detail figcaption span:last-child {
+  margin-left: auto;
+}
+.network-detail svg {
+  display: block;
+  width: 100%;
+  height: 74px;
+}
+.network-detail path {
+  fill: var(--fg);
+}
+.network-detail path.received {
+  fill: #8b8b94;
+}
+.network-detail path.axis {
+  stroke: var(--border);
+  vector-effect: non-scaling-stroke;
+}
+.network-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 24px;
+  font-size: 11.5px;
+}
+.network-facts dl,
+.network-facts p {
+  margin: 0;
+}
+.network-facts p,
+.network-facts dt {
+  color: var(--sub);
+}
+.network-facts dl > div {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 10px;
+  padding: 2px 0;
+}
+.network-facts dd {
+  margin: 0;
+  max-height: 30vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  white-space: pre-wrap;
+  -webkit-user-select: text;
+  user-select: text;
+}
+@media (max-width: 640px) {
+  /* 相手と時間は、詳細で見る。 */
+  .network-line {
+    grid-template-columns: 14px 54px minmax(0, 1fr) 52px 52px;
+  }
+  .network-line > :nth-child(3),
+  .network-line > :nth-child(7) {
+    display: none;
+  }
+  .network-facts {
+    grid-template-columns: 1fr;
+  }
+}

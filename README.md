@@ -6,13 +6,14 @@ English | [日本語](README.ja.md)
 
 ShoHerd is a local app for keeping an eye on AI coding agents such as Claude Code, Codex, Antigravity, and Grok. It shows their sessions, disk usage, agent memory, and conversation history in one place. The name comes from "herd": it keeps your herd of agents in view.
 
-It targets macOS and Linux. Monitoring only reads each tool's data. It never modifies that data or sends it anywhere. If you ask ShoHerd to create a completion sound or a menu bar icon, only the description you type (and the current draft when you refine an icon) goes to the CLI you choose: Claude Code, Codex, or Antigravity.
+It targets macOS and Linux. Monitoring only reads each tool's data. It never modifies that data or sends your conversations anywhere. The only thing it asks the outside is DNS, with IP addresses and candidate host names, to show who a session is talking to. If you ask ShoHerd to create a completion sound or a menu bar icon, only the description you type (and the current draft when you refine an icon) goes to the CLI you choose: Claude Code, Codex, or Antigravity.
 
 ## What it does today
 
 v0.1 is under development and has not been released yet. The macOS app and the CLI can do the following.
 
 - **Sessions:** Lists running sessions and recently active ones (the last 24 hours by default; you can change this in Settings), with their status, a summary of the work, and CPU and memory use. It notifies you about sessions that stop responding, leftover processes, interruptions, and sessions changing the same working tree at the same time. From a row you can open the original tool or end the session's processes. CLI sessions that have already ended resume in a terminal.
+- **Context and network:** Open a session's row to see what is being sent to the agent right now, and its network traffic: the host, what it was for, bytes sent and received, and how long it took. You can export the traffic to a log file. Byte counts are available on macOS only, and only for the time ShoHerd was running.
 - **Storage:** Shows the size of folders created by agents and of the data each tool keeps.
 - **Agent memory and conversation history:** Totals disk usage per directory.
 - **Cleanup:** Moves folders that agents created (such as `node_modules`, `target`, and worktrees), agent memory, and conversation history you no longer need to the system Trash. It never deletes anything permanently.

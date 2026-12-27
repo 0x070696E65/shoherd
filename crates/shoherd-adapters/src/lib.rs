@@ -3,6 +3,7 @@
 //! 書き込みは一切しない。状態の判定は `shoherd-core` に任せる。
 
 mod agy;
+mod calls;
 mod claude;
 mod cmux;
 mod codex;
@@ -15,12 +16,15 @@ pub mod git;
 mod grok;
 mod lines;
 mod log;
+mod names;
 mod process;
 mod proto;
+mod servers;
 mod sqlite;
 mod t3;
 mod tally;
 mod tool_data;
+mod traffic;
 
 use std::collections::HashSet;
 use std::env;
@@ -32,6 +36,7 @@ use std::path::{Path, PathBuf};
 use shoherd_core::{Harness, LogSource, SourceState};
 
 pub use agy::{AgyConversation, AgyReader, is_agy};
+pub use calls::CallReader;
 pub use claude::{ClaudeProcess, claude_processes};
 pub use cmux::{CmuxReader, CmuxSurface};
 pub use commands::CommandStore;
@@ -44,12 +49,15 @@ pub use disk::{
 pub use folders::MadeFolder;
 pub use grok::{GrokConversation, GrokReader, is_grok};
 pub use log::{LogTail, codex_thread_names};
+pub use names::{Resolver, SystemResolver};
 pub use process::{
     ProcessInfo, ProcessPlace, ProcessSource, ProcessTable, SystemProcesses, is_codex,
 };
+pub use servers::mcp_hosts;
 pub use t3::{T3Child, T3Data, T3Pending, T3Reader, T3Thread, environment_id};
 pub use tally::Tally;
 pub use tool_data::{ToolData, claude_desktop_home, tool_data};
+pub use traffic::{Moment, SystemTraffic, TrafficSource};
 
 /// 各ハーネスのデータを置くディレクトリ。
 #[derive(Debug, Clone, PartialEq, Eq)]

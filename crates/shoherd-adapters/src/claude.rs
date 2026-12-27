@@ -110,9 +110,11 @@ pub(crate) struct Usage {
     #[serde(default)]
     input_tokens: u64,
     #[serde(default)]
-    cache_read_input_tokens: u64,
+    pub cache_read_input_tokens: u64,
     #[serde(default)]
     cache_creation_input_tokens: u64,
+    #[serde(default)]
+    pub output_tokens: u64,
 }
 
 impl Usage {

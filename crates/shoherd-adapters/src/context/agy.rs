@@ -14,7 +14,7 @@ use serde_json::{Map, Value};
 use shoherd_core::{Author, Context, ContextDraft, Harness, Millis, PartKind, estimate};
 
 use super::{Call, Calls, add_tool, readable, tag, title_of};
-use crate::agy::{self, Step, conversation_of, folder_of, split_request};
+use crate::agy::{self, Step, conversation_database, split_request};
 use crate::disk::open_log;
 use crate::lines::each_line;
 use crate::log::parse_time;
@@ -26,19 +26,14 @@ const FULL: &str = "transcript_full.jsonl";
 const CHECKPOINT: &str = "CHECKPOINT";
 
 pub fn files(log: &Path) -> Vec<PathBuf> {
-    let database = database(log);
+    let database = conversation_database(log);
     let changes = database.as_deref().map(|path| with_suffix(path, "-wal"));
     let logs = [log.to_owned(), log.with_file_name(FULL)];
     logs.into_iter().chain(database).chain(changes).collect()
 }
 
-fn database(log: &Path) -> Option<PathBuf> {
-    let (_, id) = conversation_of(log)?;
-    Some(folder_of(log)?.join(format!("conversations/{id}.db")))
-}
-
 pub fn read(log: &Path) -> io::Result<Context> {
-    let record = match database(log).filter(|path| path.exists()) {
+    let record = match conversation_database(log).filter(|path| path.exists()) {
         Some(path) => last_record(&path)?,
         None => None,
     };
@@ -309,7 +304,7 @@ mod tests {
         fs::write(logs.join(FULL), lines).unwrap();
         let log = logs.join("transcript.jsonl");
         if !records.is_empty() {
-            let database = database(&log).unwrap();
+            let database = conversation_database(&log).unwrap();
             fs::create_dir_all(database.parent().unwrap()).unwrap();
             let db = Connection::open(database).unwrap();
             db.execute_batch("CREATE TABLE gen_metadata (idx, data)")

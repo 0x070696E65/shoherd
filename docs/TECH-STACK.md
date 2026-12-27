@@ -57,6 +57,7 @@
 | ローカル DB | SQLite（`rusqlite` または `sqlx`） | 単一ファイル。重複除去、期間集計、検知履歴、生成フック状態の永続化 |
 | ファイル監視 | `notify` | セッションログ（JSONL）の追記検知。取りこぼし防止に低頻度ポーリング併用も検討 |
 | シリアライズ | `serde` / `serde_json` | JSONL パース、Tauri IPC、フック JSON 生成 |
+| 通信の量 | macOS の `nettop`（標準で入っている） | 接続ごとの送信と受信の量。管理者の権限が要らない。Linux は未対応 |
 | OS プロセス監視 | `sysinfo` または OS 固有 API | キャンセル後の残留プロセス検知（PID / 起動時刻 / 親子関係） |
 | Git worktree 調査 | `git` CLI 呼び出し または `gix` | 同一チェックアウト／別ブランチ衝突の検知 |
 | CLI 引数 | `clap` | `shoherd watch` / `shoherd retro` / `shoherd hooks` など |

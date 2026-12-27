@@ -1,23 +1,6 @@
-/* 行の下に開く、コンテキスト */
-.session-item.expanded {
-  background-color: var(--hover);
-}
-.context-panel {
+/* 今エージェントに送られている内容 */
+.context-parts {
   --indent: var(--inset);
-  border-top: 1px solid var(--border);
-  background: var(--code);
-  font-size: 12px;
-}
-/* 一覧では行のすぐ下に開く。グリッドでは、同じ段のカードを2枚開くと、どれのものか分からなくなる。 */
-.context-title {
-  display: none;
-  margin: 0;
-  padding: 8px var(--inset);
-  border-bottom: 1px solid var(--border);
-  font-weight: 550;
-}
-.grid .context-title {
-  display: block;
 }
 .context-head {
   display: grid;
@@ -38,12 +21,6 @@
 /* 開けない項目も、名前の位置を揃える。 */
 div.context-head > .context-name {
   grid-column: 2;
-}
-.context-panel [aria-expanded] > svg {
-  color: var(--sub);
-}
-.context-panel [aria-expanded="false"] > svg {
-  transform: rotate(-90deg);
 }
 .context-name small {
   margin-left: 8px;
@@ -147,54 +124,7 @@ div.context-head > .context-name {
   color: var(--sub);
   font-size: 11px;
 }
-.context-foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px var(--inset) 12px;
-}
-.context-parts + .context-foot {
-  border-top: 1px solid var(--border);
-}
-.context-foot > p {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-  min-height: 24px;
-  margin: 0;
-  color: var(--sub);
-  font-size: 11px;
-}
-.context-refresh {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 5px;
-}
-/* 読んでいる間は、目立たせる。 */
-.context-refresh[aria-busy="true"] {
-  color: var(--fg);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .context-refresh[aria-busy="true"] svg {
-    animation: rotate 1s linear infinite;
-  }
-}
-.btn.main {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--primary-fg);
-}
-.btn.main:hover {
-  opacity: 0.9;
-}
 @media (max-width: 640px) {
-  .context-panel {
-    --row-end: var(--inset);
-  }
   .context-head {
     grid-template-columns: 14px minmax(0, 1fr) 60px;
   }

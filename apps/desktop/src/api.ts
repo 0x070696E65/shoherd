@@ -93,7 +93,7 @@ export interface Session {
 /** 利用者が行に付ける印の色 */
 export type MarkColor = "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "gray";
 
-export interface ContextReading {
+interface ContextReading {
   /** 読んだ記録の印。次に渡すと、記録が変わったときだけ読む */
   mark: string;
   context: Context;
@@ -136,6 +136,83 @@ export interface ContextEntry {
   text: string | null;
   /** 長いので、続きを省いた */
   cut: boolean;
+}
+
+/** 通信の種類 */
+export type NetworkKind = "model" | "mcp" | "web" | "command" | "other";
+
+/** モデルから応答をもらえなかった理由 */
+export interface ModelFailure {
+  /** HTTP の状態 */
+  status: number | null;
+  /** `ECONNRESET` など */
+  code: string | null;
+  attempt: number | null;
+}
+
+export type NetworkAction =
+  | {
+      kind: "model";
+      model: string | null;
+      /** 送ったトークンの数。`cached` を含む */
+      input: number | null;
+      cached: number | null;
+      output: number | null;
+      requestId: string | null;
+      failure: ModelFailure | null;
+    }
+  | { kind: "mcp"; server: string; tool: string }
+  | { kind: "web"; search: boolean; target: string; status: number | null }
+  | { kind: "command"; command: string }
+  | { kind: "other"; process: string; telemetry: boolean };
+
+/** OS から測った分 */
+export interface Measured {
+  /** まとめた往復の数 */
+  trips: number;
+  sent: number;
+  received: number;
+  resent: number;
+  rtt: number | null;
+  /** 相手の IP アドレスとポート。通信の多い順 */
+  remotes: string[];
+  local: string | null;
+  interface: string;
+  /** `tcp4`、`quic6` など */
+  protocol: string;
+  /** 通信したプロセスから、親をたどったもの */
+  kin: { pid: number; name: string }[];
+  /** 1つのプロセスで動くいくつもの会話のうち、どれのものか分からない */
+  shared: boolean;
+  /** `step` 秒ごとの、送信と受信の量 */
+  series: { step: number; values: [number, number][] };
+}
+
+/** 1往復の通信 */
+export interface NetworkRow {
+  id: string;
+  at: number;
+  duration: number | null;
+  /** まだ続いている */
+  live: boolean;
+  host: string | null;
+  action: NetworkAction;
+  failed: boolean;
+  /** 測っていなければ `null` */
+  measured: Measured | null;
+  /** この行より前は測っていないとき、測り始めた時刻 */
+  measuredFrom: number | null;
+}
+
+export interface NetworkReading {
+  mark: string;
+  /** 新しい順 */
+  rows: NetworkRow[];
+  /** 選んだ種類の、すべての行の数 */
+  total: number;
+  counts: Partial<Record<NetworkKind, number>>;
+  sent: number;
+  received: number;
 }
 
 export interface Snapshot {
@@ -396,6 +473,11 @@ export const api = {
   context: (id: string, seen?: string) => call<ContextReading | null>("context", { id, seen }),
   /** 全文を、既定のテキストエディタで開く */
   openContext: (id: string) => call<null>("open-context", { id }),
+  /** `kind` が `null` なら、すべての種類 */
+  network: (id: string, kind: NetworkKind | null, limit: number, seen?: string) =>
+    call<NetworkReading | null>("network", { id, kind, limit, seen }),
+  /** 選んだ場所に書き出す。取り消したら `false` */
+  exportNetwork: (id: string) => call<boolean>("export-network", { id }),
   terminateTargets: (id: string) => call<Target[]>("terminate-targets", { id }),
   terminate: (id: string, force: boolean) => call<TerminateResult>("terminate", { id, force }),
   diskReport: (view: DiskView) => call<DiskReport>("disk-report", { view }),

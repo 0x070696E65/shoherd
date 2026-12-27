@@ -4,6 +4,7 @@ use std::fs::{self, File, FileTimes, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use serde_json::{Value, json};
@@ -65,6 +66,8 @@ impl World {
             opener: Box::new(self.fake.clone()),
             desktop: Box::new(self.fake.clone()),
             agent: Box::new(self.fake.clone()),
+            traffic: Box::new(self.fake.clone()),
+            resolver: Arc::new(self.fake.clone()),
             now: Box::new(now),
             grace,
             home: Some(self.root.join("work")),
@@ -214,6 +217,25 @@ pub mod claude {
         json!({"type": "assistant", "timestamp": ago(at), "message": {"id": format!("end{at}"), "stop_reason": "end_turn",
                "usage": {"input_tokens": 1000, "cache_read_input_tokens": 41_000},
                "content": [{"type": "text", "text": text}]}})
+    }
+
+    /// モデルへの依頼と、その応答。
+    pub fn asked(started: Millis, ended: Millis, id: &str) -> [Value; 2] {
+        let model = "claude-opus-5-6";
+        let mut reply = reply(ended, "確かめました。");
+        reply["requestId"] = json!(format!("req_{id}"));
+        reply["message"]["model"] = json!(model);
+        reply["message"]["usage"]["output_tokens"] = json!(1800);
+        let request = json!({"type": "api-request", "id": id, "timestamp": ago(started), "params": {"model": model}});
+        [request, reply]
+    }
+
+    /// 混んでいて断られた依頼。
+    pub fn busy(started: Millis, ended: Millis) -> [Value; 2] {
+        let [request, _] = asked(started, ended, "busy");
+        let error = json!({"type": "system", "subtype": "api_error", "timestamp": ago(ended),
+                           "retryAttempt": 1, "error": {"message": "529 overloaded"}});
+        [request, error]
     }
 
     pub fn interrupted(at: Millis) -> Value {

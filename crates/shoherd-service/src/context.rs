@@ -54,7 +54,7 @@ impl Service {
         let _ = fs::remove_dir_all(self.config.join(FOLDER));
     }
 
-    fn log_of(&self, session: &Session) -> Result<PathBuf, Error> {
+    pub(crate) fn log_of(&self, session: &Session) -> Result<PathBuf, Error> {
         let logs = self.lock_monitor().logs_of(&session.id);
         let changed_at = |log: &PathBuf| fs::metadata(log).and_then(|file| file.modified()).ok();
         let log = logs.into_iter().max_by_key(changed_at);
@@ -163,7 +163,7 @@ fn file_name(session: &Session) -> String {
 }
 
 /// すべてのファイルの、更新時刻と大きさ。どれかが書き換わると変わる。
-fn mark_of(files: &[PathBuf]) -> String {
+pub(crate) fn mark_of(files: &[PathBuf]) -> String {
     let marks = files.iter().map(|path| {
         let Ok(file) = fs::metadata(path) else {
             return String::new();
@@ -175,7 +175,7 @@ fn mark_of(files: &[PathBuf]) -> String {
     marks.collect::<Vec<_>>().join(" ")
 }
 
-fn write_private(path: &Path, text: &str) -> io::Result<()> {
+pub(crate) fn write_private(path: &Path, text: &str) -> io::Result<()> {
     if let Some(folder) = path.parent() {
         DirBuilder::new()
             .recursive(true)

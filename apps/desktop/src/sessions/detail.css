@@ -1,0 +1,98 @@
+/* 行の下に開く、コンテキストとネットワーク */
+.session-item.expanded {
+  background-color: var(--hover);
+}
+.session-detail {
+  border-top: 1px solid var(--border);
+  background: var(--code);
+  font-size: 12px;
+}
+/* 一覧では行のすぐ下に開く。グリッドでは、同じ段のカードを2枚開くと、どれのものか分からなくなる。 */
+.detail-title {
+  display: none;
+  margin: 0;
+  padding: 8px var(--inset);
+  border-bottom: 1px solid var(--border);
+  font-weight: 550;
+}
+.grid .detail-title {
+  display: block;
+}
+.detail-body {
+  position: relative;
+}
+.detail-tabs {
+  display: flex;
+  gap: 18px;
+  height: 36px;
+  padding: 0 var(--inset);
+  border-bottom: 1px solid var(--border);
+}
+.detail-tabs button {
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--sub);
+  font-weight: 550;
+}
+.detail-tabs button:hover {
+  background: none;
+}
+.detail-tabs button[aria-pressed="true"] {
+  border-color: var(--fg);
+  color: var(--fg);
+}
+.session-detail [aria-expanded] > svg {
+  color: var(--sub);
+}
+.session-detail [aria-expanded="false"] > svg {
+  transform: rotate(-90deg);
+}
+.detail-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px var(--inset) 12px;
+}
+.detail-tabs ~ * + .detail-foot {
+  border-top: 1px solid var(--border);
+}
+.detail-foot > p {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 24px;
+  margin: 0;
+  color: var(--sub);
+  font-size: 11px;
+}
+.detail-refresh {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+}
+/* 読んでいる間は、目立たせる。 */
+.detail-refresh[aria-busy="true"] {
+  color: var(--fg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .detail-refresh[aria-busy="true"] svg {
+    animation: rotate 1s linear infinite;
+  }
+}
+.btn.main {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-fg);
+}
+.btn.main:hover {
+  opacity: 0.9;
+}
+@media (max-width: 640px) {
+  .session-detail {
+    --row-end: var(--inset);
+  }
+}

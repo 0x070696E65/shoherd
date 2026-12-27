@@ -11,10 +11,12 @@ mod icon;
 mod judge;
 mod load;
 mod mask;
+mod network;
 mod session;
 mod sheep;
 mod text;
 mod tone;
+mod traffic;
 
 pub use alerts::{Alert, AlertKind, AlertTracker};
 pub use attention::{Attention, Look};
@@ -27,10 +29,15 @@ pub use icon::{IconArt, IconDesign, icon_png, icon_schema, painted};
 pub use judge::{Judged, Thresholds, judge};
 pub use load::Load;
 pub use mask::mask;
+pub use network::{
+    Action, ActionKind, Call, Exchange, Failure, Material, Measured, ModelCall, exchanges, host_of,
+    model_hosts,
+};
 pub use session::*;
 pub use sheep::sheep;
 pub use text::{display_line, first_line, plain_text};
 pub use tone::{Recipe, recipe_schema};
+pub use traffic::{Counter, Flow, Kin, Meter, Route, Series, Trip, Trips, Usage};
 
 use std::path::PathBuf;
 

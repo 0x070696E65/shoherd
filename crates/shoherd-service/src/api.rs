@@ -8,7 +8,7 @@ use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use shoherd_core::{DiskView, Harness, LogSource, MarkColor, Origin};
+use shoherd_core::{ActionKind, DiskView, Harness, LogSource, MarkColor, Origin};
 
 use crate::open::{DiskPlace, OpenWith, bundle_id};
 use crate::provider::Maker;
@@ -52,6 +52,19 @@ pub enum Request {
     },
     /// 同じ内容の全文を、テキストエディタで開く
     OpenContext {
+        id: String,
+    },
+    /// 外との通信の一覧。前に読んだときから変わっていなければ `null`
+    Network {
+        id: String,
+        /// 前に読んだときの印
+        seen: Option<String>,
+        /// 1つの種類だけを出す
+        kind: Option<ActionKind>,
+        limit: usize,
+    },
+    /// 同じ一覧の全部を、選んだ場所のファイルに書き出す。取り消したら `false`
+    ExportNetwork {
         id: String,
     },
     TerminateTargets {
@@ -185,6 +198,13 @@ impl Service {
             Request::OpenWorkspace { id, with } => json(&self.open_workspace(&id, with)?),
             Request::Context { id, seen } => json(&self.context(&id, seen.as_deref())?),
             Request::OpenContext { id } => json(&self.open_context(&id)?),
+            Request::Network {
+                id,
+                seen,
+                kind,
+                limit,
+            } => json(&self.network(&id, seen.as_deref(), kind, limit)?),
+            Request::ExportNetwork { id } => json(&self.export_network(&id)?),
             Request::TerminateTargets { id } => json(&self.terminate_targets(&id)?),
             Request::Terminate { id, force } => json(&self.terminate(&id, force)?),
             Request::DiskReport { view } => json(&self.disk_report(view)),

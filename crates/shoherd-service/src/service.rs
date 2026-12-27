@@ -7,7 +7,8 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use shoherd_adapters::{
-    HarnessHomes, ProcessSource, ProcessTable, detect_log_sources, environment_id,
+    HarnessHomes, ProcessSource, ProcessTable, Resolver, TrafficSource, detect_log_sources,
+    environment_id,
 };
 use shoherd_core::{
     Alert, Attention, DiskView, Harness, IconDesign, LogSource, MarkColor, Millis, Origin, Session,
@@ -21,6 +22,7 @@ use crate::disk::Disk;
 use crate::icon;
 use crate::login::Logins;
 use crate::monitor::Monitor;
+use crate::network::Network;
 use crate::notify::Tray;
 use crate::open::{Destination, DiskPlace, OpenWith, Opener, link, opened_with, origin_app};
 use crate::resume::{self, Resumed};
@@ -52,6 +54,8 @@ pub trait Desktop: Send + Sync {
     fn show_language(&self, language: &str) -> io::Result<()>;
     /// フォルダかファイルを選ばせ、終わるまで待つ。取り消されたら `None`
     fn pick_path(&self, prompt: &PathPrompt) -> io::Result<Option<PathBuf>>;
+    /// ファイルを保存する場所を選ばせ、終わるまで待つ。`name` は始めに入れておく名前。取り消されたら `None`
+    fn pick_save(&self, name: &str) -> io::Result<Option<PathBuf>>;
     /// 手前にあるアプリのバンドル ID。分からなければ `None`
     fn frontmost_app(&self) -> Option<String>;
     /// この PC に入っているアプリのアイコン（PNG）。なければ `None`
@@ -65,6 +69,8 @@ pub struct Ports {
     pub opener: Box<dyn Opener>,
     pub desktop: Box<dyn Desktop>,
     pub agent: Box<dyn Agent>,
+    pub traffic: Box<dyn TrafficSource>,
+    pub resolver: Arc<dyn Resolver>,
     pub now: Box<dyn Fn() -> Millis + Send + Sync>,
     /// SIGTERM の後、終わるのを待つ時間
     pub grace: Duration,
@@ -110,6 +116,7 @@ pub struct Service {
     pub(crate) drawing_tray: Mutex<()>,
     resumed: Mutex<Resumed>,
     pub(crate) logins: Logins,
+    pub(crate) network: Network,
     read_only: bool,
 }
 
@@ -140,6 +147,7 @@ impl Service {
             drawing_tray: Mutex::default(),
             resumed: Mutex::default(),
             logins: Logins::default(),
+            network: Network::new(config, Arc::clone(&ports.resolver)),
             disk: Disk::default(),
             ports,
             read_only,
@@ -161,10 +169,16 @@ impl Service {
         let _ = self.lock_store().start_unread((self.ports.now)());
         let store = self.store();
         let is_paused = !store.settings().monitoring;
-        if is_paused && !asked && self.snapshot().ready {
-            return Vec::new();
+        if is_paused {
+            self.stop_traffic();
+            if !asked && self.snapshot().ready {
+                return Vec::new();
+            }
         }
         let (snapshot, alerts) = monitor.tick(&store, (self.ports.now)());
+        if !is_paused {
+            self.record_traffic(&monitor, &snapshot.sessions);
+        }
         *lock(&self.snapshot) = Arc::new(snapshot);
         if is_paused {
             monitor.pause();

@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::agy::{self, is_agy};
 use crate::codex;
 use crate::grok::{self, is_grok};
-use shoherd_core::{Machine, Millis};
+use shoherd_core::{Kin, Machine, Millis};
 use sysinfo::{Process, ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System, UpdateKind};
 
 const CODEX: &str = "codex";
@@ -322,6 +322,67 @@ fn parent_of(_: u32) -> Option<u32> {
     None
 }
 
+/// 自分から、親をたどれるところまで。`name` は自分の名前。もう終わっていれば、自分だけになる。
+///
+/// すぐに終わるプロセスのために使うので、一覧を作らずに1つずつ調べる。
+#[cfg(target_os = "macos")]
+pub(crate) fn kin_of(pid: u32, name: &str) -> Vec<Kin> {
+    /// これより深くはならない。同じ番号が使い回されて輪になっても、止まるようにする。
+    const DEPTH: usize = 32;
+    let mut found = vec![Kin {
+        pid,
+        name: name.to_owned(),
+        started_at: None,
+    }];
+    let mut next = Some(pid);
+    while let Some(pid) = next.filter(|pid| *pid > 1 && found.len() <= DEPTH) {
+        let Some((name, started_at)) = birth_of(pid) else {
+            break;
+        };
+        if let Some(own) = found.last_mut() {
+            own.started_at = Some(started_at);
+            if own.name.is_empty() {
+                own.name = name;
+            }
+        }
+        next = parent_of(pid);
+        found.extend(next.map(|pid| Kin {
+            pid,
+            ..Kin::default()
+        }));
+    }
+    // ほかの利用者のプロセスは、名前が分からない。
+    found.retain(|kin| !kin.name.is_empty());
+    found
+}
+
+/// 名前と、始まった時刻。ほかの利用者のプロセスでは `None`
+#[cfg(target_os = "macos")]
+fn birth_of(pid: u32) -> Option<(String, Millis)> {
+    let mut info = std::mem::MaybeUninit::<libc::proc_bsdinfo>::zeroed();
+    let size = i32::try_from(size_of::<libc::proc_bsdinfo>()).ok()?;
+    // SAFETY: 渡した大きさまでしか書かれない。整数だけの構造体なので、0 で埋めた値も正しい。
+    let info = unsafe {
+        let written = libc::proc_pidinfo(
+            i32::try_from(pid).ok()?,
+            libc::PROC_PIDTBSDINFO,
+            0,
+            info.as_mut_ptr().cast(),
+            size,
+        );
+        (written == size).then(|| info.assume_init())?
+    };
+    let text = |name: &[libc::c_char]| {
+        let bytes = name.iter().map(|byte| byte.cast_unsigned());
+        let bytes: Vec<u8> = bytes.take_while(|byte| *byte != 0).collect();
+        String::from_utf8_lossy(&bytes).into_owned()
+    };
+    let name = Some(text(&info.pbi_name)).filter(|name| !name.is_empty());
+    let name = name.unwrap_or_else(|| text(&info.pbi_comm));
+    let started_at = info.pbi_start_tvsec * 1000 + info.pbi_start_tvusec / 1000;
+    Some((name, Millis::try_from(started_at).ok()?))
+}
+
 /// プロセスが開いているファイル。ほかの利用者のプロセスでは空になる。
 #[cfg(target_os = "macos")]
 pub(crate) fn open_files(pid: u32) -> Vec<PathBuf> {
@@ -405,6 +466,18 @@ mod tests {
             parent_of(std::process::id()),
             Some(std::os::unix::process::parent_id())
         );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_process_is_traced_back_to_its_ancestors() {
+        let own = std::process::id();
+        let kin = kin_of(own, "自分");
+        assert_eq!((kin[0].pid, kin[0].name.as_str()), (own, "自分"));
+        assert_eq!(kin[1].pid, std::os::unix::process::parent_id());
+        assert!(kin[0].started_at >= kin[1].started_at);
+        let gone = kin_of(u32::MAX >> 1, "x");
+        assert_eq!((gone.len(), gone[0].started_at), (1, None));
     }
 
     fn process(pid: u32, parent: u32, name: &str) -> ProcessInfo {

@@ -4,7 +4,7 @@ v0.1 の仕組みを図で示す。判定の条件や例外の細かい決まり
 
 ## 1. 全体の構成
 
-ShoHerd は、エージェントが残すログと動いているプロセスを読むだけで、エージェントには何も組み込まない。判定はすべて Rust で行い、React は表示を受け持つ。外部とは通信しない。
+ShoHerd は、エージェントが残すログと動いているプロセスを読むだけで、エージェントには何も組み込まない。判定はすべて Rust で行い、React は表示を受け持つ。会話の内容は外部に送らない。外部に問い合わせるのは、通信の相手の名前を調べる DNS だけとする。
 
 ```mermaid
 flowchart TB
@@ -15,12 +15,13 @@ flowchart TB
     T3["T3 Code<br/>~/.t3 の SQLite"]
     PS["動いている<br/>プロセス"]
     GIT["Git の<br/>作業ツリー"]
+    NT["通信の量<br/>nettop（macOS）"]
   end
 
   SRC --> AD["shoherd-adapters<br/>形式ごとの読み取り"]
   AD --> SV["shoherd-service<br/>定期監視・設定・操作"]
   CORE["shoherd-core<br/>状態の判定・伏せ字"] <--> SV
-  SV <--> CFG[("settings.json<br/>設定・監視対象外")]
+  SV <--> CFG[("settings.json<br/>設定・監視対象外<br/>network/<br/>通信の記録")]
 
   SV --> OUT
   subgraph OUT["利用者が触るもの"]
@@ -33,9 +34,9 @@ flowchart TB
 
 | 部品 | 受け持ち | してはいけないこと |
 |---|---|---|
-| `shoherd-core` | 型、状態の判定、伏せ字、警告の抑制 | ファイルやプロセスに触る |
-| `shoherd-adapters` | ログ、プロセス、Git、T3 Code、cmux、容量の読み取り | 書き込み、状態の判定 |
-| `shoherd-service` | 2秒ごとの監視、設定の保存、ツールを開く・終了・ゴミ箱 | 画面の都合を持つ |
+| `shoherd-core` | 型、状態の判定、伏せ字、警告の抑制、通信と会話の記録の突き合わせ | ファイルやプロセスに触る |
+| `shoherd-adapters` | ログ、プロセス、Git、T3 Code、cmux、容量、通信の量の読み取り | 書き込み、状態の判定 |
+| `shoherd-service` | 2秒ごとの監視、設定と通信の記録の保存、ツールを開く・終了・ゴミ箱 | 画面の都合を持つ |
 | `apps/desktop`（Rust 側） | 画面との受け渡し、トレイ、通知 | 判定 |
 | `apps/desktop`（React 側） | 表示、絞り込み、並び替え | ファイルやプロセスに触る |
 | `shoherd-cli` | ターミナルへの表示 | 設定の書き込み |
@@ -130,7 +131,7 @@ flowchart TD
 
 ## 5. テストの構成
 
-状態の移り変わり（通知、終了、ゴミ箱、Codex の対応付け）は、実装の前に `specs/` の TLA+ で検査する。
+状態の移り変わり（通知、終了、ゴミ箱、Codex の対応付け、通信の記録など）は、実装の前に `specs/` の TLA+ で検査する。
 
 本物の削除と終了は、どのテストでも実行しない。
 

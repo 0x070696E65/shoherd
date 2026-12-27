@@ -6,7 +6,9 @@
 @import "./common/skeleton.css";
 @import "./sessions/toolbar.css";
 @import "./sessions/row.css";
+@import "./sessions/detail.css";
 @import "./sessions/context.css";
+@import "./sessions/network.css";
 @import "./sessions/motion.css";
 @import "./sessions/grid.css";
 @import "./sessions/select.css";

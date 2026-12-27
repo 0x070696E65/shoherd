@@ -33,7 +33,7 @@ use std::thread;
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use shoherd_adapters::{HarnessHomes, SystemProcesses};
+use shoherd_adapters::{HarnessHomes, SystemProcesses, SystemResolver, SystemTraffic};
 use shoherd_service::{
     Error, Ports, Request, Service, SystemAgent, SystemOpener, SystemSignals, SystemTrash,
     config_dir,
@@ -156,6 +156,7 @@ fn main() {
                 if let Some(state) = app.try_state::<App>() {
                     state.service.cancel_all_logins();
                     state.service.forget_contexts();
+                    state.service.stop_traffic();
                 }
             }
             #[cfg(target_os = "macos")]
@@ -181,6 +182,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn StdError>> {
             opener: Box::new(SystemOpener),
             desktop: Box::new(desktop),
             agent: Box::new(SystemAgent),
+            traffic: Box::<SystemTraffic>::default(),
+            resolver: Arc::new(SystemResolver),
             now: Box::new(|| jiff::Timestamp::now().as_millisecond()),
             grace: GRACE,
             home: std::env::home_dir(),

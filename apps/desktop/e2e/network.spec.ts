@@ -1,0 +1,133 @@
+import { readFileSync, readdirSync } from "node:fs";
+import type { Page } from "@playwright/test";
+import { button, expect, hold, row, test } from "./app";
+
+const panel = (page: Page) => page.locator(".session-detail");
+const lines = (page: Page) => panel(page).locator("button.network-line");
+const line = (page: Page, name: RegExp) => panel(page).getByRole("button", { name });
+const expand = (page: Page, id: string) => row(page, id).locator(".metrics").click();
+
+async function openNetwork(page: Page) {
+  await expand(page, "net");
+  await button(page, "ネットワーク").click();
+  await expect(lines(page).first()).toBeVisible();
+}
+
+test("通信を新しい順に並べ、押すと詳細を開く", async ({ page, app }) => {
+  await app.control("traffic");
+  await openNetwork(page);
+  // MCP の相手の名前は、設定を読んでから DNS に聞く。
+  await expect(panel(page).locator(".network-what")).toHaveText([
+    "モデルOpus 5.6",
+    "利用状況の送信claude",
+    "git push origin main",
+    "Web 取得www.example.org/guide",
+    "529 混雑 · 再試行 1 回目",
+    "searchdocs",
+    "モデルOpus 5.6 · 42k → 1.8k",
+    "Web 検索計測の方法",
+    "モデルOpus 5.6 · 42k → 1.8k",
+  ]);
+  await expect(lines(page).nth(2)).toContainText("github.com");
+  await expect(lines(page).nth(5)).toContainText(/mcp\.example\.com.*1 KB18 KB/);
+  await expect(lines(page).first()).toHaveClass(/live/);
+  await expect(lines(page).nth(4)).toHaveClass(/failed/);
+  // 測り始める前のものには、量を出さない。
+  await expect(panel(page).getByText(/^通信量の記録は \d\d:\d\d から$/)).toHaveCount(1);
+  await expect(lines(page).nth(7)).toContainText("——");
+  await expect(panel(page).locator(".network-sum")).toHaveText("↑ 272 KB↓ 97 KB");
+  await expect(panel(page)).toContainText("9 件 · 直近24時間");
+
+  const reply = line(page, /42k → 1\.8k 92 KB/);
+  await reply.click();
+  const detail = panel(page).locator(".network-detail");
+  await expect(detail).toContainText("192.0.2.10:443");
+  await expect(detail).toContainText("claude (90)");
+  await expect(detail).toContainText("req_r1");
+  await expect(detail.getByRole("img")).toBeVisible();
+  // ほかの行を開いても、閉じない。
+  await line(page, /git push/).click();
+  await expect(detail).toHaveCount(2);
+  await expect(detail.first()).toContainText("git-remote-https (91) ← zsh (92) ← claude (90)");
+  await reply.click();
+  await expect(detail).toHaveCount(1);
+});
+
+test("種類で絞り込める", async ({ page, app }) => {
+  await app.control("traffic");
+  await openNetwork(page);
+  await expect(lines(page)).toHaveCount(9);
+  await button(page, "モデル4").click();
+  await expect(lines(page)).toHaveCount(4);
+  await expect(panel(page)).toContainText("4 件 · 直近24時間");
+  await button(page, "Web2").click();
+  await expect(lines(page)).toHaveCount(2);
+  await button(page, "すべて9").click();
+  await expect(lines(page)).toHaveCount(9);
+});
+
+test("新しい通信は、ひとりでに一番上に加わる", async ({ page, app }) => {
+  await app.control("traffic");
+  await openNetwork(page);
+  await expect(lines(page)).toHaveCount(9);
+  await line(page, /git push/).click();
+  await app.control("request");
+  await expect(lines(page)).toHaveCount(10);
+  await expect(lines(page).first()).toContainText("crates.io");
+  // 開いた詳細は、そのまま残る。
+  await expect(panel(page).locator(".network-detail")).toContainText("git-remote-https (91)");
+});
+
+test("選んだタブは、次に開く行でも使う", async ({ page, app }) => {
+  await app.control("traffic");
+  await openNetwork(page);
+  await line(page, /git push/).click();
+  // 切り替えても、開いた詳細は閉じない。
+  await button(page, "コンテキスト").click();
+  await expect(button(page, "コンテキストを開く")).toBeVisible();
+  await expect(lines(page).first()).toBeHidden();
+  await button(page, "ネットワーク").click();
+  await expect(panel(page).locator(".network-detail")).toBeVisible();
+
+  await expand(page, "net");
+  await page.reload();
+  await expand(page, "done");
+  await expect(button(page, "ネットワーク")).toHaveAttribute("aria-pressed", "true");
+  await expect(button(page, "エクスポート")).toBeVisible();
+});
+
+test("読み込み中は、行の形だけを仮に出す", async ({ page, app }) => {
+  await app.control("traffic");
+  await expand(page, "net");
+  const answer = await hold(page, "network");
+  await button(page, "ネットワーク").click();
+  await expect(page.getByRole("status", { name: "通信を読み込んでいます…" })).toBeVisible();
+  await expect(button(page, "セッションを開く")).toHaveCount(0);
+  answer();
+  await expect(lines(page).first()).toBeVisible();
+});
+
+test("絞り込んでいても、すべての通信をファイルに書き出す", async ({ page, app }) => {
+  await app.control("traffic");
+  await openNetwork(page);
+  await expect(lines(page).nth(5)).toContainText("18 KB");
+  await button(page, "MCP1").click();
+  // 取り消したときは、何も知らせない。
+  const cancelled = page.waitForResponse(
+    (reply) => reply.request().postDataJSON()?.type === "export-network",
+  );
+  await button(page, "エクスポート").click();
+  await cancelled;
+  const { root } = await app.control("pick", { folder: "work" });
+  await expect(page.locator(".toast")).toBeHidden();
+  await button(page, "エクスポート").click();
+  await expect(page.locator(".toast")).toHaveText("ログを保存しました");
+  const name = readdirSync(`${root}/work`).find((file) => file.endsWith(".log"))!;
+  expect(name).toMatch(/^network-net-\d{8}-\d{6}\.log$/);
+  const text = readFileSync(`${root}/work/${name}`, "utf8");
+  const rows = text.split("\n").filter((one) => one && !one.startsWith("#"));
+  expect(rows).toHaveLength(9);
+  expect(rows[0]).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d kind=model /);
+  expect(text).toContain("kind=mcp host=mcp.example.com sent=1200 received=18400");
+  expect(text).not.toContain("abc123");
+});

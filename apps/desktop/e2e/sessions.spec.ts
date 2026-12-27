@@ -185,7 +185,7 @@ test("長押しで並べ替えると手動になり、開き直しても残る",
   // 稼働中の行は上にまとまる。
   expect(await activeRows(page)).toEqual(ACTIVE_FIRST);
   // 離したときのクリックで、行を開かない。
-  await expect(page.locator(".context-panel")).toHaveCount(0);
+  await expect(page.locator(".session-detail")).toHaveCount(0);
   expect((await app.control("state")).opened).toEqual([]);
   await page.reload();
   await expect.poll(() => titles(page)).toEqual(after);
@@ -340,7 +340,7 @@ test("文字をなぞって選択でき、行も元のツールも開かない",
   await page.mouse.move(title.x + title.width - 1, title.y + title.height / 2, { steps: 4 });
   await page.mouse.up();
   expect((await page.evaluate(() => String(getSelection()))).length).toBeGreaterThan(2);
-  await expect(page.locator(".context-panel")).toHaveCount(0);
+  await expect(page.locator(".session-detail")).toHaveCount(0);
   expect((await app.control("state")).opened).toEqual([]);
 });
 
@@ -400,7 +400,7 @@ test("パス、作業名、サマリー、ツールのアイコンは、元の�
       .poll(async () => (await app.control("state")).opened)
       .toEqual(Array(count + 1).fill(thread));
   }
-  await expect(page.locator(".context-panel")).toHaveCount(0);
+  await expect(page.locator(".session-detail")).toHaveCount(0);
   await expect(page.getByLabel("並び替え")).toHaveValue("recent");
 });
 
@@ -410,7 +410,7 @@ test("すぐ離すと並べ替えず、行を開く", async ({ page }) => {
   await row(page, "t3")
     .locator(".work")
     .click({ position: { x: width - 2, y: height - 2 } });
-  await expect(page.locator(".context-panel")).toBeVisible();
+  await expect(page.locator(".session-detail")).toBeVisible();
   await expect(page.getByLabel("並び替え")).toHaveValue("recent");
 });
 
@@ -445,7 +445,7 @@ test("監視対象から外して元に戻せる。外した状態は起動し�
   // 監視中の行と同じように並び、開いたりメニューを使ったりできる。
   await expect(row(page, "stop").locator(".state")).toHaveText("監視対象外");
   await row(page, "stop").locator(".session-chevron").click();
-  await expect(page.locator(".context-panel")).toHaveCount(1);
+  await expect(page.locator(".session-detail")).toHaveCount(1);
   await row(page, "stop").locator(".session-chevron").click();
   await openMenu(page, "stop");
   await expect(button(page, "監視対象から外す")).toHaveCount(0);
@@ -738,7 +738,7 @@ test("フォルダのアイコンと行のメニューから、作業フォル�
   app,
 }) => {
   await row(page, "run").locator(".ws-folder").click();
-  await expect(page.locator(".context-panel")).toHaveCount(0);
+  await expect(page.locator(".session-detail")).toHaveCount(0);
   await expect(page.locator(".menu")).toHaveAccessibleName("web-ui");
   // マウスで開いたときは、どの項目にも枠を出さない。
   await expect(button(page, "ターミナルで開く")).toBeFocused();

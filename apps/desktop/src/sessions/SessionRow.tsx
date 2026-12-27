@@ -155,7 +155,7 @@ export const SessionRow = memo(function SessionRow(props: Props) {
         <button
           type="button"
           className="session-chevron"
-          aria-label={t("context.show", { title })}
+          aria-label={t("detail.show", { title })}
           aria-expanded={expanded}
           onClick={(event) => {
             event.stopPropagation();

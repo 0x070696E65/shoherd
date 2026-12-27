@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Locator, Page, Request } from "@playwright/test";
 import { button, expect, hold, row, saveSettings, test } from "./app";
 
-const panel = (page: Page) => page.locator(".context-panel");
+const panel = (page: Page) => page.locator(".session-detail");
 const part = (page: Page, name: string) =>
   panel(page).getByRole("button", { name: new RegExp(`^${name}`) });
 const expand = (page: Page, id: string) => row(page, id).locator(".metrics").click();
@@ -120,7 +120,7 @@ test("開き直すと、読み直す間も前の内容を見せる", async ({ pa
   const answer = await hold(page, "context");
   await expand(page, "run");
   await expect(part(page, "要約")).toBeVisible();
-  await expect(panel(page).locator(".skeleton")).toHaveCount(0);
+  await expect(panel(page).locator(".context-parts.skeleton")).toHaveCount(0);
   await expect(button(page, "更新")).toHaveAttribute("aria-busy", "true");
   answer();
   await expect(button(page, "更新")).toHaveAttribute("aria-busy", "false");
@@ -130,14 +130,15 @@ test("読み込み中は、項目の形だけを仮に出す", async ({ page }) 
   const answer = await hold(page, "context");
   await expand(page, "run");
   await expect(panel(page).getByRole("status")).toHaveClass(/skeleton/);
-  await expect(panel(page).getByRole("button")).toHaveCount(0);
+  // タブの切り替えだけを出す。
+  await expect(panel(page).getByRole("button")).toHaveText(["コンテキスト", "ネットワーク"]);
   const height = async () =>
     (await panel(page).locator(".context-head").first().boundingBox())!.height;
   const drawn = await height();
 
   answer();
   await expect(button(page, "セッションを開く")).toBeVisible();
-  await expect(panel(page).locator(".skeleton")).toHaveCount(0);
+  await expect(panel(page).locator(".context-parts.skeleton")).toHaveCount(0);
   expect(Math.abs((await height()) - drawn)).toBeLessThanOrEqual(1);
 });
 
@@ -280,7 +281,7 @@ test("グリッドでは、カードの段の下に一覧の幅で開く。選�
     );
   await page.locator(`[data-id="${next}"] .session-chevron`).click();
   await expect(panel(page)).toHaveCount(2);
-  await expect(panel(page).locator(".context-title").first()).toBeVisible();
+  await expect(panel(page).locator(".detail-title").first()).toBeVisible();
 
   await button(page, "選択").click();
   await expect(panel(page)).toHaveCount(0);

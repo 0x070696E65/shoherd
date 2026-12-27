@@ -62,6 +62,12 @@ pub(crate) fn folder_of(transcript: &Path) -> Option<&Path> {
     transcript.ancestors().nth(5)
 }
 
+/// 会話の中身がある DB。
+pub(crate) fn conversation_database(transcript: &Path) -> Option<PathBuf> {
+    let (_, id) = conversation_of(transcript)?;
+    Some(folder_of(transcript)?.join(format!("conversations/{id}.db")))
+}
+
 /// 1つの会話を分けて置く場所。どれも、名前が会話 ID で始まる。
 pub(crate) const PLACES: [&str; 3] = ["conversations", "brain", NOTES];
 const NOTES: &str = "annotations";
@@ -187,12 +193,14 @@ pub(crate) struct Step {
     pub thinking: String,
     #[serde(default)]
     pub tool_calls: Vec<Call>,
+    pub model: Option<String>,
+    pub error_code: Option<Value>,
     #[serde(default)]
-    input_tokens: u64,
+    pub input_tokens: u64,
     #[serde(default)]
-    cache_read_tokens: u64,
+    pub cache_read_tokens: u64,
     #[serde(default)]
-    output_tokens: u64,
+    pub output_tokens: u64,
 }
 
 impl Step {

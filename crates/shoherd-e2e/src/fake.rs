@@ -3,11 +3,14 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io;
+use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use serde_json::Value;
-use shoherd_adapters::{ProcessInfo, ProcessPlace, ProcessSource, ProcessTable};
+use shoherd_adapters::{
+    Moment, ProcessInfo, ProcessPlace, ProcessSource, ProcessTable, Resolver, TrafficSource,
+};
 use shoherd_core::{Harness, Machine, Millis};
 use shoherd_service::{
     Agent, Answer, AskError, Choice, Desktop, Destination, Effort, Inspection, LoginRun, Model,
@@ -61,6 +64,11 @@ pub struct State {
     pub language: String,
     /// 手前にあるアプリ
     pub frontmost: Option<String>,
+    /// まだ取り出されていない通信
+    pub traffic: Vec<Moment>,
+    pub is_measuring: bool,
+    /// 名前と、その IP アドレス
+    pub hosts: Vec<(String, IpAddr)>,
 }
 
 type Hook = Box<dyn FnOnce(&mut State) + Send>;
@@ -331,6 +339,41 @@ impl Drop for FakeLogin {
     }
 }
 
+impl TrafficSource for Fake {
+    fn start(&self) -> bool {
+        let mut state = self.state();
+        if !std::mem::replace(&mut state.is_measuring, true) {
+            let first = Moment {
+                at: crate::world::now() - crate::world::MINUTE,
+                is_first: true,
+                ..Moment::default()
+            };
+            state.traffic.insert(0, first);
+        }
+        true
+    }
+
+    fn stop(&self) {
+        self.state().is_measuring = false;
+    }
+
+    fn take(&self) -> Vec<Moment> {
+        std::mem::take(&mut self.state().traffic)
+    }
+}
+
+impl Resolver for Fake {
+    fn addresses(&self, host: &str) -> Vec<IpAddr> {
+        let state = self.state();
+        let hosts = state.hosts.iter().filter(|(name, _)| name == host);
+        hosts.map(|(_, address)| *address).collect()
+    }
+
+    fn name(&self, _: IpAddr) -> Option<String> {
+        None
+    }
+}
+
 impl Desktop for Fake {
     fn autostart(&self) -> io::Result<bool> {
         Ok(self.state().autostart)
@@ -371,6 +414,12 @@ impl Desktop for Fake {
         let mut state = self.state();
         state.path_prompt = Some(prompt.clone());
         Ok(state.picked.take())
+    }
+
+    /// 選んだフォルダに、勧められた名前で保存する。
+    fn pick_save(&self, name: &str) -> io::Result<Option<PathBuf>> {
+        let picked = self.state().picked.take();
+        Ok(picked.map(|folder| folder.join(name)))
     }
 
     /// ChatGPT だけが入っている PC のふりをする。
