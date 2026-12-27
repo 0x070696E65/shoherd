@@ -53,6 +53,8 @@ pub struct Parser {
     book: Book,
     /// 応答を待ち始めた時刻
     asked_at: Option<Millis>,
+    /// 最後の依頼が失敗したことを、もう読んだか
+    has_failed: bool,
     model: Option<String>,
 }
 
@@ -79,9 +81,17 @@ impl CallParser for Parser {
                 let kind = serde_json::from_str::<Kind>(payload).ok();
                 match kind.and_then(|one| one.kind).as_deref() {
                     Some("task_started" | "custom_tool_call_output" | "function_call_output") => {
-                        self.asked_at = Some(at);
+                        self.ask(at);
                     }
-                    Some("task_complete" | "turn_aborted") => self.asked_at = None,
+                    Some("task_complete") => {
+                        // すぐに断られると、終わりの行にだけ理由が書かれる。
+                        let end = serde_json::from_str::<Value>(payload).unwrap_or_default();
+                        if !end["error"].is_null() && !self.has_failed {
+                            self.failed(&end["error"].to_string(), at);
+                        }
+                        self.asked_at = None;
+                    }
+                    Some("turn_aborted") => self.asked_at = None,
                     Some("error" | "stream_error") => self.failed(payload, at),
                     Some("item_completed") => {
                         if let Ok(done) = serde_json::from_str::<Done>(payload) {
@@ -118,6 +128,11 @@ fn request(started_at: Millis) -> String {
 }
 
 impl Parser {
+    fn ask(&mut self, at: Millis) {
+        self.asked_at = Some(at);
+        self.has_failed = false;
+    }
+
     fn answered(&mut self, answer: Answer, at: Millis) {
         let started_at = self.asked_at.take().unwrap_or(at);
         let call = ModelCall {
@@ -148,7 +163,8 @@ impl Parser {
         let id = request(started_at);
         self.book.open(&id, started_at, Action::Model(call));
         self.book.close(&id, at);
-        self.asked_at = Some(at);
+        self.ask(at);
+        self.has_failed = true;
     }
 
     fn done(&mut self, done: &Done, at: Millis) {
@@ -156,7 +172,7 @@ impl Parser {
         let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
         let action = match item["type"].as_str() {
             Some("UserMessage") => {
-                self.asked_at = Some(at);
+                self.ask(at);
                 return;
             }
             // シェルに渡す文は、最後の引数に入る。
@@ -259,5 +275,40 @@ mod tests {
         let mut over = lines.to_vec();
         over.push(line(12, "event_msg", &json!({"type": "turn_aborted"})));
         assert_eq!(read(&over).len(), 4);
+    }
+
+    #[test]
+    fn a_request_refused_at_once_is_a_failure() {
+        let end = |error: Value| json!({"type": "task_complete", "error": error});
+        let refused = json!({"message": "The model is not supported.", "codex_error_info": "x"});
+        let started = json!({"type": "task_started"});
+        let lines = [
+            line(1, "event_msg", &started),
+            line(3, "event_msg", &end(refused.clone())),
+            // 途中の失敗を読んでいれば、終わりの行では数えない。
+            line(5, "event_msg", &started),
+            line(
+                6,
+                "event_msg",
+                &json!({"type": "error", "message": "status 500"}),
+            ),
+            line(7, "event_msg", &end(refused)),
+            line(8, "event_msg", &started),
+            line(9, "event_msg", &end(Value::Null)),
+        ];
+        let lines: Vec<_> = lines.iter().map(String::as_str).collect();
+        let found = parsed(Harness::Codex, &lines);
+        let shown = found.iter().map(|(start, end, action)| {
+            let Action::Model(call) = action else {
+                panic!("{action:?}")
+            };
+            let status = call.failure.as_ref().map(|failure| failure.status);
+            (*start, *end, status)
+        });
+        let expected = [
+            (1000, Some(3000), Some(None)),
+            (5000, Some(6000), Some(Some(500))),
+        ];
+        assert_eq!(shown.collect::<Vec<_>>(), expected);
     }
 }

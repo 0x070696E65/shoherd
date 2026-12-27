@@ -3,11 +3,12 @@
 //! 通信は暗号化されているので、何の通信かは、始まった時刻、相手、動かしたプロセスから決める。
 //! どれにも当てはまらない通信は、推測せずに「その他」にする。
 
+use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::traffic::{Kin, Series, Trip};
+use crate::traffic::{Kin, Route, Series, Trip};
 use crate::{Harness, Millis, mask};
 
 /// 測った時刻は、始まりから最大で1秒遅れる。ログの時刻も、書くときに少しずれる。
@@ -17,6 +18,8 @@ const LATE: Millis = 4_000;
 const TAIL: Millis = 1_500;
 /// モデルへの依頼は、いつもこれより大きい。
 const ASKS: u64 = 1_000;
+/// 応答がこれより小さければ、利用状況を送っただけとみなす。モデルの相手に送るものもある。
+const ANSWER: u64 = 1_000;
 /// コマンドの始まりと、そのプロセスの始まりのずれ。
 const LAUNCH: Millis = 3_000;
 /// 最後の通信からこれだけの間は、まだ続いているとみなす。
@@ -221,6 +224,12 @@ impl Action {
 }
 
 impl Call {
+    /// 依頼を送ったのが測った値に現れる、最も遅い時刻。
+    fn sent_by(&self) -> Millis {
+        let late = self.started_at + LATE;
+        self.ended_at.map_or(late, |end| late.min(end + TAIL))
+    }
+
     /// `trip` のときに動いていて、文にそのプロセスの名前があるコマンドか。
     pub fn ran(&self, trip: &Trip, now: Millis) -> bool {
         let Action::Command { command } = &self.action else {
@@ -289,7 +298,18 @@ pub fn exchanges(material: Material) -> Vec<Exchange> {
     let mut calls: Vec<_> = own.chain(rivals).collect();
     calls.sort_by_key(|(call, _)| call.started_at);
     let (calls, is_own): (Vec<_>, Vec<_>) = calls.into_iter().unzip();
+    let model_hosts = model_hosts(material.harness);
+    let talking = Talking::of(material.harness);
     let mut trips = material.trips;
+    if let Some(talking) = &talking {
+        trips = talking.divided(trips, &calls, |trip| {
+            let names = names_of(material.names, trip);
+            is_direct(trip)
+                && names
+                    .iter()
+                    .any(|name| model_hosts.contains(&name.as_str()))
+        });
+    }
     trips.sort_by_key(|trip| trip.started_at);
     let mut matcher = Matcher {
         owners: vec![None; trips.len()],
@@ -298,7 +318,8 @@ pub fn exchanges(material: Material) -> Vec<Exchange> {
         trips: &trips,
         names: material.names,
         harness: material.harness,
-        model_hosts: model_hosts(material.harness),
+        model_hosts,
+        talking,
         servers: material.servers,
         now: material.now,
     };
@@ -308,6 +329,84 @@ pub fn exchanges(material: Material) -> Vec<Exchange> {
     let mut rows = matcher.rows();
     rows.sort_by(|a, b| b.at.cmp(&a.at).then_with(|| b.id.cmp(&a.id)));
     rows
+}
+
+/// 1つの会話の依頼を、1つの接続で続けてするハーネスの癖。
+///
+/// 同じ相手に、利用状況なども別の接続で送るので、量と近さだけでは依頼を見分けられない。
+struct Talking {
+    /// 依頼は、これより大きい。
+    least: u64,
+    /// ログの時刻が、送った時刻より遅れる長さ
+    early: Millis,
+    /// 検索も、同じ接続でするか
+    searches: bool,
+}
+
+impl Talking {
+    fn of(harness: Harness) -> Option<Self> {
+        match harness {
+            // 2回目からの依頼は、増えた分だけを送るので小さい。
+            Harness::Codex => Some(Self {
+                least: 100,
+                early: EARLY,
+                searches: false,
+            }),
+            // ログの時刻は、秒より下が切り捨てられている。
+            Harness::Agy => Some(Self {
+                least: ASKS,
+                early: 0,
+                searches: true,
+            }),
+            Harness::ClaudeCode | Harness::Grok => None,
+        }
+    }
+
+    /// 続けてした依頼が1つの往復に見えているところを、ログの時刻に合わせて分ける。
+    fn divided(
+        &self,
+        trips: Vec<Trip>,
+        calls: &[Call],
+        is_talk: impl Fn(&Trip) -> bool,
+    ) -> Vec<Trip> {
+        let is_ask = |call: &&Call| match call.action {
+            Action::Model(_) => true,
+            Action::Web { search, .. } => search && self.searches,
+            _ => false,
+        };
+        let asks: Vec<&Call> = calls.iter().filter(is_ask).collect();
+        let mut found = Vec::with_capacity(trips.len());
+        for mut trip in trips {
+            if trip.series.step == 1 && is_talk(&trip) {
+                let start = asks.partition_point(|ask| ask.started_at + LATE < trip.started_at);
+                let end = asks.partition_point(|ask| ask.started_at <= trip.ended_at);
+                for ask in &asks[start..end.max(start)] {
+                    let during = ask.started_at - self.early..=ask.sent_by();
+                    let seconds = (trip.started_at..).step_by(1000);
+                    let mut later = seconds.zip(&trip.series.values).skip(1);
+                    let sends = later
+                        .position(|(at, (sent, _))| *sent >= self.least && during.contains(&at));
+                    if let Some(index) = sends {
+                        let rest = trip.split_off(index + 1);
+                        found.push(std::mem::replace(&mut trip, rest));
+                    }
+                }
+            }
+            found.push(trip);
+        }
+        found
+    }
+}
+
+fn names_of<'a>(names: &'a HashMap<String, Vec<String>>, trip: &Trip) -> &'a [String] {
+    let route = trip.route.as_ref();
+    let names = route.and_then(|route| names.get(&route.address));
+    names.map(Vec::as_slice).unwrap_or_default()
+}
+
+/// ハーネスが自分で通信したか。
+fn is_direct(trip: &Trip) -> bool {
+    trip.kin.len() <= 1
 }
 
 struct Matcher<'a> {
@@ -320,25 +419,19 @@ struct Matcher<'a> {
     names: &'a HashMap<String, Vec<String>>,
     harness: Harness,
     model_hosts: &'static [&'static str],
+    talking: Option<Talking>,
     servers: &'a HashMap<String, String>,
     now: Millis,
 }
 
 impl<'a> Matcher<'a> {
     fn names_of(&self, trip: &Trip) -> &'a [String] {
-        let route = trip.route.as_ref();
-        let names = route.and_then(|route| self.names.get(&route.address));
-        names.map(Vec::as_slice).unwrap_or_default()
+        names_of(self.names, trip)
     }
 
     fn is_model(&self, names: &[String]) -> bool {
         let mut names = names.iter();
         names.any(|name| self.model_hosts.contains(&name.as_str()))
-    }
-
-    /// ハーネスが自分で通信したか。
-    fn is_direct(trip: &Trip) -> bool {
-        trip.kin.len() <= 1
     }
 
     /// ハーネスが、裏の処理のために自分をもう1つ動かしたものか。コマンドが動かしたものではない。
@@ -389,26 +482,111 @@ impl<'a> Matcher<'a> {
             .map(|(index, _)| index)
     }
 
-    fn models(&mut self) {
-        let asks = |trip: &Trip| Self::is_direct(trip) && trip.sent >= ASKS;
-        for (number, call) in self.calls.iter().enumerate() {
-            if !matches!(call.action, Action::Model(_)) {
-                continue;
+    /// `number` の依頼を送った通信かもしれないもの。
+    fn requests(&self, number: usize) -> impl Iterator<Item = (usize, &'a Trip)> {
+        let call = &self.calls[number];
+        let talking = self.talking.as_ref();
+        let (early, least) = talking.map_or((EARLY, ASKS), |one| (one.early, one.least));
+        self.free(number, call.started_at - early, call.sent_by())
+            .filter(move |(_, trip)| {
+                let names = self.names_of(trip);
+                // 名前を引けないときや、別の相手に頼む設定のときは、大きさだけで決める。
+                let is_enough = match names.is_empty() {
+                    true => trip.route.is_some() && trip.sent >= ASKS,
+                    false => self.is_model(names) && trip.sent >= least,
+                };
+                is_direct(trip) && is_enough
+            })
+    }
+
+    fn numbers(&self, accepts: impl Fn(&Action) -> bool) -> Vec<usize> {
+        let calls = (0..).zip(self.calls);
+        let calls = calls.filter(|(_, call)| accepts(&call.action));
+        calls.map(|(number, _)| number).collect()
+    }
+
+    /// 応答を受け取り終えたはずか。
+    fn is_answered(call: &Call) -> bool {
+        call.ended_at.is_some() && !call.action.has_failed()
+    }
+
+    /// 会話に使っている接続と、それで依頼した回数と、最も大きな依頼。
+    fn talks(&self, asked: &[usize]) -> HashMap<Line<'a>, (usize, u64)> {
+        let mut talks: HashMap<Line, (usize, u64)> = HashMap::new();
+        for number in asked {
+            let is_answered = Self::is_answered(&self.calls[*number]);
+            let mut lines = HashMap::new();
+            for (_, trip) in self.requests(*number) {
+                if trip.received >= ANSWER || (!is_answered && trip.sent >= ASKS) {
+                    let largest: &mut u64 = lines.entry(line(trip)).or_default();
+                    *largest = trip.sent.max(*largest);
+                }
             }
-            let to = call.started_at + LATE;
-            let known = self.nearest(number, to, |trip| {
-                asks(trip) && self.is_model(self.names_of(trip))
-            });
-            // 名前を引けないときや、別の相手に頼む設定のとき。
-            let unknown = || {
-                self.nearest(number, to, |trip| {
-                    asks(trip) && self.names_of(trip).is_empty()
-                })
-            };
-            if let Some(index) = known.or_else(unknown) {
-                self.owners[index] = Some(number);
+            for (line, sent) in lines {
+                let (times, largest) = talks.entry(line).or_default();
+                *times += 1;
+                *largest = sent.max(*largest);
             }
         }
+        talks
+    }
+
+    fn models(&mut self) {
+        let asked = self.numbers(|action| matches!(action, Action::Model(_)));
+        if self.talking.is_some() {
+            self.talk(&asked);
+        } else {
+            for number in asked {
+                let call = &self.calls[number];
+                let best = self.requests(number).min_by_key(|(_, trip)| {
+                    (
+                        self.names_of(trip).is_empty(),
+                        Self::is_answered(call) && trip.received < ANSWER,
+                        (trip.started_at - call.started_at).abs(),
+                        Reverse(trip.sent),
+                    )
+                });
+                if let Some((index, _)) = best {
+                    self.owners[index] = Some(number);
+                }
+            }
+        }
+        self.follow();
+    }
+
+    /// 1つの接続で続けてした依頼。
+    fn talk(&mut self, asked: &[usize]) {
+        let talks = self.talks(asked);
+        for number in asked {
+            let started_at = self.calls[*number].started_at;
+            let known = self.requests(*number).filter_map(|(index, trip)| {
+                let talk = talks.get(&line(trip))?;
+                let gap = (trip.started_at - started_at).abs();
+                Some((Reverse(*talk), gap, index))
+            });
+            if let Some((_, _, index)) = known.min() {
+                self.owners[index] = Some(*number);
+            }
+        }
+        if self.talking.as_ref().is_some_and(|one| one.searches) {
+            for number in self.numbers(|one| matches!(one, Action::Web { search: true, .. })) {
+                if let Some(index) = self.search(number, &talks) {
+                    self.owners[index] = Some(number);
+                }
+            }
+        }
+    }
+
+    /// 会話に使っている接続でした検索。
+    fn search(&self, number: usize, talks: &HashMap<Line<'a>, (usize, u64)>) -> Option<usize> {
+        let call = &self.calls[number];
+        self.free(number, call.started_at, self.end(call) + TAIL)
+            .find(|(_, trip)| trip.sent >= ASKS && talks.contains_key(&line(trip)))
+            .map(|(index, _)| index)
+    }
+
+    /// 応答の続きを、依頼と同じやりとりにする。
+    fn follow(&mut self) {
         // 応答が長く途切れると、続きが別の往復に見える。
         for index in 0..self.trips.len() {
             let Some(number) = self.owners[index] else {
@@ -416,7 +594,7 @@ impl<'a> Matcher<'a> {
             };
             let first = &self.trips[index];
             let until = self.end(&self.calls[number]) + TAIL;
-            let is_same = |trip: &Trip| trip.route == first.route && pid(trip) == pid(first);
+            let is_same = |trip: &Trip| line(trip) == line(first);
             let rest: Vec<_> = self
                 .free(number, first.started_at, until)
                 .filter(|(_, trip)| is_same(trip))
@@ -441,6 +619,8 @@ impl<'a> Matcher<'a> {
         for (number, call) in self.calls.iter().enumerate() {
             let host = match &call.action {
                 Action::Mcp { server, .. } => self.host_of_server(server),
+                // Codex の検索は、見る間に終わる接続で行うので、どれのことか分からない。
+                Action::Web { search: true, .. } if self.talking.is_some() => continue,
                 Action::Web { search: true, .. } => self.model_hosts.first().copied(),
                 Action::Web { target, .. } => host_of(target),
                 _ => continue,
@@ -453,7 +633,7 @@ impl<'a> Matcher<'a> {
             let mut found: Vec<usize> = Vec::new();
             if host.is_some_and(|host| crowded.contains(host)) {
                 // モデルと同じ IP アドレスなので、始まりが最も近い1つだけにする。
-                let near = |trip: &Trip| Self::is_direct(trip) && is_host(trip);
+                let near = |trip: &Trip| is_direct(trip) && is_host(trip);
                 found.extend(self.nearest(number, to, near));
             } else {
                 let named = self.free(number, call.started_at - EARLY, to);
@@ -477,9 +657,9 @@ impl<'a> Matcher<'a> {
                     || is_telemetry(name)
                     || self.servers.values().any(|host| host == name)
             };
-            Self::is_direct(trip) && !self.names_of(trip).iter().any(is_known)
+            is_direct(trip) && !self.names_of(trip).iter().any(is_known)
         };
-        let is_model = |trip: &Trip| Self::is_direct(trip) && self.is_model(self.names_of(trip));
+        let is_model = |trip: &Trip| is_direct(trip) && self.is_model(self.names_of(trip));
         let stranger = self.nearest(number, to, is_stranger);
         stranger.or_else(|| self.nearest(number, to, is_model))
     }
@@ -503,8 +683,15 @@ impl<'a> Matcher<'a> {
         let earliest = *started.iter().min()?;
         let latest = *started.iter().max()?;
         let near = self.between(earliest - LAUNCH, latest + LAUNCH);
+        // Codex のログには、コマンドを動かした時刻がある。その前に始まったのは、MCP のサーバーなど。
+        let early = if self.harness == Harness::Codex {
+            EARLY
+        } else {
+            LAUNCH
+        };
         let gap = |call: &Call| {
-            let gaps = started.iter().map(|at| (at - call.started_at).abs());
+            let gaps = started.iter().map(|at| at - call.started_at);
+            let gaps = gaps.filter(|gap| *gap >= -early).map(Millis::abs);
             gaps.min().unwrap_or(Millis::MAX)
         };
         near.filter(|(number, _)| self.may_take(*number, trip))
@@ -750,6 +937,13 @@ impl<'a> Matcher<'a> {
     }
 }
 
+/// 接続と、それを使ったプロセス。
+type Line<'a> = (u32, &'a Option<Route>);
+
+fn line(trip: &Trip) -> Line<'_> {
+    (pid(trip), &trip.route)
+}
+
 fn pid(trip: &Trip) -> u32 {
     trip.kin.first().map(|kin| kin.pid).unwrap_or_default()
 }
@@ -840,7 +1034,6 @@ fn uses_network(command: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::traffic::Route;
 
     const MODEL: &str = "203.0.113.1";
     const OTHER: &str = "203.0.113.9";
@@ -909,6 +1102,7 @@ mod tests {
     }
 
     struct World {
+        harness: Harness,
         names: HashMap<String, Vec<String>>,
         servers: HashMap<String, String>,
     }
@@ -919,6 +1113,7 @@ mod tests {
             let names = names.iter();
             let servers = servers.iter();
             Self {
+                harness: Harness::ClaudeCode,
                 names: names
                     .map(|(address, names)| ((*address).to_owned(), owned(names)))
                     .collect(),
@@ -939,7 +1134,7 @@ mod tests {
             trips: Vec<Trip>,
         ) -> Vec<Exchange> {
             exchanges(Material {
-                harness: Harness::ClaudeCode,
+                harness: self.harness,
                 calls,
                 rivals,
                 trips,
@@ -962,6 +1157,118 @@ mod tests {
             (id, row.action.kind().key(), sent)
         });
         rows.collect()
+    }
+
+    /// 送信と受信が、1秒ごとに `values` のもの。
+    fn long(started_at: Millis, address: &str, port: u32, values: &[(u64, u64)]) -> Trip {
+        let mut long = trip(started_at, address, 0);
+        long.received = 0;
+        long.route.as_mut().unwrap().local = format!("192.0.2.1:{port}");
+        for (second, (sent, received)) in (0..).zip(values) {
+            long.series.add(second * 1000, *sent, *received);
+            long.sent += sent;
+            long.received += received;
+            long.ended_at = started_at + second * 1000;
+        }
+        long
+    }
+
+    #[test]
+    fn small_requests_on_the_connection_of_a_codex_talk_are_told_apart() {
+        let world = World {
+            harness: Harness::Codex,
+            ..World::new(&[(MODEL, &["chatgpt.com"])], &[])
+        };
+        let calls = vec![
+            call("a", 10_000, 12_100, model()),
+            call("b", 12_200, 13_300, model()),
+            call("c", 13_400, 14_600, model()),
+            call("d", 40_000, 41_000, model()),
+        ];
+        let talk = [(23_000, 1800), (0, 900), (0, 0), (328, 6800), (209, 1900)];
+        let trips = vec![
+            long(10_500, MODEL, 1, &talk),
+            // 接続を保つだけのもの。依頼に時刻が近くても、会話の接続ではない。
+            long(40_100, MODEL, 2, &[(188, 486)]),
+            long(40_700, MODEL, 1, &[(199, 2100)]),
+        ];
+        let rows = world.rows(calls, trips);
+        let expected = [
+            ("-", "other", Some(188)),
+            ("d", "model", Some(199)),
+            ("c", "model", Some(209)),
+            ("b", "model", Some(328)),
+            ("a", "model", Some(23_000)),
+        ];
+        assert_eq!(shown(&rows), expected);
+        let received = rows[4].measured.as_ref().unwrap().received;
+        assert_eq!(received, 2700);
+    }
+
+    #[test]
+    fn usage_reports_to_the_model_host_are_not_taken_for_a_request() {
+        let report = |started_at, sent| long(started_at, MODEL, 2, &[(sent, 560)]);
+        let calls = vec![call("a", 10_000, 14_000, model())];
+        let trips = vec![
+            report(10_100, 32_000),
+            long(10_900, MODEL, 1, &[(7_000, 9_000)]),
+        ];
+        let expected = [("-", "other", Some(32_000)), ("a", "model", Some(7_000))];
+        let mut found = known().rows(calls, trips);
+        found.sort_by_key(|row| row.id == "a");
+        assert_eq!(shown(&found), expected);
+
+        // 見る間に開いて閉じた接続は、相手が分からないので、依頼にはしない。
+        let mut unseen = trip(10_100, MODEL, 32_000);
+        unseen.route = None;
+        let rows = known().rows(vec![call("a", 10_000, 14_000, model())], vec![unseen]);
+        assert!(
+            rows.iter()
+                .any(|row| row.id == "a" && row.measured.is_none())
+        );
+    }
+
+    #[test]
+    fn a_request_of_agy_is_told_by_its_size() {
+        let world = World {
+            harness: Harness::Agy,
+            ..World::new(&[(MODEL, &["cloudcode-pa.googleapis.com"])], &[])
+        };
+        // ログの時刻は、秒より下が切り捨てられている。
+        let search = Action::Web {
+            search: true,
+            target: "天気".into(),
+            status: None,
+        };
+        let calls = vec![
+            call("a", 11_000, 13_800, model()),
+            call("b", 17_000, 19_300, model()),
+            call("search", 18_000, 23_000, search),
+            call("c", 23_000, 25_400, model()),
+            call("d", 25_000, 27_300, model()),
+        ];
+        let first = [(1231, 2540), (0, 1837), (17_275, 0), (0, 0), (0, 3187)];
+        let second = [(18_399, 0), (0, 0), (1255, 1943)];
+        let third = [(20_646, 5145), (0, 0), (21_060, 1939)];
+        let trips = vec![
+            long(9_700, MODEL, 1, &first),
+            long(11_700, MODEL, 2, &[(7_430, 6_388)]),
+            long(17_700, MODEL, 1, &second),
+            long(20_700, MODEL, 2, &[(5_087, 440)]),
+            long(23_700, MODEL, 1, &third),
+        ];
+        let rows = world.rows(calls, trips);
+        let expected = [
+            ("d", "model", Some(21_060)),
+            ("c", "model", Some(20_646)),
+            ("-", "other", Some(5_087)),
+            ("search", "web", Some(1_255)),
+            ("b", "model", Some(18_399)),
+            ("-", "other", Some(7_430)),
+            ("a", "model", Some(17_275)),
+            ("-", "other", Some(1_231)),
+        ];
+        assert_eq!(shown(&rows), expected);
     }
 
     #[test]

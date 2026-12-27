@@ -373,8 +373,11 @@ fn tracked_folders_are_not_listed_whatever_their_names_look_like() {
     assert_eq!(kinds(), [Some(FolderKind::Unknown); 2]);
     scene.git(&["add", "."]);
     assert_eq!(kinds(), []);
-    fs::rename(scene.repo.join("Assets"), scene.repo.join("assets")).unwrap();
-    assert_eq!(kinds(), []);
+    // Linux では、大文字と小文字の違う名前は別のフォルダになる。
+    if cfg!(target_os = "macos") {
+        fs::rename(scene.repo.join("Assets"), scene.repo.join("assets")).unwrap();
+        assert_eq!(kinds(), []);
+    }
 }
 
 #[test]

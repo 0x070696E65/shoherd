@@ -7,7 +7,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::agy::{self, is_agy};
 use crate::codex;
 use crate::grok::{self, is_grok};
-use shoherd_core::{Kin, Machine, Millis};
+#[cfg(target_os = "macos")]
+use shoherd_core::Kin;
+use shoherd_core::{Machine, Millis};
 use sysinfo::{Process, ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System, UpdateKind};
 
 const CODEX: &str = "codex";

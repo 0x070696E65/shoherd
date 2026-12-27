@@ -38,7 +38,7 @@ impl Scene {
             .unwrap()
     }
 
-    /// 相手の名前は裏で聞くので、分かるまで待つ。
+    /// 相手の名前は裏で1つずつ聞くので、すべて分かって、内容が変わらなくなるまで待つ。
     fn settled(&self) -> NetworkView {
         let limit = Instant::now() + Duration::from_secs(10);
         loop {
@@ -48,7 +48,9 @@ impl Scene {
                 let is_mcp = matches!(row.exchange.action, Action::Mcp { .. });
                 is_mcp && row.exchange.measured.is_some()
             });
-            if is_known {
+            let seen = Some(view.mark.as_str());
+            let same = self.service.network(ID, seen, None, &Part::Latest);
+            if is_known && same.unwrap().is_none() {
                 return view;
             }
             assert!(Instant::now() < limit, "相手の名前が分からない");

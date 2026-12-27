@@ -17,12 +17,16 @@ mod grok;
 mod lines;
 mod log;
 mod names;
+#[cfg(any(target_os = "macos", test))]
+mod nettop;
 mod process;
 mod proto;
 mod servers;
 mod sqlite;
 mod t3;
 mod tally;
+#[cfg(unix)]
+mod terminal;
 mod tool_data;
 mod traffic;
 
@@ -56,6 +60,8 @@ pub use process::{
 pub use servers::mcp_hosts;
 pub use t3::{T3Child, T3Data, T3Pending, T3Reader, T3Thread, environment_id};
 pub use tally::Tally;
+#[cfg(unix)]
+pub use terminal::open_terminal;
 pub use tool_data::{ToolData, claude_desktop_home, tool_data};
 pub use traffic::{Moment, SystemTraffic, TrafficSource};
 

@@ -1,4 +1,4 @@
-//! 接続ごとの通信量を、1往復ずつにまとめる。規則は specs/Traffic.tla
+//! 接続ごとの通信量を、1往復ずつにまとめる。規則は specs/TrafficMeter.tla と specs/Traffic.tla
 //!
 //! OS が見せるのは、接続ができてからの合計だけ。1秒ごとの増えた分から、送って返ってくるまでを1つにする。
 
@@ -33,7 +33,7 @@ pub struct Route {
 /// ある時点での、1つの接続の合計。
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Counter {
-    /// すぐに終わったプロセスでは、量だけが分かり、接続は分からない
+    /// 見る間に開いて閉じた接続では、量だけが分かる
     pub route: Option<Route>,
     pub interface: String,
     pub sent: u64,
@@ -43,7 +43,7 @@ pub struct Counter {
     pub rtt: Option<f32>,
 }
 
-/// ある時点での、1つのプロセスの合計。
+/// ある時点での、1つのプロセスの合計。閉じた接続の分も入っている。
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Usage {
     pub pid: u32,
@@ -66,57 +66,78 @@ pub struct Flow {
 pub struct Meter {
     /// 測り始めの値を見たか
     primed: bool,
-    known: HashMap<(u32, Option<Route>), (u64, u64, u64)>,
+    known: HashMap<u32, Known>,
+}
+
+/// 前に見た、1つのプロセスの合計。
+#[derive(Debug, Default)]
+struct Known {
+    sent: u64,
+    received: u64,
+    connections: HashMap<Option<Route>, Counter>,
+}
+
+impl Known {
+    /// 前に見た後の分を、接続ごとに分ける。
+    fn grow(mut self, usage: Usage) -> (Self, Vec<Counter>) {
+        let mut next = Self {
+            sent: usage.sent,
+            received: usage.received,
+            connections: HashMap::with_capacity(usage.connections.len()),
+        };
+        // 閉じた接続は見えなくなるが、全体の合計には残る。
+        let mut rest = Counter {
+            sent: next.sent.saturating_sub(self.sent),
+            received: next.received.saturating_sub(self.received),
+            ..Counter::default()
+        };
+        let mut grown = Vec::new();
+        for whole in usage.connections {
+            let last = self.connections.remove(&whole.route).unwrap_or_default();
+            let added = Counter {
+                sent: whole.sent.saturating_sub(last.sent),
+                received: whole.received.saturating_sub(last.received),
+                resent: whole.resent.saturating_sub(last.resent),
+                ..whole.clone()
+            };
+            rest.sent = rest.sent.saturating_sub(added.sent);
+            rest.received = rest.received.saturating_sub(added.received);
+            next.connections.insert(whole.route.clone(), whole);
+            grown.push(added);
+        }
+        // 1つしかなかった接続が閉じたのなら、その接続の分だと分かる。
+        let mut gone = self.connections.into_values();
+        if let (Some(last), None, true) = (gone.next(), gone.next(), grown.is_empty()) {
+            rest.route = last.route;
+            rest.interface = last.interface;
+        }
+        grown.push(rest);
+        grown.retain(|added| added.sent + added.received > 0);
+        (next, grown)
+    }
 }
 
 impl Meter {
     /// 測り始めの値は基準にするだけで、通信として数えない。その後に現れた接続は、始めから数える。
     pub fn read(&mut self, usages: Vec<Usage>) -> Vec<Flow> {
         let mut flows = Vec::new();
-        let mut known = HashMap::with_capacity(self.known.len());
-        for usage in usages {
-            let mut counters = usage.connections;
-            // 接続が一度も見えないまま終わったプロセスは、プロセスの合計を使う。
-            let whole = (usage.pid, None);
-            if counters.is_empty() && (!self.primed || self.is_only_whole(usage.pid)) {
-                counters.push(Counter {
-                    sent: usage.sent,
-                    received: usage.received,
-                    ..Counter::default()
-                });
-            } else if let Some(last) = self.known.get(&whole) {
-                known.insert(whole, *last);
-            }
-            for mut counter in counters {
-                let key = (usage.pid, counter.route.clone());
-                let total = (counter.sent, counter.received, counter.resent);
-                let last = self.known.get(&key).copied();
-                known.insert(key, total);
-                let Some(last) = last.or(self.primed.then_some((0, 0, 0))) else {
-                    continue;
-                };
-                counter.sent = total.0.saturating_sub(last.0);
-                counter.received = total.1.saturating_sub(last.1);
-                counter.resent = total.2.saturating_sub(last.2);
-                if counter.sent + counter.received > 0 {
-                    flows.push(Flow {
-                        pid: usage.pid,
-                        name: usage.name.clone(),
-                        counter,
-                    });
-                }
+        let mut known = HashMap::with_capacity(usages.len());
+        for mut usage in usages {
+            let (pid, name) = (usage.pid, std::mem::take(&mut usage.name));
+            let last = self.known.remove(&pid).unwrap_or_default();
+            let (next, grown) = last.grow(usage);
+            known.insert(pid, next);
+            if self.primed {
+                flows.extend(grown.into_iter().map(|counter| Flow {
+                    pid,
+                    name: name.clone(),
+                    counter,
+                }));
             }
         }
         self.known = known;
         self.primed = true;
         flows
-    }
-
-    fn is_only_whole(&self, pid: u32) -> bool {
-        !self
-            .known
-            .keys()
-            .any(|(known, route)| *known == pid && route.is_some())
     }
 }
 
@@ -275,6 +296,33 @@ impl Trip {
             .add(at - self.started_at, counter.sent, counter.received);
     }
 
+    /// `index` 秒目からを、別の往復として切り離す。1秒ごとの値があるものだけに使う。
+    pub fn split_off(&mut self, index: usize) -> Self {
+        let values = self.series.values.split_off(index);
+        let sum = |values: &[(u64, u64)]| {
+            let sent = values.iter().map(|value| value.0).sum();
+            let received = values.iter().map(|value| value.1).sum();
+            (sent, received)
+        };
+        let second = |index: usize| Millis::try_from(index).unwrap_or_default() * 1000;
+        let (sent, received) = sum(&values);
+        let rest = Self {
+            started_at: self.started_at + second(index),
+            sent,
+            received,
+            resent: 0,
+            series: Series {
+                values,
+                ..self.series
+            },
+            ..self.clone()
+        };
+        let last = (self.series.values.iter()).rposition(|value| *value != (0, 0));
+        self.ended_at = self.started_at + second(last.unwrap_or_default());
+        (self.sent, self.received) = sum(&self.series.values);
+        rest
+    }
+
     /// 続きの往復を足す。
     pub fn join(&mut self, next: &Trip) {
         let step = Millis::from(next.series.step.max(1)) * 1000;
@@ -311,11 +359,13 @@ mod tests {
             received: *received,
             ..Counter::default()
         });
+        let connections: Vec<_> = connections.collect();
         vec![Usage {
             pid: 7,
             name: "claude".into(),
-            connections: connections.collect(),
-            ..Usage::default()
+            sent: connections.iter().map(|one| one.sent).sum(),
+            received: connections.iter().map(|one| one.received).sum(),
+            connections,
         }]
     }
 
@@ -326,38 +376,57 @@ mod tests {
         amounts.collect()
     }
 
+    /// 閉じた接続の分も合計に入れる。
+    fn with_closed(mut usages: Vec<Usage>, sent: u64, received: u64) -> Vec<Usage> {
+        usages[0].sent += sent;
+        usages[0].received += received;
+        usages
+    }
+
     #[test]
     fn only_what_was_added_after_the_start_is_counted() {
         let mut meter = Meter::default();
         assert!(meter.read(usage(&[(1, 900, 800)])).is_empty());
         let flows = meter.read(usage(&[(1, 950, 1000), (2, 30, 40)]));
         assert_eq!(amounts(&flows), [(50, 200), (30, 40)]);
-        assert!(meter.read(usage(&[(1, 950, 1000)])).is_empty());
+        let closed = with_closed(usage(&[(1, 950, 1000)]), 30, 40);
+        assert!(meter.read(closed).is_empty());
         // 同じ番号で開き直した接続も、始めから数える。
-        assert_eq!(amounts(&meter.read(usage(&[(2, 5, 6)]))), [(5, 6)]);
+        let again = with_closed(usage(&[(2, 5, 6)]), 980, 1040);
+        assert_eq!(amounts(&meter.read(again)), [(5, 6)]);
     }
 
     #[test]
-    fn a_process_that_ended_before_its_connection_was_seen_still_has_an_amount() {
-        let whole = |pid, sent| Usage {
-            pid,
-            sent,
-            received: 10,
-            ..Usage::default()
-        };
+    fn a_connection_that_came_and_went_unseen_still_has_an_amount() {
         let mut meter = Meter::default();
-        meter.read(vec![whole(1, 500)]);
-        let flows = meter.read(vec![whole(1, 500), whole(2, 611)]);
-        assert_eq!(amounts(&flows), [(611, 10)]);
-        assert_eq!(flows[0].counter.route, None);
-        assert!(meter.read(vec![whole(2, 611)]).is_empty(), "残っている間");
+        meter.read(usage(&[(1, 900, 800)]));
+        let flows = meter.read(with_closed(usage(&[(1, 950, 800)]), 611, 4902));
+        assert_eq!(amounts(&flows), [(50, 0), (611, 4902)]);
+        assert_eq!(flows[1].counter.route, None);
+        // 始まってすぐに終わったプロセス。
+        let ended = |sent| {
+            let whole = Usage {
+                pid: 8,
+                sent,
+                ..Usage::default()
+            };
+            vec![whole]
+        };
+        assert_eq!(amounts(&meter.read(ended(70))), [(70, 0)]);
+    }
 
-        // 接続が見えていたプロセスでは、接続の値だけを使う。
-        let mut seen = usage(&[(1, 100, 0)]);
-        seen[0].sent = 100;
-        assert_eq!(amounts(&meter.read(seen.clone())), [(100, 0)]);
-        seen[0].connections.clear();
-        assert!(meter.read(seen).is_empty());
+    #[test]
+    fn a_process_that_ended_is_not_counted_again_while_it_is_shown() {
+        let mut meter = Meter::default();
+        meter.read(Vec::new());
+        assert_eq!(meter.read(usage(&[(1, 100, 5000)])).len(), 1);
+        // 最後に見た後の分は、1つしかなかった接続のものになる。
+        let flows = meter.read(with_closed(usage(&[]), 120, 9000));
+        assert_eq!(amounts(&flows), [(20, 4000)]);
+        assert_eq!(flows[0].counter.route, Some(route(1)));
+        for _ in 0..3 {
+            assert!(meter.read(with_closed(usage(&[]), 120, 9000)).is_empty());
+        }
     }
 
     /// `(秒, 送信, 受信)` の並びを往復にまとめ、`(始まり, 終わり, 送信, 受信)` にする。
@@ -415,6 +484,27 @@ mod tests {
         assert_eq!(series.step, 8);
         assert_eq!(series.values.len(), 125);
         assert_eq!(series.values[0], (8, 16));
+    }
+
+    #[test]
+    fn a_trip_can_be_cut_at_a_second() {
+        let series = Series {
+            step: 1,
+            values: vec![(900, 10), (0, 40), (0, 0), (300, 70)],
+        };
+        let mut first = Trip {
+            started_at: 5000,
+            ended_at: 8000,
+            sent: 1200,
+            received: 120,
+            series,
+            ..Trip::default()
+        };
+        let rest = first.split_off(3);
+        let shown = |trip: &Trip| (trip.started_at, trip.ended_at, trip.sent, trip.received);
+        assert_eq!(shown(&first), (5000, 6000, 900, 50));
+        assert_eq!(shown(&rest), (8000, 8000, 300, 70));
+        assert_eq!(rest.series.values, [(300, 70)]);
     }
 
     #[test]

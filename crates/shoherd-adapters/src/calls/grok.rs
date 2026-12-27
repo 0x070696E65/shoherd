@@ -4,15 +4,17 @@
 
 use serde::Deserialize;
 use serde_json::Value;
-use shoherd_core::{Action, Call, Millis, ModelCall};
+use shoherd_core::{Action, Call, Failure, Millis, ModelCall};
 
-use super::{Book, CallParser, command, mcp, web};
+use super::{Book, CallParser, command, mcp, status_in, web};
 use crate::log::parse_time;
 
 #[derive(Default)]
 pub struct Parser {
     book: Book,
     asked: Option<String>,
+    /// 断られた時刻と、その状態
+    refused: Vec<(Millis, u16)>,
 }
 
 #[derive(Deserialize)]
@@ -20,6 +22,7 @@ struct Event {
     ts: String,
     #[serde(rename = "type")]
     kind: String,
+    outcome: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -52,6 +55,9 @@ struct Update {
     #[serde(default)]
     raw_input: Value,
     status: Option<String>,
+    #[serde(rename = "type")]
+    state: Option<String>,
+    message: Option<String>,
 }
 
 fn action(name: &str, input: &Value) -> Option<Action> {
@@ -72,7 +78,7 @@ impl CallParser for Parser {
     fn push(&mut self, line: &[u8]) {
         if let Ok(event) = serde_json::from_slice::<Event>(line) {
             if let Some(at) = parse_time(&event.ts) {
-                self.event(&event.kind, at);
+                self.event(&event, at);
             }
         } else if let Ok(line) = serde_json::from_slice::<Line>(line) {
             let at = line.params.meta.agent_timestamp_ms;
@@ -82,11 +88,23 @@ impl CallParser for Parser {
 
     fn collect(&self, calls: &mut Vec<Call>) {
         self.book.collect(calls);
+        // 失敗したことは `events.jsonl` に、理由は後で読む `updates.jsonl` にある。
+        for (at, status) in &self.refused {
+            let before = calls.iter_mut().filter(|call| call.started_at <= *at);
+            let failures = before.filter_map(|call| match &mut call.action {
+                Action::Model(model) => Some((call.started_at, model.failure.as_mut()?)),
+                _ => None,
+            });
+            if let Some((_, failure)) = failures.max_by_key(|(started_at, _)| *started_at) {
+                failure.status = Some(*status);
+            }
+        }
     }
 }
 
 impl Parser {
-    fn event(&mut self, kind: &str, at: Millis) {
+    fn event(&mut self, event: &Event, at: Millis) {
+        let kind = event.kind.as_str();
         // 依頼の応答が終わると、ツールか次の依頼に進む。
         let is_next = [
             "loop_started",
@@ -98,6 +116,11 @@ impl Parser {
             && let Some(asked) = self.asked.take()
         {
             self.book.close(&asked, at);
+            if event.outcome.as_deref() == Some("error")
+                && let Some(model) = self.book.model(&asked)
+            {
+                model.failure = Some(Failure::default());
+            }
         }
         if kind == "loop_started" {
             let id = format!("loop-{at}");
@@ -107,6 +130,11 @@ impl Parser {
     }
 
     fn update(&mut self, update: Update, at: Millis) {
+        if update.kind == "retry_state" && update.state.as_deref() == Some("failed") {
+            let status = update.message.as_deref().and_then(status_in);
+            // この行の時刻は、秒より下が切り捨てられている。
+            self.refused.extend(status.map(|status| (at + 999, status)));
+        }
         let Some(id) = update.tool_call_id else {
             return;
         };
@@ -159,6 +187,31 @@ mod tests {
             (4000, Some(6000), command("git push")),
             (6000, None, Action::Model(ModelCall::default())),
         ];
+        assert_eq!(parsed(Harness::Grok, &lines), expected);
+    }
+
+    #[test]
+    fn a_refused_request_has_its_status() {
+        let refused = json!({
+            "sessionUpdate": "retry_state", "type": "failed", "error_type": "api",
+            "message": "API error (status 426 Upgrade Required): version 0.2.3 is outdated.",
+        });
+        let lines = [
+            event(1, "loop_started"),
+            json!({"ts": "1970-01-01T00:00:03Z", "type": "turn_ended", "outcome": "error"})
+                .to_string(),
+            update(2, &refused),
+        ];
+        let lines: Vec<_> = lines.iter().map(String::as_str).collect();
+        let failure = Failure {
+            status: Some(426),
+            ..Failure::default()
+        };
+        let call = ModelCall {
+            failure: Some(failure),
+            ..ModelCall::default()
+        };
+        let expected = [(1000, Some(3000), Action::Model(call))];
         assert_eq!(parsed(Harness::Grok, &lines), expected);
     }
 

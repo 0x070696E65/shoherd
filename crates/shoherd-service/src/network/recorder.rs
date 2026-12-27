@@ -5,7 +5,10 @@ use std::collections::HashMap;
 use shoherd_adapters::Moment;
 use shoherd_core::{Kin, Millis, Trip, Trips};
 
-/// 持ち主の分からない往復を、終わった後に残しておく時間。会話ログは、少し遅れて見つかる。
+use crate::command::is_agent;
+
+/// 会話ログは、少し遅れて見つかる。持ち主の分からない往復を、終わった後に残しておく時間と、
+/// エージェントが動かした別のエージェントの往復を、動かした側のものにする前に待つ時間。
 const HOLD: Millis = 15_000;
 /// 終わったプロセスの持ち主を覚えておく時間。
 const KEEP: Millis = 20_000;
@@ -126,6 +129,10 @@ fn decide(
         .iter()
         .position(|kin| owners.contains_key(&kin.pid));
     if let Some(index) = nearest {
+        let is_nested = trip.kin[..index].iter().any(|kin| is_agent(&kin.name));
+        if is_nested && now - trip.started_at < HOLD {
+            return;
+        }
         trip.owners
             .clone_from(&owners[&trip.kin[index].pid].sessions);
         trip.kin.truncate(index + 1);
@@ -204,6 +211,29 @@ mod tests {
         assert!(recorder.open_of("outer").is_empty());
         assert_eq!(saved(&recorder.finish()), [(vec!["inner"], 2)]);
         assert!(recorder.finish().is_empty(), "二重に保存しない");
+    }
+
+    #[test]
+    fn an_agent_started_by_another_waits_for_its_own_session() {
+        let agent = Kin {
+            name: "agy".into(),
+            ..kin(8)
+        };
+        let outer = [runner("outer", 7, true, 0)];
+        let both = [outer[0].clone(), runner("inner", 8, true, 0)];
+        let mut recorder = Recorder::default();
+        recorder.read(vec![moment(0, &[agent.clone(), kin(9), kin(7)])]);
+        assert!(recorder.settle(&outer, 4000, |_| None).is_empty());
+        recorder.settle(&both, 6000, |_| None);
+        assert_eq!(saved(&recorder.finish()), [(vec!["inner"], 1)]);
+
+        // 会話ログを作らないものは、動かした側のものにする。
+        let mut recorder = Recorder::default();
+        recorder.read(vec![moment(0, &[agent, kin(9), kin(7)])]);
+        recorder.settle(&outer, 14_000, |_| None);
+        assert!(recorder.open_of("outer").is_empty());
+        recorder.settle(&outer, 15_000, |_| None);
+        assert_eq!(saved(&recorder.finish()), [(vec!["outer"], 3)]);
     }
 
     #[test]

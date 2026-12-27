@@ -61,6 +61,11 @@ pub fn name_of(harness: Harness) -> &'static str {
     }
 }
 
+/// エージェントを動かすプロセスの名前か。配布されている Grok の名前には、OS の名前が付く。
+pub fn is_agent(process: &str) -> bool {
+    matches!(process, "claude" | "codex" | "agy" | "grok") || process.starts_with("grok-")
+}
+
 /// 設定で決めていないときに使うコマンド。
 pub fn find(harness: Harness) -> Option<PathBuf> {
     let name = name_of(harness);

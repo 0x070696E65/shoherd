@@ -26,7 +26,7 @@ rayon = "1.12"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSFileManager", "NSString", "NSURL"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 libc = "0.2"
-rustix = { version = "1", features = ["fs", "process", "pty", "termios"] }
+rustix = { version = "1", features = ["fs", "process", "pty", "stdio", "termios"] }
 ruzstd = { version = "0.9", default-features = false, features = ["std"] }
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 tempfile = "3"

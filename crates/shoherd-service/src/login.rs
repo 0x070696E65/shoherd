@@ -267,22 +267,14 @@ impl LoginRun for Cli {
 /// CLI の入力にする端末と、そこへ書く口。Grok は、端末につながないとコードを受け取らない。
 #[cfg(unix)]
 fn open_terminal() -> io::Result<(File, Stdio)> {
-    use rustix::fs::{Mode, OFlags, open};
-    use rustix::io::{FdFlags, fcntl_setfd};
-    use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
     use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
 
-    let input = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY)?;
-    fcntl_setfd(&input, FdFlags::CLOEXEC)?;
-    grantpt(&input)?;
-    unlockpt(&input)?;
-    let flags = OFlags::RDWR | OFlags::NOCTTY | OFlags::CLOEXEC;
-    let terminal = open(ptsname(&input, Vec::new())?, flags, Mode::empty())?;
+    let (input, terminal) = shoherd_adapters::open_terminal()?;
     let mut mode = tcgetattr(&terminal)?;
     // 行ごとに受け取る設定では、1024 文字までしか渡せない。
     mode.local_modes -= LocalModes::ICANON | LocalModes::ECHO;
     tcsetattr(&terminal, OptionalActions::Now, &mode)?;
-    Ok((input.into(), terminal.into()))
+    Ok((input, terminal.into()))
 }
 
 #[cfg(not(unix))]
