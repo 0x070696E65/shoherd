@@ -154,7 +154,7 @@ function Parts({ context, ...shown }: Shown & { context: Context }) {
 }
 
 /** 項目ごとの、名前と説明の長さ（px）。揃いすぎないようにする。 */
-const NAMES = [110, 270, 240, 250, 150, 220, 130, 160, 230];
+const NAMES = [110, 270, 240, 250, 150, 260, 230];
 
 /** 読んでいる間に、項目と同じ場所へ出す形。 */
 function PartsSkeleton() {
@@ -181,6 +181,7 @@ const HINTS: Partial<Record<ContextPart["kind"], Key>> = {
   instructions: "context.hint.instructions",
   summary: "context.hint.summary",
   messages: "context.hint.messages",
+  remarks: "context.hint.remarks",
   "past-summaries": "context.hint.past-summaries",
 };
 
@@ -203,9 +204,20 @@ function Part({ part, largest, ...shown }: Shown & { part: ContextPart; largest:
       </span>
     </>
   );
+  if (part.parts.length) {
+    return (
+      <Disclosure className="context-head" head={head}>
+        <div className="context-group">
+          {part.parts.map((inner) => (
+            <Part key={inner.kind} part={inner} largest={largest} {...shown} />
+          ))}
+        </div>
+      </Disclosure>
+    );
+  }
   if (!part.entries.length) return <div className="context-head">{head}</div>;
   // いくつもあるものは、見出しだけを並べる。
-  const isListed = part.count > 1 || ["messages", "past-summaries"].includes(part.kind);
+  const isListed = part.count > 1 || ["remarks", "past-summaries"].includes(part.kind);
   return (
     <Disclosure className="context-head" head={head}>
       <ul className="context-entries">

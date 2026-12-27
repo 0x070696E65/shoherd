@@ -323,11 +323,11 @@ fn reply<'a>(
         match block["type"].as_str() {
             Some("text") => {
                 let text = block["text"].as_str().unwrap_or_default();
-                draft.add_message(Author::Agent, None, at, text);
+                draft.add_remark(Author::Agent, None, at, text);
             }
             Some("thinking") => {
                 let text = block["thinking"].as_str().unwrap_or_default();
-                draft.weigh(PartKind::Messages, estimate(text));
+                draft.weigh(PartKind::Remarks, estimate(text));
             }
             _ => {}
         }
@@ -363,7 +363,7 @@ fn user(
         } else if let Some(text) = block["text"].as_str() {
             texts.push((text.to_owned(), true));
         } else {
-            draft.weigh(PartKind::Messages, IMAGE_TOKENS);
+            draft.weigh(PartKind::Remarks, IMAGE_TOKENS);
         }
     }
     texts
@@ -394,7 +394,7 @@ fn said(text: &str, is_added: bool, at: Option<Millis>, draft: &mut ContextDraft
     } else if is_added || name.is_some() {
         draft.add(PartKind::Added, name.map(str::to_owned), at, own);
     } else {
-        draft.add_message(Author::User, None, at, own);
+        draft.add_remark(Author::User, None, at, own);
     }
 }
 
@@ -418,7 +418,7 @@ fn note(attachment: &Attachment, text: &str, at: Option<Millis>, draft: &mut Con
         {
             let (prompt, _) = body(&attachment.prompt);
             let title = prompt.lines().find(|line| !line.trim().is_empty());
-            draft.add_message(Author::User, title.map(str::to_owned), at, text);
+            draft.add_remark(Author::User, title.map(str::to_owned), at, text);
             return;
         }
         _ => PartKind::Added,
@@ -433,6 +433,7 @@ fn note(attachment: &Attachment, text: &str, at: Option<Millis>, draft: &mut Con
 
 #[cfg(test)]
 mod tests {
+    use super::super::tests::leaves;
     use super::*;
     use capataz_core::ContextPart;
     use serde_json::json;
@@ -483,11 +484,11 @@ mod tests {
     }
 
     fn part(context: &Context, kind: PartKind) -> &ContextPart {
-        context.parts.iter().find(|part| part.kind == kind).unwrap()
+        leaves(context).find(|part| part.kind == kind).unwrap()
     }
 
     fn shown(context: &Context, kind: PartKind) -> Vec<(&str, &str)> {
-        let found = context.parts.iter().filter(|part| part.kind == kind);
+        let found = leaves(context).filter(|part| part.kind == kind);
         found
             .flat_map(|part| &part.entries)
             .map(|entry| {
@@ -524,7 +525,7 @@ mod tests {
             shown(&context, PartKind::Added),
             [("date", "今日"), ("critical_system_reminder", "注意")]
         );
-        assert_eq!(part(&context, PartKind::Messages).count, 1);
+        assert_eq!(part(&context, PartKind::Remarks).count, 1);
     }
 
     #[test]
@@ -601,7 +602,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            shown(&context, PartKind::Messages),
+            shown(&context, PartKind::Remarks),
             [("", "直して"), ("急いで", "届いた: 急いで")]
         );
         assert_eq!(context.tokens, None);

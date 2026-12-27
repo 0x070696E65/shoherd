@@ -3,6 +3,7 @@
   background-color: var(--hover);
 }
 .context-panel {
+  --indent: var(--inset);
   border-top: 1px solid var(--border);
   background: var(--code);
   font-size: 12px;
@@ -24,11 +25,15 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 8px var(--row-end) 8px var(--inset);
+  padding: 8px var(--row-end) 8px var(--indent);
   text-align: left;
 }
 .context-parts > .context-head:not(:first-child) {
   border-top: 1px solid var(--hover);
+}
+/* 「メッセージ」の内訳は、名前の位置から始める。 */
+.context-group {
+  --indent: calc(var(--inset) + 24px);
 }
 /* 開けない項目も、名前の位置を揃える。 */
 div.context-head > .context-name {
@@ -86,7 +91,7 @@ div.context-head > .context-name {
 }
 .context-entries {
   margin: 0;
-  padding: 0 var(--row-end) 4px calc(var(--inset) + 24px);
+  padding: 0 var(--row-end) 4px calc(var(--indent) + 24px);
   list-style: none;
 }
 .context-entry {

@@ -69,17 +69,29 @@ impl Service {
         let mut text = format!("# {title}\n\n{}\n", self.total(context));
         for part in &context.parts {
             let _ = writeln!(text, "- {}", self.outline(part));
+            for inner in &part.parts {
+                let _ = writeln!(text, "  - {}", self.outline(inner));
+            }
         }
         for part in &context.parts {
-            let _ = write!(text, "\n## {}\n", self.name(part.kind));
-            if let Some(note) = self.missing(part) {
-                let _ = write!(text, "\n{note}\n");
-            }
-            for entry in &part.entries {
-                self.write_entry(&mut text, entry);
-            }
+            self.write_part(&mut text, part, "##");
         }
         text
+    }
+
+    /// `mark` は、見出しの深さを表す `#`。
+    fn write_part(&self, text: &mut String, part: &ContextPart, mark: &str) {
+        let _ = write!(text, "\n{mark} {}\n", self.name(part.kind));
+        if part.count == 0 {
+            let _ = write!(text, "\n{}\n", self.message("context.missing"));
+        }
+        let inner = format!("{mark}#");
+        for entry in &part.entries {
+            self.write_entry(text, entry, &inner);
+        }
+        for part in &part.parts {
+            self.write_part(text, part, &inner);
+        }
     }
 
     fn total(&self, context: &Context) -> String {
@@ -117,19 +129,14 @@ impl Service {
         self.message(&format!("context.part.{}", kind.key()))
     }
 
-    /// 中身を出せない理由。
-    fn missing(&self, part: &ContextPart) -> Option<String> {
-        (part.count == 0).then(|| self.message("context.missing"))
-    }
-
-    fn write_entry(&self, text: &mut String, entry: &ContextEntry) {
+    fn write_entry(&self, text: &mut String, entry: &ContextEntry, mark: &str) {
         let author =
             (entry.author).map(|one| self.message(&format!("context.author.{}", one.key())));
         let title = entry.title.as_ref().map(|title| title.replace('\n', " "));
         let names = author.into_iter().chain(title);
         let heading: Vec<_> = names.chain(entry.at.and_then(time)).collect();
         if !heading.is_empty() {
-            let _ = write!(text, "\n### {}\n", heading.join(" · "));
+            let _ = write!(text, "\n{mark} {}\n", heading.join(" · "));
         }
         let _ = match &entry.text {
             Some(body) => {

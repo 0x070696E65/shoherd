@@ -135,14 +135,22 @@ fn tag(text: &str) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use capataz_core::ContextPart;
+    use std::slice;
+
+    /// 画面に並べる順の項目。「メッセージ」は、内訳に置き換える。
+    pub fn leaves(context: &Context) -> impl Iterator<Item = &ContextPart> {
+        let parts = context.parts.iter();
+        parts.flat_map(|part| match &part.parts[..] {
+            [] => slice::from_ref(part),
+            parts => parts,
+        })
+    }
 
     /// ツールの定義を除いた、画面に並べる順の種類、題、中身。
     pub fn shown(context: &Context) -> Vec<(PartKind, &str, &str)> {
-        let parts = context
-            .parts
-            .iter()
-            .filter(|part| part.kind != PartKind::Tools);
-        parts
+        leaves(context)
+            .filter(|part| part.kind != PartKind::Tools)
             .flat_map(|part| part.entries.iter().map(|entry| (part.kind, entry)))
             .map(|(kind, entry)| {
                 let title = entry.title.as_deref().unwrap_or_default();

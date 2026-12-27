@@ -216,9 +216,9 @@ impl Reader {
         at: Option<Millis>,
         draft: &mut ContextDraft,
     ) {
-        draft.weigh(PartKind::Messages, estimate(thinking));
+        draft.weigh(PartKind::Remarks, estimate(thinking));
         if !text.trim().is_empty() {
-            draft.add_message(Author::Agent, None, at, text);
+            draft.add_remark(Author::Agent, None, at, text);
         }
         for (id, call) in calls {
             self.calls.push(shown(id, call.borrow()), at);
@@ -254,12 +254,12 @@ fn said(text: &str, at: Option<Millis>, draft: &mut ContextDraft) {
     if !rest.trim().is_empty() {
         add(PartKind::Added, rest.trim());
     }
-    draft.add_message(Author::User, None, at, request.trim());
+    draft.add_remark(Author::User, None, at, request.trim());
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::shown;
+    use super::super::tests::{leaves, shown};
     use super::*;
     use crate::proto::tests::{field, number};
     use rusqlite::Connection;
@@ -366,9 +366,9 @@ mod tests {
         );
         let mut expected = OPENING.to_vec();
         expected.extend([
-            (PartKind::Messages, "", "直して"),
-            (PartKind::Messages, "", "直しました。"),
-            (PartKind::Messages, "", "次も"),
+            (PartKind::Remarks, "", "直して"),
+            (PartKind::Remarks, "", "直しました。"),
+            (PartKind::Remarks, "", "次も"),
             (
                 PartKind::Results,
                 "view_file: /a.rs",
@@ -382,11 +382,8 @@ mod tests {
             ),
         ]);
         assert_eq!(shown(&context), expected);
-        let messages = context
-            .parts
-            .iter()
-            .find(|one| one.kind == PartKind::Messages);
-        assert!(messages.unwrap().entries.iter().all(|one| one.at.is_some()));
+        let remarks = leaves(&context).find(|one| one.kind == PartKind::Remarks);
+        assert!(remarks.unwrap().entries.iter().all(|one| one.at.is_some()));
     }
 
     #[test]
@@ -400,7 +397,7 @@ mod tests {
         let record = record(&[message(1, 1, summary, &[])], 3);
         let mut expected = OPENING.to_vec();
         expected.push((PartKind::Summary, "", summary));
-        expected.push((PartKind::Messages, "", "直しました。"));
+        expected.push((PartKind::Remarks, "", "直しました。"));
         assert_eq!(
             shown(&context(std::slice::from_ref(&record), &steps)),
             expected
@@ -428,17 +425,13 @@ mod tests {
         ];
         let context = context(&[], &steps);
         assert_eq!((context.tokens, context.limit), (Some(30), None));
-        let kinds: Vec<_> = context
-            .parts
-            .iter()
-            .map(|one| (one.kind, one.count))
-            .collect();
+        let kinds: Vec<_> = leaves(&context).map(|one| (one.kind, one.count)).collect();
         assert_eq!(
             kinds,
             [
                 (PartKind::Tools, 0),
                 (PartKind::System, 0),
-                (PartKind::Messages, 2),
+                (PartKind::Remarks, 2),
                 (PartKind::Added, 2)
             ]
         );

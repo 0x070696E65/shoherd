@@ -18,9 +18,7 @@ test("行を押すと、送られている内容が項目ごとに開き、も�
     "指示ファイルCLAUDE.md や AGENTS.md に書かれた決まり",
     "要約長くなった会話の代わりに送る、これまでのまとめ",
     "スキルと追加の指示",
-    "メッセージあなたの指示と、エージェントの返事",
-    "ツールの実行結果2 件",
-    "途中で足された文2 件",
+    "メッセージ5 件 · 発言やツールの実行結果を、起きた順に混ぜて送る",
     "過去の要約以前のまとめ。今はもう送られていない",
   ]);
   // 量は、行の経過時間やトークン数と右端を揃える。
@@ -45,6 +43,19 @@ test("行を押すと、送られている内容が項目ごとに開き、も�
   await expect(panel(page)).toContainText("~/web-ui/CLAUDE.md");
   await expect(panel(page)).toContainText("変更したら確認する");
 
+  // 発言、実行結果、足された文は、メッセージの中にある。
+  await part(page, "メッセージ").click();
+  await expect(panel(page).locator(".context-group .context-name")).toHaveText([
+    "発言あなたの指示と、エージェントの返事",
+    "ツールの実行結果2 件",
+    "途中で足された文2 件",
+  ]);
+  const inner = panel(page).locator(".context-group .context-size");
+  expect(await right(inner.first())).toBeCloseTo(
+    await right(panel(page).locator(".context-size").first()),
+    0,
+  );
+
   // いくつもあるものは、見出しだけを並べる。
   await part(page, "途中で足された文").click();
   await expect(panel(page)).not.toContainText("残りの作業を確かめる");
@@ -55,7 +66,7 @@ test("行を押すと、送られている内容が項目ごとに開き、も�
   await part(page, "Read: ").click();
   await expect(panel(page)).toContainText("長いので途中まで");
 
-  await part(page, "メッセージ").click();
+  await part(page, "発言").click();
   await part(page, "あなた 一覧の並べ替えを直して").click();
   await expect(panel(page).locator("pre", { hasText: /^一覧の並べ替えを直して$/ })).toBeVisible();
 
@@ -150,6 +161,7 @@ test("会話が進むと、開いたまま読み直す。更新のアイコン�
 }) => {
   await expand(page, "run");
   await part(page, "メッセージ").click();
+  await part(page, "発言").click();
   await part(page, "あなた 一覧の並べ替えを直して").click();
   const refresh = button(page, "更新");
   await expect(refresh).toHaveAttribute("aria-busy", "false");
@@ -196,7 +208,7 @@ test("ログが変わらない間と、監視を止めている間は、読み�
   expect(asked).toBe(before);
   // 自分で押したときは読む。
   await button(page, "更新").click();
-  await expect(part(page, "メッセージ")).toContainText("2 件");
+  await expect(part(page, "メッセージ")).toContainText("6 件");
 });
 
 test("読めないものは、そのことを示す", async ({ page }) => {
@@ -222,7 +234,6 @@ test("agy と Grok の内容も、送る順に並ぶ", async ({ page }) => {
     "指示ファイル",
     "スキルと追加の指示",
     "メッセージ",
-    "ツールの実行結果",
   ]);
   await part(page, "指示ファイル").click();
   await expect(panel(page)).toContainText("速さを測ってから直す");
@@ -237,7 +248,6 @@ test("agy と Grok の内容も、送る順に並ぶ", async ({ page }) => {
     "指示ファイル",
     "スキルと追加の指示",
     "メッセージ",
-    "途中で足された文",
   ]);
   await expect(button(page, "コンテキストを開く")).toBeVisible();
 });
@@ -282,6 +292,7 @@ test.describe("狭い画面", () => {
   test.use({ viewport: { width: 360, height: 760 } });
   test("コンテキストを開いても、横にはみ出さない", async ({ page }) => {
     await expand(page, "run");
+    await part(page, "メッセージ").click();
     await part(page, "ツールの実行結果").click();
     await part(page, "Read: ").click();
     await expect(button(page, "コンテキストを開く")).toBeAttached();

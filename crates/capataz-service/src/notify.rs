@@ -371,6 +371,8 @@ mod tests {
                 "context.missing",
                 "context.sealed",
                 "context.part.summary",
+                "context.part.messages",
+                "context.part.remarks",
                 "context.part.past-summaries",
                 "appMenu.about",
                 "appMenu.settings",

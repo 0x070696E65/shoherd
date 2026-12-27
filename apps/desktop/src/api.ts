@@ -116,16 +116,19 @@ export interface ContextPart {
     | "added"
     | "results"
     | "messages"
+    | "remarks"
     | "past-summaries";
   /** 合計を、文字数から割り振った目安 */
   tokens: number;
   count: number;
   entries: ContextEntry[];
+  /** 「メッセージ」の内訳。ほかの項目では空 */
+  parts: ContextPart[];
 }
 
 export interface ContextEntry {
   id: string;
-  /** メッセージだけにある */
+  /** 発言だけにある */
   author: "user" | "agent" | null;
   title: string | null;
   at: number | null;

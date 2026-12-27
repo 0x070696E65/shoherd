@@ -126,9 +126,9 @@ fn gather(
             "system" => draft.add(PartKind::System, None, None, &text),
             "assistant" => {
                 let thinking = row.reasoning["text"].as_str().unwrap_or_default();
-                draft.weigh(PartKind::Messages, estimate(thinking));
+                draft.weigh(PartKind::Remarks, estimate(thinking));
                 if !text.trim().is_empty() {
-                    draft.add_message(Author::Agent, None, None, &text);
+                    draft.add_remark(Author::Agent, None, None, &text);
                 }
                 for asked in &row.tool_calls {
                     calls.push(call(asked), None);
@@ -142,7 +142,7 @@ fn gather(
                 draft.add(PartKind::Summary, None, summarized_at, &text);
             }
             "user" => {
-                draft.weigh(PartKind::Messages, images);
+                draft.weigh(PartKind::Remarks, images);
                 said(row.synthetic_reason.as_deref(), &text, &mut draft);
             }
             _ => {}
@@ -168,7 +168,7 @@ fn said(reason: Option<&str>, text: &str, draft: &mut ContextDraft) {
         .split_once("<user_query>")
         .and_then(|(_, rest)| rest.rsplit_once("</user_query>"));
     if let Some((query, _)) = query {
-        return draft.add_message(Author::User, None, None, query.trim());
+        return draft.add_remark(Author::User, None, None, query.trim());
     }
     let name = tag(text);
     // 処理の終わり際に割り込んだ指示にも、理由が付く。
@@ -184,7 +184,7 @@ fn said(reason: Option<&str>, text: &str, draft: &mut ContextDraft) {
         Some(reason) => (PartKind::Added, name.or(Some(reason)).map(str::to_owned)),
         // サブエージェントの結果も、利用者の指示と同じ形で渡される。
         None if name.is_some() => (PartKind::Added, name.map(str::to_owned)),
-        None => return draft.add_message(Author::User, None, None, text),
+        None => return draft.add_remark(Author::User, None, None, text),
     };
     draft.add(kind, title, None, text);
 }
@@ -257,9 +257,9 @@ mod tests {
                 (PartKind::System, "", "役割"),
                 (PartKind::Instructions, "/w/AGENTS.md", RULES),
                 (PartKind::Skills, "", skills),
-                (PartKind::Messages, "", "直して"),
-                (PartKind::Messages, "", "急いで"),
-                (PartKind::Messages, "", "直しました。"),
+                (PartKind::Remarks, "", "直して"),
+                (PartKind::Remarks, "", "急いで"),
+                (PartKind::Remarks, "", "直しました。"),
                 (PartKind::Results, "read_file: a", "target_file: a\n\n全文"),
                 (PartKind::Added, "user_info", PLACE),
                 (PartKind::Added, "task_completed", "終わった"),

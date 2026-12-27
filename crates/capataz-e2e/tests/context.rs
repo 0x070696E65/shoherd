@@ -1,6 +1,7 @@
 //! 今エージェントに送られている内容を、画面とエディタで見る。
 
 use std::fs;
+use std::iter;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -52,8 +53,10 @@ impl Scene {
     }
 }
 
+/// 項目の種類と件数。「メッセージ」の次に、その内訳を並べる。
 fn counts(context: &Context) -> Vec<(PartKind, usize)> {
     let parts = context.parts.iter();
+    let parts = parts.flat_map(|part| iter::once(part).chain(&part.parts));
     parts.map(|part| (part.kind, part.count)).collect()
 }
 
@@ -69,7 +72,8 @@ fn the_file_has_everything_and_is_removed_at_the_end() {
             (PartKind::Instructions, 1),
             (PartKind::Summary, 1),
             (PartKind::Skills, 1),
-            (PartKind::Messages, 1),
+            (PartKind::Messages, 5),
+            (PartKind::Remarks, 1),
             (PartKind::Results, 2),
             (PartKind::Added, 2),
             (PartKind::PastSummaries, 1),
@@ -91,8 +95,10 @@ fn the_file_has_everything_and_is_removed_at_the_end() {
         "一覧の表示が終わった。",
         "## 過去の要約",
         "一覧の表示を作り始めた。",
-        "### Bash",
-        "### あなた",
+        "\n## メッセージ\n\n### 発言\n\n#### あなた",
+        "\n### ツールの実行結果\n\n#### Read",
+        "\n#### Bash",
+        "(5 件)\n  - 発言: ",
         "一覧の並べ替えを直して",
     ] {
         assert!(text.contains(part), "{part} がない");
@@ -104,7 +110,7 @@ fn the_file_has_everything_and_is_removed_at_the_end() {
     let log = scene.world.claude_log(&scene.world.repo("web-ui"), "run");
     scene.world.reply(&log, "直しました。");
     let (_, text) = scene.open("claude-code:run");
-    assert!(text.contains("### エージェント") && text.contains("直しました。"));
+    assert!(text.contains("#### エージェント") && text.contains("直しました。"));
     assert_eq!(scene.files(), 1, "開き直しても、ファイルは増えない");
     scene.service.forget_contexts();
     assert_eq!(scene.files(), 0);
@@ -135,7 +141,8 @@ fn agy_and_grok_are_read_in_the_order_they_send() {
             (PartKind::System, 1),
             (PartKind::Instructions, 1),
             (PartKind::Skills, 1),
-            (PartKind::Messages, 1),
+            (PartKind::Messages, 2),
+            (PartKind::Remarks, 1),
             (PartKind::Results, 1),
         ]
     );
@@ -145,7 +152,7 @@ fn agy_and_grok_are_read_in_the_order_they_send() {
         "Grok として動く",
         "表で書く",
         "skills are available",
-        "### あなた",
+        "#### あなた",
     ]
     .map(at);
     assert!(places.is_sorted(), "{places:?}");

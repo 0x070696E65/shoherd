@@ -1,6 +1,7 @@
 //! 会話のうち、今エージェントに送られている内容。
 
 use std::collections::BTreeMap;
+use std::mem;
 
 use serde::Serialize;
 
@@ -25,8 +26,10 @@ pub enum PartKind {
     Summary,
     /// スキルや MCP の説明など、始めに渡される指示
     Skills,
-    /// 利用者とエージェントの発言
+    /// 会話のやりとり。下の3つをまとめたもので、送るときは起きた順に混ざる
     Messages,
+    /// 利用者とエージェントの発言
+    Remarks,
     /// ツールの呼び出しと、その結果
     Results,
     /// リマインダーなど、会話の途中で足された文
@@ -36,10 +39,11 @@ pub enum PartKind {
 }
 
 impl PartKind {
+    /// 「メッセージ」の中に並べるもの。
+    const IN_MESSAGES: [Self; 3] = [Self::Remarks, Self::Results, Self::Added];
+
     /// 画面とファイルに並べる順。ハーネスごとの、送る順に合わせる。
-    ///
-    /// 発言、ツールの結果、足された文は、送るときは時刻の順に混ざる。
-    fn sent_by(harness: Harness) -> [Self; 9] {
+    fn sent_by(harness: Harness) -> [Self; 7] {
         let [first, second, third] = match harness {
             Harness::ClaudeCode | Harness::Grok => {
                 [Self::Instructions, Self::Summary, Self::Skills]
@@ -54,8 +58,6 @@ impl PartKind {
             second,
             third,
             Self::Messages,
-            Self::Results,
-            Self::Added,
             Self::PastSummaries,
         ]
     }
@@ -71,6 +73,7 @@ impl PartKind {
             Self::Added => "added",
             Self::Results => "results",
             Self::Messages => "messages",
+            Self::Remarks => "remarks",
             Self::PastSummaries => "past-summaries",
         }
     }
@@ -99,6 +102,8 @@ pub struct ContextPart {
     pub tokens: u64,
     pub count: usize,
     pub entries: Vec<ContextEntry>,
+    /// 「メッセージ」の内訳。ほかの項目では空
+    pub parts: Vec<ContextPart>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -106,7 +111,7 @@ pub struct ContextPart {
 pub struct ContextEntry {
     /// 項目の中で一意。読み直しても、同じものなら変わらない
     pub id: String,
-    /// メッセージだけにある
+    /// 発言だけにある
     pub author: Option<Author>,
     pub title: Option<String>,
     pub at: Option<Millis>,
@@ -133,11 +138,24 @@ impl Author {
     }
 }
 
+impl ContextPart {
+    fn messages(parts: Vec<Self>) -> Self {
+        Self {
+            kind: PartKind::Messages,
+            tokens: parts.iter().map(|part| part.tokens).sum(),
+            count: parts.iter().map(|part| part.count).sum(),
+            entries: Vec::new(),
+            parts,
+        }
+    }
+}
+
 impl Context {
     /// 画面に送る分を減らす。
     pub fn shorten(&mut self) {
-        let is_long = |kind| matches!(kind, PartKind::Results | PartKind::Messages);
-        let parts = self.parts.iter_mut().filter(|part| is_long(part.kind));
+        let is_long = |kind| matches!(kind, PartKind::Results | PartKind::Remarks);
+        let parts = self.parts.iter_mut().flat_map(|part| &mut part.parts);
+        let parts = parts.filter(|part| is_long(part.kind));
         for entry in parts.flat_map(|part| &mut part.entries) {
             let Some(text) = &mut entry.text else {
                 continue;
@@ -173,16 +191,16 @@ impl ContextDraft {
     }
 
     /// `title` は、送った文の始めが決まり文句で、中身が分からないときに付ける。
-    pub fn add_message(
+    pub fn add_remark(
         &mut self,
         author: Author,
         title: Option<String>,
         at: Option<Millis>,
         text: &str,
     ) {
-        self.add(PartKind::Messages, title, at, text);
-        let messages = self.parts.get_mut(&PartKind::Messages);
-        if let Some(added) = messages.and_then(|part| part.entries.last_mut()) {
+        self.add(PartKind::Remarks, title, at, text);
+        let remarks = self.parts.get_mut(&PartKind::Remarks);
+        if let Some(added) = remarks.and_then(|part| part.entries.last_mut()) {
             added.author = Some(author);
         }
     }
@@ -228,19 +246,27 @@ impl ContextDraft {
             }
             _ => weight,
         };
-        let parts = PartKind::sent_by(harness).into_iter().filter_map(|kind| {
+        let mut take = |kind| {
             let part = self.parts.remove(&kind).unwrap_or_default();
-            (part.count > 0 || kind.is_always_sent()).then(|| ContextPart {
+            ContextPart {
                 kind,
                 tokens: share(part.weight),
                 count: part.count,
                 entries: part.entries,
-            })
-        });
+                parts: Vec::new(),
+            }
+        };
+        let mut messages = Vec::from(PartKind::IN_MESSAGES.map(&mut take));
+        messages.retain(|part| part.count > 0);
+        let mut parts = Vec::from(PartKind::sent_by(harness).map(|kind| match kind {
+            PartKind::Messages => ContextPart::messages(mem::take(&mut messages)),
+            kind => take(kind),
+        }));
+        parts.retain(|part| part.count > 0 || part.kind.is_always_sent());
         Context {
             tokens,
             limit,
-            parts: parts.collect(),
+            parts,
         }
     }
 }
@@ -261,31 +287,37 @@ mod tests {
         let mut draft = ContextDraft::default();
         draft.add(PartKind::PastSummaries, None, Some(1), &"a".repeat(4000));
         draft.add(PartKind::Added, Some("date".into()), None, &"a".repeat(400));
-        draft.add_message(Author::User, None, None, &"a".repeat(1000));
-        draft.weigh(PartKind::Messages, 50);
+        draft.add_remark(Author::User, None, None, &"a".repeat(1000));
+        draft.weigh(PartKind::Remarks, 50);
         let context = draft.finish(Harness::ClaudeCode, Some(8000), Some(200_000));
-        let parts: Vec<_> = (context.parts.iter())
-            .map(|part| (part.kind, part.tokens, part.count))
-            .collect();
+        let listed = |parts: &[ContextPart]| -> Vec<_> {
+            let parts = parts.iter();
+            parts.map(|one| (one.kind, one.tokens, one.count)).collect()
+        };
         assert_eq!(
-            parts,
+            listed(&context.parts),
             [
                 (PartKind::Tools, 0, 0),
                 (PartKind::System, 0, 0),
-                (PartKind::Messages, 6000, 1),
-                (PartKind::Added, 2000, 1),
+                (PartKind::Messages, 8000, 2),
                 (PartKind::PastSummaries, 0, 1),
             ]
+        );
+        assert_eq!(
+            listed(&context.parts[2].parts),
+            [(PartKind::Remarks, 6000, 1), (PartKind::Added, 2000, 1)]
         );
         assert_eq!(estimate("abcdé日本"), 4);
     }
 
     #[test]
     fn parts_are_listed_in_the_order_each_harness_sends_them() {
-        use PartKind::{Instructions, Messages, PastSummaries, Skills, Summary, System, Tools};
+        use PartKind::{
+            Instructions, Messages, PastSummaries, Remarks, Skills, Summary, System, Tools,
+        };
         let kinds = |harness| {
             let mut draft = ContextDraft::default();
-            for kind in [PastSummaries, Messages, Skills, Summary, Instructions] {
+            for kind in [PastSummaries, Remarks, Skills, Summary, Instructions] {
                 draft.add(kind, None, None, "a");
             }
             let context = draft.finish(harness, None, None);
@@ -309,7 +341,8 @@ mod tests {
                 draft.add(PartKind::Added, None, Some(*at), "a");
             }
             let context = draft.finish(Harness::ClaudeCode, None, None);
-            let entries = context.parts.into_iter().flat_map(|part| part.entries);
+            let parts = context.parts.into_iter().flat_map(|part| part.parts);
+            let entries = parts.flat_map(|part| part.entries);
             entries.map(|entry| entry.id).collect::<Vec<_>>()
         };
         assert_eq!(ids(&[1, 2, 2, 3]), ["1-0", "2-0", "2-1", "3-0"]);
@@ -317,19 +350,20 @@ mod tests {
     }
 
     #[test]
-    fn secrets_are_hidden_and_only_results_and_messages_are_shortened() {
+    fn secrets_are_hidden_and_only_results_and_remarks_are_shortened() {
         let mut draft = ContextDraft::default();
         let long = "あ".repeat(SHOWN + 1);
         draft.add(PartKind::System, None, None, &long);
         draft.add(PartKind::Results, None, None, &long);
         draft.add(PartKind::Results, None, None, "password=hunter2");
-        draft.add_message(Author::Agent, None, None, &long);
+        draft.add_remark(Author::Agent, None, None, &long);
         draft.add_unreadable(PartKind::Summary, None, 10);
         let mut context = draft.finish(Harness::ClaudeCode, None, None);
         context.shorten();
         let entries: Vec<_> = context
             .parts
             .iter()
+            .flat_map(|part| part.parts.iter().chain([part]))
             .flat_map(|part| &part.entries)
             .collect();
         assert_eq!(entries[0].text.as_ref(), Some(&long));

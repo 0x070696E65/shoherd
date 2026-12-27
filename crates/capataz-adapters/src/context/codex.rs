@@ -139,7 +139,7 @@ impl Reading {
             match item["type"].as_str().unwrap_or_default() {
                 "message" => self.message(item, *at, &mut draft),
                 "additional_tools" => tools(item, &mut draft),
-                "reasoning" => draft.weigh(PartKind::Messages, sealed(item)),
+                "reasoning" => draft.weigh(PartKind::Remarks, sealed(item)),
                 "compaction" | "compaction_summary" => {
                     draft.add_unreadable(PartKind::Summary, *at, sealed(item));
                 }
@@ -180,7 +180,7 @@ impl Reading {
                     } else {
                         Author::User
                     };
-                    draft.add_message(author, None, at, text);
+                    draft.add_remark(author, None, at, text);
                     continue;
                 }
             };
@@ -189,7 +189,7 @@ impl Reading {
         }
         let images = item["content"].as_array().into_iter().flatten();
         let images = images.filter(|part| part["type"] == "input_image").count();
-        draft.weigh(PartKind::Messages, images as u64 * IMAGE_TOKENS);
+        draft.weigh(PartKind::Remarks, images as u64 * IMAGE_TOKENS);
     }
 }
 
@@ -270,7 +270,7 @@ fn call(item: &Value) -> Option<Call> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::shown;
+    use super::super::tests::{leaves, shown};
     use super::*;
     use serde_json::json;
 
@@ -361,17 +361,15 @@ mod tests {
         let mut expected = INSTRUCTIONS.to_vec();
         let results = (PartKind::Results, "shell: ls", "{\"cmd\":\"ls\"}\n\na.rs");
         let added = expected.len() - 1;
-        expected.splice(added..added, [(PartKind::Messages, "", "直して"), results]);
+        expected.splice(added..added, [(PartKind::Remarks, "", "直して"), results]);
         assert_eq!(shown(&context), expected);
         let count = |kind| {
-            context
-                .parts
-                .iter()
+            leaves(&context)
                 .find(|part| part.kind == kind)
                 .unwrap()
                 .count
         };
-        assert_eq!((count(PartKind::Tools), count(PartKind::Messages)), (1, 1));
+        assert_eq!((count(PartKind::Tools), count(PartKind::Remarks)), (1, 1));
     }
 
     #[test]
