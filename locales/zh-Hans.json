@@ -153,7 +153,6 @@
   "network.total": "{count} 条 · {range}",
   "network.empty": "还没有通信",
   "network.loading": "正在读取通信…",
-  "network.more": "显示更多",
   "network.measuredFrom": "流量从 {time} 开始记录",
   "network.export": "导出",
   "network.exported": "日志已保存",

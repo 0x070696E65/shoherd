@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use shoherd_core::{Action, ActionKind};
 use shoherd_e2e::scenario;
 use shoherd_e2e::world::World;
-use shoherd_service::{NetworkView, Service};
+use shoherd_service::{NetworkView, Part, Place, Service};
 
 const ID: &str = "claude-code:net";
 
@@ -21,7 +21,7 @@ fn scene(read_only: bool) -> Scene {
     let world = World::new(dir.path()).unwrap();
     let service = world.service("ja", Duration::from_millis(300), read_only);
     service.step();
-    scenario::traffic(&world);
+    scenario::traffic(&world, 0);
     service.step();
     Scene {
         world,
@@ -32,7 +32,10 @@ fn scene(read_only: bool) -> Scene {
 
 impl Scene {
     fn view(&self) -> NetworkView {
-        self.service.network(ID, None, None, 100).unwrap().unwrap()
+        self.service
+            .network(ID, None, None, &Part::Latest)
+            .unwrap()
+            .unwrap()
     }
 
     /// 相手の名前は裏で聞くので、分かるまで待つ。
@@ -74,7 +77,10 @@ fn the_record_survives_a_restart_and_shows_where_measuring_stopped() {
     // 起動し直しても、測った量と名前は残っている。
     let next = scene.world.service("ja", Duration::from_millis(300), false);
     next.step();
-    let after = next.network(ID, None, None, 100).unwrap().unwrap();
+    let after = next
+        .network(ID, None, None, &Part::Latest)
+        .unwrap()
+        .unwrap();
     assert_eq!(amounts(&after), amounts(&before));
     let marks = after.rows.iter().filter(|row| row.measured_from.is_some());
     assert_eq!(marks.count(), 1);
@@ -85,16 +91,69 @@ fn nothing_is_sent_again_until_something_changes() {
     let scene = scene(false);
     let view = scene.settled();
     let seen = Some(view.mark.as_str());
-    assert_eq!(scene.service.network(ID, seen, None, 100).unwrap(), None);
+    assert_eq!(
+        scene
+            .service
+            .network(ID, seen, None, &Part::Latest)
+            .unwrap(),
+        None
+    );
     scenario::request(&scene.world);
     scene.service.step();
-    let next = scene.service.network(ID, seen, None, 100).unwrap().unwrap();
+    let next = scene
+        .service
+        .network(ID, seen, None, &Part::Latest)
+        .unwrap()
+        .unwrap();
     assert_eq!(next.total, view.total + 1);
 
     let kind = Some(ActionKind::Model);
-    let models = scene.service.network(ID, None, kind, 2).unwrap().unwrap();
-    assert_eq!((models.rows.len(), models.total), (2, 4));
+    let models = scene
+        .service
+        .network(ID, None, kind, &Part::Latest)
+        .unwrap()
+        .unwrap();
+    assert_eq!((models.rows.len(), models.total), (4, 4));
     assert_eq!(models.counts, next.counts);
+}
+
+#[test]
+fn older_rows_are_read_in_parts() {
+    let scene = scene(false);
+    scenario::traffic(&scene.world, 230);
+    let latest = scene.settled();
+    assert_eq!(
+        (latest.rows.len(), latest.more, latest.total),
+        (100, true, 239)
+    );
+    let read = |part: &Part| {
+        scene
+            .service
+            .network(ID, None, None, part)
+            .unwrap()
+            .unwrap()
+    };
+    let end = |view: &NetworkView| {
+        let last = &view.rows.last().unwrap().exchange;
+        Place {
+            at: last.at,
+            id: last.id.clone(),
+        }
+    };
+    let edge = end(&latest);
+
+    // 新しい通信が加わっても、抜けや重なりはない。
+    scenario::request(&scene.world);
+    scene.service.step();
+    let head = read(&Part::Until(edge.clone()));
+    let older = read(&Part::Before(edge));
+    let oldest = read(&Part::Before(end(&older)));
+    let sizes = [&head, &older, &oldest].map(|view| (view.rows.len(), view.more));
+    assert_eq!(sizes, [(101, true), (100, true), (39, false)]);
+    let rows = [head.rows, older.rows, oldest.rows].concat();
+    let ids: std::collections::HashSet<_> = rows.iter().map(|row| &row.exchange.id).collect();
+    assert_eq!(ids.len(), 240);
+    assert!(rows.is_sorted_by(|new, old| new.exchange.at >= old.exchange.at));
 }
 
 #[test]

@@ -338,7 +338,9 @@ fn t3(world: &World) -> Connection {
 }
 
 /// ひととおりの種類の通信をした、進行中の会話。始めの2つは、測り始める前のもの。
-pub fn traffic(world: &World) {
+///
+/// `past` は、さらにその前にしたモデルへの依頼の数。
+pub fn traffic(world: &World, past: i64) {
     const SECOND: i64 = 1000;
     let repo = world.repo("net");
     let servers =
@@ -349,7 +351,12 @@ pub fn traffic(world: &World) {
         let [_, result] = claude::called(end, id, name, &input, "結果");
         [call, result]
     };
-    let mut lines = vec![claude::prompt(200 * SECOND, &repo, "net", "通信を確かめて")];
+    let start = (200 + past * 10) * SECOND;
+    let mut lines = vec![claude::prompt(start, &repo, "net", "通信を確かめて")];
+    for number in (1..=past).rev() {
+        let at = (190 + number * 10) * SECOND;
+        lines.extend(claude::asked(at, at - 5 * SECOND, &format!("p{number}")));
+    }
     lines.extend(claude::asked(190 * SECOND, 180 * SECOND, "r0"));
     let search = json!({"query": "計測の方法"});
     lines.extend(tool(180 * SECOND, 175 * SECOND, "t0", "WebSearch", search));

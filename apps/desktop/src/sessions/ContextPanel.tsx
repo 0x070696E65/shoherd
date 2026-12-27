@@ -1,6 +1,12 @@
 import { ChevronDown } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { api, type Context, type ContextEntry, type ContextPart } from "../api";
+import {
+  api,
+  type Context,
+  type ContextEntry,
+  type ContextPart,
+  type ContextReading,
+} from "../api";
 import { Bone } from "../common/Bone";
 import { describeError } from "../common/errors";
 import { formatTime, formatTokens, shortenHome } from "../common/format";
@@ -14,8 +20,10 @@ import { useReading } from "./useReading";
 export function ContextPanel({ session, takenAt, home, paused, onOpen }: DetailProps) {
   const t = useT();
   const toast = useToast();
-  const { data, error, isBusy, renew } = useReading(["context", session.id], paused, (seen) =>
-    api.context(session.id, seen),
+  const { data, error, isBusy, renew } = useReading<ContextReading>(
+    ["context", session.id],
+    paused,
+    (last) => api.context(session.id, last?.mark),
   );
   const context = error ? undefined : data?.context;
   const note = error

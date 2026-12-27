@@ -153,7 +153,6 @@
   "network.total": "{count} éléments · {range}",
   "network.empty": "Aucun échange pour l’instant",
   "network.loading": "Chargement des échanges…",
-  "network.more": "Afficher plus",
   "network.measuredFrom": "Volumes mesurés à partir de {time}",
   "network.export": "Exporter",
   "network.exported": "Journal enregistré",

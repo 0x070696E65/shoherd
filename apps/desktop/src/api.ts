@@ -93,7 +93,7 @@ export interface Session {
 /** 利用者が行に付ける印の色 */
 export type MarkColor = "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "gray";
 
-interface ContextReading {
+export interface ContextReading {
   /** 読んだ記録の印。次に渡すと、記録が変わったときだけ読む */
   mark: string;
   context: Context;
@@ -204,10 +204,18 @@ export interface NetworkRow {
   measuredFrom: number | null;
 }
 
+/** 一覧での行の位置 */
+export type NetworkPlace = Pick<NetworkRow, "at" | "id">;
+
+/** 新しいほうから、この行まで、この行より古いもの、のどれを読むか */
+type NetworkPart = "latest" | { until: NetworkPlace } | { before: NetworkPlace };
+
 export interface NetworkReading {
   mark: string;
   /** 新しい順 */
   rows: NetworkRow[];
+  /** これより古い行があるか */
+  more: boolean;
   /** 選んだ種類の、すべての行の数 */
   total: number;
   counts: Partial<Record<NetworkKind, number>>;
@@ -474,8 +482,8 @@ export const api = {
   /** 全文を、既定のテキストエディタで開く */
   openContext: (id: string) => call<null>("open-context", { id }),
   /** `kind` が `null` なら、すべての種類 */
-  network: (id: string, kind: NetworkKind | null, limit: number, seen?: string) =>
-    call<NetworkReading | null>("network", { id, kind, limit, seen }),
+  network: (id: string, kind: NetworkKind | null, part: NetworkPart, seen?: string) =>
+    call<NetworkReading | null>("network", { id, kind, part, seen }),
   /** 選んだ場所に書き出す。取り消したら `false` */
   exportNetwork: (id: string) => call<boolean>("export-network", { id }),
   terminateTargets: (id: string) => call<Target[]>("terminate-targets", { id }),

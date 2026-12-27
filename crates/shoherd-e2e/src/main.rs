@@ -251,7 +251,7 @@ impl App {
                 world.fake.state().frontmost = front;
             }
             "cannot-open" => world.fake.state().cannot_open = true,
-            "traffic" => scenario::traffic(world),
+            "traffic" => scenario::traffic(world, body["past"].as_i64().unwrap_or(0)),
             "request" => scenario::request(world),
             // 設定と監視対象外が、起動し直しても残ることを確かめる。
             "restart" => {

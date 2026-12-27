@@ -105,20 +105,23 @@ impl Names {
             .collect()
     }
 
-    /// 知らない IP アドレスか、まだ聞いていない名前があれば、裏で聞く。
-    ///
-    /// `hosts` は、ふだんの相手のほかに試す名前。通信した後で分かることもある。
-    pub fn ask(self: &Arc<Self>, addresses: HashSet<String>, hosts: &[String], now: Millis) {
-        let mut book = lock(&self.book);
+    /// 聞いたことがないか、もう一度聞いてよい IP アドレス。
+    pub fn unknown(&self, addresses: HashSet<String>, now: Millis) -> Vec<IpAddr> {
+        let book = lock(&self.book);
         let is_new = |address: &String| {
             let known = book.known.get(address);
             known.is_none_or(|known| known.names.is_empty() && now - known.asked_at > RETRY)
         };
         let addresses = addresses.into_iter().filter(is_new);
-        let addresses: Vec<IpAddr> = addresses
-            .filter_map(|address| address.parse().ok())
-            .filter(is_public)
-            .collect();
+        let addresses = addresses.filter_map(|address| address.parse().ok());
+        addresses.filter(is_public).collect()
+    }
+
+    /// `addresses` か、まだ聞いていない名前があれば、裏で聞く。
+    ///
+    /// `hosts` は、ふだんの相手のほかに試す名前。通信した後で分かることもある。
+    pub fn ask(self: &Arc<Self>, addresses: Vec<IpAddr>, hosts: &[String], now: Millis) {
+        let mut book = lock(&self.book);
         let is_first = |host: &&String| !book.hosts.contains_key(*host);
         let hosts: Vec<String> = if addresses.is_empty() {
             hosts.iter().filter(is_first).cloned().collect()
@@ -169,7 +172,9 @@ impl Names {
             if is_known(&lock(&self.book)) {
                 continue;
             }
+            // IP アドレスの持ち主は、どんな名前でも名乗れる。名前からも同じ IP アドレスになるものだけを使う。
             let name = self.resolver.name(*address);
+            let name = name.filter(|name| self.resolver.addresses(name).contains(address));
             let known = Known {
                 is_guess: name.is_some(),
                 names: name.into_iter().collect(),
@@ -231,14 +236,19 @@ mod tests {
                 "api.anthropic.com" | "mcp-proxy.anthropic.com" => {
                     vec![IpAddr::from([203, 0, 113, 1])]
                 }
-                "mcp.example.com" => vec![IpAddr::from([203, 0, 113, 2])],
+                "mcp.example.com" | "two.example.com" => vec![IpAddr::from([203, 0, 113, 2])],
                 _ => Vec::new(),
             }
         }
 
         fn name(&self, address: IpAddr) -> Option<String> {
             self.0.lock().unwrap().push(address.to_string());
-            (address == IpAddr::from([203, 0, 113, 2])).then(|| "two.example.com".into())
+            let name = match address.to_string().as_str() {
+                "203.0.113.2" => "two.example.com",
+                "203.0.113.3" => "api.anthropic.com",
+                _ => return None,
+            };
+            Some(name.into())
         }
     }
 
@@ -255,7 +265,7 @@ mod tests {
     ) -> Vec<String> {
         fake.0.lock().unwrap().clear();
         let addresses = addresses.iter().map(|address| (*address).to_owned());
-        names.ask(addresses.collect(), hosts, now);
+        names.ask(names.unknown(addresses.collect(), now), hosts, now);
         let limit = Instant::now() + Duration::from_secs(5);
         while lock(&names.book).is_asking && Instant::now() < limit {
             thread::sleep(Duration::from_millis(5));
@@ -271,11 +281,16 @@ mod tests {
         let names = Arc::new(Names::open(path.clone(), fake.clone()));
         let addresses = ["203.0.113.1", "203.0.113.2", "203.0.113.3", "192.168.1.1"];
         let first = asked(&names, &fake, &addresses, 0);
-        assert_eq!(
-            first[COMMON.len()..].len(),
-            2,
-            "名前から分かったものは聞かない"
-        );
+        // 名前から分かったものは聞かない。引いた名前は、同じ IP アドレスになるかを確かめる。
+        let mut rest = first[COMMON.len()..].to_vec();
+        rest.sort();
+        let expected = [
+            "203.0.113.2",
+            "203.0.113.3",
+            "api.anthropic.com",
+            "two.example.com",
+        ];
+        assert_eq!(rest, expected);
         assert_eq!(names.version(), 1);
 
         let all = Names::open(path, fake.clone()).all();
@@ -290,7 +305,7 @@ mod tests {
             ["203.0.113.4"]
         );
         let later = asked(&names, &fake, &["203.0.113.3"], RETRY + 1);
-        assert_eq!(later.len(), COMMON.len() + 1);
+        assert_eq!(later.len(), COMMON.len() + 2);
     }
 
     #[test]

@@ -78,6 +78,29 @@ test("新しい通信は、ひとりでに一番上に加わる", async ({ page,
   await expect(panel(page).locator(".network-detail")).toContainText("git-remote-https (91)");
 });
 
+test("下までスクロールすると、古いものを続けて出す", async ({ page, app }) => {
+  await app.control("traffic", { past: 230 });
+  await openNetwork(page);
+  await expect(panel(page)).toContainText("239 件 · 直近24時間");
+  await expect(lines(page)).toHaveCount(100);
+  const list = page.locator(".session-list");
+  const last = lines(page).last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(lines(page)).toHaveCount(200);
+  // 続きが加わっても、見ていた位置は動かない。
+  const at = (await lines(page).nth(99).boundingBox())!.y;
+  await app.control("request");
+  await expect(panel(page)).toContainText("240 件");
+  expect(Math.abs((await lines(page).nth(100).boundingBox())!.y - at)).toBeLessThanOrEqual(1);
+  await last.scrollIntoViewIfNeeded();
+  await expect(lines(page)).toHaveCount(240);
+  await expect(last).toContainText("5 秒");
+  // 絞り込むと、始めの分に戻る。
+  await list.evaluate((area) => area.scrollTo(0, 0));
+  await button(page, "モデル234").click();
+  await expect(lines(page)).toHaveCount(100);
+});
+
 test("選んだタブは、次に開く行でも使う", async ({ page, app }) => {
   await app.control("traffic");
   await openNetwork(page);

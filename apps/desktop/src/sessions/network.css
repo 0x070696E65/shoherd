@@ -129,15 +129,13 @@
   padding: 20px var(--inset);
   color: var(--sub);
 }
-.network-more {
-  width: 100%;
-  padding: 8px;
-  color: var(--sub);
-}
 
 /* 下の列の線と重ねない。 */
 .network-rows > :last-child {
   border-bottom: 0;
+}
+.network-rows + .network-rows {
+  border-top: 1px solid #1d1d21;
 }
 
 /* 押した行の詳細 */

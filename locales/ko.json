@@ -153,7 +153,6 @@
   "network.total": "{count}건 · {range}",
   "network.empty": "아직 통신이 없습니다",
   "network.loading": "통신을 불러오는 중…",
-  "network.more": "더 보기",
   "network.measuredFrom": "통신량 기록은 {time}부터",
   "network.export": "내보내기",
   "network.exported": "로그를 저장했습니다",

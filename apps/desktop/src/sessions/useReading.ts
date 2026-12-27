@@ -6,13 +6,16 @@ import { sleep } from "../common/clock";
 const SPIN_MS = 800;
 
 /** 閉じた後も、これだけの間は内容を残す。開き直したときは、読み直す間も前の内容を見せる。 */
-const KEEP_MS = 10 * 60_000;
+export const KEEP_MS = 10 * 60_000;
 
 /** 開いている間は、一覧と同じ間隔でログを見て、変わっていれば読み直す。 */
 const FOLLOW_MS = 2000;
 
 /** 大きなログは、読むのに時間がかかる。次に読むまで、かかった時間のこれだけ倍は空ける。 */
 const REST = 20;
+
+/** `took` ミリ秒かけて読んだ後、次に読むまでの時間 */
+export const restAfter = (took: number) => Math.max(FOLLOW_MS, took * REST);
 
 interface Reading {
   /** 読んだ記録の印。次に渡すと、記録が変わったときだけ読む */
@@ -28,7 +31,8 @@ interface Timed {
 export function useReading<T extends Reading>(
   key: (string | number | null)[],
   paused: boolean,
-  read: (seen?: string) => Promise<T | null>,
+  /** `last` は前に読んだもの。変わっていなければ `null` を返す */
+  read: (last?: T) => Promise<T | null>,
 ) {
   const { data, error, isFetchedAfterMount, refetch } = useQuery({
     queryKey: key,
@@ -36,11 +40,11 @@ export function useReading<T extends Reading>(
     refetchOnMount: "always",
     placeholderData: keepPreviousData,
     refetchInterval: ({ state }: { state: { data?: T & Timed } }) =>
-      !paused && state.data ? Math.max(FOLLOW_MS, state.data.took * REST) : false,
+      !paused && state.data ? restAfter(state.data.took) : false,
     queryFn: async ({ client, queryKey }): Promise<T & Timed> => {
       const last = client.getQueryData<T & Timed>(queryKey);
       const startedAt = performance.now();
-      const reading = await read(last?.mark);
+      const reading = await read(last);
       return reading ? { ...reading, took: performance.now() - startedAt } : last!;
     },
   });

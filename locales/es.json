@@ -153,7 +153,6 @@
   "network.total": "{count} elementos · {range}",
   "network.empty": "Aún no hay tráfico",
   "network.loading": "Cargando el tráfico…",
-  "network.more": "Mostrar más",
   "network.measuredFrom": "Volumen medido desde las {time}",
   "network.export": "Exportar",
   "network.exported": "Registro guardado",

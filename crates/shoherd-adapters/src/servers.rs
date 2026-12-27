@@ -3,14 +3,20 @@
 //! 設定には認証の情報も入っているので、URL の相手の名前だけを取り出す。
 
 use std::collections::HashMap;
-use std::fs;
+use std::fs::OpenOptions;
+use std::io::{self, Read as _};
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
+use libc::O_NONBLOCK;
 use serde::Deserialize;
 use shoherd_core::{Harness, host_of};
 
 use crate::HarnessHomes;
 use crate::discover::entries;
+
+/// 設定の大きさの上限。`~/.claude.json` は 1 MB ほどになる。
+const MAX_CONFIG: u64 = 16 * 1024 * 1024;
 
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
@@ -60,8 +66,8 @@ pub fn mcp_hosts(
         }
         Harness::Codex | Harness::Grok => {
             for data in homes.of(harness) {
-                let text = fs::read_to_string(data.join("config.toml")).unwrap_or_default();
-                found.extend(in_toml(&text));
+                let text = read(&data.join("config.toml")).unwrap_or_default();
+                found.extend(in_toml(&String::from_utf8_lossy(&text)));
             }
         }
         Harness::Agy => {
@@ -74,9 +80,20 @@ pub fn mcp_hosts(
     found
 }
 
+/// 作業フォルダの設定は、だれが書いたか分からない。終わりのないものや、読むと止まるものは読まない。
+fn read(path: &Path) -> io::Result<Vec<u8>> {
+    let mut options = OpenOptions::new();
+    let file = options.read(true).custom_flags(O_NONBLOCK).open(path)?;
+    let about = file.metadata()?;
+    let mut text = Vec::new();
+    if about.is_file() && about.len() <= MAX_CONFIG {
+        file.take(MAX_CONFIG).read_to_end(&mut text)?;
+    }
+    Ok(text)
+}
+
 fn json<T: for<'a> Deserialize<'a> + Default>(path: &Path) -> T {
-    let text = fs::read(path).unwrap_or_default();
-    serde_json::from_slice(&text).unwrap_or_default()
+    serde_json::from_slice(&read(path).unwrap_or_default()).unwrap_or_default()
 }
 
 fn add(prefix: &str, servers: HashMap<String, Server>, found: &mut HashMap<String, String>) {
@@ -140,6 +157,7 @@ fn in_toml(text: &str) -> HashMap<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     use std::path::PathBuf;
 
     fn write(path: &Path, text: &str) {
@@ -192,5 +210,18 @@ mod tests {
                     [mcp_servers.docs.env]\nurl = \"https://env.example.com\"\n[mcp_servers.\"a b\"]\ncommand = \"x\"\n";
         let expected = [("docs".to_owned(), "docs.example.com".to_owned())];
         assert_eq!(in_toml(text), HashMap::from(expected));
+    }
+
+    #[test]
+    fn an_endless_or_huge_setting_is_not_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(".mcp.json");
+        std::os::unix::fs::symlink("/dev/zero", &path).unwrap();
+        assert!(read(&path).unwrap().is_empty());
+        let huge = fs::File::create(dir.path().join("huge")).unwrap();
+        huge.set_len(MAX_CONFIG + 1).unwrap();
+        assert!(read(&dir.path().join("huge")).unwrap().is_empty());
+        write(&dir.path().join("small"), "{}");
+        assert_eq!(read(&dir.path().join("small")).unwrap(), b"{}");
     }
 }

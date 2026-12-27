@@ -30,7 +30,7 @@ const TELEMETRY: [&str; 5] = [
     "ab.chatgpt.com",
     "play.googleapis.com",
     "sentry.io",
-    "statsig",
+    "statsigapi.net",
 ];
 
 /// Claude のアカウントにつないだサーバーの、名前の始まりと、その相手。
@@ -755,7 +755,11 @@ fn pid(trip: &Trip) -> u32 {
 }
 
 fn is_telemetry(name: &str) -> bool {
-    TELEMETRY.iter().any(|host| name.contains(host))
+    let is_under = |host: &&str| {
+        let rest = name.strip_suffix(*host);
+        rest.is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
+    };
+    TELEMETRY.iter().any(is_under)
 }
 
 fn without_query(url: &str) -> &str {

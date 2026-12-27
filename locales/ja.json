@@ -153,7 +153,6 @@
   "network.total": "{count} 件 · {range}",
   "network.empty": "通信はまだありません",
   "network.loading": "通信を読み込んでいます…",
-  "network.more": "さらに表示",
   "network.measuredFrom": "通信量の記録は {time} から",
   "network.export": "エクスポート",
   "network.exported": "ログを保存しました",

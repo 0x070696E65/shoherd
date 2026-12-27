@@ -153,7 +153,6 @@
   "network.total": "{count} 筆 · {range}",
   "network.empty": "還沒有通訊",
   "network.loading": "正在讀取通訊…",
-  "network.more": "顯示更多",
   "network.measuredFrom": "流量從 {time} 開始記錄",
   "network.export": "匯出",
   "network.exported": "記錄已儲存",

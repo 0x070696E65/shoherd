@@ -11,17 +11,17 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use shoherd_adapters::{CallReader, HarnessHomes, Moment, Resolver, mcp_hosts};
 use shoherd_core::{
-    ActionKind, Call, Exchange, Harness, Kin, Material, Millis, ProcessState, Session, Trip,
-    exchanges,
+    Action, ActionKind, Call, Exchange, Harness, Kin, Material, Millis, ProcessState, Session,
+    Trip, exchanges,
 };
 
 use self::log::{Span, TrafficLog};
 use self::names::Names;
 use self::recorder::{Recorder, Runner};
-use crate::context::mark_of;
+use crate::context::{mark_of, write_private};
 use crate::monitor::Monitor;
 use crate::service::{Error, Service, lock};
 
@@ -36,6 +36,27 @@ const MAX_READINGS: usize = 6;
 const SETTING: Duration = Duration::from_secs(60);
 /// 最後の通信から、表示が「通信中」でなくなるまでより長い時間
 const SETTLED: Millis = 5_000;
+/// 一度に画面に渡す行数。
+const PAGE: usize = 100;
+
+/// 一覧での行の位置。
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Place {
+    pub at: Millis,
+    pub id: String,
+}
+
+/// 一覧の、どの行を読むか。
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Part {
+    /// 新しいほうから
+    Latest,
+    /// 最も新しいものから、この行まで
+    Until(Place),
+    /// この行より古いもの
+    Before(Place),
+}
 
 /// 画面に出す内容。
 #[derive(Debug, PartialEq, Serialize)]
@@ -45,6 +66,8 @@ pub struct NetworkView {
     pub mark: String,
     /// 新しい順
     pub rows: Vec<NetworkRow>,
+    /// これより古い行があるか
+    pub more: bool,
     /// 選んだ種類の、すべての行の数
     pub total: usize,
     pub counts: BTreeMap<&'static str, usize>,
@@ -53,7 +76,7 @@ pub struct NetworkView {
     pub received: u64,
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NetworkRow {
     #[serde(flatten)]
@@ -66,6 +89,8 @@ pub struct Network {
     recording: Mutex<Recording>,
     readings: Mutex<Vec<Reading>>,
     servers: Mutex<Servers>,
+    /// 会話の中で呼ばれた MCP の相手
+    called: Mutex<HashSet<String>>,
     names: Arc<Names>,
 }
 
@@ -97,13 +122,6 @@ impl Servers {
         let (_, servers) = (self.0.entry(key)).or_insert_with(|| (Instant::now(), read()));
         servers
     }
-
-    fn hosts(&self) -> Vec<String> {
-        let servers = self.0.values();
-        servers
-            .flat_map(|(_, servers)| servers.values().cloned())
-            .collect()
-    }
 }
 
 impl Network {
@@ -119,6 +137,7 @@ impl Network {
             }),
             readings: Mutex::default(),
             servers: Mutex::default(),
+            called: Mutex::default(),
             names: Arc::new(names),
         }
     }
@@ -198,8 +217,14 @@ impl Service {
             .flat_map(|session| recording.recorder.open_of(&session.id));
         let routes = open.chain(ended).filter_map(|trip| trip.route);
         let addresses: HashSet<_> = routes.map(|route| route.address).collect();
-        let hosts = self.server_hosts(monitor, sessions);
-        self.network.names.ask(addresses, &hosts, now);
+        let unknown = self.network.names.unknown(addresses, now);
+        if !unknown.is_empty() {
+            let recent = &mut recording.recent;
+            let calls = calls.get_or_insert_with(|| recent.calls(monitor, sessions, now));
+            self.note_called(monitor, calls);
+        }
+        let hosts: Vec<_> = lock(&self.network.called).iter().cloned().collect();
+        self.network.names.ask(unknown, &hosts, now);
 
         if recording.cleaned_at.is_none_or(|at| at.elapsed() > CLEAN) {
             recording.cleaned_at = Some(Instant::now());
@@ -216,15 +241,17 @@ impl Service {
         lock(&self.network.recording).stop();
     }
 
-    /// 処理中のセッションが使うことのある、MCP の相手。
-    fn server_hosts(&self, monitor: &Monitor, sessions: &[Session]) -> Vec<String> {
+    /// 呼ばれた MCP の相手を覚える。
+    ///
+    /// 作業フォルダの設定に書いてあるだけの相手は、DNS に聞かない。だれが書いたか分からないため。
+    fn note_called(&self, monitor: &Monitor, recent: &[(&Session, Vec<Call>)]) {
         let homes = self.settings().homes(monitor.detected_homes());
         let home = self.ports.home.clone().unwrap_or_default();
         let mut servers = lock(&self.network.servers);
-        for session in sessions.iter().filter(|one| one.status.is_processing()) {
-            servers.of(session, &homes, &home);
+        let mut called = lock(&self.network.called);
+        for (session, calls) in recent {
+            called.extend(called_hosts(calls, servers.of(session, &homes, &home)));
         }
-        servers.hosts()
     }
 
     /// 画面に出す内容。`seen` に前に読んだときの印を渡すと、変わっていなければ `None` を返す。
@@ -233,7 +260,7 @@ impl Service {
         id: &str,
         seen: Option<&str>,
         kind: Option<ActionKind>,
-        limit: usize,
+        part: &Part,
     ) -> Result<Option<NetworkView>, Error> {
         let session = self.session(id)?;
         let log = self.log_of(&session)?;
@@ -257,10 +284,11 @@ impl Service {
         let total = rows.len();
         let spans = lock(&self.network.recording).log.spans().to_vec();
         let mut rows = divided(rows, &spans);
-        rows.truncate(limit);
+        let more = cut(&mut rows, part);
         Ok(Some(NetworkView {
             mark,
             rows,
+            more,
             total,
             counts,
             sent,
@@ -380,7 +408,7 @@ impl Service {
         };
         let rows = self.exchanges(&session, &log)?;
         let spans = lock(&self.network.recording).log.spans().to_vec();
-        std::fs::write(path, export::text(&session, &rows, &spans, now))?;
+        write_private(&path, &export::text(&session, &rows, &spans, now))?;
         Ok(true)
     }
 }
@@ -416,6 +444,14 @@ impl Recent {
     }
 }
 
+fn called_hosts(calls: &[Call], servers: &Hosts) -> HashSet<String> {
+    let hosts = calls.iter().filter_map(|call| match &call.action {
+        Action::Mcp { server, .. } => servers.get(server).cloned(),
+        _ => None,
+    });
+    hosts.collect()
+}
+
 /// `trip` のプロセスを動かしたコマンドがある会話と、そのハーネス。
 fn launcher(recent: &[(&Session, Vec<Call>)], trip: &Trip, now: Millis) -> Option<(String, Kin)> {
     let started = recent.iter().flat_map(|(session, calls)| {
@@ -433,6 +469,26 @@ fn launcher(recent: &[(&Session, Vec<Call>)], trip: &Trip, now: Millis) -> Optio
         started_at: None,
     };
     Some((session.id.clone(), kin))
+}
+
+/// `part` の行だけにする。さらに古い行があれば `true`
+fn cut(rows: &mut Vec<NetworkRow>, part: &Part) -> bool {
+    // 新しい順に並んでいる。行が増えたり消えたりしても、続きがずれないように、番号では数えない。
+    let place = |row: &NetworkRow| (row.exchange.at, row.exchange.id.clone());
+    let end = match part {
+        Part::Latest => PAGE,
+        Part::Until(Place { at, id }) => {
+            rows.partition_point(|row| place(row) >= (*at, id.clone()))
+        }
+        Part::Before(Place { at, id }) => {
+            let start = rows.partition_point(|row| place(row) >= (*at, id.clone()));
+            rows.drain(..start);
+            PAGE
+        }
+    };
+    let more = rows.len() > end;
+    rows.truncate(end);
+    more
 }
 
 /// 測っていなかった期間との境目に、印を付ける。
@@ -462,7 +518,7 @@ fn divided(rows: Vec<Exchange>, spans: &[Span]) -> Vec<NetworkRow> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use shoherd_core::{Action, Measured};
+    use shoherd_core::Measured;
 
     fn row(at: Millis, is_measured: bool) -> Exchange {
         Exchange {
@@ -494,5 +550,55 @@ mod tests {
         // 測っていた間の、量の分からない行には引かない。
         let rows = vec![row(90, true), row(70, false)];
         assert_eq!(marks(rows, &spans), [None, None]);
+    }
+
+    #[test]
+    fn pages_follow_each_other_while_rows_are_added() {
+        let count = 250;
+        let all = |newest: Millis| {
+            let rows = (0..newest).rev().map(|at| row(at / 2, true));
+            divided(rows.collect(), &[])
+        };
+        let place = |row: &NetworkRow| Place {
+            at: row.exchange.at,
+            id: row.exchange.id.clone(),
+        };
+        let mut first = all(count * 2);
+        first.dedup_by_key(|row| row.exchange.at);
+        let whole = first.len();
+        assert!(cut(&mut first, &Part::Latest));
+        assert_eq!(first.len(), PAGE);
+        let edge = place(&first[PAGE - 1]);
+
+        // 新しい行が増えても、続きは同じ所から始まる。
+        let mut later = all(count * 2 + 20);
+        later.dedup_by_key(|row| row.exchange.at);
+        let mut head = divided(later.iter().map(|row| row.exchange.clone()).collect(), &[]);
+        assert!(cut(&mut head, &Part::Until(edge.clone())));
+        assert_eq!(head.len(), PAGE + 10);
+        assert!(cut(&mut later, &Part::Before(edge)));
+        assert_eq!(later[0].exchange.at, first[PAGE - 1].exchange.at - 1);
+        let edge = place(&later[PAGE - 1]);
+        let mut last = all(count * 2);
+        last.dedup_by_key(|row| row.exchange.at);
+        assert!(!cut(&mut last, &Part::Before(edge)));
+        assert_eq!(last.len(), whole - PAGE * 2);
+    }
+
+    #[test]
+    fn a_server_that_was_only_set_up_is_not_looked_up() {
+        let host = |name: &str| (name.to_owned(), format!("{name}.example.com"));
+        let servers = Hosts::from([host("docs"), host("unused")]);
+        let calls = [Call {
+            id: "a".into(),
+            started_at: 0,
+            ended_at: None,
+            action: Action::Mcp {
+                server: "docs".into(),
+                tool: "search".into(),
+            },
+        }];
+        let expected = HashSet::from(["docs.example.com".to_owned()]);
+        assert_eq!(called_hosts(&calls, &servers), expected);
     }
 }

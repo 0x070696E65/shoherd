@@ -7,8 +7,15 @@ import {
   SquareTerminal,
   type LucideIcon,
 } from "lucide-react";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { Fragment, memo, useState } from "react";
-import { api, type NetworkKind, type NetworkReading, type NetworkRow } from "../api";
+import {
+  api,
+  type NetworkKind,
+  type NetworkPlace,
+  type NetworkReading,
+  type NetworkRow,
+} from "../api";
 import { Bone } from "../common/Bone";
 import { describeError } from "../common/errors";
 import { formatSize } from "../common/format";
@@ -19,7 +26,7 @@ import { describe, formatClock, formatSeconds } from "./network";
 import { NetworkDetail } from "./NetworkDetail";
 import type { DetailProps } from "./SessionDetail";
 import { StatusIcon } from "./StatusIcon";
-import { useReading } from "./useReading";
+import { KEEP_MS, restAfter, useReading } from "./useReading";
 
 const KINDS = ["model", "mcp", "web", "command", "other"] as const satisfies NetworkKind[];
 
@@ -31,21 +38,34 @@ const ICONS: Record<NetworkKind, LucideIcon> = {
   other: Activity,
 };
 
-/** 一度に並べる行数。長い会話では数千行になる。 */
-const PAGE = 200;
+/** 終わりがこれだけ近づいたら、続きを読む（px）。 */
+const AHEAD = 600;
+
+/** `until` の行までを頼んで読んだもの。 */
+interface Head extends NetworkReading {
+  until: string | undefined;
+}
 
 /** セッションの、外との通信。1往復を1行にして、新しい順に並べる。 */
 export function NetworkPanel({ session, takenAt, range, paused, onOpen }: DetailProps) {
   const t = useT();
   const toast = useToast();
   const [kind, setKind] = useState<NetworkKind | null>(null);
-  const [limit, setLimit] = useState(PAGE);
-  const { data, error, isBusy, renew } = useReading(
-    ["network", session.id, kind, limit],
+  // 古い分を読み足した後は、この行までを新しい分として読み直す。
+  const [until, setUntil] = useState<NetworkPlace | null>(null);
+  const older = useOlder(session.id, kind, until, paused);
+  const { data, error, isBusy, renew } = useReading<Head>(
+    ["network", session.id, kind],
     paused,
-    (seen) => api.network(session.id, kind, limit, seen),
+    async (last) => {
+      const seen = last?.until === until?.id ? last?.mark : undefined;
+      const next = await api.network(session.id, kind, until ? { until } : "latest", seen);
+      return next && { ...next, until: until?.id };
+    },
   );
   const reading = error ? undefined : data;
+  const parts = reading ? [reading, ...older.parts] : [];
+  const more = until ? older.more : reading?.more;
 
   const save = async () => {
     try {
@@ -71,23 +91,37 @@ export function NetworkPanel({ session, takenAt, range, paused, onOpen }: Detail
             counts={reading.counts}
             kind={kind}
             onChange={(next) => {
+              setUntil(null);
               setKind(next);
-              setLimit(PAGE);
             }}
           />
-          <Rows rows={reading.rows} takenAt={takenAt} />
-          {reading.rows.length < reading.total && (
-            <button
-              type="button"
-              className="network-more"
-              onClick={() => setLimit(reading.rows.length + PAGE)}
-            >
-              {t("network.more")}
-            </button>
+          {reading.rows.length > 0 ? (
+            <Heads />
+          ) : (
+            <p className="network-empty">{t("network.empty")}</p>
+          )}
+          {parts.map(({ rows }, index) => (
+            <Rows
+              key={index === 0 ? "latest" : rows[0]?.id}
+              rows={rows}
+              above={dayOf(parts[index - 1]?.rows.at(-1)?.at ?? takenAt)}
+              now={rows.some((row) => row.live) ? takenAt : 0}
+            />
+          ))}
+          {more && (
+            <End
+              key={parts.length}
+              onReach={() => (until ? older.next() : setUntil(placeOf(reading.rows)))}
+            />
           )}
         </>
       )}
-      <DetailFoot note={note} isBusy={isBusy} onRenew={renew} onOpen={() => onOpen(session)}>
+      <DetailFoot
+        note={note}
+        isBusy={isBusy}
+        onRenew={() => Promise.all([renew(), older.renew()])}
+        onOpen={() => onOpen(session)}
+      >
         {reading && (
           <button type="button" className="btn" disabled={reading.total === 0} onClick={save}>
             {t("network.export")}
@@ -96,6 +130,64 @@ export function NetworkPanel({ session, takenAt, range, paused, onOpen }: Detail
       </DetailFoot>
     </>
   );
+}
+
+const placeOf = (rows: NetworkRow[]): NetworkPlace | null => {
+  const last = rows.at(-1);
+  return last ? { at: last.at, id: last.id } : null;
+};
+
+/** `from` より古い行。続きを頼まれるたびに読み足し、終わった通信は読み直さない。 */
+function useOlder(
+  id: string,
+  kind: NetworkKind | null,
+  from: NetworkPlace | null,
+  paused: boolean,
+) {
+  const older = useInfiniteQuery({
+    queryKey: ["network", id, kind, from],
+    enabled: from !== null,
+    staleTime: Infinity,
+    gcTime: KEEP_MS,
+    initialPageParam: from,
+    queryFn: async ({ pageParam }) => {
+      const startedAt = performance.now();
+      const { rows, more } = (await api.network(id, kind, { before: pageParam! }))!;
+      return { rows, more, took: performance.now() - startedAt };
+    },
+    getNextPageParam: ({ rows, more }) => (more ? placeOf(rows) : null),
+    refetchInterval: ({ state }) => {
+      const pages = state.data?.pages ?? [];
+      const isLive = pages.some(({ rows }) => rows.some((row) => row.live));
+      return !paused && isLive && restAfter(pages.reduce((sum, { took }) => sum + took, 0));
+    },
+  });
+  return {
+    parts: older.data?.pages ?? [],
+    // 読めなかったときは、更新を押すまで読み直さない。
+    more: older.hasNextPage && !older.isFetching && !older.isError,
+    next: older.fetchNextPage,
+    renew: async () => {
+      if (from) await older.refetch();
+    },
+  };
+}
+
+/** 一覧の終わり。見える所まで近づくと `onReach` を1度呼ぶ。 */
+function End({ onReach }: { onReach: () => void }) {
+  const watch = (end: HTMLDivElement) => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        onReach();
+      },
+      { root: end.closest(".session-list"), rootMargin: `${AHEAD}px` },
+    );
+    observer.observe(end);
+    return () => observer.disconnect();
+  };
+  return <div ref={watch} />;
 }
 
 interface KindsProps {
@@ -126,28 +218,43 @@ function Kinds({ counts, kind, onChange }: KindsProps) {
 
 const dayOf = (at: number) => new Date(at).toDateString();
 
-function Rows({ rows, takenAt }: { rows: NetworkRow[]; takenAt: number }) {
+function Heads() {
   const t = useT();
-  if (!rows.length) return <p className="network-empty">{t("network.empty")}</p>;
+  return (
+    <div className="network-line network-head" aria-hidden>
+      <span />
+      <span>{t("network.at")}</span>
+      <span>{t("network.host")}</span>
+      <span>{t("network.what")}</span>
+      <span>{t("network.sent")}</span>
+      <span>{t("network.received")}</span>
+      <span>{t("network.duration")}</span>
+    </div>
+  );
+}
+
+interface RowsProps {
+  rows: NetworkRow[];
+  /** すぐ上の行の日付 */
+  above: string;
+  /** 続いている通信があるときだけ渡す */
+  now: number;
+}
+
+/** 続けて読んだ、ひとまとまりの行。 */
+const Rows = memo(function Rows({ rows, above, now }: RowsProps) {
+  const t = useT();
   const day = (at: number) =>
     new Date(at).toLocaleDateString(t.language, { month: "long", day: "numeric" });
+  const days = rows.map((row) => dayOf(row.at));
   return (
     <div className="network-rows">
-      <div className="network-line network-head" aria-hidden>
-        <span />
-        <span>{t("network.at")}</span>
-        <span>{t("network.host")}</span>
-        <span>{t("network.what")}</span>
-        <span>{t("network.sent")}</span>
-        <span>{t("network.received")}</span>
-        <span>{t("network.duration")}</span>
-      </div>
       {rows.map((row, index) => (
         <Fragment key={row.id}>
-          {dayOf(row.at) !== dayOf(rows[index - 1]?.at ?? takenAt) && (
+          {days[index] !== (days[index - 1] ?? above) && (
             <p className="network-break">{day(row.at)}</p>
           )}
-          <Row row={row} now={row.live ? takenAt : 0} />
+          <Row row={row} now={row.live ? now : 0} />
           {row.measuredFrom !== null && (
             <p className="network-break">
               {t("network.measuredFrom", { time: formatClock(row.measuredFrom).slice(0, 5) })}
@@ -157,7 +264,7 @@ function Rows({ rows, takenAt }: { rows: NetworkRow[]; takenAt: number }) {
       ))}
     </div>
   );
-}
+});
 
 /** `now` は、続いている通信の長さを出すときだけ使う。 */
 const Row = memo(function Row({ row, now }: { row: NetworkRow; now: number }) {

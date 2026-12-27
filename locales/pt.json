@@ -153,7 +153,6 @@
   "network.total": "{count} itens · {range}",
   "network.empty": "Ainda não há tráfego",
   "network.loading": "Carregando o tráfego…",
-  "network.more": "Mostrar mais",
   "network.measuredFrom": "Volumes medidos a partir de {time}",
   "network.export": "Exportar",
   "network.exported": "Log salvo",
