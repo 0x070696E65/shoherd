@@ -19,7 +19,7 @@ const GUIDE: &str = include_str!("icon_guide.md");
 
 /// 見本の1辺の画素数、コマの数、1回りの秒数
 const PREVIEW_SIDE: u16 = 96;
-const PREVIEW_FRAMES: u16 = 30;
+const PREVIEW_FRAMES: u16 = 48;
 const PREVIEW_SECONDS: f32 = 1.4;
 
 /// 画面で見せる見本（`data:` の URL）。黒い線で、背景は透明

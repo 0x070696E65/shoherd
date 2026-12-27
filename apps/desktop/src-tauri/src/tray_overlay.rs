@@ -53,8 +53,11 @@ struct Overlay {
     drawn_at: Instant,
 }
 
+type Shared = Rc<RefCell<Overlay>>;
+
 struct Animation {
-    overlay: Rc<RefCell<Overlay>>,
+    overlay: Shared,
+    /// 動かしている間は描くため、止まるのを待つ間は外すためのもの
     timer: Retained<NSTimer>,
 }
 
@@ -62,53 +65,56 @@ thread_local! {
     static ANIMATION: RefCell<Option<Animation>> = const { RefCell::new(None) };
 }
 
-/// 1秒に描く回数。速いほど増やし、1回に動く幅を小さく保つ。
-fn frame_rate(load: Load) -> f64 {
-    match load {
-        Load::Calm | Load::Working | Load::Light => 15.0,
-        Load::Moderate => 24.0,
-        Load::Heavy => 30.0,
-        Load::Extreme => 40.0,
-    }
-}
-
 /// 止まったアイコンを出した後に、メインスレッドで呼ぶ。`None` なら止める。
 ///
-/// 動いている途中で呼ぶと、続きから滑らかに変わる。
+/// 動いている途中で呼ぶと、続きから滑らかに変わる。止めるときは、止まったアイコンと同じ姿勢に
+/// なるまで待つ。決まりは `specs/TrayMotion.tla` に書く。
 pub fn show(item: &NSStatusItem, show: Option<Show>) {
     ANIMATION.with_borrow_mut(|animation| {
         let running = animation.take().map(|running| {
             running.timer.invalidate();
             running.overlay
         });
-        let Some(show) = show else {
-            if let Some(overlay) = running {
-                overlay.borrow().remove();
-            }
-            return;
+        *animation = match show {
+            Some(show) => start(item, running, show),
+            None => running.and_then(stop),
         };
-        let interval = 1.0 / frame_rate(show.load);
-        let overlay = match running {
-            Some(overlay) => {
-                overlay.borrow_mut().change(show);
-                overlay
-            }
-            None => match Overlay::on(item, show) {
-                Some(overlay) => Rc::new(RefCell::new(overlay)),
-                None => return,
-            },
-        };
-        overlay.borrow_mut().draw();
-        let timer = run(overlay.clone(), interval);
-        *animation = Some(Animation { overlay, timer });
     });
 }
 
-fn run(overlay: Rc<RefCell<Overlay>>, interval: f64) -> Retained<NSTimer> {
-    let draw = RcBlock::new(move |_: NonNull<NSTimer>| overlay.borrow_mut().draw());
+fn start(item: &NSStatusItem, running: Option<Shared>, show: Show) -> Option<Animation> {
+    let load = show.load;
+    let overlay = if let Some(overlay) = running {
+        overlay.borrow_mut().change(show);
+        overlay
+    } else {
+        Rc::new(RefCell::new(Overlay::on(item, show)?))
+    };
+    overlay.borrow_mut().draw();
+    let interval = 1.0 / overlay.borrow().art.frame_rate(load);
+    let drawn = overlay.clone();
+    let timer = timer(interval, true, move || drawn.borrow_mut().draw());
+    Some(Animation { overlay, timer })
+}
+
+fn stop(overlay: Shared) -> Option<Animation> {
+    let Some(rest) = overlay.borrow().art.until_still() else {
+        overlay.borrow().remove();
+        return None;
+    };
+    let timer = timer(rest.as_secs_f64(), false, || {
+        if let Some(ended) = ANIMATION.take() {
+            ended.overlay.borrow().remove();
+        }
+    });
+    Some(Animation { overlay, timer })
+}
+
+fn timer(interval: f64, repeats: bool, run: impl Fn() + 'static) -> Retained<NSTimer> {
+    let block = RcBlock::new(move |_: NonNull<NSTimer>| run());
     // SAFETY: タイマーはメインスレッドの実行ループで動き、ブロックもそこだけで使う。
     unsafe {
-        let timer = NSTimer::timerWithTimeInterval_repeats_block(interval, true, &draw);
+        let timer = NSTimer::timerWithTimeInterval_repeats_block(interval, repeats, &block);
         // 既定のモードでは、メニューを開いている間は動かない。
         NSRunLoop::mainRunLoop().addTimer_forMode(&timer, NSRunLoopCommonModes);
         timer
@@ -163,14 +169,14 @@ impl Overlay {
         let window = self.button.window();
         let visible = NSWindowOcclusionState::Visible;
         let Some(window) = window.filter(|window| window.occlusionState().contains(visible)) else {
+            self.art.pause();
             return;
         };
-        // 変えた値へ、自動で動きが付かないようにする。
-        CATransaction::begin();
-        CATransaction::setDisableActions(true);
         if NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion() {
             self.remove();
-        } else {
+            return;
+        }
+        at_once(|| {
             self.art.advance(self.show.load, elapsed.as_secs_f64());
             self.place();
             let scene = Scene {
@@ -182,18 +188,19 @@ impl Overlay {
                 is_changed: std::mem::take(&mut self.is_stale),
             };
             self.art.paint(&scene);
-        }
-        CATransaction::commit();
+        });
     }
 
-    /// 止まったアイコンと同じく、メニューバーの明暗に合わせる。
+    /// 止まったアイコンと同じく、メニューバーの明暗に合わせる。濃さは、macOS が描いた
+    /// アイコンを測った値。違うと、動き始めと止まるときに明るさが変わって見える。
     fn color(&self) -> Retained<NSColor> {
         let appearance = self.button.effectiveAppearance().name().to_string();
-        if appearance.contains("Dark") {
-            NSColor::whiteColor()
+        let (white, alpha) = if appearance.contains("Dark") {
+            (1.0, 0.9)
         } else {
-            NSColor::blackColor()
-        }
+            (0.0, 0.85)
+        };
+        NSColor::colorWithWhite_alpha(white, alpha)
     }
 
     /// 件数が付いたり消えたりすると、アイコンの場所が変わる。調べるのは重いので、
@@ -226,10 +233,20 @@ impl Overlay {
 
     /// 重ねた層を外し、止まったアイコンを見せる。
     fn remove(&self) {
-        self.art.layer().removeFromSuperlayer();
-        if let Some(layer) = self.button.layer() {
-            // SAFETY: 外すだけなので、ほかの層に影響しない。
-            unsafe { layer.setMask(None) };
-        }
+        at_once(|| {
+            self.art.layer().removeFromSuperlayer();
+            if let Some(layer) = self.button.layer() {
+                // SAFETY: 外すだけなので、ほかの層に影響しない。
+                unsafe { layer.setMask(None) };
+            }
+        });
     }
+}
+
+/// 変えた値へ、自動で動きが付かないようにする。
+fn at_once(change: impl FnOnce()) {
+    CATransaction::begin();
+    CATransaction::setDisableActions(true);
+    change();
+    CATransaction::commit();
 }

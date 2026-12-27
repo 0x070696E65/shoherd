@@ -1,23 +1,26 @@
 //! メニューバーで動かす絵。波と、設計図から描くもの（羊と、AI に作ってもらったアイコン）。
 
 use std::ptr::null;
+use std::time::Duration;
 
-use objc2::AnyThread;
+use objc2::Message;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSColor, NSImage};
+use objc2::runtime::AnyObject;
+use objc2_app_kit::{NSBitmapImageRep, NSColor};
 use objc2_core_foundation::{CFRetained, CGPoint};
 use objc2_core_graphics::CGMutablePath;
-use objc2_foundation::NSData;
+use objc2_foundation::{NSArray, NSData, NSString};
 use objc2_quartz_core::{
-    CALayer, CAShapeLayer, kCAFillRuleEvenOdd, kCALineCapRound, kCALineJoinRound,
+    CACurrentMediaTime, CAKeyframeAnimation, CALayer, CAMediaTiming, CAShapeLayer,
+    kCAAnimationDiscrete, kCAFillModeBoth, kCAFillRuleEvenOdd, kCALineCapRound, kCALineJoinRound,
 };
 use shoherd_core::{Badge, IconArt, IconDesign, Load, icon_png};
 
 use crate::wave::{SIDE, Wave};
 
 const LINE_WIDTH: f64 = 3.6;
-/// 設計図から描く絵の、1回りのコマの数
-const FRAMES: u16 = 48;
+/// 設計図から描く絵の、1回りのコマの数。最もゆっくり動かすときに、1秒に30コマになる
+const FRAMES: u16 = 60;
 /// 1辺の画素数。表示の2倍にして、画素の境目からずれてもぼやけないようにする
 const PIXELS: u16 = 72;
 
@@ -37,8 +40,16 @@ pub struct Scene {
 
 pub trait Art {
     fn layer(&self) -> &CALayer;
+    /// 1秒に `paint` を呼ぶ回数
+    fn frame_rate(&self, load: Load) -> f64;
     fn advance(&mut self, load: Load, seconds: f64);
     fn paint(&mut self, scene: &Scene);
+    /// 見えない間は、動きを止めておく。
+    fn pause(&mut self) {}
+    /// 止まった絵と同じ姿勢になるまでの時間。待たずに止めてよければ `None`
+    fn until_still(&self) -> Option<Duration> {
+        None
+    }
 }
 
 pub struct WaveArt {
@@ -97,6 +108,16 @@ impl Art for WaveArt {
         &self.layer
     }
 
+    /// 速いほど増やし、1回に動く幅を小さく保つ。
+    fn frame_rate(&self, load: Load) -> f64 {
+        match load {
+            Load::Calm | Load::Working | Load::Light => 30.0,
+            Load::Moderate => 40.0,
+            Load::Heavy => 50.0,
+            Load::Extreme => 60.0,
+        }
+    }
+
     fn advance(&mut self, load: Load, seconds: f64) {
         self.wave.advance(load, seconds);
     }
@@ -134,13 +155,15 @@ impl Scene {
 }
 
 /// 設計図から描く絵。先に描いておいたコマを、色を付けた層の型抜きに使う。
+///
+/// コマの切り替えは macOS に任せる。アプリが1コマずつ替えるより滑らかで、CPU も使わない。
 pub struct DesignArt {
     art: IconArt,
     layer: Retained<CALayer>,
     stencil: Retained<CALayer>,
-    frames: Vec<Retained<NSImage>>,
-    /// 1回りのうち、進んだ割合（0〜1）
-    phase: f64,
+    /// 今のコマに描いてある印。まだコマがなければ `None`
+    drawn: Option<Option<Badge>>,
+    pace: Pace,
 }
 
 impl DesignArt {
@@ -148,13 +171,49 @@ impl DesignArt {
         let (layer, stencil) = (CALayer::new(), CALayer::new());
         // SAFETY: `stencil` は、この層にだけ使う。
         unsafe { layer.setMask(Some(&stencil)) };
-        Some(Self {
+        let mut art = Self {
             art: IconArt::new(design)?,
             layer,
             stencil,
-            frames: Vec::new(),
-            phase: 0.0,
-        })
+            drawn: None,
+            pace: Pace::default(),
+        };
+        art.change_pace(0.0);
+        Some(art)
+    }
+
+    fn change_pace(&mut self, speed: f64) {
+        self.pace = self.pace.changed(CACurrentMediaTime(), speed);
+        self.stencil.setBeginTime(self.pace.since);
+        self.stencil.setTimeOffset(self.pace.phase);
+        self.stencil.setSpeed(speed as f32);
+    }
+
+    /// 1秒で1回りする動きを付ける。実際の速さは、層の速さで変える。
+    fn animate(&mut self, badge: Option<Badge>) {
+        let frame = |index| {
+            let time = f32::from(index) / f32::from(FRAMES);
+            let png = icon_png(&[self.art.alpha(time, PIXELS, badge)], PIXELS, [0; 3], 0.0)?;
+            let image = NSBitmapImageRep::imageRepWithData(&NSData::with_bytes(&png))?.CGImage()?;
+            let image: &AnyObject = image.as_ref();
+            Some(image.retain())
+        };
+        let frames: Vec<_> = (0..FRAMES).filter_map(frame).collect();
+        let key = NSString::from_str("contents");
+        let animation = CAKeyframeAnimation::animationWithKeyPath(Some(&key));
+        // SAFETY: 層の中身には CGImage を渡せる。ほかは QuartzCore が定義している定数。
+        unsafe {
+            animation.setValues(Some(&NSArray::from_retained_slice(&frames)));
+            animation.setCalculationMode(kCAAnimationDiscrete);
+            animation.setFillMode(kCAFillModeBoth);
+        }
+        // 0 にすると、層の時刻ではなく、付けたときから始まる。
+        animation.setBeginTime(f64::EPSILON);
+        animation.setDuration(1.0);
+        animation.setRepeatCount(f32::INFINITY);
+        animation.setRemovedOnCompletion(false);
+        self.stencil.addAnimation_forKey(&animation, Some(&key));
+        self.drawn = Some(badge);
     }
 }
 
@@ -163,28 +222,66 @@ impl Art for DesignArt {
         &self.layer
     }
 
-    fn advance(&mut self, load: Load, seconds: f64) {
-        self.phase = (self.phase + turns(load) * seconds).fract();
+    /// 動きは macOS に任せるので、場所と明暗を合わせ直すだけでよい。
+    fn frame_rate(&self, _load: Load) -> f64 {
+        4.0
+    }
+
+    fn advance(&mut self, load: Load, _seconds: f64) {
+        let speed = turns(load);
+        if self.pace.speed != speed {
+            self.change_pace(speed);
+        }
     }
 
     fn paint(&mut self, scene: &Scene) {
+        self.layer.setBackgroundColor(Some(&scene.color.CGColor()));
         if scene.is_changed {
-            let frame = |index| {
-                let time = f32::from(index) / f32::from(FRAMES);
-                let alpha = self.art.alpha(time, PIXELS, scene.badge);
-                let png = icon_png(&[alpha], PIXELS, [0; 3], 0.0)?;
-                NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(&png))
-            };
-            self.frames = (0..FRAMES).filter_map(frame).collect();
             self.stencil.setContentsScale(scene.scale);
             self.stencil.setFrame(self.layer.bounds());
         }
-        self.layer.setBackgroundColor(Some(&scene.color.CGColor()));
-        let index = (self.phase * self.frames.len() as f64) as usize;
-        if let Some(frame) = self.frames.get(index) {
-            // SAFETY: 層の中身には、NSImage を渡せる。
-            unsafe { self.stencil.setContents(Some(frame)) };
+        if self.drawn != Some(scene.badge) {
+            self.animate(scene.badge);
         }
+    }
+
+    fn pause(&mut self) {
+        if self.pace.speed != 0.0 {
+            self.change_pace(0.0);
+        }
+    }
+
+    fn until_still(&self) -> Option<Duration> {
+        self.pace.until_still(CACurrentMediaTime())
+    }
+}
+
+/// 動きの進み具合。速さを変えても、続きから進む。
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Pace {
+    /// 速さを変えた時刻（秒）と、そのときの、1回りのうち進んだ割合（0〜1）
+    since: f64,
+    phase: f64,
+    /// 1秒に回る数
+    speed: f64,
+}
+
+impl Pace {
+    fn phase_at(self, now: f64) -> f64 {
+        (self.phase + (now - self.since) * self.speed).fract()
+    }
+
+    fn changed(self, now: f64, speed: f64) -> Self {
+        Self {
+            since: now,
+            phase: self.phase_at(now),
+            speed,
+        }
+    }
+
+    fn until_still(self, now: f64) -> Option<Duration> {
+        let left = 1.0 - self.phase_at(now);
+        (self.speed > 0.0).then(|| Duration::from_secs_f64(left / self.speed))
     }
 }
 
@@ -197,5 +294,29 @@ fn turns(load: Load) -> f64 {
         Load::Moderate => 1.1,
         Load::Heavy => 1.6,
         Load::Extreme => 2.4,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_pace_goes_on_from_where_it_was() {
+        let slow = Pace::default().changed(100.0, 0.5);
+        assert_eq!(slow.phase_at(100.0), 0.0);
+        assert_eq!(slow.phase_at(101.0), 0.5);
+        let fast = slow.changed(101.5, 2.0);
+        assert_eq!(fast.phase_at(101.5), 0.75);
+        assert_eq!(fast.phase_at(101.75), 0.25);
+        let paused = fast.changed(101.75, 0.0);
+        assert_eq!(paused.phase_at(500.0), 0.25);
+    }
+
+    #[test]
+    fn it_waits_only_until_the_still_pose() {
+        let pace = Pace::default().changed(10.0, 0.5);
+        assert_eq!(pace.until_still(10.5), Some(Duration::from_millis(1500)));
+        assert_eq!(pace.changed(10.5, 0.0).until_still(11.0), None);
     }
 }
