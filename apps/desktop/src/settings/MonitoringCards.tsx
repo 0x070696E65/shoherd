@@ -1,10 +1,9 @@
 import type { Info, Settings } from "../api";
 import { formatRange } from "../common/format";
 import { useT } from "../common/i18n";
-import { appsOn } from "../sessions/view";
+import { AppCard } from "./AppCard";
 import { Card, DraftInput, Row, Toggle } from "./fields";
 import { ProviderCard } from "./ProviderCard";
-import { ToolIcon } from "./ToolIcon";
 
 interface Props {
   settings: Settings;
@@ -52,17 +51,7 @@ export function MonitoringCards({ settings, info, isShown, change }: Props) {
 
       <ProviderCard {...{ settings, info, isShown, change }} />
 
-      <Card title={t("tool.app")}>
-        {appsOn(info.platform).map(({ setting, origin, name }) => (
-          <Toggle
-            key={setting}
-            label={name}
-            icon={<ToolIcon name={name} icon={info.appIcons[origin]} />}
-            checked={settings[setting]}
-            onChange={(checked) => change({ [setting]: checked })}
-          />
-        ))}
-      </Card>
+      <AppCard {...{ settings, info, isShown, change }} />
 
       <Card title={t("settings.thresholds")}>
         <NumberInput

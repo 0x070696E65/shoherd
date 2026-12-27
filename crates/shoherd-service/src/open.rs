@@ -43,13 +43,24 @@ pub enum OpenWith {
     Editor,
 }
 
-/// 「アプリについて」に並べるリンク。画面からは行き先の名前だけを受け取り、好きな URL は開かせない。
+/// 画面から開くページ。行き先の名前だけを受け取り、好きな URL は開かせない。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Link {
     Github,
     X,
     License,
+    // ここから下は、入っていないツールのダウンロードの案内。名前は `Harness` と `Origin` に揃える。
+    ClaudeCode,
+    Codex,
+    Agy,
+    Grok,
+    ChatGpt,
+    Antigravity,
+    T3Code,
+    Orca,
+    Cmux,
+    Herdr,
 }
 
 impl Link {
@@ -58,6 +69,16 @@ impl Link {
             Self::Github => "https://github.com/hukusuke1007/shoherd",
             Self::X => "https://x.com/hobbydevelop",
             Self::License => "https://github.com/hukusuke1007/shoherd/blob/main/LICENSE",
+            Self::ClaudeCode => "https://code.claude.com/docs/en/setup",
+            Self::Codex => "https://learn.chatgpt.com/docs/codex/cli",
+            Self::Agy | Self::Antigravity => "https://antigravity.google/download",
+            Self::Grok => "https://docs.grok.com/build/overview",
+            Self::ChatGpt => "https://learn.chatgpt.com/docs/app",
+            Self::T3Code => "https://t3.codes/download",
+            Self::Orca => "https://orca.dev/download",
+            Self::Cmux => "https://cmux.com/docs/getting-started",
+            // デスクトップ版でなく、ターミナルで動くものの案内。
+            Self::Herdr => "https://herdr.dev/docs/install",
         }
     }
 }

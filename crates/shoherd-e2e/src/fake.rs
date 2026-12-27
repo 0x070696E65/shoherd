@@ -13,7 +13,7 @@ use serde_json::Value;
 use shoherd_adapters::{
     Moment, ProcessInfo, ProcessPlace, ProcessSource, ProcessTable, Resolver, TrafficSource,
 };
-use shoherd_core::{Harness, Machine, Millis};
+use shoherd_core::{Harness, Machine, Millis, Origin};
 use shoherd_service::{
     Agent, Answer, AskError, Choice, Desktop, Destination, Effort, Error, Inspection, LoginRun,
     Model, Offer, Opener, PathPrompt, Signals, Tool, Trash, Tray, Updater,
@@ -72,6 +72,8 @@ pub struct State {
     /// 名前と、その IP アドレス
     pub hosts: Vec<(String, IpAddr)>,
     pub updates: Updates,
+    /// 始めは入っていないツールとアプリも、入っている
+    pub has_all: bool,
 }
 
 /// 配布元と、アプリの入れ替え。
@@ -223,6 +225,7 @@ impl Agent for Fake {
             Harness::ClaudeCode => "claude",
             Harness::Codex => "codex",
             Harness::Agy => "agy",
+            Harness::Grok if self.state().has_all => "grok",
             Harness::Grok => return None,
         };
         Some(self.root.join("work/bin").join(name))
@@ -243,7 +246,9 @@ impl Agent for Fake {
             ..model
         };
         let (version, signed_in, models) = match tool.harness {
-            _ if !is_used && tool.harness != Harness::Grok => ("1.0.0", false, Vec::new()),
+            Harness::Grok if self.state().has_all => ("0.2.93", false, Vec::new()),
+            Harness::Grok => return None,
+            _ if !is_used => ("1.0.0", false, Vec::new()),
             Harness::ClaudeCode => {
                 let all = [
                     Effort::Low,
@@ -273,7 +278,6 @@ impl Agent for Fake {
                 ];
                 ("1.6.4", true, models)
             }
-            Harness::Grok => return None,
         };
         Some(Inspection {
             version: Some(version.into()),
@@ -513,9 +517,13 @@ impl Desktop for Fake {
         Ok(picked.map(|folder| folder.join(name)))
     }
 
-    /// ChatGPT だけが入っている PC のふりをする。
+    /// 始めは、ChatGPT だけが入っている PC のふりをする。
     fn app_icon(&self, bundle_id: &str) -> Option<Vec<u8>> {
         let png = include_bytes!("../../../apps/desktop/src-tauri/icons/32x32.png");
-        (bundle_id == "com.openai.codex").then(|| png.to_vec())
+        (bundle_id == "com.openai.codex" || self.state().has_all).then(|| png.to_vec())
+    }
+
+    fn has_app(&self, app: Origin) -> bool {
+        app == Origin::ChatGpt || self.state().has_all
     }
 }

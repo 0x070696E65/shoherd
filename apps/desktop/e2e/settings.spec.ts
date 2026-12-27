@@ -65,12 +65,12 @@ test("設定は起動し直しても残る", async ({ page, app }) => {
   await button(page, "設定").click();
   await page.getByLabel("CPU の警告色").fill("1");
   await saveSettings(page, () => page.getByLabel("CPU の警告色").press("Enter"));
-  await saveSettings(page, () => page.getByLabel("T3 Code").click());
-  await expect(page.getByLabel("T3 Code")).not.toBeChecked();
+  await saveSettings(page, () => page.getByRole("switch", { name: "T3 Code" }).click());
+  await expect(page.getByRole("switch", { name: "T3 Code" })).not.toBeChecked();
   await app.control("restart");
   await page.reload();
   await expect(page.getByLabel("CPU の警告色")).toHaveValue("1");
-  await expect(page.getByLabel("T3 Code")).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "T3 Code" })).not.toBeChecked();
   await button(page, "セッション").click();
   await expect(row(page, "run").locator(".resource.high")).toHaveCount(1);
   // ChatGPT の値はアプリ全体のものなので、基準を超えても警告色にしない。
@@ -163,7 +163,7 @@ test("プロバイダーに、ログインの状態と版が出て、監視す�
   await expect(provider(page, "Claude Code")).toContainText("ログイン済み v2.1.358");
   await expect(provider(page, "Codex")).toContainText("未ログイン v0.180.0");
   await expect(provider(page, "Antigravity")).toContainText("ログイン済み v1.6.4");
-  await expect(provider(page, "Grok Build")).toContainText("コマンドが見つかりません");
+  await expect(provider(page, "Grok Build")).toContainText("未インストール");
 
   // スイッチを押しても開かず、ほかのところはどこを押しても開閉する。
   const watched = page.getByLabel("Codex を監視");
@@ -383,6 +383,55 @@ test("監視するアプリと、一覧に出す期間を選べる", async ({ pa
   await button(page, "セッション").click();
   await expect(page.locator(".session-count")).toHaveText(String(count - 1));
   await expect((await openTools(page)).getByLabel("ChatGPT")).toHaveCount(0);
+});
+
+test("入っていないツールとアプリの公式ページを開け、入れて戻るとボタンが消える", async ({
+  page,
+  app,
+}) => {
+  await openSettings(page, "監視");
+  const download = page.getByRole("button", { name: / をダウンロード$/ });
+  const isMac = process.platform === "darwin";
+  const names = [
+    "Grok Build",
+    "Antigravity",
+    "T3 Code",
+    "Orca",
+    ...(isMac ? ["cmux"] : []),
+    "Herdr",
+  ];
+  await expect(download).toHaveCount(names.length);
+  for (const [index, name] of names.entries()) {
+    const link = download.nth(index);
+    await expect(link).toHaveAccessibleName(`${name} をダウンロード`);
+    await link.click();
+  }
+  await expect
+    .poll(async () => (await app.control("state")).opened)
+    .toEqual(
+      [
+        "https://docs.grok.com/build/overview",
+        "https://antigravity.google/download",
+        "https://t3.codes/download",
+        "https://orca.dev/download",
+        ...(isMac ? ["https://cmux.com/docs/getting-started"] : []),
+        "https://herdr.dev/docs/install",
+      ].map((url) => `Url("${url}")`),
+    );
+
+  // ボタンの有無で、行の高さと、スイッチの位置を変えない。
+  const apps = page.locator(".card", { has: page.getByRole("heading", { name: "アプリ" }) });
+  const heights = await apps
+    .locator(".setting-row")
+    .evaluateAll((rows) => rows.map((one) => Math.round(one.clientHeight)));
+  expect(new Set(heights).size).toBe(1);
+
+  await app.control("install");
+  await page.evaluate(() => dispatchEvent(new Event("focus")));
+  await expect(download).toHaveCount(0);
+  await expect(provider(page, "Grok Build")).toContainText("未ログイン");
+  // コマンドで動く Herdr だけは、アイコンがない。
+  await expect(apps.locator("span.tool-icon")).toHaveText(["H"]);
 });
 
 test("コマンドの場所を決められ、agy と Grok の保存先は変えられない", async ({ page, app }) => {

@@ -20,6 +20,9 @@ export const PROVIDER_NAMES: Record<Harness, string> = {
   grok: "Grok Build",
 };
 
+/** 入っていないか。設定で決めた場所にコマンドがないだけなら、入っている。 */
+export const isMissing = ({ installed, foundCommand }: Provider) => !installed && !foundCommand;
+
 /** 選んだツール、モデル、深さ。モデルの一覧が取れなければ、ツールの標準のものを使う。 */
 export interface Selection {
   provider: Provider;

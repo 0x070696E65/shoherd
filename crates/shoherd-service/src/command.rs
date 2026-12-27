@@ -68,7 +68,11 @@ pub fn is_agent(process: &str) -> bool {
 
 /// 設定で決めていないときに使うコマンド。
 pub fn find(harness: Harness) -> Option<PathBuf> {
-    let name = name_of(harness);
+    which(name_of(harness))
+}
+
+/// 利用者がターミナルで使えるコマンド。
+pub fn which(name: &str) -> Option<PathBuf> {
     env::split_paths(search_path())
         .filter(|dir| dir.is_absolute())
         .map(|dir| dir.join(name))

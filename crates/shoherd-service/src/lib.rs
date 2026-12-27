@@ -3,6 +3,7 @@
 mod acp;
 mod agent;
 pub mod api;
+mod apps;
 pub mod codex_cli;
 mod command;
 mod context;
@@ -32,6 +33,8 @@ mod update;
 
 pub use agent::{Agent, Answer, AskError, Choice, Effort, SystemAgent, Tool};
 pub use api::{Info, Request};
+pub use apps::has_data;
+pub use command::which;
 pub use design::DesignError;
 pub use icon::IconPreviews;
 pub use inspect::{Inspection, Model};

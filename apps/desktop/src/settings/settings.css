@@ -400,6 +400,18 @@ img.tool-icon {
 .efforts > .setting-note {
   margin: 0 3px 6px;
 }
+.download {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.download > svg {
+  color: var(--sub);
+}
+/* ボタンのない行と、高さを揃える。 */
+.setting-control > .download {
+  margin: -2px 0;
+}
 /* プロバイダー。スイッチを除き、行のどこを押しても開閉する。 */
 .card-rows > .provider {
   padding: 0;

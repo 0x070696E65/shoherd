@@ -1,23 +1,17 @@
 import { ArrowUpRight, Globe } from "lucide-react";
 import icon from "../../app-icon.svg";
-import { api, type Link } from "../api";
-import { describeError } from "../common/errors";
 import { useT } from "../common/i18n";
-import { useToast } from "../common/toast";
 import { useUpdate } from "../update/useUpdate";
 import { BrandIcon } from "./BrandIcon";
 import { Libraries } from "./Libraries";
+import { useOpenLink } from "./useOpenLink";
 
 const ACCOUNT = "@hobbydevelop";
 
 export function AboutCard() {
   const t = useT();
-  const toast = useToast();
   const { update } = useUpdate();
-  const open = (link: Link) => () =>
-    api
-      .openLink(link)
-      .catch((error: unknown) => toast(t("open.failed", { reason: describeError(error, t) })));
+  const open = useOpenLink();
   // 公式サイトとプライバシーポリシーは、ページができたら `Link` に加えてつなぐ。
   return (
     <div className="about">

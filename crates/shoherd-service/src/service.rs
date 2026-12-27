@@ -61,6 +61,8 @@ pub trait Desktop: Send + Sync {
     fn frontmost_app(&self) -> Option<String>;
     /// この PC に入っているアプリのアイコン（PNG）。なければ `None`
     fn app_icon(&self, bundle_id: &str) -> Option<Vec<u8>>;
+    /// この PC に入っているか
+    fn has_app(&self, app: Origin) -> bool;
 }
 
 /// 外に影響する処理と時刻。テストではすべて差し替える。

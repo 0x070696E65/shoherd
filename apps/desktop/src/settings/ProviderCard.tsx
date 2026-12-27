@@ -14,9 +14,11 @@ import { describeError } from "../common/errors";
 import { present, shortenHome } from "../common/format";
 import { useT, type Key } from "../common/i18n";
 import { useToast } from "../common/toast";
+import { useEventListener } from "../effects/useEventListener";
+import { DownloadButton } from "./DownloadButton";
 import { Card, DraftInput } from "./fields";
 import { LoginButton, LoginCode, LogoutButton, useIsLoggingIn } from "./LoginButton";
-import { PROVIDER_NAMES, useProviders } from "./providers";
+import { isMissing, PROVIDER_NAMES, useProviders } from "./providers";
 import { ToolIcon } from "./ToolIcon";
 
 interface Tool {
@@ -62,7 +64,11 @@ interface Props {
 /** 各ツールの状態、監視するか、保存先とコマンドの場所。 */
 export function ProviderCard({ isShown, ...rest }: Props) {
   const t = useT();
-  const { data, isError } = useProviders(isShown);
+  const { data, isError, refetch } = useProviders(isShown);
+  // 入れて戻ってきたら、「ダウンロード」を「ログイン」に替える。
+  useEventListener("focus", () => {
+    if (isShown && data?.some(isMissing)) void refetch({ cancelRefetch: false });
+  });
   return (
     <Card title={t("settings.section.providers")}>
       {TOOLS.map((tool) => (
@@ -105,6 +111,7 @@ function Row({ tool, accounts, settings, info, change }: RowProps) {
             <State account={main} showsVersion />
           </span>
         </button>
+        {main && isMissing(main) && <DownloadButton link={tool.harness} name={name} />}
         {main && !info.readOnly && <LoginButton account={main} />}
         <input
           className="switch"
@@ -157,6 +164,7 @@ function State({ account, showsVersion = false }: StateProps) {
 
 function describe(account: Provider | null): [string, Key] {
   if (!account) return ["off", "providers.unknown"];
+  if (isMissing(account)) return ["off", "providers.notInstalled"];
   if (!account.installed) return ["off", "providers.missing"];
   if (account.home && !account.exists) return ["out", "providers.noFolder"];
   if (account.signedIn === null) return ["off", "providers.unknown"];

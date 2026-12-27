@@ -250,6 +250,8 @@ impl App {
                 let front = body["app"].as_str().map(str::to_owned);
                 world.fake.state().frontmost = front;
             }
+            // 入っていなかったツールとアプリを、すべて入れる。
+            "install" => world.fake.state().has_all = true,
             "cannot-open" => world.fake.state().cannot_open = true,
             "traffic" => scenario::traffic(world, body["past"].as_i64().unwrap_or(0)),
             "request" => scenario::request(world),

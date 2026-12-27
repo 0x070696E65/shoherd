@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Effort, Maker, Model, Provider } from "../api";
-import { accountName, makerOf, select } from "./providers";
+import { accountName, isMissing, makerOf, select } from "./providers";
 
 const model = (id: string, efforts: Effort[], suggested = false): Model => ({
   id,
@@ -78,4 +78,10 @@ test("モデルの一覧が取れなければ、ツールの標準のモデル�
 test("加えたアカウントは、フォルダの名前で示す", () => {
   expect(accountName("/home/me/.claude-work")).toBe(".claude-work");
   expect(accountName("/home/me/.claude-work/")).toBe(".claude-work");
+});
+
+test("設定で決めた場所にコマンドがないだけなら、入っていないとはみなさない", () => {
+  expect(isMissing(provider({}))).toBe(false);
+  expect(isMissing(provider({ installed: false }))).toBe(true);
+  expect(isMissing(provider({ installed: false, foundCommand: "/opt/bin/claude" }))).toBe(false);
 });

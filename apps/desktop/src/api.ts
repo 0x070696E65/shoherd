@@ -481,8 +481,10 @@ export interface Update {
   progress: number | null;
 }
 
-/** 「アプリについて」のリンク */
-export type Link = "github" | "x" | "license";
+/** 監視できるアプリ */
+export type App = "chat-gpt" | "antigravity" | "t3-code" | "orca" | "cmux" | "herdr";
+/** 「アプリについて」のリンクと、ダウンロードの案内 */
+export type Link = "github" | "x" | "license" | Harness | App;
 
 export type OpenWith = "files" | "terminal" | "editor";
 /** 行に表示しているパス、データの保存先、内訳の1つ（値はその名前） */
@@ -532,6 +534,8 @@ export const api = {
   openDisk: (view: DiskView, entryId: string, openWith: OpenWith, place: DiskPlace) =>
     call<null>("open-disk", { view, entryId, with: openWith, place }),
   providers: () => call<Provider[]>("providers"),
+  /** 入っているアプリと、そのアイコン */
+  installedApps: () => call<Partial<Record<App, string | null>>>("installed-apps"),
   /** ブラウザでログインが終わるまで待つ */
   login: (harness: Harness, home: string | null) => call<LoginResult>("login", { harness, home }),
   /** ブラウザに出たコードを渡す。受け付けられずに待ち続けていれば `false` */

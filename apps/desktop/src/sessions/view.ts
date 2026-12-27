@@ -1,6 +1,6 @@
 // 一覧の絞り込み、並び替え、集計。画面に触れない計算だけを置く。
 
-import type { Info, Origin, Session, Settings, SwitchKey } from "../api";
+import type { App, Info, Session, Settings, SwitchKey } from "../api";
 
 export const STATE_TABS = [
   "all",
@@ -23,8 +23,8 @@ const HARNESSES = [
   { harness: "grok", setting: "grok", name: "Grok" },
 ] as const;
 
-interface App {
-  origin: Origin;
+interface WatchedApp {
+  origin: App;
   /** 監視するかの設定 */
   setting: SwitchKey;
   name: string;
@@ -38,7 +38,7 @@ const APPS = [
   { origin: "orca", setting: "orca", name: "Orca" },
   { origin: "cmux", setting: "cmux", name: "cmux" },
   { origin: "herdr", setting: "herdr", name: "Herdr" },
-] as const satisfies App[];
+] as const satisfies WatchedApp[];
 
 /** この OS で使えるアプリ。cmux は macOS にしかない。 */
 export const appsOn = (platform: Info["platform"]) =>

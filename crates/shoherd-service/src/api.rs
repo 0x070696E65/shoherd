@@ -111,6 +111,8 @@ pub enum Request {
     },
     /// 各ツールの版、ログインしているか、使えるモデル
     Providers,
+    /// 監視できるアプリのうち、入っているもの
+    InstalledApps,
     /// ブラウザでログインが終わるまで待つ
     Login {
         harness: Harness,
@@ -240,6 +242,7 @@ impl Service {
                 place,
             } => json(&self.open_disk(view, &entry_id, with, &place)?),
             Request::Providers => json(&self.providers()),
+            Request::InstalledApps => json(&self.installed_apps()),
             Request::Login { harness, home } => json(&self.login(harness, home.as_deref())?),
             Request::EnterLoginCode {
                 harness,
@@ -273,12 +276,17 @@ impl Service {
         &self,
         apps: [(K, Option<&str>); N],
     ) -> HashMap<K, String> {
-        let icon = |(key, app): (K, Option<&str>)| {
-            let png = self.ports.desktop.app_icon(app?)?;
-            let url = format!("data:image/png;base64,{}", BASE64_STANDARD.encode(png));
-            Some((key, url))
-        };
+        let icon = |(key, app): (K, Option<&str>)| Some((key, self.icon(app?)?));
         apps.into_iter().filter_map(icon).collect()
+    }
+
+    /// `data:` の URL にしたアイコン。アプリがなければ `None`
+    pub(crate) fn icon(&self, bundle_id: &str) -> Option<String> {
+        let png = self.ports.desktop.app_icon(bundle_id)?;
+        Some(format!(
+            "data:image/png;base64,{}",
+            BASE64_STANDARD.encode(png)
+        ))
     }
 }
 

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::thread;
 
-use shoherd_core::{IconArt, IconDesign, Status, painted, sheep};
+use shoherd_core::{IconArt, IconDesign, Origin, Status, painted, sheep};
 use shoherd_service::{Desktop, PathPrompt, Tray, TraySession, TrayUpdate};
 use tauri::image::Image;
 use tauri::menu::{IconMenuItem, Menu, MenuItem, PredefinedMenuItem};
@@ -447,5 +447,16 @@ impl Desktop for SystemDesktop {
     #[cfg(not(target_os = "macos"))]
     fn app_icon(&self, _bundle_id: &str) -> Option<Vec<u8>> {
         None
+    }
+
+    fn has_app(&self, app: Origin) -> bool {
+        if app == Origin::Herdr {
+            return shoherd_service::which("herdr").is_some();
+        }
+        #[cfg(target_os = "macos")]
+        return shoherd_service::open::bundle_id(app).is_some_and(crate::app_icon::is_installed);
+        #[cfg(not(target_os = "macos"))]
+        return (self.app.path().home_dir())
+            .is_ok_and(|home| shoherd_service::has_data(app, &home));
     }
 }
