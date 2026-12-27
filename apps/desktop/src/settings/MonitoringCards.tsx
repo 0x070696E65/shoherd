@@ -1,13 +1,16 @@
 import type { Info, Settings } from "../api";
 import { formatRange } from "../common/format";
 import { useT } from "../common/i18n";
-import { appsOn, HARNESSES } from "../sessions/view";
+import { appsOn } from "../sessions/view";
 import { Card, DraftInput, Row, Toggle } from "./fields";
+import { ProviderCard } from "./ProviderCard";
 import { ToolIcon } from "./ToolIcon";
 
 interface Props {
   settings: Settings;
   info: Info;
+  /** この項目を開いているか */
+  isShown: boolean;
   change: (patch: Partial<Settings>) => void;
 }
 
@@ -15,7 +18,7 @@ interface Props {
 const RANGES = [6, 12, 24, 72, 168, 336, 720];
 
 /** 監視するプロバイダーとアプリ、期間、異常とみなすしきい値。 */
-export function MonitoringCards({ settings, info, change }: Props) {
+export function MonitoringCards({ settings, info, isShown, change }: Props) {
   const t = useT();
   // 設定のファイルを直接書き換えたときの値も、選んだままにする。
   const ranges = [...new Set([...RANGES, settings.listedHours])].sort((a, b) => a - b);
@@ -47,17 +50,7 @@ export function MonitoringCards({ settings, info, change }: Props) {
         </Row>
       </Card>
 
-      <Card title={t("settings.section.providers")}>
-        {HARNESSES.map(({ setting, harness, name }) => (
-          <Toggle
-            key={setting}
-            label={name}
-            icon={<ToolIcon name={name} icon={info.toolIcons[harness]} />}
-            checked={settings[setting]}
-            onChange={(checked) => change({ [setting]: checked })}
-          />
-        ))}
-      </Card>
+      <ProviderCard {...{ settings, info, isShown, change }} />
 
       <Card title={t("tool.app")}>
         {appsOn(info.platform).map(({ setting, origin, name }) => (

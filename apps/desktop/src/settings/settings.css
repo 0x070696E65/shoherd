@@ -266,7 +266,7 @@ img.tool-icon {
 .efforts > .setting-note {
   margin: 0 3px 6px;
 }
-/* プロバイダー。ログインのボタンを除き、行のどこを押しても開閉する。 */
+/* プロバイダー。スイッチを除き、行のどこを押しても開閉する。 */
 .card-rows > .provider {
   padding: 0;
 }
@@ -309,6 +309,14 @@ img.tool-icon {
 .provider-actions {
   display: flex;
   gap: 6px;
+}
+.provider-watch {
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--sub);
+  font-size: 11px;
 }
 .provider-mark {
   flex: none;

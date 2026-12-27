@@ -16,7 +16,7 @@ export const STATE_TABS = [
 export type StateTab = (typeof STATE_TABS)[number];
 
 /** 実際に作業するエージェント。 */
-export const HARNESSES = [
+const HARNESSES = [
   { harness: "claude-code", setting: "claudeCode", name: "Claude Code" },
   { harness: "codex", setting: "codex", name: "Codex" },
   { harness: "agy", setting: "agy", name: "agy" },

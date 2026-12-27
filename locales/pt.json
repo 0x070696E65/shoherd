@@ -374,6 +374,8 @@
   "settings.choose": "Escolher",
   "settings.pickFailed": "Não foi possível escolher o local: {reason}",
   "settings.badPath": "Informe um local que comece com “/” ou “~/”",
+  "providers.watch": "Monitorar",
+  "providers.watchTool": "Monitorar {tool}",
   "providers.checking": "Verificando…",
   "providers.signedIn": "Conectado",
   "providers.signedOut": "Não conectado",

@@ -17,7 +17,7 @@ const provider = (page: Page, name: string) => page.locator(".provider", { hasTe
 const modelButton = (page: Page) => page.getByRole("button", { name: /^モデル: / });
 
 async function openProvider(page: Page, name: string) {
-  await openSettings(page, "プロバイダー");
+  await openSettings(page, "監視");
   await provider(page, name).locator(".provider-head").click();
 }
 
@@ -153,16 +153,23 @@ test("保存先を、フォルダを選ぶ画面で決められる", async ({ pa
   await expect(place).toHaveAttribute("placeholder", "~");
 });
 
-test("プロバイダーに、ログインの状態と版が出て、行のどこを押しても開閉する", async ({ page }) => {
-  await openSettings(page, "プロバイダー");
+test("プロバイダーに、ログインの状態と版が出て、監視するツールを選べる", async ({ page, app }) => {
+  const count = async () => Number(await page.locator(".session-count").textContent());
+  await row(page, "run").waitFor();
+  const before = await count();
+  await openSettings(page, "監視");
+  const titles = ["監視", "プロバイダー", "アプリ", "異常検知のしきい値"];
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(titles);
   await expect(provider(page, "Claude Code")).toContainText("ログイン済み · v2.1.358");
   await expect(provider(page, "Codex")).toContainText("未ログイン · v0.180.0");
   await expect(provider(page, "Antigravity")).toContainText("ログイン済み · v1.6.4");
   await expect(provider(page, "Grok Build")).toContainText("コマンドが見つかりません");
 
-  // 監視するかは「監視」だけで選ぶ。
-  await expect(page.getByRole("switch")).toHaveCount(0);
+  // スイッチを押しても開かず、ほかのところはどこを押しても開閉する。
+  const watched = page.getByLabel("Codex を監視");
+  await saveSettings(page, () => watched.click());
   const place = page.getByLabel("Codex の保存先", { exact: true });
+  await expect(place).toHaveCount(0);
   const head = provider(page, "Codex").locator(".provider-head");
   const { width } = (await head.boundingBox())!;
   const mark = { position: { x: width - 22, y: 29 } };
@@ -174,6 +181,18 @@ test("プロバイダーに、ログインの状態と版が出て、行のど�
     await head.click(mark);
     await expect(place).toHaveCount(0);
   }
+
+  // オフにしたものは、行も、絞り込みの選択肢も出ない。
+  await button(page, "セッション").click();
+  await expect.poll(count).toBeLessThan(before);
+  const tools = await openTools(page);
+  await expect(tools.getByLabel("Claude Code")).toBeVisible();
+  await expect(tools.getByLabel("Codex")).toHaveCount(0);
+
+  await app.control("restart");
+  await page.reload();
+  await openSettings(page, "監視");
+  await expect(watched).not.toBeChecked();
 });
 
 test("別のアカウントの保存先を加え、そのモデルに頼める", async ({ page, app }) => {
@@ -214,7 +233,7 @@ test("別のアカウントの保存先を加え、そのモデルに頼める",
 });
 
 test("ログインしていないツールに、ブラウザでログインできる", async ({ page, app }) => {
-  await openSettings(page, "プロバイダー");
+  await openSettings(page, "監視");
   const codex = provider(page, "Codex");
   const login = button(page, "Codex にログイン");
   const cancel = button(page, "Codex のログインをやめる");
@@ -225,7 +244,7 @@ test("ログインしていないツールに、ブラウザでログインで�
 
   // ほかの画面を見て戻っても、待っている。
   await button(page, "会話履歴").click();
-  await openSettings(page, "プロバイダー");
+  await openSettings(page, "監視");
   await expect(cancel).toBeVisible();
   expect((await app.control("state")).waitingLogins).toBe(1);
   await cancel.click();
@@ -331,38 +350,6 @@ test("ブラウザに出たコードを貼り付けて、ログインを終え�
   await button(page, "Codex にログイン").click();
   await expect(provider(page, "Codex")).toContainText("ブラウザでログインしてください");
   await expect(page.getByLabel(/のコード$/)).toHaveCount(0);
-});
-
-test("監視するプロバイダーを、アプリの上で選べる", async ({ page, app }) => {
-  const count = async () => Number(await page.locator(".session-count").textContent());
-  await row(page, "run").waitFor();
-  const before = await count();
-  await openSettings(page, "監視");
-  const titles = ["監視", "プロバイダー", "アプリ", "異常検知のしきい値"];
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(titles);
-  const providers = page.locator(".card", {
-    has: page.getByRole("heading", { name: "プロバイダー" }),
-  });
-  await expect(providers.locator(".setting-label")).toHaveText([
-    "Claude Code",
-    "Codex",
-    "agy",
-    "Grok",
-  ]);
-  const codex = providers.getByLabel("Codex");
-  await expect(codex).toBeChecked();
-  await saveSettings(page, () => codex.click());
-
-  // オフにしたものは、行も、絞り込みの選択肢も出ない。起動し直しても残る。
-  await button(page, "セッション").click();
-  await expect.poll(count).toBeLessThan(before);
-  const menu = await openTools(page);
-  await expect(menu.getByLabel("Claude Code")).toBeVisible();
-  await expect(menu.getByLabel("Codex")).toHaveCount(0);
-  await app.control("restart");
-  await page.reload();
-  await openSettings(page, "監視");
-  await expect(codex).not.toBeChecked();
 });
 
 test("監視するアプリと、一覧に出す期間を選べる", async ({ page }) => {
@@ -664,7 +651,7 @@ test("アイコンを言葉で頼んで描いてもらい、直してから使�
 test("設定の左のメニューで項目を切り替え、頼みかけの文は残る", async ({ page }) => {
   await button(page, "設定").click();
   const menu = page.getByRole("navigation", { name: "設定の項目" });
-  const names = ["監視", "プロバイダー", "通知", "言語", "起動", "効果音", "アイコン"];
+  const names = ["監視", "通知", "言語", "起動", "効果音", "アイコン"];
   await expect(menu.getByRole("button")).toHaveText(names);
   await expect(page.getByLabel("応答なし")).toBeVisible();
 
@@ -673,7 +660,6 @@ test("設定の左のメニューで項目を切り替え、頼みかけの文�
   await expect(page.getByLabel("監視を有効にする")).toBeHidden();
   await page.getByLabel("AI に作ってもらう").fill("鈴の音");
   for (const [name, item] of [
-    ["プロバイダー", "Codex にログイン"],
     ["通知", "完了時の OS 通知"],
     ["言語", "表示言語"],
     ["アイコン", "表示するアイコン"],

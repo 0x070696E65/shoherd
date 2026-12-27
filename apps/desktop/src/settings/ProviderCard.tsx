@@ -1,6 +1,14 @@
 import { ChevronDown, Plus, X } from "lucide-react";
 import { Fragment, useId, useState } from "react";
-import { api, type Harness, type Info, type KeyOf, type Provider, type Settings } from "../api";
+import {
+  api,
+  type Harness,
+  type Info,
+  type KeyOf,
+  type Provider,
+  type Settings,
+  type SwitchKey,
+} from "../api";
 import { describeError } from "../common/errors";
 import { shortenHome } from "../common/format";
 import { useT, type Key } from "../common/i18n";
@@ -14,6 +22,7 @@ interface Tool {
   harness: Harness;
   /** コマンドの名前 */
   program: string;
+  watched: SwitchKey;
   command: KeyOf<string | null>;
   /** 保存先を変えられるツールだけが持つ */
   home?: KeyOf<string | null>;
@@ -24,6 +33,7 @@ const TOOLS: Tool[] = [
   {
     harness: "claude-code",
     program: "claude",
+    watched: "claudeCode",
     command: "claudeCommand",
     home: "claudeHome",
     others: "claudeOthers",
@@ -31,12 +41,13 @@ const TOOLS: Tool[] = [
   {
     harness: "codex",
     program: "codex",
+    watched: "codex",
     command: "codexCommand",
     home: "codexHome",
     others: "codexOthers",
   },
-  { harness: "agy", program: "agy", command: "agyCommand" },
-  { harness: "grok", program: "grok", command: "grokCommand" },
+  { harness: "agy", program: "agy", watched: "agy", command: "agyCommand" },
+  { harness: "grok", program: "grok", watched: "grok", command: "grokCommand" },
 ];
 
 interface Props {
@@ -47,7 +58,7 @@ interface Props {
   change: (patch: Partial<Settings>) => void;
 }
 
-/** 各ツールの状態、保存先とコマンドの場所。 */
+/** 各ツールの状態、監視するか、保存先とコマンドの場所。 */
 export function ProviderCard({ isShown, ...rest }: Props) {
   const t = useT();
   const { data, isError } = useProviders(isShown);
@@ -72,6 +83,7 @@ interface RowProps extends Omit<Props, "isShown"> {
 }
 
 function Row({ tool, accounts, settings, info, change }: RowProps) {
+  const t = useT();
   const details = useId();
   const [isOpen, setIsOpen] = useState(false);
   const name = PROVIDER_NAMES[tool.harness];
@@ -93,6 +105,17 @@ function Row({ tool, accounts, settings, info, change }: RowProps) {
           </span>
         </button>
         {main && !info.readOnly && <LoginButton account={main} />}
+        <label className="provider-watch">
+          <span aria-hidden>{t("providers.watch")}</span>
+          <input
+            className="switch"
+            type="checkbox"
+            role="switch"
+            aria-label={t("providers.watchTool", { tool: name })}
+            checked={settings[tool.watched]}
+            onChange={(event) => change({ [tool.watched]: event.target.checked })}
+          />
+        </label>
         <ChevronDown className="provider-mark" size={16} aria-hidden />
       </div>
       {main && <LoginCode account={main} />}

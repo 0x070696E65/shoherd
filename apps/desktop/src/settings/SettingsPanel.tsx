@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Blocks, Eye, Image, Languages, Power, Volume2 } from "lucide-react";
+import { Bell, Eye, Image, Languages, Power, Volume2 } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { api, type Info, type Settings } from "../api";
 import { describeError } from "../common/errors";
@@ -8,12 +8,10 @@ import { useToast } from "../common/toast";
 import { Card, Row, Toggle } from "./fields";
 import { IconCard } from "./IconCard";
 import { MonitoringCards } from "./MonitoringCards";
-import { ProviderCard } from "./ProviderCard";
 import { SoundCard } from "./SoundCard";
 
 const SECTIONS = [
   ["monitoring", Eye],
-  ["providers", Blocks],
   ["notifications", Bell],
   ["language", Languages],
   ["startup", Power],
@@ -37,8 +35,9 @@ export function SettingsPanel({ settings, info, change }: Props) {
     body.current?.scrollTo(0, 0);
   };
   const cards: Record<Section, ReactNode> = {
-    monitoring: <MonitoringCards {...{ settings, info, change }} />,
-    providers: <ProviderCard {...{ settings, info, change }} isShown={current === "providers"} />,
+    monitoring: (
+      <MonitoringCards {...{ settings, info, change }} isShown={current === "monitoring"} />
+    ),
     notifications: <NotificationCard {...{ settings, change }} />,
     language: <LanguageCard {...{ settings, change }} />,
     startup: <StartupCard {...{ settings, change }} platform={info.platform} />,

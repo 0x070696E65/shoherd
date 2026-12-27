@@ -34,7 +34,7 @@ test("進行中の経過時間は、一覧を取り直さなくても進む", as
 });
 
 test("知らせは、しばらくすると消える", async ({ page }) => {
-  await openSettings(page, "プロバイダー");
+  await openSettings(page, "監視");
   await page.getByRole("button", { name: /^Claude Code/ }).click();
   await page.getByLabel("Claude Code の保存先", { exact: true }).fill("work");
   await page.keyboard.press("Enter");
