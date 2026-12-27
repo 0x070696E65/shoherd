@@ -1,6 +1,7 @@
 //! 標準のアイコンにする、右へ歩く羊。
 //!
-//! 見ていて酔わないように体は上下させず、足だけを交互に出す。
+//! 見ていて酔わないように体は上下させず、足だけを交互に出す。小さくしてもつぶれないよう、
+//! 足は前と後ろに1本ずつにする。
 //! 止まった絵を写した `app-icon.svg` と `Sheep.tsx` があるので、形を変えたら両方も直す。
 
 use std::f32::consts::FRAC_PI_2;
@@ -48,13 +49,14 @@ const EAR: [(f32, f32); 14] = [
     (15.14, 7.27),
 ];
 const EYE: (f32, f32, f32) = (20.1, 9.25, 0.85);
-/// 足の付け根の横の位置と、踏み出す順（1回りのうちの割合）。後ろ足、前足の順
-const LEGS: [(f32, f32); 4] = [(5.7, 0.25), (6.3, 0.75), (14.0, 0.37), (14.6, 0.87)];
+/// 後ろ足と前足の、付け根の横の位置、外への傾き（度）、踏み出す順（1回りのうちの割合）。
+/// 傾けておかないと、内側へ振ったときに足先がくっつく。
+const LEGS: [(f32, f32, f32); 2] = [(6.2, 4.0, 0.25), (13.8, -4.0, 0.75)];
 
 pub fn sheep() -> IconDesign {
     let nod = || vec![motion(MotionKind::Swing, 15.5, 9.0, 2.0, 0.1)];
     let shape = |ink, points: &[(f32, f32)]| part(Shape::Blob, ink, points, nod());
-    let mut parts: Vec<_> = LEGS.iter().map(|&(x, phase)| leg(x, phase)).collect();
+    let mut parts: Vec<_> = LEGS.map(leg).into();
     parts.push(part(Shape::Ellipse, Ink::Fill, &BODY, Vec::new()));
     parts.extend(WOOL.map(|circle| round(Ink::Fill, circle, Vec::new())));
     // 1色で描くので、頭と耳の周りを空けて体と見分けられるようにする。
@@ -70,12 +72,12 @@ pub fn sheep() -> IconDesign {
 }
 
 /// 下へ細くなり、先が丸い足。後ろへ振る間は地面に着き、前へ振る間は少し上がる。
-fn leg(x: f32, phase: f32) -> Part {
+fn leg((x, lean, phase): (f32, f32, f32)) -> Part {
     const HIP: f32 = 12.6;
     const LENGTH: f32 = 8.1;
-    const TOP: f32 = 1.25;
-    const FOOT: f32 = 0.9;
-    const ROUND: f32 = 0.83;
+    const TOP: f32 = 1.3;
+    const FOOT: f32 = 1.0;
+    const ROUND: f32 = 0.92;
     const LIFT: f32 = 0.45;
     let ankle = LENGTH - ROUND;
     let side = |down: f32| (TOP + (FOOT - TOP) * down, ankle * down);
@@ -87,10 +89,14 @@ fn leg(x: f32, phase: f32) -> Part {
     right.extend((0..=4).map(toe));
     let left = right.iter().rev().map(|&(across, down)| (-across, down));
     let outline: Vec<_> = right.iter().copied().chain(left).collect();
-    let placed = |(across, down)| (x + across, HIP + down);
+    let (sin, cos) = lean.to_radians().sin_cos();
+    let placed = |(across, down)| {
+        let (leaned, height) = (across * cos - down * sin, across * sin + down * cos);
+        (x + leaned, HIP + height)
+    };
     let points: Vec<_> = outline.into_iter().map(placed).collect();
     let motions = vec![
-        motion(MotionKind::Swing, x, HIP, 21.0, phase),
+        motion(MotionKind::Swing, x, HIP, 16.0, phase),
         motion(MotionKind::Move, 0.0, LIFT, 0.0, phase + 0.25),
     ];
     part(Shape::Blob, Ink::Fill, &points, motions)
