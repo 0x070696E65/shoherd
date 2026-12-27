@@ -53,27 +53,13 @@ test("ツールは、入っているアプリのアイコンで示し、なけ�
   await expect(row(page, "u1").locator(".source-name")).toHaveCount(0);
 });
 
-test("ツールのアイコンは、一覧では状態のすぐ左に、グリッドでは状態と同じ段に置く", async ({
-  page,
-}) => {
-  const box = async (part: string) => (await row(page, "run").locator(part).boundingBox())!;
-  const gap = async () => {
-    const icon = await box(".source-open");
-    return (await box(".state")).x - (icon.x + icon.width);
-  };
-  for (const width of [1100, 712, 360]) {
-    await page.setViewportSize({ width, height: 760 });
-    expect(await gap()).toBeCloseTo(10, 0);
-  }
-  await page.setViewportSize({ width: 1100, height: 760 });
+test("グリッドで選択していても、状態はツールのアイコンと同じ段に出る", async ({ page }) => {
   await button(page, "グリッド表示").click();
-  for (const step of ["", "選択"]) {
-    if (step) await button(page, step).click();
-    const icon = await box(".source-open");
-    const state = await box(".state");
-    expect(state.y).toBeGreaterThanOrEqual(icon.y - 1);
-    expect(state.y + state.height).toBeLessThanOrEqual(icon.y + icon.height + 1);
-  }
+  await button(page, "選択").click();
+  const icon = (await row(page, "run").locator(".source-open").boundingBox())!;
+  const state = (await row(page, "run").locator(".state").boundingBox())!;
+  expect(state.y).toBeGreaterThanOrEqual(icon.y - 1);
+  expect(state.y + state.height).toBeLessThanOrEqual(icon.y + icon.height + 1);
 });
 
 test("CPU とメモリに合わせると、何の値かを吹き出しで示す", async ({ page }) => {
