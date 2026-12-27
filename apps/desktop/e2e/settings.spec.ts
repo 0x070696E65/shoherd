@@ -651,7 +651,16 @@ test("アイコンを言葉で頼んで描いてもらい、直してから使�
 test("設定の左のメニューで項目を切り替え、頼みかけの文は残る", async ({ page }) => {
   await button(page, "設定").click();
   const menu = page.getByRole("navigation", { name: "設定の項目" });
-  const names = ["監視", "通知", "言語", "起動", "効果音", "アイコン", "アップデート"];
+  const names = [
+    "監視",
+    "通知",
+    "言語",
+    "起動",
+    "効果音",
+    "アイコン",
+    "アップデート",
+    "アプリについて",
+  ];
   await expect(menu.getByRole("button")).toHaveText(names);
   await expect(page.getByLabel("応答なし")).toBeVisible();
 
@@ -712,4 +721,24 @@ test("横に並ぶボタンと選択欄は、高さが揃う", async ({ page }) 
   await button(page, "会話履歴").click();
   await button(page, "再計測").waitFor();
   expect(await heights(".disk-tools")).toEqual([30, 30]);
+});
+
+test("アプリについてのリンクをブラウザで開き、まだないページは押せない", async ({ page, app }) => {
+  await openSettings(page, "アプリについて");
+  const link = (name: RegExp) => page.getByRole("button", { name });
+  await link(/^GitHub/).click();
+  await link(/^開発者の X/).click();
+  await link(/^ライセンス/).click();
+  await expect
+    .poll(async () => (await app.control("state")).opened)
+    .toEqual([
+      'Url("https://github.com/hukusuke1007/shoherd")',
+      'Url("https://x.com/hobbydevelop")',
+      'Url("https://github.com/hukusuke1007/shoherd/blob/main/LICENSE")',
+    ]);
+  await expect(link(/^プライバシーポリシー/)).toBeDisabled();
+
+  await app.control("cannot-open");
+  await link(/^GitHub/).click();
+  await expect(page.getByRole("status")).toContainText("開けませんでした");
 });

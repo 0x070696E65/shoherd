@@ -1,11 +1,21 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, CircleArrowUp, Eye, Image, Languages, Power, Volume2 } from "lucide-react";
+import {
+  Bell,
+  CircleArrowUp,
+  Eye,
+  Image,
+  Info as InfoIcon,
+  Languages,
+  Power,
+  Volume2,
+} from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { api, type Info, type Settings } from "../api";
 import { describeError } from "../common/errors";
 import { LANGUAGES, useT } from "../common/i18n";
 import { useToast } from "../common/toast";
 import { UpdateCard } from "../update/UpdateCard";
+import { AboutCard } from "./AboutCard";
 import { Card, Row, Toggle } from "./fields";
 import { IconCard } from "./IconCard";
 import { MonitoringCards } from "./MonitoringCards";
@@ -19,6 +29,7 @@ const SECTIONS = [
   ["sound", Volume2],
   ["icon", Image],
   ["update", CircleArrowUp],
+  ["about", InfoIcon],
 ] as const;
 type Section = (typeof SECTIONS)[number][0];
 
@@ -46,6 +57,7 @@ export function SettingsPanel({ settings, info, change }: Props) {
     icon: <IconCard {...{ settings, info, change }} isShown={current === "icon"} />,
     sound: <SoundCard {...{ settings, info, change }} isShown={current === "sound"} />,
     update: <UpdateCard {...{ settings, change }} />,
+    about: <AboutCard />,
   };
 
   return (

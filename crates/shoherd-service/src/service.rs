@@ -24,7 +24,7 @@ use crate::login::Logins;
 use crate::monitor::Monitor;
 use crate::network::Network;
 use crate::notify::Tray;
-use crate::open::{Destination, DiskPlace, OpenWith, Opener, link, opened_with, origin_app};
+use crate::open::{Destination, DiskPlace, Link, OpenWith, Opener, link, opened_with, origin_app};
 use crate::resume::{self, Resumed};
 use crate::settings::{Settings, Store};
 use crate::terminate::{Sent, Signals};
@@ -342,6 +342,11 @@ impl Service {
     pub fn open_workspace(&self, id: &str, with: OpenWith) -> Result<(), Error> {
         let path = self.session(id)?.cwd.ok_or(Error::NotFound)?;
         self.open_path(&path, with)
+    }
+
+    pub fn open_link(&self, link: Link) -> Result<(), Error> {
+        let destination = Destination::Url(link.url().into());
+        Ok(self.ports.opener.open(&destination)?)
     }
 
     /// 容量の画面の行が指す場所を開く。

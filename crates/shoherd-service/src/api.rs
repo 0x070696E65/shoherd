@@ -11,7 +11,7 @@ use serde_json::Value;
 use shoherd_core::{ActionKind, DiskView, Harness, LogSource, MarkColor, Origin};
 
 use crate::network::{Part, Place};
-use crate::open::{DiskPlace, OpenWith, bundle_id};
+use crate::open::{DiskPlace, Link, OpenWith, bundle_id};
 use crate::provider::Maker;
 use crate::service::{Error, Service};
 use crate::settings::Settings;
@@ -44,6 +44,10 @@ pub enum Request {
     OpenWorkspace {
         id: String,
         with: OpenWith,
+    },
+    /// 「アプリについて」のリンクを、ブラウザで開く
+    OpenLink {
+        link: Link,
     },
     /// 今エージェントに送られている内容。まだ読めないツールなら `null`
     Context {
@@ -207,6 +211,7 @@ impl Service {
             Request::SetColor { id, color } => json(&self.set_color(&id, color)?),
             Request::OpenSession { id } => json(&self.open_session(&id)?),
             Request::OpenWorkspace { id, with } => json(&self.open_workspace(&id, with)?),
+            Request::OpenLink { link } => json(&self.open_link(link)?),
             Request::Context { id, seen } => json(&self.context(&id, seen.as_deref())?),
             Request::OpenContext { id } => json(&self.open_context(&id)?),
             Request::Network {

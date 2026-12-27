@@ -43,6 +43,25 @@ pub enum OpenWith {
     Editor,
 }
 
+/// 「アプリについて」に並べるリンク。画面からは行き先の名前だけを受け取り、好きな URL は開かせない。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Link {
+    Github,
+    X,
+    License,
+}
+
+impl Link {
+    pub fn url(self) -> &'static str {
+        match self {
+            Self::Github => "https://github.com/hukusuke1007/shoherd",
+            Self::X => "https://x.com/hobbydevelop",
+            Self::License => "https://github.com/hukusuke1007/shoherd/blob/main/LICENSE",
+        }
+    }
+}
+
 /// 容量の画面の行のうち、どこを開くか。
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]

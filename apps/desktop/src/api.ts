@@ -481,6 +481,9 @@ export interface Update {
   progress: number | null;
 }
 
+/** 「アプリについて」のリンク */
+export type Link = "github" | "x" | "license";
+
 export type OpenWith = "files" | "terminal" | "editor";
 /** 行に表示しているパス、データの保存先、内訳の1つ（値はその名前） */
 export type DiskPlace = "shown" | "storage" | { part: string };
@@ -504,6 +507,8 @@ export const api = {
   openSession: (id: string) => call<null>("open-session", { id }),
   openWorkspace: (id: string, openWith: OpenWith) =>
     call<null>("open-workspace", { id, with: openWith }),
+  /** ブラウザで開く。行き先は Rust 側で決める */
+  openLink: (link: Link) => call<null>("open-link", { link }),
   /** `seen` の印を取ったときからログが変わっていなければ `null` */
   context: (id: string, seen?: string) => call<ContextReading | null>("context", { id, seen }),
   /** 全文を、既定のテキストエディタで開く */
