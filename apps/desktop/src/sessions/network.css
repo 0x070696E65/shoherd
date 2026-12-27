@@ -32,6 +32,11 @@
   opacity: 0.7;
   font-variant-numeric: tabular-nums;
 }
+/* 数千行になるので、高さを決めて中でスクロールする。 */
+.network-list {
+  max-height: min(388px, 60vh);
+  overflow-y: auto;
+}
 .network-line {
   display: grid;
   grid-template-columns: 14px 54px minmax(130px, 22%) minmax(0, 1fr) 56px 56px 50px;
@@ -54,7 +59,11 @@
   max-width: 100%;
 }
 .network-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
   height: 24px;
+  background: var(--code);
   border-color: var(--border);
   color: var(--sub);
   font-size: 11px;
@@ -144,47 +153,72 @@
   border-bottom: 1px solid var(--border);
   background: #0e0e11;
 }
-.network-detail figure {
-  margin: 0 0 10px;
-}
-.network-detail figcaption {
+/* 列が1つの時間。上から送信、受信、始めからの時間。 */
+.network-graph {
   display: flex;
-  gap: 14px;
-  margin-bottom: 4px;
+  margin: 0 0 14px;
   color: var(--sub);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+  line-height: 14px;
 }
-.network-detail figcaption .sent::before,
-.network-detail figcaption .received::before {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 5px;
-  border-radius: 2px;
+.network-graph > div {
+  flex: none;
+  margin-right: 20px;
+}
+.network-graph > span {
+  flex: 0 1 60px;
+  min-width: 0;
+}
+.network-graph > * > span {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 48px;
+  padding-top: 18px;
+}
+.network-graph > span > span {
+  border-bottom: 1px solid #3a3a41;
+}
+.network-graph i {
+  position: relative;
+  width: min(24px, 100% - 2px);
+  min-width: 1px;
+  min-height: 2px;
+  border-radius: 3px 3px 0 0;
+  background: var(--sub);
+  font-style: normal;
+}
+.network-graph.dense i {
+  border-radius: 1px 1px 0 0;
+}
+.network-graph > span:hover i {
   background: var(--fg);
-  content: "";
 }
-.network-detail figcaption .received::before {
-  background: #8b8b94;
+.network-graph i > * {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  color: var(--fg);
+  font-size: 11px;
+  font-weight: 400;
+  white-space: nowrap;
+  transform: translateX(-50%);
 }
-.network-detail figcaption span:last-child {
-  margin-left: auto;
+/* 棒が細いと量の方が長いので、内側へ伸ばす。 */
+.network-graph.dense i > * {
+  left: 0;
+  transform: none;
 }
-.network-detail svg {
-  display: block;
-  width: 100%;
-  height: 74px;
+.network-graph.dense > .late i > * {
+  right: 0;
+  left: auto;
 }
-.network-detail path {
-  fill: var(--fg);
-}
-.network-detail path.received {
-  fill: #8b8b94;
-}
-.network-detail path.axis {
-  stroke: var(--border);
-  vector-effect: non-scaling-stroke;
+.network-graph time {
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
+  white-space: nowrap;
 }
 .network-facts {
   display: grid;
@@ -227,5 +261,8 @@
   }
   .network-facts {
     grid-template-columns: 1fr;
+  }
+  .network-graph small {
+    display: none;
   }
 }

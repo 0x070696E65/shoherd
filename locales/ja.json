@@ -173,8 +173,6 @@
   "network.seconds": "{count} 秒",
   "network.instant": "<1 秒",
   "network.graph": "送信と受信の移り変わり",
-  "network.step": "{count} 秒ごと",
-  "network.peak": "最大 {size}",
   "network.unmeasured": "通信量は測れていません",
   "network.rest": "{list} ほか {count} 件",
   "network.trips": "{count} 回",

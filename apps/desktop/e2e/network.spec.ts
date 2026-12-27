@@ -44,7 +44,11 @@ test("通信を新しい順に並べ、押すと詳細を開く", async ({ page,
   await expect(detail).toContainText("192.0.2.10:443");
   await expect(detail).toContainText("claude (90)");
   await expect(detail).toContainText("req_r1");
-  await expect(detail.getByRole("img")).toBeVisible();
+  // 量は、送った時と受けた時の棒に書く。
+  const graph = detail.getByRole("img", { name: "送信と受信の移り変わり" });
+  await expect(graph).toHaveText("送信受信92 KB0 秒1 秒6 KB2 秒3 秒4 秒5 秒400 B21 KB6 秒");
+  await graph.getByText("6 秒").hover();
+  await expect(page.getByRole("tooltip")).toHaveText("6 秒送信 400 B · 受信 21 KB");
   // ほかの行を開いても、閉じない。
   await line(page, /git push/).click();
   await expect(detail).toHaveCount(2);
@@ -78,27 +82,42 @@ test("新しい通信は、ひとりでに一番上に加わる", async ({ page,
   await expect(panel(page).locator(".network-detail")).toContainText("git-remote-https (91)");
 });
 
-test("下までスクロールすると、古いものを続けて出す", async ({ page, app }) => {
+test("一覧は決まった高さの中でスクロールし、下まで行くと古いものを続けて出す", async ({
+  page,
+  app,
+}) => {
   await app.control("traffic", { past: 230 });
   await openNetwork(page);
   await expect(panel(page)).toContainText("239 件 · 直近24時間");
   await expect(lines(page)).toHaveCount(100);
-  const list = page.locator(".session-list");
-  const last = lines(page).last();
-  await last.scrollIntoViewIfNeeded();
+  const list = panel(page).locator(".network-list");
+  const height = (await list.boundingBox())!.height;
+  expect(height).toBeLessThan(400);
+  const outer = page.locator(".session-list");
+  await list.scrollIntoViewIfNeeded();
+  const place = await outer.evaluate((area) => area.scrollTop);
+
+  const toEnd = () => list.evaluate((area) => area.scrollTo(0, area.scrollHeight));
+  await toEnd();
   await expect(lines(page)).toHaveCount(200);
-  // 続きが加わっても、見ていた位置は動かない。
+  // 見出しと、外の一覧の位置は動かない。
+  await expect(panel(page).locator(".network-head")).toBeInViewport();
+  expect(await outer.evaluate((area) => area.scrollTop)).toBe(place);
+  expect((await list.boundingBox())!.height).toBe(height);
+  // 新しい通信が加わっても、見ていた位置は動かない。
   const at = (await lines(page).nth(99).boundingBox())!.y;
   await app.control("request");
   await expect(panel(page)).toContainText("240 件");
-  expect(Math.abs((await lines(page).nth(100).boundingBox())!.y - at)).toBeLessThanOrEqual(1);
-  await last.scrollIntoViewIfNeeded();
+  await expect
+    .poll(async () => Math.abs((await lines(page).nth(100).boundingBox())!.y - at))
+    .toBeLessThanOrEqual(1);
+  await toEnd();
   await expect(lines(page)).toHaveCount(240);
-  await expect(last).toContainText("5 秒");
+  await expect(lines(page).last()).toContainText("5 秒");
   // 絞り込むと、始めの分に戻る。
-  await list.evaluate((area) => area.scrollTo(0, 0));
   await button(page, "モデル234").click();
   await expect(lines(page)).toHaveCount(100);
+  expect(await list.evaluate((area) => area.scrollTop)).toBe(0);
 });
 
 test("選んだタブは、次に開く行でも使う", async ({ page, app }) => {
@@ -117,6 +136,8 @@ test("選んだタブは、次に開く行でも使う", async ({ page, app }) =
   await expand(page, "done");
   await expect(button(page, "ネットワーク")).toHaveAttribute("aria-pressed", "true");
   await expect(button(page, "エクスポート")).toBeVisible();
+  // 一度も測っていなければ、合計を出さない。
+  await expect(panel(page).locator(".network-sum")).toHaveCount(0);
 });
 
 test("読み込み中は、行の形だけを仮に出す", async ({ page, app }) => {

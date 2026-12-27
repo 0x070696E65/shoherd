@@ -173,8 +173,6 @@
   "network.seconds": "{count} 秒",
   "network.instant": "<1 秒",
   "network.graph": "发送与接收的变化",
-  "network.step": "每 {count} 秒",
-  "network.peak": "最大 {size}",
   "network.unmeasured": "未测量流量",
   "network.rest": "{list} 等另外 {count} 个",
   "network.trips": "{count} 次",

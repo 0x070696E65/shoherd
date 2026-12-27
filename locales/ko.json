@@ -173,8 +173,6 @@
   "network.seconds": "{count}초",
   "network.instant": "<1초",
   "network.graph": "보낸 양과 받은 양의 변화",
-  "network.step": "{count}초 단위",
-  "network.peak": "최대 {size}",
   "network.unmeasured": "통신량을 측정하지 못했습니다",
   "network.rest": "{list} 외 {count}건",
   "network.trips": "{count}회",

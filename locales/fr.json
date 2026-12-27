@@ -173,8 +173,6 @@
   "network.seconds": "{count} s",
   "network.instant": "<1 s",
   "network.graph": "Évolution des envois et réceptions",
-  "network.step": "Toutes les {count} s",
-  "network.peak": "Max. {size}",
   "network.unmeasured": "Le volume n’a pas été mesuré",
   "network.rest": "{list} et {count} autres",
   "network.trips": "{count} fois",

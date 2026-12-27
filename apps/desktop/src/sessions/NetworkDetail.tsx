@@ -1,11 +1,8 @@
 import type { Measured, NetworkRow } from "../api";
-import { formatSize } from "../common/format";
+import { formatDuration, formatSize } from "../common/format";
 import { useT } from "../common/i18n";
+import { Tip } from "../common/Tip";
 import { actionFacts, connectionFacts, type Fact } from "./network";
-
-/** 短い通信でも、棒が太くなりすぎないようにする数。 */
-const MIN_BARS = 24;
-const [WIDTH, HALF] = [600, 36];
 
 /** 押した行の、すぐ下に出す内容。 */
 export function NetworkDetail({ row }: { row: NetworkRow }) {
@@ -41,41 +38,59 @@ function Facts({ facts }: { facts: Fact[] }) {
   );
 }
 
-/** 上に送信、下に受信を描く。量が大きく違うので、それぞれの最大に合わせ、最大の値を添える。 */
+/** すべての棒に量を書く数。これより多いと重なるので、いちばん大きい棒だけに書く。 */
+const ROOMY = 10;
+/** 下に書く時間の数と、その間に入る棒の数。 */
+const MAX_TIMES = 8;
+const TIME_EVERY = [1, 2, 5, 10, 15, 30];
+
+/** 始めからの時間を横に取り、送信と受信を同じ目盛りの棒で並べる。 */
 function Graph({ series: { step, values } }: { series: Measured["series"] }) {
   const t = useT();
-  const width = WIDTH / Math.max(MIN_BARS, values.length);
-  const draw = (side: 0 | 1) => {
-    const most = Math.max(...values.map((value) => value[side]), 1);
-    const bars = values.map((value, index) => {
-      const height = value[side] && Math.max(1, (value[side] / most) * HALF);
-      const top = side === 0 ? HALF - height : HALF + 2;
-      return `M${index * width + 1} ${top}h${width - 2}v${height}h${2 - width}z`;
-    });
-    return { path: bars.join(""), most: t("network.peak", { size: formatSize(most) }) };
-  };
-  const [sent, received] = [draw(0), draw(1)];
+  const time = (second: number) =>
+    second < 60 ? t("network.seconds", { count: second }) : formatDuration(second * 1000);
+  const names = [t("network.sent"), t("network.received")];
+  const peaks = names.map((_, side) => Math.max(...values.map((amounts) => amounts[side])));
+  const most = Math.max(...peaks);
+  const every = TIME_EVERY.find((count) => values.length / count <= MAX_TIMES);
+  const isDense = values.length > ROOMY;
   return (
-    <figure>
-      <figcaption>
-        <span className="sent">
-          {t("network.sent")} {sent.most}
-        </span>
-        <span className="received">
-          {t("network.received")} {received.most}
-        </span>
-        <span>{t("network.step", { count: step })}</span>
-      </figcaption>
-      <svg
-        viewBox={`0 0 ${WIDTH} ${HALF * 2 + 2}`}
-        preserveAspectRatio="none"
-        role="img"
-        aria-label={t("network.graph")}
-      >
-        <path className="axis" d={`M0 ${HALF + 1}h${WIDTH}`} />
-        <path className="sent" d={sent.path} />
-        <path className="received" d={received.path} />
-      </svg>
+    <figure
+      className={isDense ? "network-graph dense" : "network-graph"}
+      role="img"
+      aria-label={t("network.graph")}
+    >
+      <div>
+        {names.map((name) => (
+          <span key={name}>{name}</span>
+        ))}
+      </div>
+      {values.map((amounts, index) => {
+        const second = index * step;
+        return (
+          <Tip
+            key={second}
+            title={step > 1 ? `${time(second)} – ${time(second + step)}` : time(second)}
+            note={amounts.map((size, side) => `${names[side]} ${formatSize(size)}`).join(" · ")}
+            className={index * 2 < values.length ? undefined : "late"}
+          >
+            {amounts.map((size, side) => (
+              <span key={names[side]}>
+                {size > 0 && (
+                  <i style={{ height: `${(size / most) * 100}%` }}>
+                    {size === peaks[side] ? (
+                      <strong>{formatSize(size)}</strong>
+                    ) : (
+                      !isDense && <small>{formatSize(size)}</small>
+                    )}
+                  </i>
+                )}
+              </span>
+            ))}
+            {every && index % every === 0 && <time>{time(second)}</time>}
+          </Tip>
+        );
+      })}
     </figure>
   );
 }

@@ -173,8 +173,6 @@
   "network.seconds": "{count} s",
   "network.instant": "<1 s",
   "network.graph": "Sent and received over time",
-  "network.step": "Every {count} s",
-  "network.peak": "Peak {size}",
   "network.unmeasured": "Amounts weren’t measured",
   "network.rest": "{list} and {count} more",
   "network.trips": "{count} times",

@@ -8,7 +8,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Fragment, memo, useState } from "react";
+import { Fragment, memo, useRef, useState } from "react";
 import {
   api,
   type NetworkKind,
@@ -39,7 +39,7 @@ const ICONS: Record<NetworkKind, LucideIcon> = {
 };
 
 /** 終わりがこれだけ近づいたら、続きを読む（px）。 */
-const AHEAD = 600;
+const AHEAD = 400;
 
 /** `until` の行までを頼んで読んだもの。 */
 interface Head extends NetworkReading {
@@ -53,6 +53,7 @@ export function NetworkPanel({ session, takenAt, range, paused, onOpen }: Detail
   const [kind, setKind] = useState<NetworkKind | null>(null);
   // 古い分を読み足した後は、この行までを新しい分として読み直す。
   const [until, setUntil] = useState<NetworkPlace | null>(null);
+  const list = useRef<HTMLDivElement>(null);
   const older = useOlder(session.id, kind, until, paused);
   const { data, error, isBusy, renew } = useReading<Head>(
     ["network", session.id, kind],
@@ -83,36 +84,41 @@ export function NetworkPanel({ session, takenAt, range, paused, onOpen }: Detail
     <>
       {reading && (
         <>
-          <p className="network-sum">
-            <span title={t("network.sent")}>↑ {formatSize(reading.sent)}</span>
-            <span title={t("network.received")}>↓ {formatSize(reading.received)}</span>
-          </p>
+          {reading.sent + reading.received > 0 && (
+            <p className="network-sum">
+              <span title={t("network.sent")}>↑ {formatSize(reading.sent)}</span>
+              <span title={t("network.received")}>↓ {formatSize(reading.received)}</span>
+            </p>
+          )}
           <Kinds
             counts={reading.counts}
             kind={kind}
             onChange={(next) => {
               setUntil(null);
               setKind(next);
+              list.current?.scrollTo(0, 0);
             }}
           />
           {reading.rows.length > 0 ? (
-            <Heads />
+            <div ref={list} className="network-list">
+              <Heads />
+              {parts.map(({ rows }, index) => (
+                <Rows
+                  key={index === 0 ? "latest" : rows[0]?.id}
+                  rows={rows}
+                  above={dayOf(parts[index - 1]?.rows.at(-1)?.at ?? takenAt)}
+                  now={rows.some((row) => row.live) ? takenAt : 0}
+                />
+              ))}
+              {more && (
+                <End
+                  key={parts.length}
+                  onReach={() => (until ? older.next() : setUntil(placeOf(reading.rows)))}
+                />
+              )}
+            </div>
           ) : (
             <p className="network-empty">{t("network.empty")}</p>
-          )}
-          {parts.map(({ rows }, index) => (
-            <Rows
-              key={index === 0 ? "latest" : rows[0]?.id}
-              rows={rows}
-              above={dayOf(parts[index - 1]?.rows.at(-1)?.at ?? takenAt)}
-              now={rows.some((row) => row.live) ? takenAt : 0}
-            />
-          ))}
-          {more && (
-            <End
-              key={parts.length}
-              onReach={() => (until ? older.next() : setUntil(placeOf(reading.rows)))}
-            />
           )}
         </>
       )}
@@ -182,7 +188,7 @@ function End({ onReach }: { onReach: () => void }) {
         observer.disconnect();
         onReach();
       },
-      { root: end.closest(".session-list"), rootMargin: `${AHEAD}px` },
+      { root: end.closest(".network-list"), rootMargin: `${AHEAD}px` },
     );
     observer.observe(end);
     return () => observer.disconnect();
