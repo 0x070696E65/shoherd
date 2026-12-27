@@ -220,7 +220,7 @@
   "disk.order": "maiores primeiro",
   "disk.measure": "Medir novamente",
   "disk.measuring": "Medindo…",
-  "disk.measuringLogs": "Procurando pastas criadas… logs: {done} / {total}",
+  "disk.measuringCount": "Medindo… {done} / {total}",
   "disk.space": "{free} livres de {total}",
   "disk.showAll": "Mostrar mais {count}",
   "disk.nothingCreated": "Não há pastas criadas por agentes.",

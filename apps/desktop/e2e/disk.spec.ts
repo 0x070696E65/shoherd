@@ -112,6 +112,24 @@ test("画面を開いている間は5分ごとに調べ直し、その間も一�
   await expect(page.locator(".disk-row")).toHaveCount(rows);
 });
 
+test("計測中は、調べ終えた件数と全部の件数を出す", async ({ page }) => {
+  const answer = await hold(page, "measure");
+  let scanning = { done: 0, total: 1 };
+  await page.route("**/call", async (route) => {
+    if (route.request().postDataJSON().type !== "disk-report") return route.fallback();
+    const response = await route.fetch();
+    const { ok } = await response.json();
+    await route.fulfill({ response, json: { ok: { ...ok, scanning } } });
+  });
+  await button(page, "ストレージ").click();
+  const progress = page.locator(".disk-progress");
+  // 始めた直後は、全部の件数がまだ分からない。
+  await expect(progress).toHaveText("計測中…");
+  scanning = { done: 1313, total: 3358 };
+  await expect(progress).toHaveText("計測中… 1,313 / 3,358 件");
+  answer();
+});
+
 for (const name of ["会話履歴", "エージェントメモリ", "ストレージ"]) {
   test(`${name}を初めて計測している間は、行の形を仮に出す`, async ({ page }) => {
     const answer = await hold(page, "measure");

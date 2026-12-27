@@ -220,7 +220,7 @@
   "disk.order": "dal più grande",
   "disk.measure": "Misura di nuovo",
   "disk.measuring": "Misurazione…",
-  "disk.measuringLogs": "Ricerca delle cartelle create… log: {done} / {total}",
+  "disk.measuringCount": "Misurazione… {done} / {total}",
   "disk.space": "{free} liberi su {total}",
   "disk.showAll": "Mostra altri {count}",
   "disk.nothingCreated": "Non ci sono cartelle create dagli agenti.",

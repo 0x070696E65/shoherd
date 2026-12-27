@@ -10,6 +10,7 @@ use capataz_core::{DiskKind, DiskSource, Harness, Millis};
 
 use crate::HarnessHomes;
 use crate::disk::{conversation_folders, size_without};
+use crate::tally::Tally;
 
 /// 1つのツールの、1つの種類のデータ。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,7 +42,12 @@ pub fn claude_desktop_home(home: &Path) -> PathBuf {
 }
 
 /// `home` は利用者のホーム。結果は大きい順ではない。
-pub fn tool_data(homes: &HarnessHomes, home: &Path, sources: &[DiskSource]) -> Vec<ToolData> {
+pub fn tool_data(
+    homes: &HarnessHomes,
+    home: &Path,
+    sources: &[DiskSource],
+    tally: &Tally,
+) -> Vec<ToolData> {
     let data = |name: &str| home.join(DATA).join(name);
     // 中身を1段ずつ分けて数える場所。最初のものを、そのツールの代表の場所とする。
     let opened = [
@@ -82,15 +88,15 @@ pub fn tool_data(homes: &HarnessHomes, home: &Path, sources: &[DiskSource]) -> V
         }
     }
     places.extend(whole_places(home));
+    places.retain(|(source, _, _)| sources.contains(source));
+    tally.expect(places.len());
 
     // agy は、T3 Code のフォルダの奥にも会話を置く。
     let conversations = conversation_folders(homes);
     let mut found: BTreeMap<(DiskSource, DiskKind), ToolData> = BTreeMap::new();
     for (source, kind, path) in places {
-        if !sources.contains(&source) {
-            continue;
-        }
         let size = size_without(&path, &conversations);
+        tally.finish();
         if size.files == 0 {
             continue;
         }
@@ -299,7 +305,7 @@ mod tests {
             DiskSource::Agy,
             DiskSource::Grok,
         ];
-        let found = tool_data(&homes, home, &all);
+        let found = tool_data(&homes, home, &all, &Tally::new(&|_| {}));
         let names: Vec<_> = found
             .iter()
             .map(|data| (data.source, data.kind, data.parts.len()))
@@ -331,7 +337,10 @@ mod tests {
         assert_eq!(found[6].location, claude_desktop_home(home));
         assert!(found[6].parts[0].0.ends_with("GPUCache"));
         assert!(found[6].bytes >= 99_000);
-        assert_eq!(tool_data(&homes, home, &[DiskSource::Codex]).len(), 2);
+        assert_eq!(
+            tool_data(&homes, home, &[DiskSource::Codex], &Tally::new(&|_| {})).len(),
+            2
+        );
     }
 
     /// 仮想マシンのファイルは、見かけの大きさの一部しかディスクを使っていないことがある。

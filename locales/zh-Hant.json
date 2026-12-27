@@ -220,7 +220,7 @@
   "disk.order": "由大到小",
   "disk.measure": "重新計算",
   "disk.measuring": "正在計算…",
-  "disk.measuringLogs": "正在尋找建立的資料夾… 記錄檔 {done} / {total}",
+  "disk.measuringCount": "正在計算… {done} / {total}",
   "disk.space": "可用空間 {free}，共 {total}",
   "disk.showAll": "再顯示 {count} 項",
   "disk.nothingCreated": "沒有代理程式建立的資料夾。",

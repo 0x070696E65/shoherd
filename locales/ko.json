@@ -220,7 +220,7 @@
   "disk.order": "큰 항목부터",
   "disk.measure": "다시 측정",
   "disk.measuring": "측정 중…",
-  "disk.measuringLogs": "만든 폴더를 찾는 중… 로그 {done} / {total}개",
+  "disk.measuringCount": "측정 중… {done} / {total}개",
   "disk.space": "{total} 중 {free} 사용 가능",
   "disk.showAll": "{count}개 더 보기",
   "disk.nothingCreated": "에이전트가 만든 폴더가 없습니다.",

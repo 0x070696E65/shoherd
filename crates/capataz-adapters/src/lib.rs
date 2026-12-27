@@ -19,6 +19,7 @@ mod process;
 mod proto;
 mod sqlite;
 mod t3;
+mod tally;
 mod tool_data;
 
 use std::collections::HashSet;
@@ -47,6 +48,7 @@ pub use process::{
     ProcessInfo, ProcessPlace, ProcessSource, ProcessTable, SystemProcesses, is_codex,
 };
 pub use t3::{T3Child, T3Data, T3Pending, T3Reader, T3Thread, environment_id};
+pub use tally::Tally;
 pub use tool_data::{ToolData, claude_desktop_home, tool_data};
 
 /// 各ハーネスのデータを置くディレクトリ。

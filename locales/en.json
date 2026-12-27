@@ -220,7 +220,7 @@
   "disk.order": "largest first",
   "disk.measure": "Measure again",
   "disk.measuring": "Measuring…",
-  "disk.measuringLogs": "Looking for created folders… {done} / {total} logs",
+  "disk.measuringCount": "Measuring… {done} / {total}",
   "disk.space": "{free} free of {total}",
   "disk.showAll": "Show {count} more",
   "disk.nothingCreated": "There are no folders created by agents.",

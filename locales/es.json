@@ -220,7 +220,7 @@
   "disk.order": "de mayor a menor",
   "disk.measure": "Volver a medir",
   "disk.measuring": "Midiendo…",
-  "disk.measuringLogs": "Buscando carpetas creadas… registros: {done} / {total}",
+  "disk.measuringCount": "Midiendo… {done} / {total}",
   "disk.space": "{free} libres de {total}",
   "disk.showAll": "Mostrar {count} más",
   "disk.nothingCreated": "No hay carpetas creadas por agentes.",

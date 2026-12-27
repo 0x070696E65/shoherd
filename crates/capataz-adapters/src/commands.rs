@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::SystemTime;
 
-use capataz_core::{Harness, Millis, Progress};
+use capataz_core::{Harness, Millis};
 use memchr::memmem;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
@@ -25,9 +25,8 @@ use crate::disk::open_log;
 use crate::git::worktree_of;
 use crate::lines::{each_line, read_lines};
 use crate::log::parse_time;
+use crate::tally::{Tally, WORKERS};
 
-/// ログを同時に読むスレッドの数。監視とほかのアプリの邪魔をしない程度にする。
-pub(crate) const WORKERS: usize = 4;
 /// 裏で動かしたコマンドは終わった時刻が分からないので、これだけ動いていたとみなす。
 const BACKGROUND: Millis = 10 * 60_000;
 /// これより長く動くものは、開発サーバーのように動かしたままにしたもの。
@@ -95,7 +94,7 @@ impl CommandStore {
         homes: &HarnessHomes,
         home: &Path,
         harnesses: &[Harness],
-        progress: impl Fn(Progress) + Sync,
+        tally: &Tally,
     ) {
         let mut logs = Vec::new();
         for harness in harnesses {
@@ -117,8 +116,8 @@ impl CommandStore {
                 Mutex::new((harness, path, known.unwrap_or_default()))
             })
             .collect();
-        let total = jobs.len();
-        let (next, done) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        tally.expect(jobs.len());
+        let next = AtomicUsize::new(0);
         thread::scope(|scope| {
             for _ in 0..WORKERS {
                 scope.spawn(|| {
@@ -128,8 +127,7 @@ impl CommandStore {
                         let (harness, path, scanned) = &mut *job;
                         // 読めないログが1つあっても、残りを続ける。
                         let _ = scan(*harness, path, scanned, &mut places);
-                        let done = done.fetch_add(1, Ordering::Relaxed) + 1;
-                        progress(Progress { done, total });
+                        tally.finish();
                     }
                 });
             }
@@ -606,7 +604,8 @@ mod tests {
         /// `born` に `path` を作ったコマンドの作業名。
         fn maker(&mut self, path: &str, born: Millis) -> Option<(Harness, Option<String>)> {
             let all = [Harness::ClaudeCode, Harness::Codex];
-            self.store.refresh(&self.homes, &self.home, &all, |_| {});
+            self.store
+                .refresh(&self.homes, &self.home, &all, &Tally::new(&|_| {}));
             let timeline = self.store.timeline();
             let maker = timeline.maker(&self.home.join(path), born)?;
             Some((maker.harness, maker.title.map(str::to_owned)))

@@ -220,7 +220,7 @@
   "disk.order": "les plus volumineux d’abord",
   "disk.measure": "Mesurer à nouveau",
   "disk.measuring": "Mesure en cours…",
-  "disk.measuringLogs": "Recherche des dossiers créés… journaux : {done} / {total}",
+  "disk.measuringCount": "Mesure en cours… {done} / {total}",
   "disk.space": "{free} libres sur {total}",
   "disk.showAll": "Afficher les autres ({count})",
   "disk.nothingCreated": "Il n’y a aucun dossier créé par les agents.",

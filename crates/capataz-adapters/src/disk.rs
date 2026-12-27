@@ -1,17 +1,20 @@
 //! エージェントメモリ、会話履歴、データベースの場所と容量。
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::fs::{self, File, Metadata};
+use std::fs::{self, DirEntry, File, Metadata};
 use std::io::{self, BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::{Duration, UNIX_EPOCH};
 
 use capataz_core::{Harness, Millis};
+use rayon::prelude::*;
 use ruzstd::decoding::StreamingDecoder;
 use serde::Deserialize;
 
 use crate::codex::conversation_in;
 use crate::discover::{entries, to_millis};
+use crate::tally::crew;
 use crate::{HarnessHomes, agy, grok};
 
 /// 作業ディレクトリを探すために読む、ログの先頭の長さ。
@@ -33,6 +36,15 @@ impl Size {
         self.files += 1;
         let modified_at = to_millis(metadata.modified()).unwrap_or_default();
         self.modified_at = self.modified_at.max(modified_at);
+    }
+
+    fn plus(self, other: Self) -> Self {
+        Self {
+            bytes: self.bytes + other.bytes,
+            allocated: self.allocated + other.allocated,
+            files: self.files + other.files,
+            modified_at: self.modified_at.max(other.modified_at),
+        }
     }
 }
 
@@ -62,26 +74,45 @@ pub(crate) fn size_without(path: &Path, skip: &[PathBuf]) -> Size {
 /// フォルダを移すと空く量。同じ実体を指すファイル（ハードリンク）は、1回だけ数える。
 ///
 /// Rust のビルド結果などでは、同じ実体が何度も出てくる。
-pub fn usage_of(path: &Path) -> Size {
-    let mut size = Size::default();
-    let mut seen = HashSet::new();
-    walk(path, &[], &mut |_, metadata| {
-        if links(metadata) < 2 || seen.insert(inode(metadata)) {
-            size.add(metadata);
-        }
+///
+/// 数十万のファイルが入っていることがあるので、`crew` の中で呼び、手分けして調べる。
+pub(crate) fn usage_of(folder: &Path) -> Size {
+    usage_in(folder, &Mutex::default())
+}
+
+/// `seen` は、もう数えたハードリンク。
+fn usage_in(folder: &Path, seen: &Mutex<HashSet<u64>>) -> Size {
+    // 調べている間に消えたものと、読めないものは数えない。
+    let entries: Vec<_> = fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .collect();
+    // 1つのフォルダに10万個のファイルが並ぶこともある。
+    let sizes = entries.par_iter().map(|entry| match entry.file_type() {
+        Ok(kind) if kind.is_dir() => usage_in(&entry.path(), seen),
+        Ok(kind) if kind.is_file() => file_usage(entry, seen),
+        _ => Size::default(),
     });
+    sizes.reduce(Size::default, Size::plus)
+}
+
+fn file_usage(file: &DirEntry, seen: &Mutex<HashSet<u64>>) -> Size {
+    let mut size = Size::default();
+    if let Ok(metadata) = file.metadata()
+        && (links(&metadata) < 2
+            || seen
+                .lock()
+                .is_ok_and(|mut seen| seen.insert(inode(&metadata))))
+    {
+        size.add(&metadata);
+    }
     size
 }
 
 fn size_of_all(paths: &[PathBuf]) -> Size {
-    let mut total = Size::default();
-    for size in paths.iter().map(|path| size_of(path)) {
-        total.bytes += size.bytes;
-        total.allocated += size.allocated;
-        total.files += size.files;
-        total.modified_at = total.modified_at.max(size.modified_at);
-    }
-    total
+    let sizes = paths.iter().map(|path| size_of(path));
+    sizes.fold(Size::default(), Size::plus)
 }
 
 /// 確認した後に変わっていないかを調べるための、ファイルの特徴。
@@ -106,7 +137,7 @@ pub fn stamps_of(paths: &[PathBuf]) -> io::Result<Stamps> {
 /// フォルダ全体を1つにまとめた特徴。中のファイルが数十万になるものは、1つずつ覚えない。
 pub fn folder_stamp(path: &Path) -> io::Result<Stamps> {
     let metadata = fs::symlink_metadata(path)?;
-    let size = usage_of(path);
+    let size = crew().install(|| usage_of(path));
     let changed = Duration::from_millis(u64::try_from(size.modified_at).unwrap_or_default());
     let stamp = FileStamp {
         len: size.allocated,

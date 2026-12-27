@@ -220,7 +220,7 @@
   "disk.order": "容量の大きい順",
   "disk.measure": "再計測",
   "disk.measuring": "計測中…",
-  "disk.measuringLogs": "作ったフォルダを探しています… ログ {done} / {total} 件",
+  "disk.measuringCount": "計測中… {done} / {total} 件",
   "disk.space": "端末の空き容量 {free} / {total}",
   "disk.showAll": "ほか {count} 件を表示",
   "disk.nothingCreated": "エージェントが作ったフォルダはありません。",

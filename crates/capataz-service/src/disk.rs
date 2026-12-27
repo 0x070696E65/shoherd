@@ -4,11 +4,12 @@ use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::thread;
 use std::time::{Duration, Instant};
 
 use capataz_adapters::{
     CommandStore, Conversation, ConversationGroup, DiskScanner, HarnessHomes, MadeFolder, Memory,
-    Stamps, ToolData, conversation_at, folder_stamp, free_space, is_agy, is_codex, size_of,
+    Stamps, Tally, ToolData, conversation_at, folder_stamp, free_space, is_agy, is_codex, size_of,
     stamps_of, tool_data,
 };
 use capataz_core::{
@@ -162,6 +163,15 @@ impl Service {
     }
 
     fn storage(&self, homes: &HarnessHomes) -> Vec<(DiskEntry, Option<Target>)> {
+        let tell = |progress| {
+            if let Some(measured) = lock(&self.disk.measured).get_mut(&DiskView::Storage) {
+                measured.report.scanning = Some(progress);
+            }
+        };
+        let tally = Tally::new(&tell);
+        // ログを読み終えるまで、調べるフォルダの数は分からない。先に全部を終えたように見えないよう、
+        // 結果をまとめるまでを1件と数えておく。
+        tally.expect(1);
         let settings = self.settings();
         let mut sources = Vec::new();
         if settings.claude_code {
@@ -186,19 +196,15 @@ impl Service {
             sources.push(DiskSource::Orca);
         }
         let home = self.ports.home.clone().unwrap_or_default();
-        let mut found: Vec<_> = tool_data(homes, &home, &sources)
-            .into_iter()
-            .map(|data| (tool_entry(data), None))
-            .collect();
-        if settings.t3_code {
-            let worktrees = self.lock_monitor().t3_worktrees(homes);
-            let folders = worktrees
-                .into_iter()
+        let mut worktrees: Vec<_> = if settings.t3_code {
+            let worktrees = self.lock_monitor().t3_worktrees(homes).into_iter();
+            worktrees
                 .filter_map(|(path, title)| MadeFolder::t3_worktree(&path, title))
-                .filter(|folder| folder.size.files > 0);
-            found.extend(folders.map(made_entry));
-        }
-
+                .collect()
+        } else {
+            Vec::new()
+        };
+        tally.expect(worktrees.len());
         let harnesses: Vec<_> = [
             (Harness::ClaudeCode, settings.claude_code),
             (Harness::Codex, settings.codex),
@@ -206,17 +212,6 @@ impl Service {
         .into_iter()
         .filter_map(|(harness, enabled)| enabled.then_some(harness))
         .collect();
-        let mut commands = lock(&self.disk.commands);
-        commands.refresh(homes, &home, &harnesses, |progress| {
-            if let Some(measured) = lock(&self.disk.measured).get_mut(&DiskView::Storage) {
-                // 複数のスレッドから届くので、後戻りさせない。
-                let done = measured.report.scanning.map_or(0, |known| known.done);
-                measured.report.scanning = Some(Progress {
-                    done: progress.done.max(done),
-                    ..progress
-                });
-            }
-        });
         // エージェントメモリと会話履歴は別の画面で扱う。各ツールの設定も移動の対象にしない。
         let tools = [
             Harness::ClaudeCode,
@@ -226,8 +221,18 @@ impl Service {
         ];
         let skip = tools.iter().flat_map(|harness| homes.of(*harness));
         let skip: Vec<_> = skip.chain([&*homes.t3]).map(Path::to_owned).collect();
-        found.extend(commands.folders(&skip).into_iter().map(made_entry));
-        found
+        let (tools, folders) = thread::scope(|scope| {
+            let tools = scope.spawn(|| tool_data(homes, &home, &sources, &tally));
+            let mut commands = lock(&self.disk.commands);
+            commands.refresh(homes, &home, &harnesses, &tally);
+            MadeFolder::measure(&mut worktrees, &tally);
+            let folders = commands.folders(&skip, &tally);
+            (tools.join().expect("途中で止まる処理はない"), folders)
+        });
+        worktrees.retain(|folder| folder.size.files > 0);
+        let tools = tools.into_iter().map(|data| (tool_entry(data), None));
+        let folders = worktrees.into_iter().chain(folders).map(made_entry);
+        tools.chain(folders).collect()
     }
 
     /// 行が指す場所。画面からはパスを受け取らず、計測した結果から引く。

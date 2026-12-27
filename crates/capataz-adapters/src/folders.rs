@@ -8,15 +8,16 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::thread;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use capataz_core::{DiskSource, FolderKind, Millis};
+use rayon::prelude::*;
 
-use crate::commands::{CommandStore, Timeline, WORKERS};
+use crate::commands::{CommandStore, Timeline};
 use crate::discover::to_millis;
 use crate::disk::{Size, usage_of};
 use crate::git::{is_linked_worktree, worktree_of};
+use crate::tally::{Tally, crew};
 
 /// 片付ける意味のない、小さなものは出さない。
 const SMALLEST: u64 = 1_000_000;
@@ -73,14 +74,14 @@ pub struct MadeFolder {
 }
 
 impl MadeFolder {
-    /// T3 Code が作った作業ツリー。
+    /// T3 Code が作った作業ツリー。大きさは、まだ測っていない。
     pub fn t3_worktree(path: &Path, title: Option<String>) -> Option<Self> {
         let path = path.canonicalize().ok()?;
-        let (project, kind) = classify(&path, &mut GitFolders::default())?;
+        let (project, kind) = classify(&path, &GitFolders::default())?;
         Some(Self {
             source: DiskSource::T3Code,
             title,
-            size: usage_of(&path),
+            size: Size::default(),
             born_at: born_at(&path)?,
             project,
             kind,
@@ -92,14 +93,29 @@ impl MadeFolder {
     pub fn is_same(&self) -> bool {
         self.path.canonicalize().is_ok_and(|real| real == self.path)
             && born_at(&self.path) == Some(self.born_at)
-            && classify(&self.path, &mut GitFolders::default())
+            && classify(&self.path, &GitFolders::default())
                 .is_some_and(|(_, kind)| kind == self.kind)
+    }
+
+    /// まとめて大きさを測る。
+    pub fn measure(folders: &mut [Self], tally: &Tally) {
+        // 作り直せるものは大きいことが多い。残り1件で待たせないよう、先に全員で測る。
+        let is_large = |folder: &Self| folder.kind == FolderKind::Rebuildable;
+        folders.sort_by_key(|folder| !is_large(folder));
+        crew().install(|| {
+            for group in folders.chunk_by_mut(|a, b| is_large(a) == is_large(b)) {
+                group.par_iter_mut().for_each(|folder| {
+                    folder.size = usage_of(&folder.path);
+                    tally.finish();
+                });
+            }
+        });
     }
 }
 
 impl CommandStore {
     /// エージェントが作ったフォルダ。`skip` の中は調べない。
-    pub fn folders(&self, skip: &[PathBuf]) -> Vec<MadeFolder> {
+    pub fn folders(&self, skip: &[PathBuf], tally: &Tally) -> Vec<MadeFolder> {
         let skip = skip.iter().filter_map(|dir| dir.canonicalize().ok());
         let skip: Vec<_> = skip.collect();
         let mut roots: Vec<&Path> = self.places().collect::<HashSet<_>>().into_iter().collect();
@@ -107,88 +123,47 @@ impl CommandStore {
         roots.sort_unstable();
         roots.dedup_by(|root, last| root.starts_with(last));
 
-        let timeline = self.timeline();
-        let found = share(&roots, |root| {
-            let mut search = Search {
-                timeline: &timeline,
-                skip: &skip,
-                git: GitFolders::default(),
-                found: Vec::new(),
-            };
-            search.look(root);
-            search.found
-        });
-        let found: Vec<_> = found.into_iter().flatten().collect();
-        let sizes = share(&found, |folder| usage_of(&folder.path));
+        let search = Search {
+            timeline: &self.timeline(),
+            skip: &skip,
+            git: GitFolders::default(),
+            tally,
+        };
+        let look = |root: &&Path| search.look(root);
+        let mut found: Vec<_> = crew().install(|| roots.par_iter().flat_map_iter(look).collect());
+        MadeFolder::measure(&mut found, tally);
+        found.retain(|folder| folder.size.allocated >= SMALLEST);
         found
-            .into_iter()
-            .zip(sizes)
-            .filter(|(_, size)| size.allocated >= SMALLEST)
-            .map(|(folder, size)| MadeFolder { size, ..folder })
-            .collect()
     }
-}
-
-/// いくつかのスレッドで手分けする。結果は `jobs` と同じ順に並べる。
-fn share<T: Sync, R: Send>(jobs: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let next = AtomicUsize::new(0);
-    let take = || {
-        let index = next.fetch_add(1, Ordering::Relaxed);
-        jobs.get(index).map(|job| (index, work(job)))
-    };
-    let mut done: Vec<_> = thread::scope(|scope| {
-        let workers: Vec<_> = (0..WORKERS)
-            .map(|_| scope.spawn(|| std::iter::from_fn(&take).collect::<Vec<_>>()))
-            .collect();
-        let results = workers.into_iter().map(|worker| worker.join());
-        results
-            .flat_map(|result| result.expect("途中で止まる処理はない"))
-            .collect()
-    });
-    done.sort_unstable_by_key(|(index, _)| *index);
-    done.into_iter().map(|(_, result)| result).collect()
 }
 
 struct Search<'a> {
     timeline: &'a Timeline<'a>,
     skip: &'a [PathBuf],
     git: GitFolders,
-    found: Vec<MadeFolder>,
+    tally: &'a Tally<'a>,
 }
 
 impl Search<'_> {
-    fn look(&mut self, root: &Path) {
-        let mut pending = vec![root.to_owned()];
-        while let Some(dir) = pending.pop() {
-            if self.skip.contains(&dir) {
-                continue;
-            }
-            // 調べない場所を含むフォルダは、まとめて移せない。
-            let holds_skipped = self.skip.iter().any(|skip| skip.starts_with(&dir));
-            if !holds_skipped && self.take(&dir) {
-                continue;
-            }
-            for entry in fs::read_dir(&dir).into_iter().flatten().flatten() {
-                // リンクは `is_dir` にならないので、たどらない。
-                if entry.file_type().is_ok_and(|kind| kind.is_dir()) && entry.file_name() != ".git"
-                {
-                    pending.push(entry.path());
-                }
-            }
+    fn look(&self, dir: &Path) -> Vec<MadeFolder> {
+        if self.skip.iter().any(|skip| skip == dir) {
+            return Vec::new();
         }
-    }
-
-    /// 1つのフォルダとして扱い、中を調べないなら `true`
-    fn take(&mut self, dir: &Path) -> bool {
         let maker = born_at(dir).and_then(|born| Some((born, self.timeline.maker(dir, born)?)));
         let Some((born_at, maker)) = maker else {
-            let name = dir.file_name().unwrap_or_default();
-            return PACKAGES.iter().any(|package| name == *package);
+            if PACKAGES.iter().any(|name| dir.ends_with(name)) {
+                return Vec::new();
+            }
+            return self.look_inside(dir);
         };
-        let Some((project, kind)) = classify(dir, &mut self.git) else {
-            return false;
+        // 調べない場所を含むフォルダは、まとめて移せない。
+        let holds_skipped = self.skip.iter().any(|skip| skip.starts_with(dir));
+        let kind = (!holds_skipped).then(|| classify(dir, &self.git)).flatten();
+        let Some((project, kind)) = kind else {
+            return self.look_inside(dir);
         };
-        self.found.push(MadeFolder {
+        self.tally.expect(1);
+        vec![MadeFolder {
             source: maker.harness.into(),
             path: dir.to_owned(),
             title: maker.title.map(str::to_owned),
@@ -196,8 +171,18 @@ impl Search<'_> {
             born_at,
             project,
             kind,
-        });
-        true
+        }]
+    }
+
+    fn look_inside(&self, dir: &Path) -> Vec<MadeFolder> {
+        let entries = fs::read_dir(dir).into_iter().flatten().flatten();
+        let folders = entries
+            // リンクは `is_dir` にならないので、たどらない。
+            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+            .filter(|entry| entry.file_name() != ".git");
+        let folders: Vec<_> = folders.map(|entry| entry.path()).collect();
+        let found = folders.par_iter().flat_map_iter(|folder| self.look(folder));
+        found.collect()
     }
 }
 
@@ -220,7 +205,7 @@ fn holds_repository(dir: &Path) -> bool {
 }
 
 /// 使っているプロセスを探す場所と種類。1つのフォルダとして移せない成果物なら `None`
-fn classify(dir: &Path, git: &mut GitFolders) -> Option<(PathBuf, FolderKind)> {
+fn classify(dir: &Path, git: &GitFolders) -> Option<(PathBuf, FolderKind)> {
     if dir.join(".git").exists() {
         return is_linked_worktree(dir).then(|| (dir.to_owned(), FolderKind::Worktree));
     }
@@ -232,7 +217,7 @@ fn classify(dir: &Path, git: &mut GitFolders) -> Option<(PathBuf, FolderKind)> {
     (kind == FolderKind::Rebuildable || !holds_repository(dir)).then_some((project, kind))
 }
 
-fn kind_of(path: &Path, git: &mut GitFolders) -> (PathBuf, FolderKind) {
+fn kind_of(path: &Path, git: &GitFolders) -> (PathBuf, FolderKind) {
     let Some((project, is_common_name)) = rebuilt_from(path) else {
         return (path.to_owned(), FolderKind::Unknown);
     };
@@ -270,30 +255,40 @@ type FileId = (u64, u64);
 /// Git で管理しているファイルが入っているフォルダ。
 #[derive(Default)]
 struct GitFolders {
-    roots: HashMap<PathBuf, Option<PathBuf>>,
-    folders: HashMap<PathBuf, Option<HashSet<FileId>>>,
+    roots: Mutex<HashMap<PathBuf, Option<PathBuf>>>,
+    folders: Mutex<HashMap<PathBuf, Arc<Tracked>>>,
 }
 
+/// 確かめられなければ `None`。同じリポジトリを、いくつものスレッドが別々に調べないようにする。
+type Tracked = OnceLock<Option<HashSet<FileId>>>;
+
 impl GitFolders {
-    fn root_of(&mut self, path: &Path) -> Option<PathBuf> {
+    fn root_of(&self, path: &Path) -> Option<PathBuf> {
         let parent = path.parent()?;
-        let root = self.roots.entry(parent.to_owned());
-        let root = root.or_insert_with(|| worktree_of(parent).map(|worktree| worktree.root));
-        root.clone()
+        let roots = || self.roots.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(root) = roots().get(parent) {
+            return root.clone();
+        }
+        let root = worktree_of(parent).map(|worktree| worktree.root);
+        roots().insert(parent.to_owned(), root.clone());
+        root
     }
 
     /// `dir` の中に、管理しているファイルがあるか。確かめられなければ `None`
-    fn tracks(&mut self, dir: &Path) -> Option<bool> {
+    fn tracks(&self, dir: &Path) -> Option<bool> {
         let Some(root) = self.root_of(dir) else {
             return Some(false);
         };
-        let folders = self.folders.entry(root);
-        let folders = folders.or_insert_with_key(|root| tracked_folders(root).ok());
+        let folders = {
+            let mut folders = self.folders.lock().unwrap_or_else(PoisonError::into_inner);
+            Arc::clone(folders.entry(root.clone()).or_default())
+        };
+        let folders = folders.get_or_init(|| tracked_folders(&root).ok());
         Some(folders.as_ref()?.contains(&file_id(dir).ok()?))
     }
 
     /// Git が無視するか。リポジトリの外なら `None`
-    fn ignores(&mut self, dir: &Path) -> Option<bool> {
+    fn ignores(&self, dir: &Path) -> Option<bool> {
         let mut git = git(&self.root_of(dir)?);
         let status = git.args(["check-ignore", "-q", "--"]).arg(dir).status();
         Some(status.is_ok_and(|status| status.success()))
@@ -401,9 +396,18 @@ mod tests {
         fs::write(log, format!("{}\n{}\n", lines[0], lines[1])).unwrap();
 
         let mut store = CommandStore::default();
-        store.refresh(&homes, home, &[Harness::ClaudeCode], |_| {});
-        let mut found = store.folders(&[home.join("work/holder/skipped")]);
+        let told = Mutex::new(Vec::new());
+        let tell = |progress| told.lock().unwrap().push(progress);
+        let tally = Tally::new(&tell);
+        store.refresh(&homes, home, &[Harness::ClaudeCode], &tally);
+        let mut found = store.folders(&[home.join("work/holder/skipped")], &tally);
         found.sort_by(|a, b| a.path.cmp(&b.path));
+
+        // ログだけでなく、測ったフォルダも、出さなかった小さなものまで数える。
+        let told = told.into_inner().unwrap();
+        assert!(told.is_sorted_by_key(|progress| (progress.done, progress.total)));
+        let last = told.last().unwrap();
+        assert!(last.done == last.total && last.total > found.len() + 1);
         found
     }
 
@@ -509,7 +513,7 @@ mod tests {
         fs::write(project.join("package.json"), "{}").unwrap();
         let kind = |name: &str| {
             fs::create_dir_all(project.join(name)).unwrap();
-            kind_of(&project.join(name), &mut GitFolders::default())
+            kind_of(&project.join(name), &GitFolders::default())
         };
         let rebuildable = FolderKind::Rebuildable;
         assert_eq!(kind("node_modules"), (project.clone(), rebuildable));
@@ -548,7 +552,7 @@ mod tests {
             run(&app, &["config", key, value]);
         }
 
-        let (_, kind) = kind_of(&app.join("web/node_modules"), &mut GitFolders::default());
+        let (_, kind) = kind_of(&app.join("web/node_modules"), &GitFolders::default());
         assert_eq!(kind, FolderKind::Unknown);
         assert!(!trace.exists());
     }
@@ -557,8 +561,9 @@ mod tests {
     fn hard_links_are_counted_once() {
         let dir = tempfile::tempdir().unwrap();
         fill(dir.path());
-        let alone = usage_of(dir.path()).allocated;
+        let measure = || usage_of(dir.path()).allocated;
+        let alone = measure();
         fs::hard_link(dir.path().join("data"), dir.path().join("same")).unwrap();
-        assert_eq!(usage_of(dir.path()).allocated, alone);
+        assert_eq!(measure(), alone);
     }
 }

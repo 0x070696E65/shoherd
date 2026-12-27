@@ -273,8 +273,9 @@ interface ProgressProps {
 function Progress({ measuring, scanning, measuredAt }: ProgressProps) {
   const t = useT();
   const text = () => {
-    if (measuring && scanning?.total) {
-      return t("disk.measuringLogs", { done: scanning.done, total: scanning.total });
+    // 始めた直後は、まだ全部の件数が分からない。
+    if (measuring && scanning?.done) {
+      return t("disk.measuringCount", { done: scanning.done, total: scanning.total });
     }
     if (measuring) return t("disk.measuring");
     const time = formatTime(measuredAt, Date.now(), t.language);

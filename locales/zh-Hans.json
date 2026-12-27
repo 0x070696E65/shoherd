@@ -220,7 +220,7 @@
   "disk.order": "按大小降序",
   "disk.measure": "重新统计",
   "disk.measuring": "正在统计…",
-  "disk.measuringLogs": "正在查找创建的文件夹… 日志 {done} / {total}",
+  "disk.measuringCount": "正在统计… {done} / {total}",
   "disk.space": "可用空间 {free}，共 {total}",
   "disk.showAll": "再显示 {count} 项",
   "disk.nothingCreated": "没有代理创建的文件夹。",
