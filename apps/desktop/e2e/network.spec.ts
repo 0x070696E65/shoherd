@@ -55,6 +55,8 @@ test("通信を新しい順に並べ、押すと詳細を開く", async ({ page,
   await line(page, /git push/).click();
   await expect(detail).toHaveCount(2);
   await expect(detail.first()).toContainText("git-remote-https (91) ← zsh (92) ← claude (90)");
+  // 1秒のうちに終わった通信でも、棒を出す。
+  await expect(detail.first().getByRole("img")).toHaveText("送信受信48 KB5 KB0 秒");
   await reply.click();
   await expect(detail).toHaveCount(1);
 });

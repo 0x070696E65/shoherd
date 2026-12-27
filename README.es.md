@@ -131,7 +131,6 @@ ShoHerd guarda sus propios ajustes en `~/Library/Application Support/app.product
 - Las herramientas no documentan cómo guardan sus datos, así que una actualización puede hacer que una parte de ShoHerd deje de funcionar hasta que se adapte.
 - Los bytes enviados y recibidos se miden solo en macOS y solo mientras ShoHerd está abierto.
 - En Linux, todas las pruebas automáticas pasan en Ubuntu 24.04, pero la bandeja, los avisos, los sonidos y la apertura de otras apps no se han probado en un escritorio real.
-- Mover elementos a la papelera y finalizar procesos se ha probado solo con simulaciones, no con datos reales.
 
 ## Contribuir
 

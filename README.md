@@ -131,7 +131,6 @@ ShoHerd keeps its own settings in `~/Library/Application Support/app.product.sho
 - The tools do not document how they store their data, so an update to a tool can stop part of ShoHerd from working until ShoHerd catches up.
 - Bytes sent and received are measured on macOS only, and only while ShoHerd is running.
 - On Linux, all automated tests pass on Ubuntu 24.04, but the tray, notifications, sounds, and opening other apps have not been tried on a real desktop.
-- Moving items to the Trash and ending processes have been tested only against stand-ins, not on real data.
 
 ## Contributing
 

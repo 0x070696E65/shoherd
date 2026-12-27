@@ -457,7 +457,7 @@ impl<'a> Matcher<'a> {
         self.is_own[number] || trip.owners.len() > 1
     }
 
-    fn host_of_server(&self, server: &str) -> Option<&str> {
+    fn host_of_server(&self, server: &str) -> Option<&'a str> {
         if server == BROWSER.0 {
             return Some(BROWSER.1);
         }
@@ -630,38 +630,88 @@ impl<'a> Matcher<'a> {
             .flatten()
             .map(String::as_str)
             .collect();
+        let mut pairs = Vec::new();
         for (number, call) in self.calls.iter().enumerate() {
-            let host = match &call.action {
-                Action::Mcp { server, .. } => self.host_of_server(server),
-                // Codex の検索は、見る間に終わる接続で行うので、どれのことか分からない。
-                // Grok の検索は、どの接続でするかを確かめられていない。
-                Action::Web { search: true, .. } if self.talking.is_some() => continue,
-                Action::Web { search: true, .. } => self.model_hosts.first().copied(),
-                Action::Web { target, .. } => host_of(target),
-                _ => continue,
+            let Some(host) = self.host_of_tool(&call.action) else {
+                continue;
             };
             let to = self.end(call) + TAIL;
-            let is_host = |trip: &Trip| {
-                let names = self.names_of(trip);
-                host.is_some_and(|host| names.iter().any(|name| name == host))
-            };
-            let mut found: Vec<usize> = Vec::new();
-            if host.is_some_and(|host| crowded.contains(host)) {
+            let is_host = |trip: &Trip| self.names_of(trip).iter().any(|name| name == host);
+            if crowded.contains(host) {
                 // モデルと同じ IP アドレスなので、始まりが最も近い1つだけにする。
-                let near = |trip: &Trip| is_direct(trip) && is_host(trip);
-                found.extend(self.nearest(number, to, near));
+                let near = self.nearest(number, to, |trip| is_direct(trip) && is_host(trip));
+                if let Some(index) = near {
+                    self.owners[index] = Some(number);
+                }
             } else {
                 let named = self.free(number, call.started_at - EARLY, to);
                 let named = named.filter(|(_, trip)| is_host(trip));
-                found.extend(named.map(|(index, _)| index));
+                pairs.extend(named.map(|(index, _)| (index, number)));
             }
-            if found.is_empty() && matches!(call.action, Action::Web { search: false, .. }) {
-                found.extend(self.page(number, to));
-            }
-            for index in found {
+        }
+        self.share(pairs);
+        let served: HashSet<usize> = self.owners.iter().flatten().copied().collect();
+        for number in self.numbers(|action| matches!(action, Action::Web { search: false, .. })) {
+            if !served.contains(&number)
+                && let Some(index) = self.page(number, self.end(&self.calls[number]) + TAIL)
+            {
                 self.owners[index] = Some(number);
             }
         }
+    }
+
+    /// MCP と Web の相手の名前。
+    fn host_of_tool(&self, action: &'a Action) -> Option<&'a str> {
+        match action {
+            Action::Mcp { server, .. } => self.host_of_server(server),
+            // Codex の検索は、見る間に終わる接続で行うので、どれのことか分からない。
+            // Grok の検索は、どの接続でするかを確かめられていない。
+            Action::Web { search: true, .. } if self.talking.is_some() => None,
+            Action::Web { search: true, .. } => self.model_hosts.first().copied(),
+            Action::Web { target, .. } => host_of(target),
+            _ => None,
+        }
+    }
+
+    /// 相手が合う通信を分ける。`pairs` は、通信と、その間に動いていたやりとりの番号。
+    ///
+    /// 同じ相手に重ねて頼んだときに、1つがすべてを取らないよう、まず1つずつ渡す。
+    fn share(&mut self, mut pairs: Vec<(usize, usize)>) {
+        pairs.sort_unstable();
+        let mut lines: HashSet<(usize, Line)> = HashSet::new();
+        let mut served = HashSet::new();
+        // 始まりは1秒ごとにしか分からないので、終わりも合うものを先に決める。
+        for is_strict in [true, false] {
+            for &(index, number) in &pairs {
+                if self.owners[index].is_none()
+                    && !served.contains(&number)
+                    && (!is_strict || self.ends_with(index, number))
+                {
+                    self.owners[index] = Some(number);
+                    served.insert(number);
+                    lines.insert((number, line(&self.trips[index])));
+                }
+            }
+        }
+        pairs.retain(|(index, _)| self.owners[*index].is_none());
+        for rivals in pairs.chunk_by(|a, b| a.0 == b.0) {
+            let best = rivals.iter().min_by_key(|(index, number)| {
+                let trip = &self.trips[*index];
+                (
+                    !lines.contains(&(*number, line(trip))),
+                    !self.ends_with(*index, *number),
+                    (trip.started_at - self.calls[*number].started_at).abs(),
+                )
+            });
+            if let Some(&(index, number)) = best {
+                self.owners[index] = Some(number);
+            }
+        }
+    }
+
+    /// 通信とやりとりが、同じころに終わったか。
+    fn ends_with(&self, index: usize, number: usize) -> bool {
+        (self.trips[index].ended_at - self.end(&self.calls[number])).abs() <= TAIL
     }
 
     /// ページを読んだ通信。別の名前の相手に移ることも、モデルの相手に読ませることもある。
@@ -1449,6 +1499,58 @@ mod tests {
         ));
     }
 
+    /// 同じ相手に重ねて頼んだもの。
+    #[test]
+    fn calls_that_overlap_each_take_their_own_trip() {
+        let world = World::new(
+            &[(OTHER, &["mcp.example.org"])],
+            &[("docs", "mcp.example.org")],
+        );
+        let sent = |calls: &[(&str, Millis, Millis)], trips: Vec<Trip>| {
+            let calls = calls.iter();
+            let calls = calls.map(|(id, start, end)| call(id, *start, *end, mcp("docs")));
+            let rows = world.rows(calls.collect(), trips);
+            let sent = rows.into_iter().map(|row| {
+                let sent = row.measured.map(|measured| measured.sent);
+                (row.id, sent)
+            });
+            let mut sent: Vec<_> = sent.collect();
+            sent.sort();
+            sent
+        };
+        let row = |id: &str, sent: u64| (id.to_owned(), Some(sent));
+        let at = |started_at, port, values: &[(u64, u64)]| long(started_at, OTHER, port, values);
+
+        // 同じ1秒に見え始めた。
+        let calls = [("a", 10_900, 13_600), ("b", 11_700, 13_500)];
+        let trips = vec![
+            at(12_600, 1, &[(3_800, 1_300), (0, 11_000)]),
+            at(12_600, 2, &[(3_600, 4_400), (0, 8_000)]),
+        ];
+        assert_eq!(sent(&calls, trips), [row("a", 3_800), row("b", 3_600)]);
+
+        // 終わりが違えば、どちらのものか分かる。
+        let calls = [("a", 10_000, 15_000), ("b", 10_100, 12_000)];
+        let slow = [(700, 0), (0, 0), (0, 0), (0, 0), (0, 900)];
+        let trips = vec![at(11_000, 1, &[(600, 900)]), at(11_000, 2, &slow)];
+        assert_eq!(sent(&calls, trips), [row("a", 700), row("b", 600)]);
+
+        // 前のものが終わってすぐに頼んだ。前のものの通信は見えていない。
+        let calls = [("a", 10_000, 12_000), ("b", 12_300, 15_000)];
+        let trips = vec![at(13_200, 1, &[(800, 0), (0, 0), (0, 900)])];
+        let unseen = ("a".to_owned(), None);
+        assert_eq!(sent(&calls, trips), [unseen, row("b", 800)]);
+
+        // 1つずつ分けた残りは、同じ接続を使ったものに足す。
+        let calls = [("a", 10_000, 30_000), ("b", 10_500, 29_000)];
+        let trips = vec![
+            at(11_000, 1, &[(500, 900)]),
+            at(11_000, 2, &[(400, 0), (0, 900)]),
+            at(20_000, 2, &[(40, 900)]),
+        ];
+        assert_eq!(sent(&calls, trips), [row("a", 500), row("b", 440)]);
+    }
+
     #[test]
     fn small_trips_that_repeat_become_one_row() {
         let trips = vec![
@@ -1522,6 +1624,27 @@ mod tests {
             panic!("種類が変わった");
         };
         assert_eq!(target, "https://docs.example.org/a");
+    }
+
+    #[test]
+    fn a_page_leaves_the_trip_that_a_later_page_is_sure_of() {
+        let page = |id: &str, started_at, target: &str| {
+            let action = Action::Web {
+                search: false,
+                target: target.into(),
+                status: None,
+            };
+            call(id, started_at, started_at + 1_000, action)
+        };
+        let calls = vec![
+            page("unknown", 10_000, "https://docs.example.net/a"),
+            page("known", 10_300, "https://www.example.org/b"),
+        ];
+        let world = World::new(&[(OTHER, &["www.example.org"])], &[]);
+        let trips = vec![trip(10_400, OTHER, 500), trip(10_900, "203.0.113.3", 600)];
+        let rows = world.rows(calls, trips);
+        let expected = [("known", "web", Some(500)), ("unknown", "web", Some(600))];
+        assert_eq!(shown(&rows), expected);
     }
 
     #[test]

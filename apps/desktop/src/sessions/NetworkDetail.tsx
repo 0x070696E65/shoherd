@@ -17,10 +17,7 @@ export function NetworkDetail({ session, row }: Props) {
   const { measured } = row;
   return (
     <div className="network-detail">
-      {/* 1つの値だけでは、移り変わりにならない。 */}
-      {measured && measured.series.values.length > 1 && (
-        <Graph session={session} row={row} series={measured.series} />
-      )}
+      {measured && <Graph session={session} row={row} series={measured.series} />}
       <div className="network-facts">
         {measured ? (
           <Facts facts={connectionFacts(measured, row.action.kind, t)} />

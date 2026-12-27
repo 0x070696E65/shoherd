@@ -131,7 +131,6 @@ ShoHerd conserve ses propres réglages dans `~/Library/Application Support/app.p
 - Les outils ne documentent pas la façon dont ils stockent leurs données. Une mise à jour peut donc empêcher une partie de ShoHerd de fonctionner jusqu’à ce qu’il soit adapté.
 - Les octets envoyés et reçus ne sont mesurés que sous macOS, et seulement quand ShoHerd est ouvert.
 - Sous Linux, tous les tests automatiques réussissent sur Ubuntu 24.04, mais la zone de notification, les notifications, les sons et l’ouverture d’autres apps n’ont pas été essayés sur un vrai bureau.
-- La mise à la corbeille et l’arrêt des processus n’ont été testés qu’avec des simulations, pas sur de vraies données.
 
 ## Contribuer
 
