@@ -28,8 +28,9 @@ const LIVE: Millis = 3_000;
 const MAX_COMMAND: usize = 500;
 
 /// 利用状況を送る先。
-const TELEMETRY: [&str; 5] = [
+const TELEMETRY: [&str; 6] = [
     "datadoghq.com",
+    "api.mixpanel.com",
     "ab.chatgpt.com",
     "play.googleapis.com",
     "sentry.io",
@@ -341,6 +342,8 @@ struct Talking {
     early: Millis,
     /// 検索も、同じ接続でするか
     searches: bool,
+    /// 応答は、いつも依頼より大きいか
+    replies_more: bool,
 }
 
 impl Talking {
@@ -351,14 +354,23 @@ impl Talking {
                 least: 100,
                 early: EARLY,
                 searches: false,
+                replies_more: false,
             }),
             // ログの時刻は、秒より下が切り捨てられている。
             Harness::Agy => Some(Self {
                 least: ASKS,
                 early: 0,
                 searches: true,
+                replies_more: false,
             }),
-            Harness::ClaudeCode | Harness::Grok => None,
+            // 会話の記録を送る別の接続も、依頼と同じくらい大きい。そちらは、ほとんど受け取らない。
+            Harness::Grok => Some(Self {
+                least: ASKS,
+                early: EARLY,
+                searches: false,
+                replies_more: true,
+            }),
+            Harness::ClaudeCode => None,
         }
     }
 
@@ -513,11 +525,13 @@ impl<'a> Matcher<'a> {
     /// 会話に使っている接続と、それで依頼した回数と、最も大きな依頼。
     fn talks(&self, asked: &[usize]) -> HashMap<Line<'a>, (usize, u64)> {
         let mut talks: HashMap<Line, (usize, u64)> = HashMap::new();
+        let replies_more = self.talking.as_ref().is_some_and(|one| one.replies_more);
         for number in asked {
             let is_answered = Self::is_answered(&self.calls[*number]);
             let mut lines = HashMap::new();
             for (_, trip) in self.requests(*number) {
-                if trip.received >= ANSWER || (!is_answered && trip.sent >= ASKS) {
+                let least = if replies_more { trip.sent } else { ANSWER };
+                if trip.received >= least || (!is_answered && trip.sent >= ASKS) {
                     let largest: &mut u64 = lines.entry(line(trip)).or_default();
                     *largest = trip.sent.max(*largest);
                 }
@@ -620,6 +634,7 @@ impl<'a> Matcher<'a> {
             let host = match &call.action {
                 Action::Mcp { server, .. } => self.host_of_server(server),
                 // Codex の検索は、見る間に終わる接続で行うので、どれのことか分からない。
+                // Grok の検索は、どの接続でするかを確かめられていない。
                 Action::Web { search: true, .. } if self.talking.is_some() => continue,
                 Action::Web { search: true, .. } => self.model_hosts.first().copied(),
                 Action::Web { target, .. } => host_of(target),
@@ -991,7 +1006,12 @@ fn hosts_in(command: &str) -> impl Iterator<Item = &str> {
 /// `name` が、1つの語として入っているか。
 fn mentions(command: &str, name: &str) -> bool {
     // `git push` では、`git-remote-http` が通信する。`python3.12` のように、版が付くこともある。
-    let name = name.split(['-', '.']).next().unwrap_or(name);
+    let name = name.split('-').next().unwrap_or(name);
+    let is_version = |rest: &str| rest.starts_with(|c: char| c.is_ascii_digit());
+    let name = match name.split_once('.') {
+        Some((stem, rest)) if is_version(rest) => stem,
+        _ => name,
+    };
     let is_part = |c: char| c.is_alphanumeric() || c == '_';
     !name.is_empty()
         && command
@@ -1272,6 +1292,48 @@ mod tests {
     }
 
     #[test]
+    fn uploads_of_grok_are_not_taken_for_a_request_or_a_page() {
+        const REPORT: &str = "203.0.113.2";
+        let names: [(&str, &[&str]); 2] = [
+            (MODEL, &["cli-chat-proxy.grok.com"]),
+            (REPORT, &["api.mixpanel.com"]),
+        ];
+        let world = World {
+            harness: Harness::Grok,
+            ..World::new(&names, &[])
+        };
+        let page = Action::Web {
+            search: false,
+            target: "https://example.com/".into(),
+            status: None,
+        };
+        let calls = vec![
+            call("a", 10_800, 15_400, model()),
+            call("page", 36_600, 36_900, page),
+            call("b", 37_000, 40_800, model()),
+        ];
+        let first = [(1_800, 4_500), (32_800, 9_800), (0, 94_700), (0, 36_200)];
+        let trips = vec![
+            long(10_300, MODEL, 1, &first),
+            // 会話の記録を送る接続
+            long(10_300, MODEL, 2, &[(37_100, 6_200), (17_200, 13_200)]),
+            long(37_300, MODEL, 2, &[(14_000, 4_000)]),
+            long(37_300, MODEL, 1, &[(34_800, 48_600), (0, 87_400)]),
+            long(36_900, REPORT, 3, &[(16_700, 1_500)]),
+            // 名前の分からない相手
+            long(37_300, OTHER, 4, &[(1_900, 8_900)]),
+        ];
+        let rows = world.rows(calls, trips);
+        let named = shown(&rows).into_iter().filter(|(id, ..)| *id != "-");
+        let expected = [
+            ("b", "model", Some(34_800)),
+            ("page", "web", Some(1_900)),
+            ("a", "model", Some(34_600)),
+        ];
+        assert_eq!(named.collect::<Vec<_>>(), expected);
+    }
+
+    #[test]
     fn a_request_takes_the_nearest_large_trip_and_what_follows_it() {
         let calls = vec![
             call("a", 10_000, 40_000, model()),
@@ -1485,6 +1547,13 @@ mod tests {
         let command = "curl -s \"https://a.example.com/x\" https://b.example.com";
         let found: Vec<_> = hosts_in(command).collect();
         assert_eq!(found, ["a.example.com", "b.example.com"]);
+    }
+
+    #[test]
+    fn a_process_is_found_in_the_text_of_its_command() {
+        assert!(mentions("cd /w && git push", "git-remote-https"));
+        assert!(mentions("python3 fetch.py", "python3.12"));
+        assert!(!mentions("curl https://example.com/", "com.apple.geod"));
     }
 
     #[test]

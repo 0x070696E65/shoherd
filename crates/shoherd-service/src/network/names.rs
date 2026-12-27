@@ -21,7 +21,7 @@ const AGAIN: Millis = 60_000;
 const RETRY: Millis = 60 * 60_000;
 
 /// どの会話でも使うことがある相手。IP アドレスからは名前が分からないものが多い
-const COMMON: [&str; 27] = [
+const COMMON: [&str; 28] = [
     "api.anthropic.com",
     "mcp-proxy.anthropic.com",
     "bridge.claudeusercontent.com",
@@ -35,6 +35,7 @@ const COMMON: [&str; 27] = [
     "cli-chat-proxy.grok.com",
     "api.x.ai",
     "http-intake.logs.us5.datadoghq.com",
+    "api.mixpanel.com",
     "github.com",
     "api.github.com",
     "codeload.github.com",

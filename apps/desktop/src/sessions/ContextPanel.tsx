@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import {
   api,
   type Context,
@@ -188,7 +189,11 @@ function Disclosure({ className, head, children }: DisclosureProps) {
         type="button"
         className={className}
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        onClick={({ currentTarget }) => {
+          flushSync(() => setOpen(!open));
+          // 一覧の上に残っていた見出しは、閉じると、その上に隠れる。
+          currentTarget.scrollIntoView({ block: "nearest" });
+        }}
       >
         <ChevronDown size={14} aria-hidden />
         {head}

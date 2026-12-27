@@ -111,6 +111,38 @@ test("開いても閉じても、押した見出しの位置は動かない", as
   expect(await list.evaluate((area) => area.scrollTop)).toBe(scrolled);
 });
 
+test("長い一覧は決まった高さの中でスクロールし、見出しが上に残る", async ({ page, app }) => {
+  for (let index = 0; index < 20; index++) await app.control("complete", { session: "run" });
+  await expand(page, "run");
+  await part(page, "メッセージ").click();
+  await part(page, "発言").click();
+  const list = panel(page).locator(".context-entries");
+  const entries = list.locator(".context-entry");
+  await expect(entries.nth(20)).toBeAttached();
+  const height = async () => (await list.boundingBox())!.height;
+  expect(await height()).toBeLessThan(400);
+  const outer = page.locator(".session-list");
+  await list.scrollIntoViewIfNeeded();
+  const place = await outer.evaluate((area) => area.scrollTop);
+  await list.evaluate((area) => area.scrollTo(0, area.scrollHeight));
+  await expect(entries.last()).toBeInViewport();
+  expect(await outer.evaluate((area) => area.scrollTop)).toBe(place);
+
+  // 長い文の途中でも、その見出しで閉じられる。
+  await part(page, "発言").click();
+  await part(page, "ツールの実行結果").click();
+  const long = part(page, "Read: ");
+  await long.click();
+  expect(await height()).toBeLessThan(400);
+  await list.evaluate((area) => area.scrollTo(0, 2000));
+  const gap = async () => (await long.boundingBox())!.y - (await list.boundingBox())!.y;
+  await expect.poll(gap).toBeCloseTo(0, 0);
+  await long.click();
+  await expect(long).toHaveAttribute("aria-expanded", "false");
+  await expect(long).toBeInViewport();
+  expect(await gap()).toBeGreaterThanOrEqual(0);
+});
+
 test("開き直すと、読み直す間も前の内容を見せる", async ({ page }) => {
   await expand(page, "run");
   await expect(part(page, "要約")).toBeVisible();

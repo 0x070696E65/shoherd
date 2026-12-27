@@ -32,9 +32,8 @@
   opacity: 0.7;
   font-variant-numeric: tabular-nums;
 }
-/* 数千行になるので、高さを決めて中でスクロールする。 */
 .network-list {
-  max-height: min(388px, 60vh);
+  max-height: var(--list-height);
   overflow-y: auto;
 }
 .network-line {

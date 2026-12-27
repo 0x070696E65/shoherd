@@ -3,6 +3,8 @@
   background-color: var(--hover);
 }
 .session-detail {
+  /* 長い一覧は、この高さの中でスクロールする。 */
+  --list-height: min(388px, 60vh);
   border-top: 1px solid var(--border);
   background: var(--code);
   font-size: 12px;
