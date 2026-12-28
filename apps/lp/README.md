@@ -31,10 +31,10 @@ pnpm --filter lp test
 - 検索に出る題名と説明は `src/copy` の `title` と `description` です。`sitemap.xml` は、書き出すときに作ります。
 - 文言の `|` は、折り返してよい所です。日本語と中国語の見出しで使います。
 - 日本語のフォント（LINE Seed JP）は、使う文字だけにして `src/assets/fonts` に作ります。コミットはしません。
-- 見出しやアプリの画面を変えたら、SNS 用の画像を作り直します。Google Chrome を使います。
+- SNS 用の画像（`public/og`）は `src/pages/Share.tsx` から作ります。アプリの画面や言葉を変えたら作り直します。文字をアプリに合わせるため、macOS の Google Chrome を使います。
 
   ```sh
-  pnpm --filter lp build && pnpm --filter lp og
+  pnpm --filter lp og
   ```
 
 ## 計測

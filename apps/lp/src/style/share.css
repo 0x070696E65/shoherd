@@ -1,0 +1,237 @@
+/* SNS 用の画像（1200×630）。並びはトップページの冒頭、窓の中の色と文字はアプリに合わせる。 */
+@import "./base.css";
+
+* {
+  margin: 0;
+  padding: 0;
+}
+body {
+  position: relative;
+  height: 630px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+h1 {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 218px;
+  padding-top: 10px;
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1.24;
+  text-align: center;
+
+  &:is(:lang(ja), :lang(ko), :lang(zh-Hans), :lang(zh-Hant)) {
+    font-size: 74px;
+    line-height: 1.2;
+  }
+}
+b {
+  font-weight: 600;
+}
+small {
+  font-size: 18px;
+}
+.sheep {
+  overflow: visible;
+}
+
+/* デスクトップと、そのメニューバー */
+aside {
+  position: absolute;
+  inset: 218px 20px 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 20px;
+  padding: 0 20px;
+  border-radius: 26px 26px 0 0;
+  background:
+    linear-gradient(#0b0a1080 0 34px, #0000 34px),
+    url("../assets/walls/share.svg") top / cover;
+  font-size: 14px;
+  line-height: 34px;
+
+  .sheep {
+    width: 26px;
+    margin-top: 7px;
+  }
+}
+main {
+  position: absolute;
+  inset: 282px 90px -20px;
+  border-radius: 16px;
+  background: #141416;
+  box-shadow:
+    0 0 0 1px #ffffff1f,
+    0 24px 60px #0008;
+  color: #e8ecf2;
+  font:
+    18.5px/1.45 -apple-system,
+    sans-serif;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 52px;
+  padding: 0 24px;
+  font-size: 23px;
+  font-weight: 600;
+
+  i {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #ff5f57;
+  }
+  i:nth-child(2) {
+    background: #febc2e;
+  }
+  i:nth-child(3) {
+    background: #28c840;
+  }
+  .sheep {
+    width: 39px;
+    margin-left: 16px;
+  }
+}
+section {
+  margin: 0 10px;
+  padding: 0 5px;
+  border-radius: 16px;
+  background: #1d1d20;
+}
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 42px;
+  padding: 0 20px;
+  color: #9b9ba5;
+  font-size: 18.5px;
+  font-weight: 400;
+
+  b {
+    color: #e8ecf2;
+  }
+  span:first-of-type {
+    margin-left: auto;
+  }
+  span:last-of-type {
+    margin-left: 16px;
+  }
+}
+.bars {
+  stroke: #6c6c76;
+  stroke-width: 3px;
+
+  path:last-child {
+    stroke: #e8ecf2;
+  }
+}
+
+/* 状態と時間の幅は、一番長い言葉に合わせてそろえる。 */
+ul {
+  display: grid;
+  /* 1列目には、行の左の余白も入る。 */
+  grid-template-columns: 76px minmax(0, 1fr) auto auto;
+  border-radius: 14px;
+  background: #26262a;
+}
+li {
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  height: 84px;
+  padding: 0 22px 0 16px;
+}
+li + li::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 88px;
+  height: 1.5px;
+  background: #ffffff14;
+  content: "";
+}
+.tool {
+  width: 58px;
+  height: 58px;
+}
+.work {
+  padding-left: 12px;
+
+  b {
+    font-size: 23px;
+  }
+  p {
+    overflow: hidden;
+    color: #9b9ba5;
+    text-overflow: ellipsis;
+  }
+  span {
+    margin: 0 16px 0 9px;
+    color: #bcbcc5;
+  }
+  svg {
+    display: inline-block;
+    width: 21px;
+    height: 21px;
+    color: #bcbcc5;
+    vertical-align: -4px;
+  }
+}
+.state {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 11px;
+  padding-left: 24px;
+
+  svg {
+    width: 26px;
+    height: 26px;
+    color: var(--state);
+  }
+  b {
+    font-size: 21px;
+    font-weight: 500;
+  }
+  small {
+    grid-column: 2;
+    color: #9b9ba5;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.spent {
+  padding-left: 36px;
+  text-align: right;
+
+  time {
+    display: block;
+    font-size: 26px;
+    font-weight: 450;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+  }
+  small {
+    color: #9b9ba5;
+  }
+}
+.running {
+  --state: #6baaf0;
+
+  time {
+    color: var(--state);
+  }
+}
+.waiting {
+  --state: #a397ec;
+}
+.completed {
+  --state: #4cc491;
+}

@@ -52,6 +52,17 @@ export const Check = () => (
   </Line>
 );
 
+export const Bubble = () => (
+  <Line strokeWidth={2}>
+    <path d="M5 4h14q2 0 2 2v10q0 2-2 2H9l-6 4V6q0-2 2-2Z" />
+  </Line>
+);
+export const Folder = () => (
+  <Line strokeWidth={2}>
+    <path d="M3 19V6q0-2 2-2h4l2.5 3H19q2 0 2 2v8q0 2-2 2Z" />
+  </Line>
+);
+
 /** メニューバーの右端に並ぶもの。 */
 export const MenuBarEnd = () => (
   <>
