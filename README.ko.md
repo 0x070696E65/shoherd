@@ -4,6 +4,8 @@
 
 <p align="center">그 에이전트, 지금 뭐 하고 있나요?</p>
 
+<p align="center"><a href="https://shoherd.pages.dev/ko/"><b>shoherd.pages.dev</b></a></p>
+
 <p align="center">
   <a href="https://github.com/hukusuke1007/shoherd/releases/latest"><img src="https://img.shields.io/github/v/release/hukusuke1007/shoherd?label=release" alt="latest release"></a>
   <a href="https://github.com/hukusuke1007/shoherd/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/hukusuke1007/shoherd/ci.yml?branch=main&label=CI" alt="CI"></a>
