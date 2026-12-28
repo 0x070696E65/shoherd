@@ -10,11 +10,13 @@ type Props = {
   path?: string;
   /** 同じ内容の、ほかの言語のページ */
   versions?: Partial<Record<Locale, string>>;
+  /** 検索や AI に伝える、ページの中身。schema.org の形で書く */
+  about?: object;
   children: ReactNode;
 };
 
 /** すべてのページに共通の外側。 */
-export function Page({ locale, title, description, path, versions, children }: Props) {
+export function Page({ locale, title, description, path, versions, about, children }: Props) {
   const image = `${ORIGIN}/og/${locale}.jpg`;
   return (
     <html lang={locale}>
@@ -60,6 +62,12 @@ export function Page({ locale, title, description, path, versions, children }: P
             <meta property="og:image:height" content="630" />
             <meta name="twitter:card" content="summary_large_image" />
           </>
+        )}
+        {about && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(about) }}
+          />
         )}
       </head>
       <body>{children}</body>

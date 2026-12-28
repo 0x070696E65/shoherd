@@ -6,13 +6,10 @@ import { Home } from "./Home";
 import { NotFound } from "./NotFound";
 import { Privacy } from "./Privacy";
 
-/** 検索に出すページ。鍵は URL */
-const LISTED = new Map<string, () => ReactElement>([
+/** 鍵は URL */
+const PAGES = new Map<string, () => ReactElement>([
   ...LOCALES.map((locale) => [homeOf(locale), () => Home({ locale })] as const),
   ...POLICIES.map((locale) => [policyOf(locale), () => Privacy({ locale })] as const),
-]);
-const PAGES = new Map([
-  ...LISTED,
   ["/404", () => NotFound({ locale: "en" })],
   ["/ja/404", () => NotFound({ locale: "ja" })],
 ]);
@@ -27,9 +24,24 @@ export function render(path: string, loads = "") {
   return `<!doctype html>${renderToStaticMarkup(page()).replace("</head>", `${loads.trim()}</head>`)}`;
 }
 
-export const sitemap = () =>
-  `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${[...LISTED.keys()].map((path) => `<url><loc>${ORIGIN}${path}</loc></url>`).join("\n")}
+/** 検索エンジンに渡すページの一覧。同じ内容のほかの言語も伝える。 */
+export function sitemap(updated: string) {
+  const groups = [
+    LOCALES.map((locale) => ({ locale, url: ORIGIN + homeOf(locale) })),
+    POLICIES.map((locale) => ({ locale, url: ORIGIN + policyOf(locale) })),
+  ];
+  const urls = groups.flatMap((group) => {
+    const versions = group.map(
+      ({ locale, url }) => `<xhtml:link rel="alternate" hreflang="${locale}" href="${url}"/>`,
+    );
+    return group.map(
+      ({ url }) =>
+        `<url><loc>${url}</loc><lastmod>${updated}</lastmod>\n${versions.join("\n")}\n</url>`,
+    );
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${urls.join("\n")}
 </urlset>
 `;
+}

@@ -14,7 +14,7 @@ import { Running } from "../parts/Running";
 import { Sheep } from "../parts/Sheep";
 import { Sounds } from "../parts/Sounds";
 import { ToolIcon, toolName, TOOLS } from "../parts/Tool";
-import { LINKS, type Click } from "../site";
+import { LINKS, ORIGIN, type Click } from "../site";
 import { Page } from "./Page";
 
 const VERSIONS = Object.fromEntries(LOCALES.map((locale) => [locale, homeOf(locale)]));
@@ -33,13 +33,13 @@ const Wall = ({ name }: { name: string }) => (
 );
 
 /** アプリの画面。画像には、窓のまわりの影も入っている */
-const Screen = ({ name, locale }: { name: string; locale: Locale }) => (
+const Screen = ({ name, locale, alt = "" }: { name: string; locale: Locale; alt?: string }) => (
   <img
     className="screen"
     src={`/assets/screens/${name}.${locale}.webp`}
     width={2360}
     height={1660}
-    alt=""
+    alt={alt.replaceAll("|", "")}
     loading="lazy"
   />
 );
@@ -77,9 +77,23 @@ export function Home({ locale }: { locale: Locale }) {
     <Page
       locale={locale}
       title={copy.title}
-      description={copy.lead}
+      description={copy.description}
       path={homeOf(locale)}
       versions={VERSIONS}
+      about={{
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        name: "ShoHerd",
+        description: copy.description,
+        url: ORIGIN + homeOf(locale),
+        inLanguage: locale,
+        applicationCategory: "DeveloperApplication",
+        operatingSystem: "macOS, Linux",
+        offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+        downloadUrl: LINKS.download,
+        license: LINKS.license,
+        sameAs: LINKS.repository,
+      }}
     >
       <Header locale={locale} copy={copy} versions={VERSIONS} />
       <main>
@@ -155,7 +169,7 @@ export function Home({ locale }: { locale: Locale }) {
             <Sheep nod={20} isShaded />
             <ContextPile app={app} />
           </div>
-          <Screen name="context" locale={locale} />
+          <Screen name="context" locale={locale} alt={sections.context.title} />
         </Feature>
         <Feature {...sections.network} className="on-network">
           <Wall name="network" />

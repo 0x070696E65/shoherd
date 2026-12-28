@@ -10,19 +10,28 @@ import japanese from "./privacy.ja.md?raw";
 const DATE = "2026-12-28";
 const VERSIONS = { en: policyOf("en"), ja: policyOf("ja") };
 const TEXT = {
-  en: { date: "Last updated December 28, 2026", body: english },
-  ja: { date: "最終更新日 2026年12月28日", body: japanese },
+  en: {
+    date: "Last updated December 28, 2026",
+    description: "What the ShoHerd app and website read, store, and send.",
+    body: english,
+  },
+  ja: {
+    date: "最終更新日 2026年12月28日",
+    description:
+      "ShoHerd のアプリとウェブサイトが読み取るもの、保存するもの、外部に送るものの説明です。",
+    body: japanese,
+  },
 };
 
 export function Privacy({ locale }: { locale: PolicyLocale }) {
   const copy = COPY[locale];
   const title = copy.app["about.privacy"];
-  const { date, body } = TEXT[locale];
+  const { date, description, body } = TEXT[locale];
   return (
     <Page
       locale={locale}
       title={`${title} | ShoHerd`}
-      description={`ShoHerd: ${title}`}
+      description={description}
       path={policyOf(locale)}
       versions={VERSIONS}
     >

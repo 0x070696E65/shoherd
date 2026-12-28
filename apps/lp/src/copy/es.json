@@ -1,5 +1,6 @@
 {
-  "title": "ShoHerd: mira qué están haciendo tus agentes de programación",
+  "title": "ShoHerd: supervisa Claude Code, Codex y otros agentes de IA",
+  "description": "App gratuita y de código abierto para macOS que muestra qué están haciendo Claude Code, Codex, Antigravity, Grok Build y otros agentes. Te avisa cuando uno se detiene.",
   "h1": ["Tus agentes están ocupados.", "¿Sabes qué están haciendo?"],
   "lead": "Mira qué están haciendo Claude Code, Codex y tus demás agentes de programación en una sola ventana. Recibe un aviso cuando uno se detenga.",
   "nav": {

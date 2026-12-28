@@ -27,6 +27,8 @@ pnpm --filter lp test
 | `public` | そのままの名前で配るファイル |
 
 - プライバシーポリシーの文面は `src/pages/privacy.*.md` です。変えたら `Privacy.tsx` の日付も直します。
+- `/` に来た人は、ブラウザーの言語のページに送ります（`functions/index.ts`）。サイトの中で英語を選んだ人と、言語を伝えない検索のロボットには、英語を見せます。
+- 検索に出る題名と説明は `src/copy` の `title` と `description` です。`sitemap.xml` は、書き出すときに作ります。
 - 文言の `|` は、折り返してよい所です。日本語と中国語の見出しで使います。
 - 日本語のフォント（LINE Seed JP）は、使う文字だけにして `src/assets/fonts` に作ります。コミットはしません。
 - 見出しやアプリの画面を変えたら、SNS 用の画像を作り直します。Google Chrome を使います。

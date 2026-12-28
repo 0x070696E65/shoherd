@@ -59,8 +59,19 @@ test.each(HOMES)("%s の SNS 用の画像がある", (locale) => {
   expect(globSync(join(root, `../public/og/${locale}.jpg`))).toHaveLength(1);
 });
 
+test.each(HOMES)("%s のトップページの中身を、検索に伝える", (locale, html) => {
+  const [, data] = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/) ?? [];
+  expect(JSON.parse(data)).toMatchObject({
+    "@type": "SoftwareApplication",
+    url: `https://shoherd.pages.dev${homeOf(locale)}`,
+    inLanguage: locale,
+  });
+});
+
 test("検索に出すページだけを sitemap に載せる", () => {
-  const listed = [...sitemap().matchAll(/<loc>https:\/\/shoherd\.pages\.dev(.*?)<\/loc>/g)];
+  const listed = [
+    ...sitemap("2026-12-28").matchAll(/<loc>https:\/\/shoherd\.pages\.dev(.*?)<\/loc>/g),
+  ];
   const indexed = [...PAGES].filter(([, html]) => !html.includes("noindex")).map(([url]) => url);
   expect(listed.map((match) => match[1]).toSorted()).toEqual(indexed.toSorted());
 });

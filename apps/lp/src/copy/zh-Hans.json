@@ -1,5 +1,6 @@
 {
-  "title": "ShoHerd：看清编程代理正在做什么",
+  "title": "ShoHerd：查看 Claude Code、Codex 等编程代理的状态",
+  "description": "免费开源的 macOS 应用，在一个窗口里查看 Claude Code、Codex、Antigravity、Grok Build 等编程代理正在做什么。有代理停下来时，会通知你。",
   "h1": ["你的代理，", "现在在做什么？"],
   "lead": "在一个窗口里查看电脑上的 Claude Code、Codex 等编程代理正在做什么。有代理停下来时，会通知你。",
   "nav": {
