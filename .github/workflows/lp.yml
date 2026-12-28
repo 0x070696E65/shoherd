@@ -1,0 +1,30 @@
+name: LP
+
+# 公式サイトだけの変更は、アプリのビルドやテストをせずに確かめる。ほかも変えたときは、ci.yml が公式サイトも確かめる。
+on:
+  push:
+    branches: ["**"]
+    paths: ["apps/lp/**", ".github/workflows/lp.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lp-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm --filter lp build
+      - run: pnpm --filter lp test
