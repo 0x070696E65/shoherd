@@ -806,22 +806,24 @@ test("横に並ぶボタンと選択欄は、高さが揃う", async ({ page }) 
   expect(await heights(".disk-tools")).toEqual([30, 30]);
 });
 
-test("アプリについてのリンクをブラウザで開き、まだないページは押せない", async ({ page, app }) => {
+test("アプリについてのリンクを、アプリと同じ言語のページで開く", async ({ page, app }) => {
   await openSettings(page, "アプリについて");
   const link = (name: RegExp) => page.getByRole("button", { name });
+  await link(/^公式サイト/).click();
   await link(/^GitHub/).click();
   await link(/^開発者の X/).click();
+  await link(/^プライバシーポリシー/).click();
   await link(/^ライセンス/).click();
   await expect
     .poll(async () => (await app.control("state")).opened)
     .toEqual([
+      'Url("https://shoherd.pages.dev/ja/")',
       'Url("https://github.com/hukusuke1007/shoherd")',
       'Url("https://x.com/hobbydevelop")',
+      'Url("https://shoherd.pages.dev/ja/privacy")',
       'Url("https://github.com/hukusuke1007/shoherd/blob/main/LICENSE")',
     ]);
-  await expect(link(/^公式サイト/)).toBeDisabled();
   await expect(page.locator(".about")).toContainText(/ShoHerd\d+\.\d+\.\d+/);
-  await expect(link(/^プライバシーポリシー/)).toBeDisabled();
 
   await app.control("cannot-open");
   await link(/^GitHub/).click();

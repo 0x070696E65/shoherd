@@ -118,14 +118,6 @@
 .about-links button:hover {
   background: var(--card-hover);
 }
-.about-links button:disabled {
-  background: var(--panel);
-  color: var(--sub);
-}
-.about-links small {
-  font-size: 11.5px;
-  font-weight: 400;
-}
 /* 押すとブラウザで開く行。 */
 .link-row {
   display: flex;
@@ -149,9 +141,8 @@
   flex: none;
   color: var(--sub);
 }
-.link-row:disabled {
-  background: none;
-  color: var(--sub);
+.link-row > svg:only-child {
+  margin-left: auto;
 }
 /* 使っているライブラリ。長い一覧は、決まった高さの中でスクロールする。 */
 .card-rows > .libraries {

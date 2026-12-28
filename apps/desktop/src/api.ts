@@ -493,7 +493,7 @@ export interface Update {
 /** 監視できるアプリ */
 export type App = "chat-gpt" | "antigravity" | "t3-code" | "orca" | "cmux" | "herdr";
 /** 「アプリについて」のリンクと、ダウンロードの案内 */
-export type Link = "github" | "x" | "license" | Harness | App;
+export type Link = "site" | "privacy" | "github" | "x" | "license" | Harness | App;
 
 /** アイコン、背景を除いた羊、羊と名前 */
 export type Logo = "icon" | "foreground" | "name";

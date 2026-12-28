@@ -12,7 +12,6 @@ export function AboutCard() {
   const t = useT();
   const { update } = useUpdate();
   const open = useOpenLink();
-  // 公式サイトとプライバシーポリシーは、ページができたら `Link` に加えてつなぐ。
   return (
     <div className="about">
       <div className="about-sign">
@@ -20,9 +19,9 @@ export function AboutCard() {
         <h2>ShoHerd</h2>
         <p>{update?.version}</p>
         <div className="about-links">
-          <button type="button" disabled>
+          <button type="button" onClick={open("site")}>
             <Globe size={16} strokeWidth={1.7} aria-hidden />
-            {t("about.site")} <small>{t("about.soon")}</small>
+            {t("about.site")}
           </button>
           <button type="button" onClick={open("github")}>
             <BrandIcon name="github" size={16} />
@@ -35,9 +34,9 @@ export function AboutCard() {
         </div>
       </div>
       <div className="card-rows">
-        <button type="button" className="link-row" disabled>
+        <button type="button" className="link-row" onClick={open("privacy")}>
           {t("about.privacy")}
-          <span>{t("about.soon")}</span>
+          <ArrowUpRight size={14} strokeWidth={1.7} aria-hidden />
         </button>
         <button type="button" className="link-row" onClick={open("license")}>
           {t("about.license")}

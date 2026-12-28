@@ -43,10 +43,14 @@ pub enum OpenWith {
     Editor,
 }
 
+const SITE: &str = "https://shoherd.pages.dev";
+
 /// 画面から開くページ。行き先の名前だけを受け取り、好きな URL は開かせない。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Link {
+    Site,
+    Privacy,
     Github,
     X,
     License,
@@ -64,8 +68,15 @@ pub enum Link {
 }
 
 impl Link {
-    pub fn url(self) -> &'static str {
-        match self {
+    /// 公式サイトは、アプリと同じ `language` のページを開く。プライバシーポリシーは英語と日本語だけにある。
+    pub fn url(self, language: &str) -> String {
+        let url = match self {
+            Self::Site if language != "en" => {
+                return format!("{SITE}/{}/", language.to_ascii_lowercase());
+            }
+            Self::Site => SITE,
+            Self::Privacy if language == "ja" => "https://shoherd.pages.dev/ja/privacy",
+            Self::Privacy => "https://shoherd.pages.dev/privacy",
             Self::Github => "https://github.com/hukusuke1007/shoherd",
             Self::X => "https://x.com/hobbydevelop",
             Self::License => "https://github.com/hukusuke1007/shoherd/blob/main/LICENSE",
@@ -79,7 +90,8 @@ impl Link {
             Self::Cmux => "https://cmux.com/docs/getting-started",
             // デスクトップ版でなく、ターミナルで動くものの案内。
             Self::Herdr => "https://herdr.dev/docs/install",
-        }
+        };
+        url.into()
     }
 }
 
@@ -332,6 +344,17 @@ mod tests {
         );
         assert_eq!(app("-zsh"), None);
         assert_eq!(app("x.app/Contents/MacOS/x"), None);
+    }
+
+    #[test]
+    fn the_official_site_is_opened_in_the_language_of_the_app() {
+        let site = |language| Link::Site.url(language);
+        assert_eq!(site("en"), "https://shoherd.pages.dev");
+        assert_eq!(site("ja"), "https://shoherd.pages.dev/ja/");
+        assert_eq!(site("zh-Hant"), "https://shoherd.pages.dev/zh-hant/");
+        let policy = |language| Link::Privacy.url(language);
+        assert_eq!(policy("ja"), "https://shoherd.pages.dev/ja/privacy");
+        assert_eq!(policy("ko"), "https://shoherd.pages.dev/privacy");
     }
 
     #[test]

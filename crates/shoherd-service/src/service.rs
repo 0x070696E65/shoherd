@@ -347,7 +347,7 @@ impl Service {
     }
 
     pub fn open_link(&self, link: Link) -> Result<(), Error> {
-        let destination = Destination::Url(link.url().into());
+        let destination = Destination::Url(link.url(self.language()));
         Ok(self.ports.opener.open(&destination)?)
     }
 

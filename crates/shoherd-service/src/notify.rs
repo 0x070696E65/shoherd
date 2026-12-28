@@ -262,7 +262,7 @@ impl Service {
         message(self.language(), key)
     }
 
-    fn language(&self) -> &'static str {
+    pub(crate) fn language(&self) -> &'static str {
         resolve(&self.settings().language, &self.ports.system_language)
     }
 }
