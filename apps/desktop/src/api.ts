@@ -365,6 +365,8 @@ export interface Info {
   platform: string;
   home: string | null;
   readOnly: boolean;
+  /** 起動した時刻 */
+  launchedAt: number;
   systemLanguage: string;
   sources: LogSource[];
   /** ツールのアイコン。この PC に入っているアプリの分だけある */

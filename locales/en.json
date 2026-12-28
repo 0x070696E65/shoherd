@@ -525,6 +525,7 @@
   "tray.open": "Open",
   "tray.quit": "Quit",
   "appMenu.about": "About {app}",
+  "appMenu.checkUpdate": "Check for Updates…",
   "appMenu.settings": "Settings…",
   "appMenu.services": "Services",
   "appMenu.hide": "Hide {app}",

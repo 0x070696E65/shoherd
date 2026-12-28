@@ -109,6 +109,7 @@ fn main() {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show(app),
             "settings" => show_settings(app),
+            "check-update" => check_update(app),
             "update" => update::install(app),
             "quit" => app.exit(0),
             id => {
@@ -210,6 +211,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn StdError>> {
     show_in_dock(app.handle(), in_dock);
     service.show_language();
 
+    service.enable_autostart_once();
+
     // トレイがないと画面を出す手段がないので、隠さない。更新した後も、済んだことを見せる。
     let updated = service.take_updated();
     if !has_tray || updated.is_some() || !std::env::args().any(|arg| arg == HIDDEN_ARG) {
@@ -275,6 +278,12 @@ fn show(app: &AppHandle) {
 fn show_settings(app: &AppHandle) {
     show(app);
     window::tell(app, "open-settings", &Value::Null);
+}
+
+/// 調べるのも、結果を出すのも、設定の「アップデート」に任せる。
+fn check_update(app: &AppHandle) {
+    show(app);
+    window::tell(app, "check-update", &Value::Null);
 }
 
 /// 元のツールを開く。開けなければ画面を出し、案内を React に出させる。

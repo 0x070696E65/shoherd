@@ -57,6 +57,10 @@ pub struct State {
     /// ブラウザでのログインが終わったか。`Some(false)` は失敗
     pub login_result: Option<bool>,
     pub autostart: bool,
+    /// ログイン時の自動起動を登録できない
+    pub cannot_autostart: bool,
+    /// 「アプリケーション」フォルダの外にある
+    pub is_misplaced: bool,
     /// 最後に出した、フォルダを選ぶ画面
     pub path_prompt: Option<PathPrompt>,
     /// 次に選ぶフォルダ。なければ取り消す
@@ -475,8 +479,16 @@ impl Desktop for Fake {
     }
 
     fn set_autostart(&self, enabled: bool) -> io::Result<()> {
-        self.state().autostart = enabled;
+        let mut state = self.state();
+        if state.cannot_autostart {
+            return Err(io::Error::other("broken"));
+        }
+        state.autostart = enabled;
         Ok(())
+    }
+
+    fn is_placed(&self) -> bool {
+        !self.state().is_misplaced
     }
 
     fn play_sound(&self, file: Option<&Path>) -> io::Result<()> {

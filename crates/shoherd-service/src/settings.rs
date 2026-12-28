@@ -270,6 +270,8 @@ struct Stored {
     seen: BTreeMap<String, Millis>,
     /// 更新して開き直している間だけ残す、更新する前の版
     updated_from: Option<String>,
+    /// ログイン時の自動起動を、始めにオンにしたか、利用者が選んだか
+    autostart_decided: bool,
 }
 
 /// 設定の読み書き。CLI は読むだけにするため、`open_read_only` を使う。
@@ -326,6 +328,14 @@ impl Store {
 
     pub fn set_updated_from(&mut self, version: Option<String>) -> io::Result<()> {
         self.change(|stored| stored.updated_from = version)
+    }
+
+    pub fn is_autostart_decided(&self) -> bool {
+        self.stored.autostart_decided
+    }
+
+    pub fn decide_autostart(&mut self) -> io::Result<()> {
+        self.change(|stored| stored.autostart_decided = true)
     }
 
     pub fn terminated(&self) -> &[Terminated] {

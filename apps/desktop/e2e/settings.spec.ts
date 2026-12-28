@@ -51,6 +51,19 @@ test("メニューの「設定」で、どの画面からでも設定が開く",
   await expect(page.getByLabel("監視を有効にする")).toBeVisible();
 });
 
+test("ウィンドウを作り直すと同じ画面に戻り、起動し直すとセッションから始まる", async ({
+  page,
+  app,
+}) => {
+  await button(page, "ストレージ").click();
+  await page.reload();
+  await expect(button(page, "ストレージ")).toHaveAttribute("aria-current", "page");
+  await app.control("restart");
+  await page.reload();
+  await expect(button(page, "セッション")).toHaveAttribute("aria-current", "page");
+  await row(page, "run").waitFor();
+});
+
 test("画面が動き始める前に選ばれた「設定」も、動き始めたら開く", async ({ page }) => {
   await button(page, "会話履歴").click();
   await page.addInitScript(() => Object.assign(window, { notices: [{ type: "open-settings" }] }));
@@ -70,6 +83,7 @@ test("設定は起動し直しても残る", async ({ page, app }) => {
   await expect(page.getByRole("switch", { name: "T3 Code" })).not.toBeChecked();
   await app.control("restart");
   await page.reload();
+  await button(page, "設定").click();
   await expect(page.getByLabel("CPU の警告色")).toHaveValue("1");
   await expect(page.getByRole("switch", { name: "T3 Code" })).not.toBeChecked();
   await button(page, "セッション").click();

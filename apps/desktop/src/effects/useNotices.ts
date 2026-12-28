@@ -10,6 +10,8 @@ export interface Opened {
 type Notice =
   /** メニューの「設定」が選ばれた */
   | { type: "open-settings" }
+  /** メニューの「アップデートを確認」が選ばれた */
+  | { type: "check-update" }
   | { type: "session-opened"; detail: Opened }
   /** 更新して開き直した。`detail` は、今の版 */
   | { type: "updated"; detail: string }

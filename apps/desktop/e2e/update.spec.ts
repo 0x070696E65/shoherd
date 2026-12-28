@@ -46,6 +46,25 @@ test("設定から調べ、最新か、調べられなかったかが分かる",
   await expect(panel).toContainText("最新です");
 });
 
+test("メニューの「アップデートを確認」で、どの画面からでも調べて結果を出す", async ({
+  page,
+  app,
+}) => {
+  const panel = page.getByRole("region", { name: "設定" });
+  await button(page, "会話履歴").click();
+  await tell(page, "check-update");
+  await expect(panel).toContainText(/最新です（\d+:\d+:\d+ に確認）/);
+  await app.control("release", { version: "0.2.0" });
+  await button(panel, "通知").click();
+  await tell(page, "check-update");
+  await expect(panel).toContainText("0.2.0 があります");
+  await expect(button(panel, "更新して再起動")).toBeVisible();
+  // 次に設定を開いたときは、いつもどおり「監視」から始まる。
+  await button(page, "セッション").click();
+  await button(page, "設定").click();
+  await expect(page.getByLabel("監視を有効にする")).toBeVisible();
+});
+
 test("自動で確かめるかを選べ、起動し直しても残る", async ({ page, app }) => {
   await openSettings(page, "アップデート");
   const auto = page.getByLabel("新しいバージョンを自動で確認");
@@ -53,7 +72,7 @@ test("自動で確かめるかを選べ、起動し直しても残る", async ({
   await saveSettings(page, () => auto.click());
   await app.control("restart");
   await page.reload();
-  await button(page, "アップデート").click();
+  await openSettings(page, "アップデート");
   await expect(auto).not.toBeChecked();
 });
 

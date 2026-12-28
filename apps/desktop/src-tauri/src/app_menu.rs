@@ -1,4 +1,4 @@
-//! 画面上部のメニュー。並びは Tauri の標準に「設定…」を加えたもので、文を設定の言語にする。
+//! 画面上部のメニュー。並びは Tauri の標準に「アップデートを確認…」と「設定…」を加えたもので、文を設定の言語にする。
 
 use std::sync::Mutex;
 
@@ -97,6 +97,7 @@ impl Builder<'_> {
             ..Default::default()
         };
         let about = PredefinedMenuItem::about(app, Some(""), Some(about))?;
+        let update = MenuItem::with_id(app, "check-update", "", true, None::<&str>)?;
         let settings = MenuItem::with_id(app, "settings", "", true, Some("CmdOrCtrl+,"))?;
         let line = || PredefinedMenuItem::separator(app);
         Submenu::with_items(
@@ -105,6 +106,7 @@ impl Builder<'_> {
             true,
             &[
                 &self.keep("appMenu.about", about),
+                &self.keep("appMenu.checkUpdate", update),
                 &line()?,
                 &self.keep("appMenu.settings", settings),
                 &line()?,

@@ -27,6 +27,7 @@ mod row;
 pub mod service;
 pub mod settings;
 pub mod sound;
+mod startup;
 pub mod terminate;
 pub mod trash;
 mod unread;

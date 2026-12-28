@@ -8,7 +8,7 @@ use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use shoherd_core::{ActionKind, DiskView, Harness, LogSource, MarkColor, Origin};
+use shoherd_core::{ActionKind, DiskView, Harness, LogSource, MarkColor, Millis, Origin};
 
 use crate::logo::Logo;
 use crate::network::{Part, Place};
@@ -180,6 +180,8 @@ pub struct Info {
     /// パスを `~` で短く表示するために使う
     pub home: Option<PathBuf>,
     pub read_only: bool,
+    /// 起動した時刻。起動し直したかを見分けるのに使う
+    pub launched_at: Millis,
     /// 「自動」のときに使う言語
     pub system_language: &'static str,
     pub sources: Vec<LogSource>,
@@ -214,6 +216,7 @@ impl Service {
                 platform: std::env::consts::OS,
                 home: self.ports.home.clone(),
                 read_only: self.is_read_only(),
+                launched_at: self.launched_at,
                 system_language: crate::language::supported(&self.ports.system_language),
                 sources: self.log_sources(),
                 app_icons: self.icons(WITH_ICON.map(|origin| (origin, bundle_id(origin)))),
@@ -268,7 +271,7 @@ impl Service {
             Request::PickLogFolder { harness } => json(&self.pick_log_folder(harness)?),
             Request::PickCommand { harness } => json(&self.pick_command(harness)?),
             Request::Autostart => json(&self.ports.desktop.autostart()?),
-            Request::SetAutostart { enabled } => json(&self.ports.desktop.set_autostart(enabled)?),
+            Request::SetAutostart { enabled } => json(&self.set_autostart(enabled)?),
             Request::PreviewSound => json(&self.play_completion_sound()?),
             Request::CreateSound { maker, request } => json(&self.create_sound(&maker, &request)?),
             Request::PreviewCreatedSound => json(&self.preview_created_sound()?),

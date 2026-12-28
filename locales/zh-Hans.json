@@ -525,6 +525,7 @@
   "tray.open": "打开",
   "tray.quit": "退出",
   "appMenu.about": "关于{app}",
+  "appMenu.checkUpdate": "检查更新…",
   "appMenu.settings": "设置…",
   "appMenu.services": "服务",
   "appMenu.hide": "隐藏{app}",

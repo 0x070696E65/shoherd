@@ -47,6 +47,8 @@ pub struct PathPrompt {
 pub trait Desktop: Send + Sync {
     fn autostart(&self) -> io::Result<bool>;
     fn set_autostart(&self, enabled: bool) -> io::Result<()>;
+    /// ログイン時に起動してよい場所にあるか。ディスクイメージや開発用のフォルダのものは、後でなくなる
+    fn is_placed(&self) -> bool;
     /// 音のファイル。`None` なら標準の音
     fn play_sound(&self, file: Option<&Path>) -> io::Result<()>;
     fn notify(&self, title: &str, body: &str) -> io::Result<()>;
@@ -108,7 +110,7 @@ pub struct Service {
     pub(crate) ports: Ports,
     pub(crate) disk: Disk,
     monitor: Mutex<Monitor>,
-    store: Mutex<Store>,
+    pub(crate) store: Mutex<Store>,
     pub(crate) snapshot: Mutex<Arc<Snapshot>>,
     sent: Mutex<Sent>,
     /// 設定と、作った効果音とアイコンを置くフォルダ
@@ -125,6 +127,8 @@ pub struct Service {
     pub(crate) network: Network,
     pub(crate) updates: Updates,
     read_only: bool,
+    /// 起動した時刻
+    pub(crate) launched_at: Millis,
 }
 
 /// ほかのスレッドが途中で止まっていても、監視は続ける。
@@ -157,6 +161,7 @@ impl Service {
             network: Network::new(config, Arc::clone(&ports.resolver)),
             updates: Updates::default(),
             disk: Disk::default(),
+            launched_at: (ports.now)(),
             ports,
             read_only,
         }

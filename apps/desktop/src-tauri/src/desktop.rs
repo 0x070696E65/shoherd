@@ -13,6 +13,7 @@ use shoherd_service::{Desktop, PathPrompt, Tray, TraySession, TrayUpdate};
 use tauri::image::Image;
 use tauri::menu::{IconMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
+use tauri::utils::platform::bundle_type;
 use tauri::{AppHandle, Manager, Wry, include_image};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_notification::NotificationExt;
@@ -317,6 +318,18 @@ impl Desktop for SystemDesktop {
             manager.disable()
         };
         result.map_err(io::Error::other)
+    }
+
+    fn is_placed(&self) -> bool {
+        if tauri::is_dev() || bundle_type().is_none() {
+            return false;
+        }
+        // ディスクイメージ、隔離されたアプリの仮の置き場所、ビルドした場所を除く。
+        !cfg!(target_os = "macos")
+            || std::env::current_exe().is_ok_and(|exe| {
+                let own = std::env::home_dir().map(|home| home.join("Applications"));
+                exe.starts_with("/Applications") || own.is_some_and(|own| exe.starts_with(own))
+            })
     }
 
     fn play_sound(&self, file: Option<&Path>) -> io::Result<()> {

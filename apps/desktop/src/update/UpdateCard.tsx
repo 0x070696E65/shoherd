@@ -2,7 +2,7 @@ import type { Settings, Update } from "../api";
 import { formatTime } from "../common/format";
 import { useT, type Translator } from "../common/i18n";
 import { Card, Row, Toggle } from "../settings/fields";
-import { useUpdate } from "./useUpdate";
+import { useCheckUpdate, useUpdate } from "./useUpdate";
 
 interface Props {
   settings: Settings;
@@ -17,7 +17,8 @@ function describe({ offer, checkedAt }: Update, t: Translator) {
 
 export function UpdateCard({ settings, change }: Props) {
   const t = useT();
-  const { update, check, install } = useUpdate();
+  const { update, install } = useUpdate();
+  const { check, isChecking } = useCheckUpdate();
   if (!update) return null;
   const isInstalling = update.progress !== null;
   return (
@@ -26,13 +27,8 @@ export function UpdateCard({ settings, change }: Props) {
         {() =>
           update.isSupported &&
           (update.offer === null ? (
-            <button
-              type="button"
-              className="btn"
-              disabled={check.isPending}
-              onClick={() => check.mutate()}
-            >
-              {t(check.isPending ? "update.checking" : "update.check")}
+            <button type="button" className="btn" disabled={isChecking} onClick={check}>
+              {t(isChecking ? "update.checking" : "update.check")}
             </button>
           ) : (
             <button

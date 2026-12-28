@@ -6,7 +6,7 @@ import { Brand } from "./common/Brand";
 import { describeError } from "./common/errors";
 import { shortenHome } from "./common/format";
 import { translator, TranslatorContext, useT } from "./common/i18n";
-import { oneOf, useStored } from "./common/stored";
+import { useStored } from "./common/stored";
 import { ToastProvider, useToast } from "./common/toast";
 import { DiskPanel } from "./disk/DiskPanel";
 import { useDocumentLanguage } from "./effects/useDocumentLanguage";
@@ -14,12 +14,16 @@ import { useNotices } from "./effects/useNotices";
 import { SessionsPanel } from "./sessions/SessionsPanel";
 import { useOpenSession } from "./sessions/useOpenSession";
 import { PROVIDERS } from "./settings/providers";
-import { SettingsPanel } from "./settings/SettingsPanel";
+import { SettingsPanel, type Section } from "./settings/SettingsPanel";
 import { UpdateButton } from "./update/UpdateButton";
+import { useCheckUpdate } from "./update/useUpdate";
 
 const TABS = ["sessions", "history", "memory", "storage"] as const;
 const SCREENS = [...TABS, "settings"] as const;
 type Screen = (typeof SCREENS)[number];
+
+/** 開いている画面と、それを選んだときのアプリの起動の時刻 */
+type Opened = [launchedAt: number, screen: Screen];
 
 const INTERVAL = 2000;
 /** 変えると、ツールを調べ直す設定 */
@@ -101,13 +105,23 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
   const t = useT();
   const toast = useToast();
   const client = useQueryClient();
-  const [screen, setScreen] = useStored<Screen>("screen", "sessions", oneOf(SCREENS));
+  const [screen, setScreen] = useScreen(info.launchedAt);
+  const [section, setSection] = useState<Section>("monitoring");
+  const { check } = useCheckUpdate();
   const { snapshot, failure, refresh } = useSnapshot(screen === "sessions");
   const { open: openSource, onOpened, guide } = useOpenSession(refresh, info.home);
+  const openSettings = () => {
+    if (screen !== "settings") setSection("monitoring");
+    setScreen("settings");
+  };
   useNotices((notice) => {
     switch (notice.type) {
       case "open-settings":
-        return setScreen("settings");
+        return openSettings();
+      case "check-update":
+        setScreen("settings");
+        setSection("update");
+        return check();
       case "session-opened":
         return void onOpened(notice.detail);
       case "updated":
@@ -171,7 +185,7 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
           aria-label={t("nav.settings")}
           title={t("nav.settings")}
           aria-current={screen === "settings" ? "page" : undefined}
-          onClick={() => setScreen("settings")}
+          onClick={openSettings}
         >
           <SettingsIcon size={18} strokeWidth={1.7} aria-hidden />
         </button>
@@ -180,7 +194,7 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
         {screen === "sessions" && !settings.welcomed && (
           <Welcome
             info={info}
-            onSettings={() => setScreen("settings")}
+            onSettings={openSettings}
             onClose={() => change({ welcomed: true })}
           />
         )}
@@ -195,11 +209,21 @@ function Main({ info, setInfo, settings, setSettings }: MainProps) {
         {(screen === "storage" || screen === "memory" || screen === "history") && (
           <DiskPanel key={screen} view={screen} info={info} />
         )}
-        {screen === "settings" && <SettingsPanel {...{ settings, info, change }} />}
+        {screen === "settings" && (
+          <SettingsPanel {...{ settings, info, change, section, setSection }} />
+        )}
         {guide}
       </main>
     </>
   );
+}
+
+/** ウィンドウを作り直しても同じ画面に戻り、アプリを起動し直したらセッションから始める。 */
+function useScreen(launchedAt: number) {
+  const isCurrent = (value: unknown): value is Opened =>
+    Array.isArray(value) && value[0] === launchedAt && SCREENS.includes(value[1]);
+  const [[, screen], setOpened] = useStored<Opened>("screen", [launchedAt, "sessions"], isCurrent);
+  return [screen, (next: Screen) => setOpened([launchedAt, next])] as const;
 }
 
 /** 画面が見えている間だけ、監視の結果を取りに行く。 */

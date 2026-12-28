@@ -9,7 +9,7 @@ import {
   Power,
   Volume2,
 } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { api, type Info, type Settings } from "../api";
 import { describeError } from "../common/errors";
 import { LANGUAGES, useT } from "../common/i18n";
@@ -31,20 +31,21 @@ const SECTIONS = [
   ["update", CircleArrowUp],
   ["about", InfoIcon],
 ] as const;
-type Section = (typeof SECTIONS)[number][0];
+export type Section = (typeof SECTIONS)[number][0];
 
 interface Props {
   settings: Settings;
   info: Info;
   change: (patch: Partial<Settings>) => void;
+  section: Section;
+  setSection: (section: Section) => void;
 }
 
-export function SettingsPanel({ settings, info, change }: Props) {
+export function SettingsPanel({ settings, info, change, section: current, setSection }: Props) {
   const t = useT();
-  const [current, setCurrent] = useState<Section>("monitoring");
   const body = useRef<HTMLDivElement>(null);
   const show = (section: Section) => {
-    setCurrent(section);
+    setSection(section);
     body.current?.scrollTo(0, 0);
   };
   const cards: Record<Section, ReactNode> = {
