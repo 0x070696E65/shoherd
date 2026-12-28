@@ -462,8 +462,9 @@ mod tests {
     #[test]
     fn the_parent_of_a_process_of_another_user_is_known() {
         let table = SystemProcesses::default().list().unwrap();
-        let system = |process: &&ProcessInfo| process.name == "logd";
-        assert_eq!(table.iter().find(system).unwrap().parent, Some(1));
+        // iOS シミュレーターが動いていると、同じ名前のプロセスがほかにもある。
+        let is_system = |process: &ProcessInfo| process.name == "logd" && process.parent == Some(1);
+        assert!(table.iter().any(is_system));
         assert_eq!(
             parent_of(std::process::id()),
             Some(std::os::unix::process::parent_id())
