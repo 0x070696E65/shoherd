@@ -7,8 +7,7 @@
     {
       "binding": "DB",
       "database_name": "shoherd-lp",
-      // 公開の準備で作ったデータベースの番号に置き換える。
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "d7a1537a-edcb-4211-8ac3-2f2d1f973454",
       "migrations_dir": "migrations",
     },
   ],

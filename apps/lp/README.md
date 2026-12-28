@@ -1,6 +1,6 @@
 # ShoHerd の公式サイト
 
-ダウンロードページです。Cloudflare Pages で公開します。まだ公開していません。
+<https://shoherd.pages.dev> で公開している、ダウンロードページとプライバシーポリシーです。
 
 リポジトリのルートで実行します。
 
@@ -26,6 +26,7 @@ pnpm --filter lp test
 | `functions/api/click.ts`、`migrations` | ボタンが押された回数を数える API と、その表 |
 | `public` | そのままの名前で配るファイル |
 
+- プライバシーポリシーの文面は `src/pages/privacy.*.md` です。変えたら `Privacy.tsx` の日付も直します。
 - 文言の `|` は、折り返してよい所です。日本語と中国語の見出しで使います。
 - 日本語のフォント（LINE Seed JP）は、使う文字だけにして `src/assets/fonts` に作ります。コミットはしません。
 - 見出しやアプリの画面を変えたら、SNS 用の画像を作り直します。Google Chrome を使います。
@@ -46,17 +47,12 @@ pnpm --filter lp clicks --local   # 手元で試した分
 
 ## 公開
 
-初めの準備です。
-
-1. `npx -y wrangler@4 login` でログインする。
-2. `npx -y wrangler@4 pages project create shoherd --production-branch main` で場所を作る。
-3. `npx -y wrangler@4 d1 create shoherd-lp` でデータベースを作り、出た番号を `wrangler.jsonc` の `database_id` に入れる。
-4. Cloudflare の「Web 分析」に `shoherd.pages.dev` を足し、出た番号を `src/site.ts` の `ANALYTICS_TOKEN` に入れる。どちらの番号もページや設定に載せてよい値で、秘密ではない。
-
-そのあとは、変えるたびに次を実行します。
+`main` に入れただけでは公開されません。書き出しから公開までを、次のコマンドで行います。初めに一度 `npx -y wrangler@4 login` でログインします。
 
 ```sh
 pnpm --filter lp run deploy
 ```
+
+公開先、データベース、計測のサイトは作ってあります。設定は `wrangler.jsonc` と `src/site.ts` にあり、載せている番号は秘密ではありません。
 
 手元で試すときは、初めに `npx -y wrangler@4 d1 migrations apply shoherd-lp --local` で表を作ります。

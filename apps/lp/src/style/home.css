@@ -76,7 +76,8 @@ h1 {
 .desktop {
   position: relative;
   height: 760px;
-  margin-top: 100px;
+  /* 一番大きい羊の背が、上の注記にかからない高さ */
+  margin-top: 172px;
   text-align: left;
 
   > div {
@@ -88,7 +89,7 @@ h1 {
   .screen {
     --w: 980px;
     --x: 110px;
-    --y: 172px;
+    --y: 146px;
   }
   .menu-bar {
     position: absolute;
@@ -126,12 +127,12 @@ h1 {
   --x: 930px;
 }
 .walker-4 {
-  --on: 172px;
+  --on: 146px;
   --w: 136px;
   --x: 236px;
 }
 .walker-5 {
-  --on: 172px;
+  --on: 146px;
   --w: 88px;
   --x: 800px;
 }

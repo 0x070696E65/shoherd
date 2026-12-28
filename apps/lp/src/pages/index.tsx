@@ -1,14 +1,16 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { homeOf, LOCALES } from "../locales";
+import { homeOf, LOCALES, POLICIES, policyOf } from "../locales";
 import { ORIGIN } from "../site";
 import { Home } from "./Home";
 import { NotFound } from "./NotFound";
+import { Privacy } from "./Privacy";
 
 /** 検索に出すページ。鍵は URL */
-const LISTED = new Map<string, () => ReactElement>(
-  LOCALES.map((locale) => [homeOf(locale), () => Home({ locale })]),
-);
+const LISTED = new Map<string, () => ReactElement>([
+  ...LOCALES.map((locale) => [homeOf(locale), () => Home({ locale })] as const),
+  ...POLICIES.map((locale) => [policyOf(locale), () => Privacy({ locale })] as const),
+]);
 const PAGES = new Map([
   ...LISTED,
   ["/404", () => NotFound({ locale: "en" })],

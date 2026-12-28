@@ -19,6 +19,7 @@
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@types/subset-font": "^2.3.0",
+    "marked": "^18.4.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "subset-font": "^2.10.0",

@@ -202,7 +202,7 @@ export function Home({ locale }: { locale: Locale }) {
           <Sheep pace={0.5} isShaded />
         </section>
       </main>
-      <Footer copy={copy} />
+      <Footer locale={locale} copy={copy} />
     </Page>
   );
 }

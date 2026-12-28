@@ -1,0 +1,94 @@
+@import "./base.css";
+
+.policy {
+  max-width: 760px;
+  padding: 56px 0 90px;
+}
+.policy h1 {
+  font-size: clamp(36px, 7vw, 56px);
+}
+.policy .date {
+  margin: 14px 0 40px;
+  color: var(--faint);
+  font-size: 15px;
+}
+.policy h2 {
+  margin: 72px 0 0;
+  font-size: 32px;
+}
+.policy h3 {
+  margin: 38px 0 8px;
+  font-size: 20px;
+  line-height: 1.5;
+}
+.policy :is(p, li, td) {
+  color: #d5d2de;
+  line-height: 1.8;
+}
+.policy :is(h2, p) + p,
+.policy p + ul {
+  margin-top: 14px;
+}
+.policy li {
+  position: relative;
+  padding-left: 20px;
+}
+.policy li + li {
+  margin-top: 8px;
+}
+.policy li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.78em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8a55ff;
+}
+.policy a {
+  color: #c4a8ff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.policy code {
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+.policy table {
+  width: 100%;
+  margin-top: 16px;
+  border-collapse: collapse;
+  font-size: 15.5px;
+}
+.policy :is(th, td) {
+  width: 34%;
+  padding: 14px 20px 14px 0;
+  border-bottom: 1px solid #ffffff1f;
+  text-align: left;
+  vertical-align: top;
+}
+.policy th {
+  color: var(--faint);
+  font-weight: 700;
+}
+@media (max-width: 640px) {
+  .policy thead {
+    display: none;
+  }
+  .policy tr {
+    display: block;
+    padding: 16px 0;
+    border-bottom: 1px solid #ffffff1f;
+  }
+  .policy td {
+    display: block;
+    width: auto;
+    padding: 2px 0;
+    border: 0;
+  }
+  .policy td:first-child {
+    color: #fff;
+    font-weight: 700;
+  }
+}

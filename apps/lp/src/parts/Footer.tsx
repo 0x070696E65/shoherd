@@ -1,7 +1,10 @@
-import type { Copy } from "../copy";
+import type { AppText, Copy } from "../copy";
+import { policyOf, type Locale } from "../locales";
 import { LINKS } from "../site";
 
-export const Footer = ({ copy }: { copy: Copy }) => (
+type Props = { locale: Locale; copy: Copy & { app: AppText } };
+
+export const Footer = ({ locale, copy }: Props) => (
   <footer className="wrap site-footer">
     <p>{copy.unofficial}</p>
     <ul>
@@ -9,6 +12,9 @@ export const Footer = ({ copy }: { copy: Copy }) => (
         <a href={LINKS.repository} data-click="github-footer">
           GitHub
         </a>
+      </li>
+      <li>
+        <a href={policyOf(locale)}>{copy.app["about.privacy"]}</a>
       </li>
       <li>
         <a href={LINKS.license}>MIT License</a>

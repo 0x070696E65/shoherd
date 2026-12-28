@@ -8,8 +8,8 @@ export const LINKS = {
   license: `${REPOSITORY}/blob/main/LICENSE`,
 };
 
-/** Cloudflare Web Analytics のサイトの番号。ページに載る公開の値で、秘密ではない。空なら計測しない。 */
-export const ANALYTICS_TOKEN = "";
+/** Cloudflare Web Analytics のサイトの番号。ページに載る公開の値で、秘密ではない。 */
+export const ANALYTICS_TOKEN = "4ae09ff6405e4c7bb88e6487c4134506";
 
 /** 押された回数を数えるリンク。名前は、集計の表にそのまま残る。 */
 export const CLICKS = [
