@@ -1,0 +1,93 @@
+{
+  "title": "ShoHerd: mira qué están haciendo tus agentes de programación",
+  "h1": ["Tus agentes están ocupados.", "¿Sabes qué están haciendo?"],
+  "lead": "Mira qué están haciendo Claude Code, Codex y tus demás agentes de programación en una sola ventana. Recibe un aviso cuando uno se detenga.",
+  "nav": {
+    "features": "Funciones",
+    "tools": "Herramientas",
+    "language": "Idioma"
+  },
+  "download": "Descargar",
+  "downloadForMac": "Descargar para macOS",
+  "viewOnGitHub": "Ver en GitHub",
+  "note": "Gratis y de código abierto. Para Mac con Apple Silicon.",
+  "linux": "En Linux hay una versión de línea de comandos.",
+  "sections": {
+    "running": {
+      "title": "Mira qué agentes están en marcha",
+      "body": "Comprueba qué agente trabaja, en qué y desde hace cuánto. Recibe una notificación cuando uno se atasca, te pregunta algo o termina."
+    },
+    "context": {
+      "title": "Mira el contexto que reciben tus agentes",
+      "body": "Prompt del sistema, archivos de instrucciones, definiciones de herramientas y la conversación hasta ahora. Comprueba qué recibe tu agente, con una estimación de los tokens de cada parte."
+    },
+    "network": {
+      "title": "Mira a qué se conectan tus agentes",
+      "body": "Modelos, servidores MCP, sitios web y hosts a los que llegan los comandos, con la cantidad de datos enviados y recibidos."
+    },
+    "load": {
+      "title": "Cuanto más trabajan tus agentes, más rápido corre la oveja",
+      "body": "Cuanta más CPU y memoria usan tus agentes, más rápido corre la oveja de la barra de menús. Cuando todos terminan, se detiene."
+    },
+    "files": {
+      "title": "Revisa los archivos que crearon tus agentes y elimina los que no necesites",
+      "body": "node_modules, resultados de compilación, worktrees y más, de mayor a menor. Elimina ahí mismo lo que no necesites: va a la papelera."
+    },
+    "sound": {
+      "title": "Entérate por el sonido de que el trabajo terminó",
+      "body": "Suena un aviso cuando un agente termina su trabajo. Describe el sonido que quieres y un agente lo crea por ti."
+    },
+    "icons": {
+      "title": "Cambia la oveja por el icono que quieras",
+      "body": "La oveja de la barra de menús puede ser otra cosa. Describe lo que quieres y un agente dibuja un icono que se mueve."
+    },
+    "privacy": {
+      "title": "Tus conversaciones no salen de tu equipo",
+      "body": "ShoHerd nunca envía tus conversaciones a ningún sitio. Sin cuenta y sin telemetría."
+    }
+  },
+  "stages": [
+    {
+      "name": "Trabajando",
+      "note": "Camina"
+    },
+    {
+      "name": "Mucha carga",
+      "note": "Trota"
+    },
+    {
+      "name": "A tope",
+      "note": "Corre"
+    },
+    {
+      "name": "Terminado",
+      "note": "Se detiene, con un punto verde"
+    }
+  ],
+  "folders": "Carpetas creadas por agentes",
+  "sounds": [
+    "Dos notas alegres de xilófono",
+    "Un toque de una campanita",
+    "El sonido de superar un nivel"
+  ],
+  "icons": [
+    {
+      "name": "Oveja",
+      "prompt": "La oveja que viene al principio"
+    },
+    {
+      "name": "Perro",
+      "prompt": "Un perro que corre moviendo la cola"
+    },
+    {
+      "name": "Pingüino",
+      "prompt": "Un pingüino que camina balanceándose"
+    },
+    {
+      "name": "Cohete",
+      "prompt": "Un cohete en vuelo"
+    }
+  ],
+  "end": ["Pon una oveja", "en tu barra de menús"],
+  "unofficial": "Proyecto no oficial. Los nombres y logotipos de los productos pertenecen a sus propietarios."
+}

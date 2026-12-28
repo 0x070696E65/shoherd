@@ -1,0 +1,93 @@
+{
+  "title": "ShoHerd : voyez ce que font vos agents de code",
+  "h1": ["Vos agents sont occupés.", "Savez-vous ce qu’ils font ?"],
+  "lead": "Voyez ce que font Claude Code, Codex et vos autres agents de code dans une seule fenêtre. Recevez une notification quand l’un d’eux s’arrête.",
+  "nav": {
+    "features": "Fonctions",
+    "tools": "Outils",
+    "language": "Langue"
+  },
+  "download": "Télécharger",
+  "downloadForMac": "Télécharger pour macOS",
+  "viewOnGitHub": "Voir sur GitHub",
+  "note": "Gratuit et open source. Pour les Mac avec puce Apple.",
+  "linux": "Sous Linux, une version en ligne de commande est disponible.",
+  "sections": {
+    "running": {
+      "title": "Voyez quels agents sont en cours",
+      "body": "Voyez quel agent travaille, sur quoi et depuis combien de temps. Recevez une notification quand l’un d’eux ne répond plus, vous pose une question ou termine."
+    },
+    "context": {
+      "title": "Voyez le contexte donné à vos agents",
+      "body": "Prompt système, fichiers d’instructions, définitions des outils et conversation en cours. Voyez ce que reçoit votre agent, avec une estimation des tokens de chaque partie."
+    },
+    "network": {
+      "title": "Voyez à quoi vos agents se connectent",
+      "body": "Modèles, serveurs MCP, sites web et hôtes contactés par les commandes, avec les volumes envoyés et reçus."
+    },
+    "load": {
+      "title": "Plus vos agents travaillent, plus le mouton court vite",
+      "body": "Plus vos agents utilisent de CPU et de mémoire, plus le mouton de la barre des menus court vite. Quand tout est terminé, il s’arrête."
+    },
+    "files": {
+      "title": "Voyez les fichiers créés par vos agents et supprimez ceux qui sont inutiles",
+      "body": "node_modules, fichiers de build, worktrees et autres, du plus gros au plus petit. Supprimez sur place ce qui ne vous sert plus : tout va dans la corbeille."
+    },
+    "sound": {
+      "title": "Un son vous dit que le travail est fini",
+      "body": "Un son retentit quand un agent termine son travail. Décrivez le son que vous voulez, et un agent le crée pour vous."
+    },
+    "icons": {
+      "title": "Remplacez le mouton par l’icône de votre choix",
+      "body": "Le mouton de la barre des menus peut devenir autre chose. Décrivez ce que vous voulez, et un agent dessine une icône animée."
+    },
+    "privacy": {
+      "title": "Vos conversations restent sur votre machine",
+      "body": "ShoHerd n’envoie vos conversations nulle part. Pas de compte, pas de télémétrie."
+    }
+  },
+  "stages": [
+    {
+      "name": "Au travail",
+      "note": "Il marche"
+    },
+    {
+      "name": "Forte charge",
+      "note": "Il trotte"
+    },
+    {
+      "name": "À fond",
+      "note": "Il court"
+    },
+    {
+      "name": "Terminé",
+      "note": "Il s’arrête, avec un point vert"
+    }
+  ],
+  "folders": "Dossiers créés par les agents",
+  "sounds": [
+    "Deux notes claires de xylophone",
+    "Un petit coup de clochette",
+    "Le son d’un niveau réussi"
+  ],
+  "icons": [
+    {
+      "name": "Mouton",
+      "prompt": "Le mouton fourni au départ"
+    },
+    {
+      "name": "Chien",
+      "prompt": "Un chien qui court en remuant la queue"
+    },
+    {
+      "name": "Manchot",
+      "prompt": "Un manchot qui marche en se dandinant"
+    },
+    {
+      "name": "Fusée",
+      "prompt": "Une fusée en vol"
+    }
+  ],
+  "end": ["Mettez un mouton dans", "votre barre des menus"],
+  "unofficial": "Projet non officiel. Les noms et logos des produits appartiennent à leurs propriétaires."
+}

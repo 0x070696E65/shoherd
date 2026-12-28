@@ -1,0 +1,134 @@
+[
+  [
+    {
+      "wave": "triangle",
+      "frequency": 784,
+      "endFrequency": 784,
+      "start": 0,
+      "duration": 0.45,
+      "attack": 0.003,
+      "volume": 1
+    },
+    {
+      "wave": "sine",
+      "frequency": 3136,
+      "endFrequency": 3136,
+      "start": 0,
+      "duration": 0.12,
+      "attack": 0.003,
+      "volume": 0.3
+    },
+    {
+      "wave": "triangle",
+      "frequency": 1046.5,
+      "endFrequency": 1046.5,
+      "start": 0.13,
+      "duration": 0.8,
+      "attack": 0.003,
+      "volume": 1
+    },
+    {
+      "wave": "sine",
+      "frequency": 4186,
+      "endFrequency": 4186,
+      "start": 0.13,
+      "duration": 0.14,
+      "attack": 0.003,
+      "volume": 0.3
+    }
+  ],
+  [
+    {
+      "wave": "sine",
+      "frequency": 1568,
+      "endFrequency": 1568,
+      "start": 0,
+      "duration": 1.5,
+      "attack": 0.003,
+      "volume": 1
+    },
+    {
+      "wave": "sine",
+      "frequency": 4327,
+      "endFrequency": 4327,
+      "start": 0,
+      "duration": 0.8,
+      "attack": 0.003,
+      "volume": 0.35
+    },
+    {
+      "wave": "sine",
+      "frequency": 8467,
+      "endFrequency": 8467,
+      "start": 0,
+      "duration": 0.3,
+      "attack": 0.003,
+      "volume": 0.15
+    },
+    {
+      "wave": "sine",
+      "frequency": 1568,
+      "endFrequency": 1568,
+      "start": 0.17,
+      "duration": 1.3,
+      "attack": 0.003,
+      "volume": 0.5
+    },
+    {
+      "wave": "sine",
+      "frequency": 4327,
+      "endFrequency": 4327,
+      "start": 0.17,
+      "duration": 0.6,
+      "attack": 0.003,
+      "volume": 0.18
+    }
+  ],
+  [
+    {
+      "wave": "square",
+      "frequency": 523.25,
+      "endFrequency": 523.25,
+      "start": 0,
+      "duration": 0.13,
+      "attack": 0.003,
+      "volume": 0.6
+    },
+    {
+      "wave": "square",
+      "frequency": 659.25,
+      "endFrequency": 659.25,
+      "start": 0.09,
+      "duration": 0.13,
+      "attack": 0.003,
+      "volume": 0.6
+    },
+    {
+      "wave": "square",
+      "frequency": 783.99,
+      "endFrequency": 783.99,
+      "start": 0.18,
+      "duration": 0.13,
+      "attack": 0.003,
+      "volume": 0.6
+    },
+    {
+      "wave": "square",
+      "frequency": 1046.5,
+      "endFrequency": 1046.5,
+      "start": 0.27,
+      "duration": 0.6,
+      "attack": 0.003,
+      "volume": 0.7
+    },
+    {
+      "wave": "triangle",
+      "frequency": 523.25,
+      "endFrequency": 523.25,
+      "start": 0.27,
+      "duration": 0.6,
+      "attack": 0.003,
+      "volume": 0.5
+    }
+  ]
+]

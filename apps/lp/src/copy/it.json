@@ -1,0 +1,93 @@
+{
+  "title": "ShoHerd: guarda cosa stanno facendo i tuoi agenti di programmazione",
+  "h1": ["I tuoi agenti sono al lavoro.", "Sai cosa stanno facendo?"],
+  "lead": "Guarda cosa stanno facendo Claude Code, Codex e gli altri tuoi agenti di programmazione in un’unica finestra. Ricevi una notifica quando uno si ferma.",
+  "nav": {
+    "features": "Funzioni",
+    "tools": "Strumenti",
+    "language": "Lingua"
+  },
+  "download": "Scarica",
+  "downloadForMac": "Scarica per macOS",
+  "viewOnGitHub": "Vedi su GitHub",
+  "note": "Gratuito e open source. Per Mac con Apple Silicon.",
+  "linux": "Per Linux c’è la versione a riga di comando.",
+  "sections": {
+    "running": {
+      "title": "Vedi quali agenti sono in esecuzione",
+      "body": "Vedi quale agente sta lavorando, a cosa e da quanto tempo. Ricevi una notifica quando uno si blocca, ti fa una domanda o finisce."
+    },
+    "context": {
+      "title": "Vedi il contesto dato ai tuoi agenti",
+      "body": "Prompt di sistema, file di istruzioni, definizioni degli strumenti e la conversazione fino a quel momento. Vedi cosa riceve il tuo agente, con una stima dei token di ogni parte."
+    },
+    "network": {
+      "title": "Vedi a cosa si collegano i tuoi agenti",
+      "body": "Modelli, server MCP, siti web e host raggiunti dai comandi, con la quantità di dati inviati e ricevuti."
+    },
+    "load": {
+      "title": "Più i tuoi agenti lavorano, più la pecora corre veloce",
+      "body": "Più CPU e memoria usano i tuoi agenti, più veloce corre la pecora nella barra dei menu. Quando hanno finito tutti, si ferma."
+    },
+    "files": {
+      "title": "Controlla i file creati dai tuoi agenti ed elimina quelli che non servono",
+      "body": "node_modules, file di build, worktree e altro, dal più grande al più piccolo. Elimina subito ciò che non ti serve: finisce nel Cestino."
+    },
+    "sound": {
+      "title": "Un suono ti dice che il lavoro è finito",
+      "body": "Un suono ti avvisa quando un agente finisce il lavoro. Descrivi il suono che vuoi e un agente lo crea per te."
+    },
+    "icons": {
+      "title": "Sostituisci la pecora con l’icona che vuoi",
+      "body": "La pecora nella barra dei menu può diventare altro. Descrivi ciò che vuoi e un agente disegna un’icona animata."
+    },
+    "privacy": {
+      "title": "Le tue conversazioni restano sul tuo computer",
+      "body": "ShoHerd non invia mai le tue conversazioni da nessuna parte. Nessun account, nessuna telemetria."
+    }
+  },
+  "stages": [
+    {
+      "name": "Al lavoro",
+      "note": "Cammina"
+    },
+    {
+      "name": "Carico elevato",
+      "note": "Trotta"
+    },
+    {
+      "name": "Al massimo",
+      "note": "Corre"
+    },
+    {
+      "name": "Finito",
+      "note": "Si ferma, con un punto verde"
+    }
+  ],
+  "folders": "Cartelle create dagli agenti",
+  "sounds": [
+    "Due note allegre di xilofono",
+    "Un tocco di campanellino",
+    "Il suono di un livello superato"
+  ],
+  "icons": [
+    {
+      "name": "Pecora",
+      "prompt": "La pecora che trovi all’inizio"
+    },
+    {
+      "name": "Cane",
+      "prompt": "Un cane che corre scodinzolando"
+    },
+    {
+      "name": "Pinguino",
+      "prompt": "Un pinguino che cammina dondolando"
+    },
+    {
+      "name": "Razzo",
+      "prompt": "Un razzo in volo"
+    }
+  ],
+  "end": ["Metti una pecora", "nella barra dei menu"],
+  "unofficial": "Progetto non ufficiale. I nomi e i loghi dei prodotti appartengono ai rispettivi proprietari."
+}

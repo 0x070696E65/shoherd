@@ -1,0 +1,15 @@
+@import "./base.css";
+
+.missing {
+  display: grid;
+  justify-items: center;
+  gap: 34px;
+  padding: 90px 0 120px;
+  text-align: center;
+}
+.missing .sheep {
+  width: 220px;
+}
+.missing h1 {
+  font-size: clamp(32px, 6vw, 56px);
+}

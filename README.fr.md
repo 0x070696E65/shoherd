@@ -167,6 +167,6 @@ Exécutez `pnpm install` puis `pnpm dev` pour lancer l’app depuis les sources.
 
 [MIT](LICENSE). Les licences des bibliothèques utilisées sont affichées dans l’app, dans Réglages > À propos.
 
-ShoHerd est un projet non officiel. Il n’est ni affilié à Anthropic, OpenAI, Google, xAI, T3 Tools, cmux, Herdr ou Orca, ni approuvé par eux. Les noms de produits appartiennent à leurs propriétaires. Leurs logos ne sont pas inclus dans ce dépôt : sous macOS, l’app affiche les icônes des outils installés sur votre ordinateur.
+ShoHerd est un projet non officiel. Il n’est ni affilié à Anthropic, OpenAI, Google, xAI, T3 Tools, cmux, Herdr ou Orca, ni approuvé par eux. Les noms et logos des produits appartiennent à leurs propriétaires et ne sont pas couverts par la licence MIT. Sous macOS, l’app affiche les icônes des outils installés sur votre ordinateur.
 
 Le nom vient de l’anglais « herd », « troupeau » : il garde votre troupeau d’agents à l’œil.

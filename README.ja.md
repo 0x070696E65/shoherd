@@ -167,6 +167,6 @@ ShoHerd の設定は、macOS では `~/Library/Application Support/app.product.s
 
 [MIT](LICENSE) です。使用しているライブラリのライセンスは、アプリの「設定」の「アプリについて」で読めます。
 
-ShoHerd は非公式のプロジェクトで、Anthropic、OpenAI、Google、xAI、T3 Tools、cmux、Herdr、Orca とは提携しておらず、承認も受けていません。製品名は各社のものです。各社のロゴはこのリポジトリに含めず、macOS では PC に入っているアプリのアイコンを表示します。
+ShoHerd は非公式のプロジェクトで、Anthropic、OpenAI、Google、xAI、T3 Tools、cmux、Herdr、Orca とは提携しておらず、承認も受けていません。製品名とロゴは各社のもので、MIT ライセンスの対象ではありません。macOS では、PC に入っているアプリのアイコンを表示します。
 
 名前は「群れ」を意味する英語の herd から付けました。

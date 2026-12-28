@@ -144,7 +144,7 @@ crates/shoherd-service   定期監視、設定の保存、操作（開く、終�
 crates/shoherd-cli       shoherd status / watch
 crates/shoherd-e2e       E2E 用の HTTP サーバー。配布しない
 apps/desktop             Tauri（命令の受け渡し、トレイ、通知）と React（表示）
-apps/lp                  公式サイト。アプリには含めない
+apps/lp                  公式サイト。HTML を書き出して配り、アプリには含めない
 ```
 
 - 判定はすべて Rust で行い、React は受け取った値の表示、絞り込み、並び替えだけをする。

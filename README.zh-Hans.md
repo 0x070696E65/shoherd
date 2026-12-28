@@ -167,6 +167,6 @@ ShoHerd 自己的设置在 macOS 上保存在 `~/Library/Application Support/app
 
 [MIT](LICENSE)。所用开源库的许可证可在应用的“设置”>“关于”中查看。
 
-ShoHerd 是非官方项目，与 Anthropic、OpenAI、Google、xAI、T3 Tools、cmux、Herdr 或 Orca 没有关联，也未获得其认可。产品名称归各自所有者所有。本仓库不包含它们的标志：在 macOS 上，应用会显示你电脑上已安装工具的图标。
+ShoHerd 是非官方项目，与 Anthropic、OpenAI、Google、xAI、T3 Tools、cmux、Herdr 或 Orca 没有关联，也未获得其认可。产品名称和标志归各自所有者所有，不在 MIT 许可证的范围内。在 macOS 上，应用会显示你电脑上已安装工具的图标。
 
 名称来自英文 herd（畜群）：让你的一群代理始终在视线之内。

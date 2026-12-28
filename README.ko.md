@@ -167,6 +167,6 @@ ShoHerd의 설정은 macOS에서는 `~/Library/Application Support/app.product.s
 
 [MIT](LICENSE) 라이선스입니다. 사용한 라이브러리의 라이선스는 앱의 설정 > 앱 정보에서 볼 수 있습니다.
 
-ShoHerd는 비공식 프로젝트이며 Anthropic, OpenAI, Google, xAI, T3 Tools, cmux, Herdr, Orca와 제휴 관계가 없고 승인을 받지도 않았습니다. 제품 이름은 각 소유자의 것입니다. 각 제품의 로고는 이 저장소에 포함되어 있지 않으며, macOS에서는 컴퓨터에 설치된 도구의 아이콘을 표시합니다.
+ShoHerd는 비공식 프로젝트이며 Anthropic, OpenAI, Google, xAI, T3 Tools, cmux, Herdr, Orca와 제휴 관계가 없고 승인을 받지도 않았습니다. 제품 이름과 로고는 각 소유자의 것이며 MIT 라이선스가 적용되지 않습니다. macOS에서는 컴퓨터에 설치된 도구의 아이콘을 표시합니다.
 
 이름은 ‘무리’를 뜻하는 영어 herd에서 따왔습니다. 에이전트 무리를 늘 눈앞에 두자는 뜻입니다.

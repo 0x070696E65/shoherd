@@ -167,6 +167,6 @@ ShoHerd 自己的設定在 macOS 上存放於 `~/Library/Application Support/app
 
 [MIT](LICENSE)。所用開放原始碼函式庫的授權條款可在應用程式的「設定」>「關於」中查看。
 
-ShoHerd 是非官方專案，與 Anthropic、OpenAI、Google、xAI、T3 Tools、cmux、Herdr 或 Orca 沒有關聯，也未獲得其認可。產品名稱歸各自擁有者所有。本儲存庫不包含它們的標誌：在 macOS 上，應用程式會顯示你電腦上已安裝工具的圖像。
+ShoHerd 是非官方專案，與 Anthropic、OpenAI、Google、xAI、T3 Tools、cmux、Herdr 或 Orca 沒有關聯，也未獲得其認可。產品名稱和標誌歸各自擁有者所有，不在 MIT 授權條款的範圍內。在 macOS 上，應用程式會顯示你電腦上已安裝工具的圖像。
 
 名稱來自英文 herd（牧群）：讓你的一群代理始終在視線之內。

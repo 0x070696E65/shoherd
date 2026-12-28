@@ -1,0 +1,93 @@
+{
+  "title": "ShoHerd: see what your coding agents are doing",
+  "h1": ["Your agents are busy.", "Do you know what they’re doing?"],
+  "lead": "See what Claude Code, Codex, and your other coding agents are doing, all in one window. Get notified when one stops.",
+  "nav": {
+    "features": "Features",
+    "tools": "Supported tools",
+    "language": "Language"
+  },
+  "download": "Download",
+  "downloadForMac": "Download for macOS",
+  "viewOnGitHub": "View on GitHub",
+  "note": "Free and open source. For Apple silicon Macs.",
+  "linux": "Linux has the command-line version.",
+  "sections": {
+    "running": {
+      "title": "See which agents are running",
+      "body": "See which agent is working, on what, and for how long. Get a notification when one stalls, asks you something, or finishes."
+    },
+    "context": {
+      "title": "See the context your agents get",
+      "body": "System prompt, instruction files, tool definitions, and the conversation so far. See what your agent is given, with an estimate of the tokens each part takes."
+    },
+    "network": {
+      "title": "See what your agents connect to",
+      "body": "Models, MCP servers, websites, and hosts reached by commands, listed with how much was sent and received."
+    },
+    "load": {
+      "title": "The busier your agents, the faster the sheep",
+      "body": "The more CPU and memory your agents use, the faster the sheep in your menu bar runs. When they’re all done, it stops."
+    },
+    "files": {
+      "title": "See the files your agents made, and delete what you don’t need",
+      "body": "node_modules, build output, worktrees, and more, listed largest first. Delete what you don’t need right there. It goes to the Trash."
+    },
+    "sound": {
+      "title": "Hear it when the work is done",
+      "body": "A sound plays when an agent finishes its work. Describe the sound you want, and an agent makes it for you."
+    },
+    "icons": {
+      "title": "Swap the running sheep for any icon",
+      "body": "Make the sheep in your menu bar something else. Describe what you want, and an agent draws an icon that moves."
+    },
+    "privacy": {
+      "title": "Your conversations stay on your machine",
+      "body": "ShoHerd never sends your conversations anywhere. No account, no telemetry."
+    }
+  },
+  "stages": [
+    {
+      "name": "Working",
+      "note": "It walks"
+    },
+    {
+      "name": "Heavy load",
+      "note": "It trots"
+    },
+    {
+      "name": "Flat out",
+      "note": "It runs"
+    },
+    {
+      "name": "Done",
+      "note": "It stops, with a green dot"
+    }
+  ],
+  "folders": "Folders made by agents",
+  "sounds": [
+    "Two bright xylophone notes",
+    "One shake of a tiny bell",
+    "The sound of clearing a game level"
+  ],
+  "icons": [
+    {
+      "name": "Sheep",
+      "prompt": "The running sheep you start with"
+    },
+    {
+      "name": "Dog",
+      "prompt": "A running dog that wags its tail"
+    },
+    {
+      "name": "Penguin",
+      "prompt": "A walking penguin that sways from side to side"
+    },
+    {
+      "name": "Rocket",
+      "prompt": "A rocket in flight"
+    }
+  ],
+  "end": ["Put a sheep", "in your menu bar"],
+  "unofficial": "An unofficial project. Product names and logos belong to their owners."
+}

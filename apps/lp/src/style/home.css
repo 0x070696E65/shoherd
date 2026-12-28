@@ -1,0 +1,392 @@
+@import "./base.css";
+@import "./demos.css";
+
+.hero {
+  padding-top: 36px;
+  text-align: center;
+}
+h1 {
+  font-size: 74px;
+  line-height: 1.08;
+
+  span {
+    display: block;
+  }
+  &:lang(ja) {
+    font-size: 92px;
+    line-height: 1.24;
+  }
+  &:lang(ko),
+  &:lang(zh-Hans),
+  &:lang(zh-Hant) {
+    font-size: 84px;
+    line-height: 1.24;
+  }
+}
+.lead {
+  max-width: 660px;
+  margin: 20px auto 26px;
+  color: var(--soft);
+  font-size: 20px;
+  text-wrap: balance;
+
+  &:lang(ja) {
+    max-width: 760px;
+  }
+}
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+.note {
+  max-width: 640px;
+  margin: 18px auto 0;
+  color: var(--faint);
+  font-size: 14px;
+  text-wrap: balance;
+
+  a {
+    text-decoration: underline;
+    text-decoration-color: #ffffff40;
+    text-underline-offset: 3px;
+  }
+  a:hover {
+    color: #fff;
+  }
+}
+
+.wall {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* 画像には窓の影の分の余白がある。`--w`、`--x`、`--y` は、影を除いた窓の幅と位置。 */
+.screen {
+  position: absolute;
+  left: calc(var(--x) - var(--w) * 0.0364);
+  top: calc(var(--y) - var(--w) * 0.0273);
+  width: calc(var(--w) * 1.0727);
+  max-width: none;
+  height: auto;
+}
+
+.desktop {
+  position: relative;
+  height: 760px;
+  margin-top: 100px;
+  text-align: left;
+
+  > div {
+    position: absolute;
+    inset: 0;
+    border-radius: 26px;
+    overflow: clip;
+  }
+  .screen {
+    --w: 980px;
+    --x: 110px;
+    --y: 172px;
+  }
+  .menu-bar {
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 20px;
+    height: 38px;
+    padding: 0 20px;
+    background: #0b0a1099;
+    font-size: 13.5px;
+  }
+  .menu-bar .sheep {
+    width: 27px;
+  }
+}
+/* `--on` は、羊が立つ高さ。0 はデスクトップの上の縁。 */
+[class*="walker-"] {
+  position: absolute;
+  left: var(--x);
+  top: calc(var(--on, 0px) - var(--w) * 0.7667 + 2px);
+  width: var(--w);
+}
+.walker-1 {
+  --w: 76px;
+  --x: 96px;
+}
+.walker-2 {
+  --w: 104px;
+  --x: 470px;
+}
+.walker-3 {
+  --w: 196px;
+  --x: 930px;
+}
+.walker-4 {
+  --on: 172px;
+  --w: 136px;
+  --x: 236px;
+}
+.walker-5 {
+  --on: 172px;
+  --w: 88px;
+  --x: 800px;
+}
+
+.tools {
+  padding: 84px 0 20px;
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 16px 40px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .tool {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+.feature {
+  padding-top: 120px;
+  text-align: center;
+
+  > h2 {
+    max-width: 1000px;
+    margin-inline: auto;
+    font-size: 60px;
+
+    &:lang(ja),
+    &:lang(ko),
+    &:lang(zh-Hans),
+    &:lang(zh-Hant) {
+      font-size: 54px;
+    }
+  }
+  > p {
+    max-width: 660px;
+    margin: 20px auto 0;
+    color: var(--soft);
+    font-size: 19px;
+    text-wrap: balance;
+
+    &:lang(ja) {
+      max-width: 860px;
+    }
+  }
+}
+.scene {
+  position: relative;
+  height: 640px;
+  margin-top: 52px;
+  border-radius: 26px;
+  overflow: clip;
+  text-align: left;
+}
+.on-running .screen {
+  --w: 1180px;
+  --x: 70px;
+  --y: 150px;
+}
+.on-context .screen {
+  --w: 1000px;
+  --x: 540px;
+  --y: 90px;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  padding-top: 120px;
+
+  section {
+    padding: 0 40px 44px;
+    border-radius: 26px;
+    background: var(--panel);
+    overflow: clip;
+  }
+  h2 {
+    font-size: 38px;
+    line-height: 1.15;
+
+    &:lang(ja),
+    &:lang(ko),
+    &:lang(zh-Hans),
+    &:lang(zh-Hant) {
+      font-size: 34px;
+      line-height: 1.4;
+    }
+  }
+  section > p {
+    margin-top: 16px;
+    color: var(--soft);
+    text-wrap: pretty;
+  }
+}
+
+.end {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 700px;
+  margin-top: 140px;
+  padding-top: 120px;
+  overflow: clip;
+  text-align: center;
+
+  h2 {
+    position: relative;
+    margin-bottom: 34px;
+    font-size: 76px;
+  }
+  h2:is(:lang(ja), :lang(ko), :lang(zh-Hans), :lang(zh-Hant)) {
+    font-size: 68px;
+  }
+  h2 span {
+    display: block;
+  }
+  .button {
+    position: relative;
+  }
+  .sheep {
+    position: absolute;
+    bottom: 64px;
+    width: 190px;
+  }
+}
+
+/* 画面の見本は幅 1200px で作ってある。少し狭いときは、全体を縮める。 */
+@media (min-width: 1000px) and (max-width: 1239px) {
+  .desktop,
+  .scene,
+  .pair > section {
+    zoom: 0.8;
+  }
+  .tools ul {
+    column-gap: 28px;
+  }
+}
+
+@media (max-width: 999px) {
+  main > .wrap,
+  .pair {
+    max-width: 560px;
+  }
+  h1 {
+    font-size: clamp(38px, 11.6vw, 60px);
+  }
+  h1:is(:lang(ja), :lang(ko), :lang(zh-Hans), :lang(zh-Hant)) {
+    font-size: clamp(34px, 10.4vw, 56px);
+  }
+  h1:is(:lang(es), :lang(fr), :lang(it), :lang(pt)) {
+    font-size: clamp(32px, 9.8vw, 56px);
+  }
+  .lead {
+    font-size: 17px;
+  }
+  .sentence {
+    display: inline;
+  }
+  .actions {
+    flex-direction: column;
+  }
+  .desktop {
+    height: 440px;
+    margin-top: 110px;
+
+    .screen {
+      --w: 700px;
+      --x: 20px;
+      --y: 110px;
+    }
+  }
+  .walker-1 {
+    --w: 44px;
+    --x: 34px;
+  }
+  .walker-2 {
+    --on: 110px;
+    --w: 50px;
+    --x: 166px;
+  }
+  .walker-3 {
+    --w: 108px;
+    --x: 216px;
+  }
+  .walker-4 {
+    --on: 110px;
+    --w: 64px;
+    --x: 44px;
+  }
+  .walker-5 {
+    --on: 110px;
+    --w: 40px;
+    --x: 272px;
+  }
+  .tools ul {
+    justify-content: flex-start;
+  }
+  .feature {
+    padding-top: 84px;
+
+    > h2 {
+      font-size: clamp(32px, 9.2vw, 42px);
+    }
+    > h2:is(:lang(es), :lang(fr), :lang(it), :lang(pt)) {
+      font-size: clamp(28px, 7.8vw, 40px);
+    }
+    > h2:is(:lang(ko), :lang(zh-Hans), :lang(zh-Hant)) {
+      font-size: clamp(26px, 8.6vw, 42px);
+    }
+    /* 「エージェントが忙しいほど、」が1行に入る大きさ。 */
+    > h2:lang(ja) {
+      font-size: clamp(22px, 7vw, 40px);
+    }
+    > p {
+      font-size: 17px;
+    }
+  }
+  .scene {
+    height: 440px;
+    margin-top: 40px;
+    border-radius: 20px;
+  }
+  .on-running .screen {
+    --w: 800px;
+    --x: 40px;
+    --y: 206px;
+  }
+  .on-context .screen {
+    display: none;
+  }
+  .pair {
+    grid-template-columns: 1fr;
+    padding-top: 84px;
+
+    section {
+      padding: 0 24px 32px;
+    }
+    h2,
+    h2:is(:lang(ja), :lang(ko), :lang(zh-Hans), :lang(zh-Hant)) {
+      font-size: 30px;
+    }
+  }
+  .end h2,
+  .end h2:is(:lang(ja), :lang(ko), :lang(zh-Hans), :lang(zh-Hant)) {
+    padding-inline: 20px;
+    font-size: clamp(32px, 9.6vw, 46px);
+  }
+}

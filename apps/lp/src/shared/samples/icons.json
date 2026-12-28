@@ -1,0 +1,811 @@
+{
+  "dog": [
+    {
+      "shape": "line",
+      "ink": "stroke",
+      "width": 2.3,
+      "points": [
+        {
+          "x": 6.2,
+          "y": 13
+        },
+        {
+          "x": 6.2,
+          "y": 20
+        }
+      ],
+      "motions": [
+        {
+          "kind": "swing",
+          "x": 6.2,
+          "y": 13,
+          "amount": 26,
+          "cycles": 1,
+          "phase": 0
+        },
+        {
+          "kind": "move",
+          "x": 0,
+          "y": 0.7,
+          "amount": 0,
+          "cycles": 2,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "shape": "line",
+      "ink": "stroke",
+      "width": 2.3,
+      "points": [
+        {
+          "x": 8.6,
+          "y": 13
+        },
+        {
+          "x": 8.6,
+          "y": 20
+        }
+      ],
+      "motions": [
+        {
+          "kind": "swing",
+          "x": 8.6,
+          "y": 13,
+          "amount": 26,
+          "cycles": 1,
+          "phase": 0.5
+        },
+        {
+          "kind": "move",
+          "x": 0,
+          "y": 0.7,
+          "amount": 0,
+          "cycles": 2,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "shape": "line",
+      "ink": "stroke",
+      "width": 2.3,
+      "points": [
+        {
+          "x": 12.8,
+          "y": 13
+        },
+        {
+          "x": 12.8,
+          "y": 20
+        }
+      ],
+      "motions": [
+        {
+          "kind": "swing",
+          "x": 12.8,
+          "y": 13,
+          "amount": 26,
+          "cycles": 1,
+          "phase": 0.5
+        },
+        {
+          "kind": "move",
+          "x": 0,
+          "y": 0.7,
+          "amount": 0,
+          "cycles": 2,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "shape": "line",
+      "ink": "stroke",
+      "width": 2.3,
+      "points": [
+        {
+          "x": 15,
+          "y": 13
+        },
+        {
+          "x": 15,
+          "y": 20
+        }
+      ],
+      "motions": [
+        {
+          "kind": "swing",
+          "x": 15,
+          "y": 13,
+          "amount": 26,
+          "cycles": 1,
+          "phase": 0
+        },
+        {
+          "kind": "move",
+          "x": 0,
+          "y": 0.7,
+          "amount": 0,
+          "cycles": 2,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "shape": "curve",
+      "ink": "stroke",
+      "width": 2.2,
+      "points": [
+        {
+          "x": 5.2,
+          "y": 11.4
+        },
+        {
+          "x": 2.4,
+          "y": 9.6
+        },
+        {
+          "x": 2.4,
+          "y": 6
+        }
+      ],
+      "motions": [
+        {
+          "kind": "swing",
+          "x": 5.2,
+          "y": 11.4,
+          "amount": 16,
+          "cycles": 2,
+          "phase": 0
+        },
+        {
+          "kind": "move",
+          "x": 0,
+          "y": 0.7,
+          "amount": 0,
+          "cycles": 2,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "shape": "blob",
+      "ink": "fill",
+      "width": 2,
+      "points": [
+        {
+          "x": 5,
+          "y": 9.8
+        },
+        {
+          "x": 10,
+          "y": 9.4
+        },
+        {
+          "x": 15,
+          "y": 8.8
+        },
+        {
+          "x": 16.6,
+          "y": 11.6
+        },
+        {
+          "x": 15.2,
+          "y": 14.8
+        },
+        {
+          "x": 10,
+          "y": 14.1
+        },
+        {
+          "x": 5.6,
+          "y": 14.9
+        },
+        {
+          "x": 3.9,
+          "y": 12.4
+        }
+      ],
+      "motions": [
+        {
+          "kind": "move",
+          "x": 0,
+          "y": 0.7,
+          "amount": 0,
+          "cycles": 2,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "shape": "ellipse",
+      "ink": "fill",
+      "width": 2,
+      "points": [
+        {
+          "x": 13.6,
+          "y": 3.2
+        },
+        {
+          "x": 20.6,
+          "y": 10.2
+        }
+      ],
+      "motions": [
+        {
+          "kind": "swing",
+          "x": 15,
+          "y": 10,
+          "amount": 4,
+          "cycles": 1,
+          "phase": 0
+        },
+        {
+          "kind": "move",
+          "x": 0,
+          "y": 0.7,
+          "amount": 0,
+          "cycles": 2,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "shape": "ellipse",
+      "ink": "fill",
+      "width": 2,
+      "points": [
+        {
+          "x": 17,
+          "y": 6
+        },
+        {
+          "x": 23.4,
+          "y": 10
+        }
+      ],
+      "motions": [
+        {
+          "kind": "swing",
+          "x": 15,
+          "y": 10,
+          "amount": 4,
+          "cycles": 1,
+          "phase": 0
+        },
+        {
+          "kind": "move",
+          "x": 0,
+          "y": 0.7,
+          "amount": 0,
+          "cycles": 2,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "shape": "blob",
+      "ink": "erase",
+      "width": 2,
+      "points": [
+        {
+          "x": 14.6,
+          "y": 2.6
+        },
+        {
+          "x": 17.6,
+          "y": 4.2
+        },
+        {
+          "x": 17.1,
+          "y": 9.4
+        },
+        {
+          "x": 14.2,
+          "y": 11.8
+        },
+        {
+          "x": 11.4,
+          "y": 9.6
+        },
+        {
+          "x": 12.2,
+          "y": 5
+        }
+      ],
+      "motions": [
+        {
+          "kind": "swing",
+          "x": 15,
+          "y": 5,
+          "amount": 7,
+          "cycles": 2,
+          "phase": 0
+        },
+        {
+          "kind": "move",
+          "x": 0,
+          "y": 0.7,
+          "amount": 0,
+          "cycles": 2,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "shape": "blob",
+      "ink": "fill",
+      "width": 2,
+      "points": [
+        {
+          "x": 14.8,
+          "y": 3.7
+        },
+        {
+          "x": 16.5,
+          "y": 4.9
+        },
+        {
+          "x": 16,
+          "y": 8.8
+        },
+        {
+          "x": 14,
+          "y": 10.5
+        },
+        {
+          "x": 12.6,
+          "y": 9
+        },
+        {
+          "x": 13.2,
+          "y": 5.4
+        }
+      ],
+      "motions": [
+        {
+          "kind": "swing",
+          "x": 15,
+          "y": 5,
+          "amount": 7,
+          "cycles": 2,
+          "phase": 0
+        },
+        {
+          "kind": "move",
+          "x": 0,
+          "y": 0.7,
+          "amount": 0,
+          "cycles": 2,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "shape": "ellipse",
+      "ink": "erase",
+      "width": 2,
+      "points": [
+        {
+          "x": 17.9,
+          "y": 5.2
+        },
+        {
+          "x": 19.5,
+          "y": 6.8
+        }
+      ],
+      "motions": [
+        {
+          "kind": "swing",
+          "x": 15,
+          "y": 10,
+          "amount": 4,
+          "cycles": 1,
+          "phase": 0
+        },
+        {
+          "kind": "move",
+          "x": 0,
+          "y": 0.7,
+          "amount": 0,
+          "cycles": 2,
+          "phase": 0
+        }
+      ]
+    }
+  ],
+  "penguin": [
+    {
+      "shape": "ellipse",
+      "ink": "fill",
+      "width": 2,
+      "points": [
+        {
+          "x": 7.4,
+          "y": 19
+        },
+        {
+          "x": 12,
+          "y": 21.8
+        }
+      ],
+      "motions": [
+        {
+          "kind": "move",
+          "x": 0,
+          "y": -0.9,
+          "amount": 0,
+          "cycles": 1,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "shape": "ellipse",
+      "ink": "fill",
+      "width": 2,
+      "points": [
+        {
+          "x": 12.2,
+          "y": 19
+        },
+        {
+          "x": 17,
+          "y": 21.8
+        }
+      ],
+      "motions": [
+        {
+          "kind": "move",
+          "x": 0,
+          "y": 0.9,
+          "amount": 0,
+          "cycles": 1,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "shape": "line",
+      "ink": "stroke",
+      "width": 2.3,
+      "points": [
+        {
+          "x": 8.2,
+          "y": 10.4
+        },
+        {
+          "x": 4.6,
+          "y": 15.4
+        }
+      ],
+      "motions": [
+        {
+          "kind": "swing",
+          "x": 8.2,
+          "y": 10.4,
+          "amount": 14,
+          "cycles": 2,
+          "phase": 0
+        },
+        {
+          "kind": "swing",
+          "x": 12,
+          "y": 21,
+          "amount": 9,
+          "cycles": 1,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "shape": "blob",
+      "ink": "fill",
+      "width": 2,
+      "points": [
+        {
+          "x": 12,
+          "y": 2.2
+        },
+        {
+          "x": 15.8,
+          "y": 4.4
+        },
+        {
+          "x": 16.4,
+          "y": 9
+        },
+        {
+          "x": 18,
+          "y": 14.4
+        },
+        {
+          "x": 15.6,
+          "y": 19.8
+        },
+        {
+          "x": 9,
+          "y": 19.8
+        },
+        {
+          "x": 6.8,
+          "y": 14.4
+        },
+        {
+          "x": 7.8,
+          "y": 8
+        },
+        {
+          "x": 8.6,
+          "y": 4.2
+        }
+      ],
+      "motions": [
+        {
+          "kind": "swing",
+          "x": 12,
+          "y": 21,
+          "amount": 9,
+          "cycles": 1,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "shape": "polygon",
+      "ink": "fill",
+      "width": 2,
+      "points": [
+        {
+          "x": 15,
+          "y": 4.8
+        },
+        {
+          "x": 20.6,
+          "y": 6.8
+        },
+        {
+          "x": 15,
+          "y": 8.4
+        }
+      ],
+      "motions": [
+        {
+          "kind": "swing",
+          "x": 12,
+          "y": 21,
+          "amount": 9,
+          "cycles": 1,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "shape": "ellipse",
+      "ink": "erase",
+      "width": 2,
+      "points": [
+        {
+          "x": 12.6,
+          "y": 4.9
+        },
+        {
+          "x": 14.3,
+          "y": 6.6
+        }
+      ],
+      "motions": [
+        {
+          "kind": "swing",
+          "x": 12,
+          "y": 21,
+          "amount": 9,
+          "cycles": 1,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "shape": "blob",
+      "ink": "erase",
+      "width": 2,
+      "points": [
+        {
+          "x": 14.2,
+          "y": 10.6
+        },
+        {
+          "x": 16,
+          "y": 14.4
+        },
+        {
+          "x": 14.2,
+          "y": 18.2
+        },
+        {
+          "x": 12,
+          "y": 14.4
+        }
+      ],
+      "motions": [
+        {
+          "kind": "swing",
+          "x": 12,
+          "y": 21,
+          "amount": 9,
+          "cycles": 1,
+          "phase": 0
+        }
+      ]
+    }
+  ],
+  "rocket": [
+    {
+      "shape": "polygon",
+      "ink": "fill",
+      "width": 2,
+      "points": [
+        {
+          "x": 6.39,
+          "y": 13.59
+        },
+        {
+          "x": 1.28,
+          "y": 20.37
+        },
+        {
+          "x": 9.1,
+          "y": 17.06
+        }
+      ],
+      "motions": [
+        {
+          "kind": "scale",
+          "x": 7.74,
+          "y": 15.32,
+          "amount": 0.35,
+          "cycles": 3,
+          "phase": 0
+        },
+        {
+          "kind": "move",
+          "x": 0.8,
+          "y": -0.8,
+          "amount": 0,
+          "cycles": 1,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "shape": "polygon",
+      "ink": "fill",
+      "width": 2,
+      "points": [
+        {
+          "x": 9.91,
+          "y": 9.32
+        },
+        {
+          "x": 1.19,
+          "y": 9.53
+        },
+        {
+          "x": 6.36,
+          "y": 13.87
+        }
+      ],
+      "motions": [
+        {
+          "kind": "move",
+          "x": 0.8,
+          "y": -0.8,
+          "amount": 0,
+          "cycles": 1,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "shape": "polygon",
+      "ink": "fill",
+      "width": 2,
+      "points": [
+        {
+          "x": 14.09,
+          "y": 14.68
+        },
+        {
+          "x": 11.78,
+          "y": 23.09
+        },
+        {
+          "x": 8.82,
+          "y": 17.02
+        }
+      ],
+      "motions": [
+        {
+          "kind": "move",
+          "x": 0.8,
+          "y": -0.8,
+          "amount": 0,
+          "cycles": 1,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "shape": "blob",
+      "ink": "fill",
+      "width": 2,
+      "points": [
+        {
+          "x": 20.98,
+          "y": 4.98
+        },
+        {
+          "x": 14.86,
+          "y": 4.94
+        },
+        {
+          "x": 8.82,
+          "y": 8.9
+        },
+        {
+          "x": 6.3,
+          "y": 13.15
+        },
+        {
+          "x": 9.5,
+          "y": 17.25
+        },
+        {
+          "x": 14.24,
+          "y": 15.84
+        },
+        {
+          "x": 19.54,
+          "y": 10.93
+        }
+      ],
+      "motions": [
+        {
+          "kind": "move",
+          "x": 0.8,
+          "y": -0.8,
+          "amount": 0,
+          "cycles": 1,
+          "phase": 0
+        }
+      ]
+    },
+    {
+      "shape": "ellipse",
+      "ink": "erase",
+      "width": 2,
+      "points": [
+        {
+          "x": 13.35,
+          "y": 7.74
+        },
+        {
+          "x": 16.95,
+          "y": 11.34
+        }
+      ],
+      "motions": [
+        {
+          "kind": "move",
+          "x": 0.8,
+          "y": -0.8,
+          "amount": 0,
+          "cycles": 1,
+          "phase": 0
+        }
+      ]
+    }
+  ]
+}
