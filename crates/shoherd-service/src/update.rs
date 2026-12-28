@@ -9,9 +9,8 @@ use shoherd_core::Millis;
 
 use crate::service::{Error, Service, lock};
 
-/// 自動で調べる間隔と、調べられなかったときに待つ時間。
-const EVERY: Millis = 24 * 60 * 60_000;
-const RETRY: Millis = 60 * 60_000;
+/// 自動で調べる間隔。何日も開いたままでも、新しい版にその日のうちに気づけるようにする。
+const EVERY: Millis = 60 * 60_000;
 
 /// 配布元にある、今より新しい版。
 pub trait Offer: Send + Sync {
@@ -67,10 +66,8 @@ impl State {
         let Some(at) = self.tried_at else {
             return true;
         };
-        let was_checked = self.checked_at == self.tried_at;
-        let wait = if was_checked { EVERY } else { RETRY };
         // 時計が戻されたときに、その分まで待ち続けない。
-        !(at..at + wait).contains(&now)
+        !(at..at + EVERY).contains(&now)
     }
 }
 
@@ -157,19 +154,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_check_is_due_daily_and_sooner_after_a_failure() {
+    fn a_check_is_due_every_hour() {
         let mut state = State::default();
         assert!(state.is_due(0));
         state.tried_at = Some(1000);
         assert!(!state.is_due(1000));
-        assert!(!state.is_due(1000 + RETRY - 1));
-        assert!(state.is_due(1000 + RETRY));
-        state.checked_at = Some(1000);
-        assert!(!state.is_due(1000 + RETRY));
+        assert!(!state.is_due(1000 + EVERY - 1));
         assert!(state.is_due(1000 + EVERY));
-        // 次に調べられなかったら、また早めに調べ直す。
-        state.tried_at = Some(1000 + EVERY);
-        assert!(state.is_due(1000 + EVERY + RETRY));
         // 時計が戻された。
         assert!(state.is_due(999));
     }

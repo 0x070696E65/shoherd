@@ -147,7 +147,7 @@ Le tue conversazioni e le tue impostazioni non vengono inviate a nessun server d
 | Quando | Dove | Cosa viene inviato |
 |---|---|---|
 | Per mostrare con chi comunica una sessione | Il tuo server DNS | Indirizzi IP e possibili nomi host |
-| Per cercare una nuova versione una volta al giorno, e per scaricarla quando scegli di aggiornare | GitHub | Solo la richiesta del file, nemmeno la tua versione attuale. Puoi disattivare il controllo giornaliero nelle Impostazioni |
+| Per cercare una nuova versione all’avvio e ogni ora, e per scaricarla quando scegli di aggiornare | GitHub | Solo la richiesta del file, nemmeno la tua versione attuale. Puoi disattivare il controllo automatico nelle Impostazioni |
 | Per creare un’icona o un suono | Lo strumento che scegli: Claude Code, Codex o Antigravity | La descrizione che scrivi e, quando ritocchi un’icona, la bozza attuale |
 | Per accedere o uscire dalle Impostazioni | La CLI dello strumento si connette al suo servizio | Ciò che invia quella CLI |
 

@@ -147,7 +147,7 @@ Your conversations and settings are not sent to any ShoHerd server, because ther
 | When | Where | What is sent |
 |---|---|---|
 | Showing who a session is talking to | Your DNS server | IP addresses and candidate host names |
-| Checking for a new version once a day, and downloading it when you choose to update | GitHub | Only the request for the file, not even your current version. You can turn the daily check off in Settings |
+| Checking for a new version at launch and every hour, and downloading it when you choose to update | GitHub | Only the request for the file, not even your current version. You can turn the automatic check off in Settings |
 | Creating an icon or a sound | The tool you choose: Claude Code, Codex, or Antigravity | The description you type, and the current draft when you refine an icon |
 | Logging in or out from Settings | The tool's own CLI connects to its service | Whatever that CLI sends |
 

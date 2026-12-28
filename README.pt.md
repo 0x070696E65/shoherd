@@ -147,7 +147,7 @@ Suas conversas e seus ajustes não são enviados a nenhum servidor do ShoHerd, p
 | Quando | Para onde | O que é enviado |
 |---|---|---|
 | Ao mostrar com quem uma sessão se comunica | O seu servidor DNS | Endereços IP e possíveis nomes de host |
-| Ao procurar uma nova versão uma vez por dia, e ao baixá-la quando você decide atualizar | GitHub | Apenas a requisição do arquivo, nem mesmo a sua versão atual. Você pode desativar a verificação diária em Ajustes |
+| Ao procurar uma nova versão ao abrir e a cada hora, e ao baixá-la quando você decide atualizar | GitHub | Apenas a requisição do arquivo, nem mesmo a sua versão atual. Você pode desativar a verificação automática em Ajustes |
 | Ao criar um ícone ou um som | A ferramenta que você escolher: Claude Code, Codex ou Antigravity | A descrição que você digita e, ao refinar um ícone, o rascunho atual |
 | Ao entrar ou sair pelos Ajustes | A CLI da ferramenta se conecta ao serviço dela | O que essa CLI enviar |
 

@@ -513,7 +513,7 @@
   "update.failed": "업데이트하지 못했습니다: {reason}",
   "update.misplaced": "앱을 응용 프로그램 폴더로 옮긴 다음 다시 시도하세요",
   "update.auto": "새 버전 자동 확인",
-  "update.autoNote": "시작할 때와 하루에 한 번 GitHub에 문의합니다. 대화와 설정은 보내지 않습니다.",
+  "update.autoNote": "시작할 때와 1시간마다 GitHub에 문의합니다. 대화와 설정은 보내지 않습니다.",
   "about.site": "공식 사이트",
   "about.x": "개발자 X",
   "about.privacy": "개인정보 처리방침",
