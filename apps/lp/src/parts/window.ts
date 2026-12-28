@@ -5,6 +5,8 @@ export const WINDOW = { width: 1240, height: 780 };
 
 /** 進行中の見本に出す、セッションの一覧の画面の大きさ */
 export const RUNNING = { width: 520, height: 600 };
+/** その1行の高さ */
+export const ROW = 76;
 /** 通信の見本に出す、ネットワークの一覧の画面の大きさ */
 export const NETWORK = { width: 720, height: 600 };
 
@@ -18,8 +20,8 @@ type Live = {
   spinners: Box[];
   times: Box[];
   bars: Box[];
-  /** 進行中の見本で、同じようにページの上で動かす所 */
-  running: { spinners: Box[]; times: Box[] };
+  /** 進行中の見本で、同じようにページの上で動かす所と、行が並ぶ範囲 */
+  running: { spinners: Box[]; times: Box[]; list: Box };
   /** ネットワークの一覧で、1つ目の行の上端の高さ */
   rows: number;
 };

@@ -1,15 +1,18 @@
 import { clock } from "../shared/format";
 import { all, isStill, one, onPress, playInView, press } from "./dom";
 
-/** 1つの見本を見せる時間。demos.css の線の動きと同じ長さにする */
-const STAY = 3500;
+/**
+ * 1つの見本を見せる時間。demos.css の線の動きと同じ長さにする。
+ * 続きがあるように見せるため、どの見本も、動いている途中で次に替わる長さにしてある。
+ */
+const STAY = 5000;
 const TICK = 100;
 /** 見本を並べずに、1つずつ切り替える幅。home.css と同じにする */
 const isWide = matchMedia("(min-width: 1000px)");
 
 /** 会話が増える時間と、いっぱいになってから圧縮が終わり、また増え始めるまでの区切り（ミリ秒） */
-const GROW = { wait: 200, duration: 1400, steps: 7 };
-const COMPACT = { start: 1750, shrink: 2150, end: 2550, again: 3250 };
+const GROW = { wait: 300, duration: 2000, steps: 7 };
+const COMPACT = { start: 2500, shrink: 2900, end: 3400, again: 4100 };
 /** 圧縮したあとに残る会話の割合と、会話をまとめた要約の大きさ */
 const REST = 0.1;
 const SUMMARY = "1.2k";
@@ -99,7 +102,7 @@ function prepareTimes() {
   return { start, rewind };
 }
 
-/** 確認できることの一覧。見える所に来た見本を、初めから動かす。広い画面では、選ぶまで順に切り替える。 */
+/** 確認できることの一覧。見える所に来た見本を、初めから動かす。広い画面では、順に切り替える。選ぶと、その見本から続ける。 */
 export function runLooks() {
   const box = one(".looks");
   const items = all(":scope > li", box);
@@ -123,9 +126,9 @@ export function runLooks() {
   const looks = items.map((item, index) => ({
     item,
     isInView: false,
+    shown: 0,
     motion: motions.at(index),
   }));
-  let shown = 0;
   const rewind = (index: number) => {
     const { item, motion } = looks[index];
     item.classList.remove("on");
@@ -138,11 +141,10 @@ export function runLooks() {
     if (isWide.matches) for (const at of looks.keys()) rewind(at);
     else rewind(index);
     select(index);
-    shown = 0;
+    looks[index].shown = 0;
     looks[index].item.classList.remove("is-waiting");
     looks[index].motion?.start();
   };
-  const isAuto = () => box.classList.contains("is-auto");
   box.classList.add("is-auto");
   for (const [index, look] of looks.entries()) {
     rewind(index);
@@ -155,7 +157,7 @@ export function runLooks() {
       () => {
         look.isInView = false;
         rewind(index);
-        select(isAuto() ? 0 : current);
+        select(0);
       },
     );
   }
@@ -167,13 +169,13 @@ export function runLooks() {
       if (isInView && (index === current || !isWide.matches)) start(index);
     }
   });
-  onPress(buttons, (index) => {
-    box.classList.remove("is-auto");
-    start(index);
-  });
+  onPress(buttons, start);
   setInterval(() => {
-    if (!isWide.matches || !isAuto() || !looks[current].isInView || document.hidden) return;
-    shown += TICK;
-    if (shown >= STAY) start((current + 1) % looks.length);
+    // 並べて見せるときは、ひと続きで終わる進行中の見本だけを、初めから繰り返す。ほかの見本は、動きが繰り返す。
+    const index = isWide.matches ? current : 0;
+    const look = looks[index];
+    if (!look.isInView || document.hidden) return;
+    look.shown += TICK;
+    if (look.shown >= STAY) start(isWide.matches ? (index + 1) % looks.length : index);
   }, TICK);
 }

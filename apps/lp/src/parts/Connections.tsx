@@ -6,8 +6,10 @@ import { Sheep } from "./Sheep";
 import { NETWORK, type Lives } from "./window";
 
 const LIVES = lives as Lives;
-/** 一覧の上から3行と同じ通信。古い順で、量は多いほうを出す */
+/** 一覧の上から5行と同じ通信。古い順で、量は多いほうを出す */
 const CALLS = [
+  { host: "api.anthropic.com", kind: "network.kind.model", amount: "↑ 92 KB" },
+  { host: "mcp.context7.com", kind: "network.kind.mcp", amount: "↓ 18 KB" },
   { host: "vite.dev", kind: "network.kind.web", amount: "↓ 43 KB" },
   { host: "github.com", kind: "network.kind.command", amount: "↑ 48 KB" },
   { host: "api.anthropic.com", kind: "network.kind.model", amount: "↑ 98 KB" },
@@ -23,7 +25,7 @@ export function Connections({ locale, app }: { locale: Locale; app: AppText }) {
       <Sheep />
       <ul className="calls">
         {CALLS.map(({ host, kind, amount }, index) => (
-          <li key={host} style={{ "--order": index } as CSSProperties}>
+          <li key={amount} style={{ "--order": index } as CSSProperties}>
             <span className={amount.startsWith("↓") ? "wire incoming" : "wire"}>
               <i>{amount}</i>
             </span>

@@ -7,16 +7,16 @@ const SHOWN = 3;
 const FIRST = 800;
 const INTERVAL = 2000;
 
-/** フォルダが `from` から飛んで、羊の口に入る。 */
+/** フォルダが `from` から飛んで、羊の口に入る。途中でスクロールしても口に向かうように、ページの上の位置で動かす。 */
 function fly(from: Element, sheep: Element) {
   const [start, mouth] = [from, sheep].map((element) => element.getBoundingClientRect());
   const folder = document.createElement("div");
   folder.className = "flying-folder";
   folder.innerHTML = FOLDER;
   document.body.append(folder);
-  const at = (x: number, y: number) => `translate(${x - 27}px, ${y - 21}px)`;
+  const at = (x: number, y: number) => `translate(${x + scrollX - 27}px, ${y + scrollY - 21}px)`;
   const [x1, y1] = [start.x + start.width / 2, start.y + start.height / 2];
-  const [x2, y2] = [mouth.x + mouth.width * 0.9, mouth.y + mouth.height * 0.52];
+  const [x2, y2] = [mouth.x + mouth.width * 0.94, mouth.y + mouth.height * 0.55];
   const top = at((x1 + x2) / 2, Math.min(y1, y2) - 60);
   const flight = folder.animate(
     [

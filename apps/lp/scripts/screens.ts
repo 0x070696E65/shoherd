@@ -117,32 +117,43 @@ function tidyDisk(report: DiskReport) {
   }
 }
 
-/** 進行中の見本では、進行中の会話だけを出す。`finished` では、そのうちの1つが終わっている。 */
-type Scene = "all" | "running" | "finished";
-const FINISHED = "claude-code:t3";
+/** `all` のほかは進行中の見本で、そのうち終わった会話の数。 */
+type Scene = "all" | 0 | 1 | 2 | 3;
+/** 進行中の見本に並ぶ会話。このあとに agy の会話が続く。agy の会話の ID は、毎回変わる。 */
+const LISTED = ["claude-code:run", "claude-code:c1", "claude-code:t3", "claude-code:c2"];
+/** 進行中の見本で終わる会話。終わる順 */
+const ENDINGS = [
+  { id: "claude-code:t3", lastDuration: 421_000, ja: "直しました。", en: "Fixed it." },
+  { id: "claude-code:c1", lastDuration: 182_000, ja: "整理しました。", en: "Cleaned them up." },
+  { id: "claude-code:run", lastDuration: 364_000, ja: "修正しました。", en: "Fixed the order." },
+];
 
 function tidySessions(snapshot: Snapshot, scene: Scene, locale: Locale) {
-  if (scene !== "all") {
-    snapshot.sessions = snapshot.sessions.filter(({ status }) => status === "running");
-  }
-  const { sessions } = snapshot;
-  for (const session of sessions) {
+  for (const session of snapshot.sessions) {
     session.origin = ORIGINS[session.id] ?? session.origin;
     if (session.origin === "grok-cli") session.harness = "grok";
-    if (scene === "all") continue;
-    session.conflicts = [];
-    session.delegation = null;
-    if (session.id !== FINISHED) continue;
-    // 終わると一番上に来るので、初めから一番上に置く。
-    session.lastIo = snapshot.takenAt;
-    if (scene === "finished") {
-      Object.assign(session, {
-        status: "completed",
-        summary: { kind: "text", text: locale === "ja" ? "直しました。" : "Fixed it." },
-        finishedAt: snapshot.takenAt,
-        lastDuration: 421_000,
-      });
-    }
+  }
+  if (scene === "all") return;
+  snapshot.sessions = snapshot.sessions.filter(
+    ({ id, harness }) => LISTED.includes(id) || harness === "agy",
+  );
+  for (const session of snapshot.sessions) {
+    Object.assign(session, { status: "running", conflicts: [], delegation: null });
+    const order = LISTED.indexOf(session.id);
+    session.lastIo = snapshot.takenAt - (order === -1 ? 9 : 4 + order) * 1000;
+    if (order === -1) session.summary = { kind: "thinking" };
+    const ended = ENDINGS.slice(0, scene).findIndex(({ id }) => id === session.id);
+    if (ended === -1) continue;
+    const { lastDuration, ja, en } = ENDINGS[ended];
+    // あとに終わったものほど、上に並ぶ。
+    const finishedAt = snapshot.takenAt - (scene - 1 - ended) * 1000;
+    Object.assign(session, {
+      status: "completed",
+      summary: { kind: "text", text: locale === "ja" ? ja : en },
+      lastIo: finishedAt,
+      finishedAt,
+      lastDuration,
+    });
   }
 }
 
@@ -156,6 +167,13 @@ function tidyNetwork(reading: NetworkReading) {
   }
   reading.rows = reading.rows.filter((row) => !isOther(row));
   delete reading.counts.other;
+  // 増えて見せる5件が続くように、失敗した通信を、測った中で一番古くする。
+  const measured = reading.rows.filter((row) => row.measured);
+  const places = measured.map(({ at, measuredFrom }) => ({ at, measuredFrom }));
+  measured.sort((one, other) => Number(one.failed) - Number(other.failed));
+  const rest = reading.rows.filter((row) => !row.measured);
+  for (const [index, row] of measured.entries()) Object.assign(row, places[index]);
+  reading.rows = [...measured, ...rest];
 }
 
 /** 見本の会話が日本語なのは、日本語の画面だけにする。撮った Mac の一時フォルダも出さない。 */
@@ -303,6 +321,19 @@ const hideLive = (page: Page) =>
     };
   });
 
+/** 進行中の見本で、行が並ぶ範囲。下の端は、一覧がスクロールで切れる所 */
+const listBox = (page: Page) =>
+  page
+    .locator(".session-item")
+    .first()
+    .evaluate((item): Box => {
+      const { x, y, width } = item.getBoundingClientRect();
+      let area = item.parentElement;
+      while (area && getComputedStyle(area).overflowY !== "auto") area = area.parentElement;
+      if (!area) throw new Error("セッションの一覧がスクロールしない");
+      return [x, y, width, Math.floor(area.getBoundingClientRect().bottom - y)];
+    });
+
 /** 通信をした会話のネットワークの一覧を一番上に出し、1つ目の行の上端の高さを返す。 */
 async function openNetwork(page: Page, app: Copy.AppText) {
   const session = page.locator('[data-id="claude-code:net"]');
@@ -338,12 +369,14 @@ for (const locale of LOCALES) {
     else await page.locator(".disk-row").first().waitFor();
     await save(page, name, locale);
   }
-  await reopen(RUNNING, "running");
-  const { bars: _, ...running } = await hideLive(page);
+  await reopen(RUNNING, 0);
+  const { bars: _, ...running } = { ...(await hideLive(page)), list: await listBox(page) };
   await save(page, "running", locale);
-  await reopen(RUNNING, "finished");
-  await hideLive(page);
-  await save(page, "finished", locale);
+  for (const scene of [1, 2, 3] as const) {
+    await reopen(RUNNING, scene);
+    await hideLive(page);
+    await save(page, `finished-${scene}`, locale);
+  }
   await control("traffic");
   await reopen(NETWORK, "all");
   const rows = await openNetwork(page, app);
