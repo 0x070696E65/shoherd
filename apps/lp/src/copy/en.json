@@ -23,11 +23,11 @@
       "body": "System prompt, instruction files, tool definitions, and the conversation so far. See what your agent is given, with an estimate of the tokens each part takes."
     },
     "network": {
-      "title": "See what your agents connect to",
-      "body": "Models, MCP servers, websites, and hosts reached by commands, listed with how much was sent and received."
+      "title": "See your agents’ network traffic",
+      "body": "The Network view lists everything your agents communicate with, including models, MCP servers, websites, and hosts reached by commands. See when each connection was made and how much was sent and received."
     },
     "load": {
-      "title": "The busier your agents, the faster the sheep",
+      "title": "The busier your agents, the faster the sheep in your menu bar runs",
       "body": "The more CPU and memory your agents use, the faster the sheep in your menu bar runs. When they’re all done, it stops."
     },
     "files": {
@@ -44,7 +44,7 @@
     },
     "privacy": {
       "title": "Your conversations stay on your machine",
-      "body": "ShoHerd never sends your conversations anywhere. No account, no telemetry."
+      "body": "No account, no telemetry."
     }
   },
   "stages": [
@@ -89,6 +89,5 @@
       "prompt": "A rocket in flight"
     }
   ],
-  "end": ["Put a sheep", "in your menu bar"],
-  "unofficial": "An unofficial project. Product names and logos belong to their owners."
+  "end": ["Put a sheep", "in your menu bar"]
 }

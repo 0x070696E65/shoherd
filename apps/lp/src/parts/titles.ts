@@ -1,4 +1,5 @@
 import type { Locale } from "../locales";
+import type { ToolId } from "./Tool";
 
 const EN = {
   sort: "Fix sorting in the list",
@@ -27,3 +28,14 @@ const JA: typeof EN = {
 
 /** 見本のセッションの名前と、していること。アプリの画面の画像と同じで、日本語のほかは英語。 */
 export const titlesOf = (locale: Locale) => (locale === "ja" ? JA : EN);
+
+/** 進行中のセッションの、ツールと名前と経過時間（秒）。並びは、アプリの画面の画像と同じ。 */
+export function runningOf(locale: Locale): [ToolId, string, number][] {
+  const title = titlesOf(locale);
+  return [
+    ["t3-code", title.sort, 360],
+    ["cmux", title.types, 180],
+    ["grok-build", title.tests, 181],
+    ["t3-code", title.login, 420],
+  ];
+}

@@ -1,5 +1,5 @@
 import designs from "../shared/samples/sounds.json";
-import { all, one, onPress, press } from "./dom";
+import { all, isStill, one, onPress, playInView, press } from "./dom";
 
 /** 音の設計図。アプリの tone.rs と同じ形と計算 */
 type Note = {
@@ -72,7 +72,7 @@ function drawBars(canvas: HTMLCanvasElement, bars: number[], progress: number) {
   }
 }
 
-/** 完了の音の見本。押すと鳴らし、波形を進める。 */
+/** 完了の音の見本。見える所に来てから押すまでは、音を出さずに通知と波形だけを繰り返す。押すと鳴らし、波形を進める。 */
 export function runSounds() {
   const box = one(".sounds");
   const [canvas] = all<HTMLCanvasElement>("canvas", box);
@@ -89,7 +89,17 @@ export function runSounds() {
     drawBars(canvas, bars, progress);
     if (playing) requestAnimationFrame(draw);
   };
+  const setAuto = (isAuto: boolean) => box.classList.toggle("is-auto", isAuto);
+  const cancel = isStill
+    ? undefined
+    : playInView(
+        box,
+        () => setAuto(true),
+        () => setAuto(false),
+      );
   const play = (index: number) => {
+    cancel?.();
+    setAuto(false);
     current = index;
     press(buttons, index);
     // 音は、押されてからでないと鳴らせない。

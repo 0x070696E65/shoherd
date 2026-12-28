@@ -1,5 +1,8 @@
-import { pose, type SheepPart } from "../shared/sheep";
+import { pose, sinkOf, type SheepPart } from "../shared/sheep";
 import { all, isStill, watchVisible } from "./dom";
+
+/** 羊の絵の高さ。Sheep.tsx の viewBox と同じ */
+const HEIGHT = 18.4;
 
 type Moving = {
   /** 1秒に何周足を動かすか */
@@ -10,6 +13,8 @@ type Moving = {
   turn: number;
   isVisible: () => boolean;
   parts: [SVGElement, SheepPart][];
+  /** 足が地面より下に出る分だけ、持ち上げる絵 */
+  grounded: SVGElement | undefined;
 };
 
 const flock = new Map<Element, Moving>();
@@ -23,6 +28,7 @@ function step(sheep: Moving, seconds: number) {
   }
   const at = pose(sheep.turn);
   for (const [part, name] of sheep.parts) part.setAttribute("transform", at[name]);
+  if (sheep.grounded) sheep.grounded.style.translate = `0 ${(-100 * sinkOf(sheep.turn)) / HEIGHT}%`;
 }
 
 /** ページの羊を歩かせる。 */
@@ -37,6 +43,7 @@ export function walk() {
         part,
         part.dataset.part as SheepPart,
       ]),
+      grounded: "grounded" in picture.dataset ? picture : undefined,
     });
   }
   if (isStill) return;

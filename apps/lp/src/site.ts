@@ -21,6 +21,7 @@ export const CLICKS = [
   "download-end",
   "github-header",
   "github-hero",
+  "github-end",
   "github-footer",
   "linux",
 ] as const;

@@ -9,6 +9,7 @@
     "preview": "npx -y wrangler@4 pages dev",
     "test": "vitest run",
     "og": "node scripts/og.ts",
+    "screens": "node scripts/screens.ts",
     "deploy": "scripts/deploy.sh",
     "clicks": "scripts/clicks.sh"
   },

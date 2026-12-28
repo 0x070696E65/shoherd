@@ -95,48 +95,35 @@ function legOf(x: number, lean: number) {
 const BACK = legOf(6.2, 4);
 const FRONT = legOf(13.8, -4);
 
-/** 白から影の色へ。暗い所に置く羊に使う。 */
-const SHADE = [
-  ["0", "#fff"],
-  [".4", "#f6f4fb"],
-  ["1", "#a9a4bd"],
-];
-
 type Props = {
-  className?: string;
   /** 1秒に何周足を動かすか。なければ立ったまま */
   pace?: number;
   /** 動き始めの位置（0〜1）。何匹か並べるときに、足並みがそろわないようにする */
   turn?: number;
   /** 首を下げる角度 */
   nod?: number;
-  isShaded?: boolean;
+  /** 足が地面より下に出ないようにする。線の上を歩く羊に使う */
+  isGrounded?: boolean;
 };
 
-export function Sheep({ className = "", pace, turn = 0, nod = 0, isShaded = false }: Props) {
+export function Sheep({ pace, turn = 0, nod = 0, isGrounded }: Props) {
   const id = useId();
-  const [body, face, shade] = ["body", "face", "shade"].map((part) => `${id}${part}`);
+  const [body, face] = ["body", "face"].map((part) => `${id}${part}`);
   const at = pace === undefined ? undefined : pose(turn);
   const tilt = nod === 0 ? undefined : `rotate(${nod} 14.6 9.6)`;
   const area = { maskUnits: "userSpaceOnUse", x: -2, y: 0, width: 28, height: 26 };
   const all = <rect x={-2} width={28} height={26} fill="#fff" />;
   return (
     <svg
-      className={`sheep ${className}`}
+      className="sheep"
       viewBox="0 2.6 24 18.4"
-      fill={isShaded ? `url(#${shade})` : "currentColor"}
+      fill="currentColor"
       data-pace={pace}
       data-turn={pace === undefined ? undefined : turn}
+      data-grounded={isGrounded}
       aria-hidden
     >
       <defs>
-        {isShaded && (
-          <linearGradient id={shade} gradientUnits="userSpaceOnUse" x1={0} y1={3} x2={0} y2={21}>
-            {SHADE.map(([offset, color]) => (
-              <stop key={offset} offset={offset} stopColor={color} />
-            ))}
-          </linearGradient>
-        )}
         <mask id={body} {...area}>
           {all}
           <g data-part="head" transform={at?.head}>

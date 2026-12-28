@@ -23,6 +23,7 @@ pnpm --filter lp test
 | `src/shared` | 羊の動きや、アイコンと音の見本。書き出すときとブラウザーの両方で使う |
 | `src/client`、`src/style` | ブラウザーで動くものと CSS |
 | `src/assets/logos`、`src/assets/screens` | ロゴ（`apps/desktop/logos`）とアプリの画面（`docs/images`）へのリンク。コピーはしない |
+| `src/assets/app` | 先頭の窓と見本に出すアプリの画面と、その上で動かす所の位置（`live.json`） |
 | `functions/api/click.ts`、`migrations` | ボタンが押された回数を数える API と、その表 |
 | `public` | そのままの名前で配るファイル |
 
@@ -31,6 +32,13 @@ pnpm --filter lp test
 - 検索に出る題名と説明は `src/copy` の `title` と `description` です。`sitemap.xml` は、書き出すときに作ります。
 - 文言の `|` は、折り返してよい所です。日本語と中国語の見出しで使います。
 - 日本語のフォント（LINE Seed JP）は、使う文字だけにして `src/assets/fonts` に作ります。コミットはしません。
+- 先頭の窓と見本に出すアプリの画面は、匿名の見本データから9言語で撮ります。アプリの画面や言葉を変えたら、アプリをビルドしてから撮り直します。
+
+  ```sh
+  pnpm --filter desktop build && cargo build -p shoherd-e2e
+  pnpm --filter lp screens && pnpm format
+  ```
+
 - SNS 用の画像（`public/og`）は `src/pages/Share.tsx` から作ります。アプリの画面や言葉を変えたら作り直します。文字をアプリに合わせるため、macOS の Google Chrome を使います。
 
   ```sh

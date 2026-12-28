@@ -1,7 +1,7 @@
 import designs from "../shared/samples/icons.json";
 import { curve, type Point } from "../shared/curve";
 import { wave } from "../shared/sheep";
-import { all, isStill, one, onPress, press, watchVisible } from "./dom";
+import { all, isStill, one, onPress, playInView, press, watchVisible } from "./dom";
 
 /** アイコンの設計図。アプリの icon_guide.md と同じ形で、大きさは 24×24 */
 type Motion = {
@@ -78,7 +78,7 @@ function drawingOf(canvas: HTMLCanvasElement) {
   };
 }
 
-/** メニューバーのアイコンを替える見本。選ぶまでは、順に替える。 */
+/** メニューバーのアイコンを替える見本。見える所に来てから、選ぶまでは順に替える。 */
 export function runIcons() {
   const box = one(".icons");
   const isVisible = watchVisible(box);
@@ -99,15 +99,23 @@ export function runIcons() {
   };
   draw(STILL);
 
+  if (isStill) {
+    onPress(buttons, choose);
+    return;
+  }
   let timer: ReturnType<typeof setInterval> | undefined;
+  const start = () => {
+    timer = setInterval(() => choose((current + 1) % buttons.length), INTERVAL);
+  };
+  const cancel = playInView(box, start, () => {
+    clearInterval(timer);
+    choose(0);
+  });
   onPress(buttons, (index) => {
+    cancel();
     clearInterval(timer);
     choose(index);
   });
-  if (isStill) return;
-  timer = setInterval(() => {
-    if (isVisible()) choose((current + 1) % buttons.length);
-  }, INTERVAL);
   const tick = (now: number) => {
     if (isVisible()) draw(((now / 1000) * PACE) % 1);
     requestAnimationFrame(tick);

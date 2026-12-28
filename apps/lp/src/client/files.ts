@@ -1,9 +1,10 @@
 import { size } from "../shared/format";
-import { all, isStill, one, onPress, watchVisible } from "./dom";
+import { all, isStill, one, onPress, playInView } from "./dom";
 
 const FOLDER = `<svg viewBox="0 0 120 92"><path d="M6 14a8 8 0 0 1 8-8h28l12 12h52a8 8 0 0 1 8 8v52a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8z" fill="#4a8de0"/><path d="M6 32h108v46a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8z" fill="#7db8ff"/></svg>`;
-/** 消して見せる数と間隔 */
+/** 消して見せる数と、始めるまでの時間、間隔 */
 const SHOWN = 3;
+const FIRST = 800;
 const INTERVAL = 2000;
 
 /** フォルダが `from` から飛んで、羊の口に入る。 */
@@ -32,7 +33,7 @@ function fly(from: Element, sheep: Element) {
   };
 }
 
-/** 作ったフォルダを消す見本。消すボタンを押すまでは、上から順に消して見せる。 */
+/** 作ったフォルダを消す見本。見える所に来てから、消すボタンを押すまでは、上から順に消して見せる。 */
 export function runFiles() {
   const scene = one(".on-files .scene");
   const sheep: Element = one(".sheep", scene);
@@ -65,15 +66,14 @@ export function runFiles() {
   };
   count();
 
-  let timer: ReturnType<typeof setInterval> | undefined;
-  onPress(rows.map(buttonOf), (index) => {
-    clearInterval(timer);
-    remove(rows[index]);
-  });
-  if (isStill) return;
-  const isVisible = watchVisible(scene, 0.4);
-  timer = setInterval(() => {
-    if (!isVisible()) return;
+  const buttons = rows.map(buttonOf);
+  if (isStill) {
+    onPress(buttons, (index) => remove(rows[index]));
+    return;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const removeNext = () => {
+    timer = setTimeout(removeNext, INTERVAL);
     const next = left()[0];
     if (rows.length - left().length >= SHOWN) {
       reset();
@@ -85,5 +85,20 @@ export function runFiles() {
       button.classList.remove("is-hit");
       remove(next);
     }, 350);
-  }, INTERVAL);
+  };
+  const cancel = playInView(
+    scene,
+    () => {
+      timer = setTimeout(removeNext, FIRST);
+    },
+    () => {
+      clearTimeout(timer);
+      reset();
+    },
+  );
+  onPress(buttons, (index) => {
+    cancel();
+    clearTimeout(timer);
+    remove(rows[index]);
+  });
 }

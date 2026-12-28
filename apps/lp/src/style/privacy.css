@@ -9,7 +9,7 @@
 }
 .policy .date {
   margin: 14px 0 40px;
-  color: var(--faint);
+  color: var(--soft);
   font-size: 15px;
 }
 .policy h2 {
@@ -22,7 +22,7 @@
   line-height: 1.5;
 }
 .policy :is(p, li, td) {
-  color: #d5d2de;
+  color: #d2d2d8;
   line-height: 1.8;
 }
 .policy :is(h2, p) + p,
@@ -44,10 +44,10 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #8a55ff;
+  background: var(--dim);
 }
 .policy a {
-  color: #c4a8ff;
+  color: #fff;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -69,7 +69,7 @@
   vertical-align: top;
 }
 .policy th {
-  color: var(--faint);
+  color: var(--soft);
   font-weight: 700;
 }
 @media (max-width: 640px) {

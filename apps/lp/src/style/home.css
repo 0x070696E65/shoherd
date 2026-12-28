@@ -1,52 +1,61 @@
 @import "./base.css";
 @import "./demos.css";
 
-.hero {
-  padding-top: 36px;
-  text-align: center;
-}
-h1 {
-  font-size: 74px;
-  line-height: 1.08;
+/* 一番長い英語の2行目が、窓の幅に収まる大きさ */
+h1,
+.end h2 {
+  font-size: min(68px, 5.2vw);
+  line-height: 1.22;
+  letter-spacing: -0.03em;
 
   span {
     display: block;
   }
+}
+h1:lang(pt) {
+  font-size: min(60px, 4.6vw);
+}
+h2 {
+  font-size: 40px;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+
+  /* 行の長さをそろえるより、言葉の切れ目を優先する。 */
   &:lang(ja) {
-    font-size: 92px;
-    line-height: 1.24;
-  }
-  &:lang(ko),
-  &:lang(zh-Hans),
-  &:lang(zh-Hant) {
-    font-size: 84px;
-    line-height: 1.24;
+    text-wrap: wrap;
   }
 }
-.lead {
-  max-width: 660px;
-  margin: 20px auto 26px;
+.words p {
+  margin-top: 18px;
   color: var(--soft);
-  font-size: 20px;
-  text-wrap: balance;
-
-  &:lang(ja) {
-    max-width: 760px;
-  }
+  text-wrap: pretty;
 }
 .actions {
   display: flex;
   justify-content: center;
   gap: 12px;
 }
+
+.hero {
+  padding-top: 60px;
+  text-align: center;
+}
+.lead {
+  max-width: 760px;
+  margin: 20px auto 28px;
+  color: var(--soft);
+  font-size: 18px;
+  text-wrap: balance;
+}
 .note {
   max-width: 640px;
-  margin: 18px auto 0;
-  color: var(--faint);
+  margin: 14px auto 0;
+  color: var(--soft);
   font-size: 14px;
   text-wrap: balance;
 
   a {
+    display: inline-block;
     text-decoration: underline;
     text-decoration-color: #ffffff40;
     text-underline-offset: 3px;
@@ -56,234 +65,229 @@ h1 {
   }
 }
 
-.wall {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-/* 画像には窓の影の分の余白がある。`--w`、`--x`、`--y` は、影を除いた窓の幅と位置。 */
-.screen {
-  position: absolute;
-  left: calc(var(--x) - var(--w) * 0.0364);
-  top: calc(var(--y) - var(--w) * 0.0273);
-  width: calc(var(--w) * 1.0727);
-  max-width: none;
-  height: auto;
-}
-
-.desktop {
-  position: relative;
-  height: 760px;
-  /* 一番大きい羊の背が、上の注記にかからない高さ */
-  margin-top: 172px;
-  text-align: left;
-
-  > div {
-    position: absolute;
-    inset: 0;
-    border-radius: 26px;
-    overflow: clip;
-  }
-  .screen {
-    --w: 980px;
-    --x: 110px;
-    --y: 146px;
-  }
-  .menu-bar {
-    position: absolute;
-    inset: 0 0 auto;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 20px;
-    height: 38px;
-    padding: 0 20px;
-    background: #0b0a1099;
-    font-size: 13.5px;
-  }
-  .menu-bar .sheep {
-    width: 27px;
-  }
-}
-/* `--on` は、羊が立つ高さ。0 はデスクトップの上の縁。 */
-[class*="walker-"] {
-  position: absolute;
-  left: var(--x);
-  top: calc(var(--on, 0px) - var(--w) * 0.7667 + 2px);
-  width: var(--w);
-}
-.walker-1 {
-  --w: 76px;
-  --x: 96px;
-}
-.walker-2 {
-  --w: 104px;
-  --x: 470px;
-}
-.walker-3 {
-  --w: 196px;
-  --x: 930px;
-}
-.walker-4 {
-  --on: 146px;
-  --w: 136px;
-  --x: 236px;
-}
-.walker-5 {
-  --on: 146px;
-  --w: 88px;
-  --x: 800px;
-}
-
 .tools {
-  padding: 84px 0 20px;
+  margin-top: 88px;
 
   ul {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
-    gap: 16px 40px;
-    font-size: 15px;
-    font-weight: 700;
+    justify-content: space-between;
+    gap: 16px 28px;
+    color: var(--soft);
   }
   li {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
+    white-space: nowrap;
   }
   .tool {
-    width: 38px;
-    height: 38px;
+    width: 26px;
+    height: 26px;
   }
 }
 
-.feature {
-  padding-top: 120px;
-  text-align: center;
+/* 左の一覧と、右の見本 */
+.looks {
+  display: grid;
+  grid-template-columns: 392px 780px;
+  grid-template-rows: 1fr repeat(3, auto) 1fr;
+  column-gap: 28px;
+  margin-top: 190px;
 
-  > h2 {
-    max-width: 1000px;
-    margin-inline: auto;
-    font-size: 60px;
-
-    &:lang(ja),
-    &:lang(ko),
-    &:lang(zh-Hans),
-    &:lang(zh-Hant) {
-      font-size: 54px;
-    }
+  > li {
+    display: contents;
   }
-  > p {
-    max-width: 660px;
-    margin: 20px auto 0;
-    color: var(--soft);
-    font-size: 19px;
-    text-wrap: balance;
-
-    &:lang(ja) {
-      max-width: 860px;
-    }
+  > li:nth-child(1) .look-words {
+    grid-row: 2;
+  }
+  > li:nth-child(2) .look-words {
+    grid-row: 3;
+  }
+  > li:nth-child(3) .look-words {
+    grid-row: 4;
   }
 }
-.scene {
+.look-words {
   position: relative;
-  height: 640px;
-  margin-top: 52px;
-  border-radius: 26px;
-  overflow: clip;
-  text-align: left;
+  padding: 22px 26px 24px;
+  border-radius: 14px;
+  color: var(--dim);
+  transition: color 0.15s;
+
+  &:hover,
+  .on > & {
+    color: var(--ink);
+  }
+  .on > & {
+    background: var(--raised);
+  }
+  h2 {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.5;
+    letter-spacing: 0;
+  }
+  button {
+    text-align: left;
+    text-wrap: balance;
+  }
+  /* 枠のどこを押しても、切り替わる。 */
+  button::after {
+    position: absolute;
+    border-radius: 14px;
+    inset: 0;
+    content: "";
+  }
+  button:focus-visible {
+    outline: 0;
+  }
+  button:focus-visible::after {
+    outline: 2px solid var(--ink);
+  }
+  p {
+    margin-top: 10px;
+    color: var(--soft);
+    font-size: 15px;
+    line-height: 1.75;
+  }
+  .sentence {
+    display: block;
+    text-wrap: wrap;
+  }
 }
-.on-running .screen {
-  --w: 1180px;
-  --x: 70px;
-  --y: 150px;
-}
-.on-context .screen {
-  --w: 1000px;
-  --x: 540px;
-  --y: 90px;
+.look-scene {
+  position: relative;
+  grid-row: 1 / -1;
+  grid-column: 2;
+  align-self: center;
+  height: 620px;
+  border-radius: 16px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--line);
+  overflow: hidden;
 }
 
-.pair {
+/* 地面の線と、その上に立つ羊 */
+.on-files {
+  position: relative;
+  min-height: 560px;
+  margin-top: 200px;
+  border-bottom: 1px solid #ffffff52;
+
+  .words {
+    position: relative;
+    z-index: 1;
+    width: 420px;
+    /* 下に立つ羊が、文字にかからない高さ */
+    padding-bottom: 240px;
+  }
+  .scene {
+    position: absolute;
+    inset: 0;
+  }
+}
+
+.cards {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 20px;
-  padding-top: 120px;
+  margin-top: 180px;
 
   section {
-    padding: 0 40px 44px;
-    border-radius: 26px;
-    background: var(--panel);
+    border-radius: 16px;
+    box-shadow: 0 0 0 1px var(--line);
     overflow: clip;
   }
-  h2 {
-    font-size: 38px;
-    line-height: 1.15;
-
-    &:lang(ja),
-    &:lang(ko),
-    &:lang(zh-Hans),
-    &:lang(zh-Hant) {
-      font-size: 34px;
-      line-height: 1.4;
-    }
+  .words {
+    padding: 30px 40px 36px;
   }
-  section > p {
-    margin-top: 16px;
-    color: var(--soft);
-    text-wrap: pretty;
+  h2 {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.5;
+    letter-spacing: 0;
+  }
+  p {
+    margin-top: 8px;
+  }
+}
+
+.private {
+  margin-top: 150px;
+  padding: 60px 0;
+  border-block: 1px solid var(--line);
+
+  .words {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 60px;
+  }
+  p {
+    flex: none;
+    max-width: 440px;
+    margin: 0;
   }
 }
 
 .end {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  height: 700px;
-  margin-top: 140px;
-  padding-top: 120px;
-  overflow: clip;
+  padding: 180px 20px 150px;
   text-align: center;
 
-  h2 {
-    position: relative;
-    margin-bottom: 34px;
-    font-size: 76px;
-  }
-  h2:is(:lang(ja), :lang(ko), :lang(zh-Hans), :lang(zh-Hant)) {
-    font-size: 68px;
-  }
-  h2 span {
-    display: block;
-  }
-  .button {
-    position: relative;
-  }
   .sheep {
-    position: absolute;
-    bottom: 64px;
-    width: 190px;
+    width: 150px;
+    margin: 0 auto 30px;
+  }
+  .actions {
+    margin-top: 36px;
   }
 }
 
-/* 画面の見本は幅 1200px で作ってある。少し狭いときは、全体を縮める。 */
-@media (min-width: 1000px) and (max-width: 1239px) {
-  .desktop,
-  .scene,
-  .pair > section {
+@media (min-width: 1000px) {
+  /* Safari は、フォントを読み終わる前の幅で折り返したままにすることがある。 */
+  .lead .sentence {
+    white-space: nowrap;
+  }
+  .look-scene {
+    li:not(.on) > & {
+      visibility: hidden;
+    }
+  }
+  li:not(.on) > .look-words p {
+    display: none;
+  }
+}
+
+/* 画面の見本は、幅 1200px のページに合わせて作ってある。少し狭いときは、全体を縮める。 */
+@media (min-width: 1000px) and (max-width: 1279px) {
+  html {
+    --page: 960px;
+  }
+  .app,
+  .looks,
+  .panel,
+  .on-files,
+  .cards {
     zoom: 0.8;
   }
+  .looks,
+  .panel,
+  .on-files,
+  .cards {
+    width: 1200px;
+  }
+  .look-words p,
+  .words p {
+    font-size: 18px;
+  }
   .tools ul {
-    column-gap: 28px;
+    font-size: 14px;
   }
 }
 
 @media (max-width: 999px) {
-  main > .wrap,
-  .pair {
+  main > .wrap {
     max-width: 560px;
   }
   h1 {
@@ -295,99 +299,106 @@ h1 {
   h1:is(:lang(es), :lang(fr), :lang(it), :lang(pt)) {
     font-size: clamp(32px, 9.8vw, 56px);
   }
-  .lead {
-    font-size: 17px;
+  h2 {
+    font-size: 30px;
   }
   .sentence {
     display: inline;
   }
   .actions {
     flex-direction: column;
+    max-width: 520px;
+    margin-inline: auto;
   }
-  .desktop {
+  .hero {
+    padding: 40px 20px 0;
+    /* 右が切れた窓の幅に、ページが広がらないようにする。 */
+    overflow-x: clip;
+  }
+  .lead {
+    font-size: 17px;
+  }
+  .tools {
+    margin-top: 56px;
+
+    ul {
+      justify-content: flex-start;
+    }
+  }
+
+  .looks {
+    display: block;
+    margin-top: 100px;
+
+    > li {
+      display: block;
+    }
+    > li + li {
+      margin-top: 72px;
+    }
+  }
+  .look-words {
+    padding: 0;
+    color: var(--ink);
+
+    .on > & {
+      background: none;
+    }
+    h2 {
+      font-size: 26px;
+      line-height: 1.4;
+    }
+    p {
+      font-size: 16px;
+    }
+    .sentence {
+      display: inline;
+    }
+  }
+  .look-scene {
     height: 440px;
+    margin-top: 28px;
+  }
+
+  .on-files {
+    min-height: 0;
     margin-top: 110px;
 
-    .screen {
-      --w: 700px;
-      --x: 20px;
-      --y: 110px;
+    .words {
+      width: auto;
+      padding: 0;
+    }
+    .scene {
+      position: relative;
+      height: 420px;
+      margin-top: 28px;
     }
   }
-  .walker-1 {
-    --w: 44px;
-    --x: 34px;
-  }
-  .walker-2 {
-    --on: 110px;
-    --w: 50px;
-    --x: 166px;
-  }
-  .walker-3 {
-    --w: 108px;
-    --x: 216px;
-  }
-  .walker-4 {
-    --on: 110px;
-    --w: 64px;
-    --x: 44px;
-  }
-  .walker-5 {
-    --on: 110px;
-    --w: 40px;
-    --x: 272px;
-  }
-  .tools ul {
-    justify-content: flex-start;
-  }
-  .feature {
-    padding-top: 84px;
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 100px;
 
-    > h2 {
-      font-size: clamp(32px, 9.2vw, 42px);
-    }
-    > h2:is(:lang(es), :lang(fr), :lang(it), :lang(pt)) {
-      font-size: clamp(28px, 7.8vw, 40px);
-    }
-    > h2:is(:lang(ko), :lang(zh-Hans), :lang(zh-Hant)) {
-      font-size: clamp(26px, 8.6vw, 42px);
-    }
-    /* 「エージェントが忙しいほど、」が1行に入る大きさ。 */
-    > h2:lang(ja) {
-      font-size: clamp(22px, 7vw, 40px);
-    }
-    > p {
-      font-size: 17px;
+    .words {
+      padding: 24px 24px 28px;
     }
   }
-  .scene {
-    height: 440px;
-    margin-top: 40px;
-    border-radius: 20px;
-  }
-  .on-running .screen {
-    --w: 800px;
-    --x: 40px;
-    --y: 206px;
-  }
-  .on-context .screen {
-    display: none;
-  }
-  .pair {
-    grid-template-columns: 1fr;
-    padding-top: 84px;
+  .private {
+    margin-top: 90px;
+    padding: 44px 0;
 
-    section {
-      padding: 0 24px 32px;
+    .words {
+      display: block;
     }
+    p {
+      margin-top: 14px;
+    }
+  }
+  .end {
+    padding-block: 110px 90px;
+
     h2,
     h2:is(:lang(ja), :lang(ko), :lang(zh-Hans), :lang(zh-Hant)) {
-      font-size: 30px;
+      font-size: clamp(32px, 9.6vw, 46px);
     }
-  }
-  .end h2,
-  .end h2:is(:lang(ja), :lang(ko), :lang(zh-Hans), :lang(zh-Hant)) {
-    padding-inline: 20px;
-    font-size: clamp(32px, 9.6vw, 46px);
   }
 }

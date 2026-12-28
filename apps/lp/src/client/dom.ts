@@ -27,6 +27,36 @@ export function watchVisible(element: Element, threshold = 0) {
   return () => isVisible;
 }
 
+/** 見える所に来たとみなす割合 */
+const ENOUGH = 0.6;
+
+/**
+ * `element` の大部分が見えたら `start` を、まったく見えなくなったら `rewind` を呼ぶ。
+ * 返す関数を呼ぶと、それからはどちらも呼ばない。
+ */
+export function playInView(element: Element, start: () => void, rewind: () => void) {
+  let isPlaying = false;
+  const observer = new IntersectionObserver(
+    (entries) => {
+      const entry = entries.at(-1);
+      if (!entry) return;
+      const { intersectionRatio, intersectionRect, isIntersecting, rootBounds } = entry;
+      // 画面より大きい見本は、画面をどれだけ占めているかで決める。
+      const share = intersectionRect.height / (rootBounds?.height ?? innerHeight);
+      if (!isPlaying && Math.max(intersectionRatio, share) >= ENOUGH) {
+        isPlaying = true;
+        start();
+      } else if (isPlaying && !isIntersecting) {
+        isPlaying = false;
+        rewind();
+      }
+    },
+    { threshold: Array.from({ length: 21 }, (_, index) => index / 20) },
+  );
+  observer.observe(element);
+  return () => observer.disconnect();
+}
+
 /** 何番目のボタンが押されたかを `run` に渡す。 */
 export function onPress(buttons: Element[], run: (index: number) => void) {
   for (const [index, button] of buttons.entries()) {

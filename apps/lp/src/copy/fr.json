@@ -23,11 +23,11 @@
       "body": "Prompt système, fichiers d’instructions, définitions des outils et conversation en cours. Voyez ce que reçoit votre agent, avec une estimation des tokens de chaque partie."
     },
     "network": {
-      "title": "Voyez à quoi vos agents se connectent",
-      "body": "Modèles, serveurs MCP, sites web et hôtes contactés par les commandes, avec les volumes envoyés et reçus."
+      "title": "Voyez le trafic réseau de vos agents",
+      "body": "La vue Réseau liste tout ce avec quoi vos agents communiquent : modèles, serveurs MCP, sites web et hôtes contactés par les commandes. Voyez quand chaque connexion a eu lieu et le volume envoyé et reçu."
     },
     "load": {
-      "title": "Plus vos agents travaillent, plus le mouton court vite",
+      "title": "Plus vos agents travaillent, plus le mouton de la barre des menus court vite",
       "body": "Plus vos agents utilisent de CPU et de mémoire, plus le mouton de la barre des menus court vite. Quand tout est terminé, il s’arrête."
     },
     "files": {
@@ -44,7 +44,7 @@
     },
     "privacy": {
       "title": "Vos conversations restent sur votre machine",
-      "body": "ShoHerd n’envoie vos conversations nulle part. Pas de compte, pas de télémétrie."
+      "body": "Pas de compte, pas de télémétrie."
     }
   },
   "stages": [
@@ -89,6 +89,5 @@
       "prompt": "Une fusée en vol"
     }
   ],
-  "end": ["Mettez un mouton dans", "votre barre des menus"],
-  "unofficial": "Projet non officiel. Les noms et logos des produits appartiennent à leurs propriétaires."
+  "end": ["Mettez un mouton dans", "votre barre des menus"]
 }

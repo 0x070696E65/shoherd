@@ -15,7 +15,7 @@ export function NotFound({ locale }: { locale: keyof typeof TEXT }) {
     <Page locale={locale} title={`${title} | ShoHerd`} description={title}>
       <Header locale={locale} copy={COPY[locale]} />
       <main className="wrap missing">
-        <Sheep pace={0.5} isShaded />
+        <Sheep pace={0.5} />
         <h1>{title}</h1>
         <a className="button" href={homeOf(locale)}>
           {home}

@@ -23,11 +23,11 @@
       "body": "Prompt do sistema, arquivos de instruções, definições das ferramentas e a conversa até agora. Veja o que seu agente recebe, com uma estimativa dos tokens de cada parte."
     },
     "network": {
-      "title": "Veja a que seus agentes se conectam",
-      "body": "Modelos, servidores MCP, sites e hosts acessados por comandos, com a quantidade de dados enviados e recebidos."
+      "title": "Veja o tráfego de rede dos seus agentes",
+      "body": "A tela Rede lista tudo com que seus agentes se comunicam: modelos, servidores MCP, sites e hosts acessados por comandos. Veja quando cada conexão foi feita e quantos dados foram enviados e recebidos."
     },
     "load": {
-      "title": "Quanto mais seus agentes trabalham, mais rápido a ovelha corre",
+      "title": "Quanto mais seus agentes trabalham, mais rápido corre a ovelha na barra de menus",
       "body": "Quanto mais CPU e memória seus agentes usam, mais rápido corre a ovelha na barra de menus. Quando todos terminam, ela para."
     },
     "files": {
@@ -44,7 +44,7 @@
     },
     "privacy": {
       "title": "Suas conversas ficam no seu computador",
-      "body": "O ShoHerd nunca envia suas conversas para lugar nenhum. Sem conta, sem telemetria."
+      "body": "Sem conta, sem telemetria."
     }
   },
   "stages": [
@@ -85,6 +85,5 @@
       "prompt": "Um foguete em voo"
     }
   ],
-  "end": ["Coloque uma ovelha", "na sua barra de menus"],
-  "unofficial": "Projeto não oficial. Os nomes e logotipos dos produtos pertencem aos seus proprietários."
+  "end": ["Coloque uma ovelha", "na sua barra de menus"]
 }

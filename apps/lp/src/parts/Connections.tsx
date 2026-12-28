@@ -1,46 +1,45 @@
 import type { CSSProperties } from "react";
+import lives from "../assets/app/live.json";
+import type { AppText } from "../copy";
+import type { Locale } from "../locales";
+import { Sheep } from "./Sheep";
+import { NETWORK, type Lives } from "./window";
 
-// 通信の量は、アプリの画面の画像と同じ。
-const HOSTS = [
-  ["api.anthropic.com", "98 KB"],
-  ["github.com", "48 KB"],
-  ["mcp.example.com", "18 KB"],
-  ["www.example.org", "43 KB"],
-];
-/** 羊から出る線の始まりと、相手ごとの線の終わりの高さ */
-const START = 266;
-const endOf = (index: number) => 86 + index * 120;
-const lineTo = (y: number) => `M0 ${START}C150 ${START} 170 ${y} 330 ${y}`;
+const LIVES = lives as Lives;
+/** 一覧の上から3行と同じ通信。古い順で、量は多いほうを出す */
+const CALLS = [
+  { host: "vite.dev", kind: "network.kind.web", amount: "↓ 43 KB" },
+  { host: "github.com", kind: "network.kind.command", amount: "↑ 48 KB" },
+  { host: "api.anthropic.com", kind: "network.kind.model", amount: "↑ 98 KB" },
+] as const;
 
-/** 羊から通信の相手へ伸びる線。点が、送るほうと受け取るほうに流れる。 */
-export const Connections = () => (
-  <>
-    <svg className="lines" viewBox="0 0 330 540" preserveAspectRatio="none" aria-hidden>
-      {HOSTS.map(([host], index) => {
-        const isSending = index % 2 === 1;
-        return (
-          <g key={host}>
-            <path d={lineTo(endOf(index))} />
-            <path className="data" d="M0 0h.01">
-              <animateMotion
-                dur={`${2.2 + index * 0.5}s`}
-                repeatCount="indefinite"
-                keyPoints={isSending ? "0;1" : "1;0"}
-                keyTimes="0;1"
-                path={lineTo(endOf(index))}
-              />
-            </path>
-          </g>
-        );
-      })}
-    </svg>
-    <ul className="hosts">
-      {HOSTS.map(([host, amount], index) => (
-        <li key={host} style={{ "--y": `${endOf(index)}px` } as CSSProperties}>
-          <b>{host}</b>
-          <span>{amount}</span>
-        </li>
-      ))}
-    </ul>
-  </>
-);
+/** 羊が相手と通信するたびに、アプリのネットワークの一覧に1行増える。 */
+export function Connections({ locale, app }: { locale: Locale; app: AppText }) {
+  const screen = (
+    <img src={`/assets/app/network.${locale}.webp`} {...NETWORK} alt="" loading="lazy" />
+  );
+  return (
+    <>
+      <Sheep />
+      <ul className="calls">
+        {CALLS.map(({ host, kind, amount }, index) => (
+          <li key={host} style={{ "--order": index } as CSSProperties}>
+            <span className={amount.startsWith("↓") ? "wire incoming" : "wire"}>
+              <i>{amount}</i>
+            </span>
+            <p>
+              <b>{host}</b>
+              {app[kind]}
+            </p>
+          </li>
+        ))}
+      </ul>
+      <div className="log" style={{ "--rows": `${LIVES[locale].rows}px` } as CSSProperties}>
+        <div>
+          {screen}
+          <div className="log-rows">{screen}</div>
+        </div>
+      </div>
+    </>
+  );
+}

@@ -1,5 +1,5 @@
 import { STAGES, type Job } from "../shared/stages";
-import { all, isStill, one, onPress, press } from "./dom";
+import { all, isStill, one, onPress, playInView, press } from "./dom";
 import { setPace } from "./flock";
 
 /** 段階を切り替える間隔。demos.css の棒の動きと同じ長さにする */
@@ -26,7 +26,7 @@ function showJob(row: Element, job: Job) {
   }
 }
 
-/** 忙しさの段階を切り替える。選ぶまでは、順に進む。 */
+/** 忙しさの段階を切り替える。見える所に来てから、選ぶまでは順に進む。 */
 export function runLoad() {
   const box = one(".load");
   const sheep: Element = one(".sheep", box);
@@ -42,13 +42,27 @@ export function runLoad() {
     for (const [at, row] of rows.entries()) showJob(row, jobs[at]);
   };
   show(0);
+  if (isStill) {
+    onPress(buttons, show);
+    return;
+  }
   let timer: ReturnType<typeof setInterval> | undefined;
-  onPress(buttons, (index) => {
-    box.classList.remove("is-auto");
+  const stop = () => {
     clearInterval(timer);
+    box.classList.remove("is-auto");
+  };
+  const start = () => {
+    box.classList.add("is-auto");
+    timer = setInterval(() => show((current + 1) % STAGES.length), INTERVAL);
+  };
+  // `.load` は、中身を `.panel` に並べるだけで、自分の大きさを持たない。
+  const cancel = playInView(one(".panel"), start, () => {
+    stop();
+    show(0);
+  });
+  onPress(buttons, (index) => {
+    cancel();
+    stop();
     show(index);
   });
-  if (isStill) return;
-  box.classList.add("is-auto");
-  timer = setInterval(() => show((current + 1) % STAGES.length), INTERVAL);
 }

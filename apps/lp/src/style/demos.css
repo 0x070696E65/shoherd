@@ -1,3 +1,9 @@
+:root {
+  --bar: #28282c;
+  --sheet: #0f0f11;
+  --blue: #6baaf0;
+  --green: #34c08b;
+}
 .tool {
   width: 100%;
   height: auto;
@@ -7,82 +13,244 @@
 .battery {
   flex: none;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .spinner {
-    animation: spin 1s linear infinite;
-  }
-}
 @keyframes spin {
   to {
     rotate: 360deg;
   }
 }
-
-/* 進行中の一覧 */
-.running {
-  position: absolute;
-  right: 36px;
-  top: 36px;
-  width: 430px;
-  padding: 18px 22px 12px;
-  border-radius: 20px;
-  background: #fbfaff;
-  box-shadow: 0 20px 50px #5a340059;
-  color: #17141f;
-
-  h3 {
-    margin-bottom: 6px;
-    font-size: 19px;
-    font-weight: 800;
+@keyframes fill {
+  from {
+    transform: scaleX(0);
   }
-  h3 span {
-    margin-left: 4px;
-    color: #6d6880;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
   }
-  li {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    height: 46px;
-    border-top: 1px solid #17141f14;
-    font-size: 15.5px;
+}
+@keyframes leave {
+  from {
+    opacity: 1;
   }
-  .tool {
-    width: 26px;
-  }
+}
+@media (prefers-reduced-motion: no-preference) {
   .spinner {
-    flex: none;
-    width: 17px;
-    color: #1f5fe0;
-  }
-  b {
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  time {
-    color: #1f5fe0;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
+    animation: spin 1s linear infinite;
   }
 }
 
-/* コンテキストの積み重ね */
+/* 先頭のアプリの窓。大きさと、中の位置は parts/window.ts と同じ px で書く。 */
+.app {
+  position: relative;
+  width: 1240px;
+  height: 780px;
+  /* 一番上がった羊の背が、上の注記にかからない高さ */
+  margin: 112px auto 0;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px #ffffff2e;
+
+  .screen {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    overflow: hidden;
+    visibility: hidden;
+  }
+  .screen.on {
+    visibility: visible;
+  }
+  .screen > :not(img) {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .spinner {
+    width: 15px;
+    color: var(--blue);
+  }
+  .screen > time {
+    justify-content: flex-end;
+    color: var(--blue);
+    font:
+      450 15px/18px -apple-system,
+      system-ui,
+      sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  .screen > .usage-bars {
+    align-items: flex-end;
+    gap: 1px;
+  }
+  .usage-bars i {
+    flex: 1;
+    height: 50%;
+    border-radius: 1px;
+    background: #ffffff73;
+  }
+  .usage-bars i:last-child {
+    background: #fff;
+  }
+  .tab {
+    position: absolute;
+    border-radius: 7px;
+  }
+  .tab:hover {
+    background: #ffffff14;
+  }
+  .flock span {
+    position: absolute;
+    bottom: calc(100% - 1px);
+    left: var(--x);
+    width: 88px;
+  }
+}
+
+/* アプリが出す通知 */
+.notice {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 24px 13px 15px;
+  border-radius: 18px;
+  background: #3a3a40;
+  box-shadow:
+    0 0 0 1px #ffffff24,
+    0 20px 50px #000000a6;
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: left;
+  white-space: nowrap;
+
+  i {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 11px;
+    background: var(--sheet);
+  }
+  .sheep {
+    width: 31px;
+  }
+  b {
+    display: block;
+  }
+}
+
+/* 見本を見せている時間。長さは client/looks.ts と同じ。 */
+.stay {
+  position: absolute;
+  display: none;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+  inset: auto 26px 10px;
+  overflow: hidden;
+
+  &::after {
+    position: absolute;
+    background: var(--ink);
+    transform-origin: left;
+    animation: fill 3.5s linear;
+    inset: 0;
+    content: "";
+  }
+}
+.looks.is-auto .on .stay {
+  display: block;
+}
+/* 見えていない間は、始まりの形で止めておく。 */
+.looks > .is-waiting *,
+.looks > .is-waiting *::after {
+  animation-play-state: paused !important;
+}
+
+/* 進行中のセッション。動きが終わった形で書き、始まりの形は動きのほうに書く。 */
+.now {
+  position: absolute;
+  top: 44px;
+  left: calc(50% - 260px);
+  width: 520px;
+  height: 600px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px #ffffff2e;
+  overflow: hidden;
+
+  > * {
+    position: absolute;
+  }
+  .spinner {
+    display: block;
+    width: 15px;
+  }
+  span,
+  time {
+    color: var(--blue);
+  }
+  time {
+    font:
+      450 13px/16px -apple-system,
+      system-ui,
+      sans-serif;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  .ends {
+    opacity: 0;
+  }
+}
+.see-running .notice {
+  top: 22px;
+  right: 22px;
+  padding-right: 40px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .on .now {
+    .finished {
+      animation: appear 0.2s 1.2s backwards;
+    }
+    .ends {
+      animation: leave 0.2s 1.2s backwards;
+    }
+  }
+  .on .see-running .notice {
+    animation: arrive 0.35s 1.4s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 60px 0;
+  }
+}
+
+/* 積み重なるコンテキスト */
+.see-context > img {
+  /* 画像には窓の影の分の余白がある。窓の左上を (404px, 60px) に置く。 */
+  position: absolute;
+  top: 30px;
+  left: 364px;
+  width: 1180px;
+  max-width: none;
+}
 .pile {
   position: absolute;
   bottom: 0;
-  left: 74px;
-  width: 400px;
+  left: 36px;
+  width: 332px;
 
   .sheep {
-    width: 150px;
-    margin: 0 0 -8px 90px;
+    width: 136px;
+    margin: 0 0 -5px 92px;
   }
 }
 .pile-parts {
-  color: #17141f;
-  font-size: 16px;
+  /* いちばん下の、メッセージの高さ */
+  --full: 274px;
+  color: #17171a;
+  font-size: 15px;
   font-weight: 700;
 
   b {
@@ -94,11 +262,11 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    height: 36px;
+    height: 38px;
     margin-top: 6px;
-    padding: 0 22px;
-    border-radius: 10px;
-    background: #fff;
+    padding: 0 20px;
+    border-radius: 9px;
+    background: var(--ink);
     white-space: nowrap;
   }
   div:nth-child(1) {
@@ -108,238 +276,473 @@
   div:nth-child(2) {
     width: 90%;
     margin-left: 2%;
-    background: #ffe3f1;
+    background: #c9c9d0;
   }
   div:nth-child(3) {
     width: 92%;
     margin-left: 6%;
   }
+  /* `--grown` は client/looks.ts が 0 から 1 まで増やす。 */
   div:nth-child(4) {
     align-items: flex-start;
-    height: 300px;
-    padding-top: 18px;
-    border-radius: 16px 16px 0 0;
-    background: #17141f;
-    color: #fff;
-    font-size: 20px;
+    height: calc(56px + (var(--full) - 56px) * var(--grown, 1));
+    padding-top: 12px;
+    border-radius: 12px 12px 0 0;
+    background: var(--blue);
+    font-size: 21px;
+    font-variant-numeric: tabular-nums;
   }
-}
-
-/* 通信の相手 */
-.on-network {
-  .sheep {
-    position: absolute;
-    left: 90px;
-    top: 176px;
-    width: 300px;
-  }
-  .lines {
-    position: absolute;
-    left: 390px;
-    top: 46px;
-    width: 330px;
-    height: 540px;
-    overflow: visible;
-    fill: none;
-    stroke: #fff;
-  }
-  .lines path {
-    stroke-width: 3.5;
-    vector-effect: non-scaling-stroke;
-  }
-  .lines .data {
-    stroke-width: 12;
-    stroke-linecap: round;
-  }
-  .hosts li {
-    position: absolute;
-    left: 720px;
-    top: calc(var(--y) + 17px);
-    display: flex;
+  em {
+    display: none;
     align-items: center;
-    justify-content: space-between;
-    width: 390px;
-    height: 58px;
-    padding: 0 22px;
-    border-radius: 14px;
-    background: var(--night);
-    font-size: 16.5px;
+    gap: 9px;
+    font-style: normal;
   }
-  .hosts span {
-    color: var(--soft);
+  .spinner {
+    flex: none;
+    width: 18px;
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .lines .data {
+  /* 会話を圧縮している間は、名前の代わりに状態を出す。 */
+  &.is-compacting em {
+    display: flex;
+  }
+  &.is-compacting b:has(+ em) {
     display: none;
   }
+  &.is-compacted div:nth-child(3) {
+    animation: flash 0.8s ease-out;
+  }
+}
+@keyframes flash {
+  from {
+    background: var(--blue);
+  }
 }
 
-/* 忙しさで速さが変わる羊 */
-.on-load .scene {
-  height: 690px;
-  background: #2b2838;
+/* 羊の通信と、アプリのネットワークの一覧。動きが終わった形で書き、始まりの形は動きのほうに書く。 */
+.see-network {
+  /* 量が動く範囲。羊の目は穴なので、後ろを通らないように口の先から始める */
+  --from: 250px;
+  --to: 330px;
+  /* 一覧の上端。羊はこの上に立つ */
+  --top: 258px;
+
+  .sheep {
+    position: absolute;
+    bottom: calc(100% - var(--top) - 1px);
+    left: 56px;
+    z-index: 1;
+    width: 216px;
+  }
 }
-.on-load .wall {
-  top: 150px;
-  height: calc(100% - 150px);
+.calls {
+  li:not(:last-child) {
+    opacity: 0;
+  }
+  li > * {
+    position: absolute;
+  }
+  p {
+    top: 112px;
+    right: 36px;
+    width: 300px;
+    padding: 16px 22px;
+    border-radius: 14px;
+    background: #2e2e33;
+    box-shadow: 0 0 0 1px #ffffff33;
+    color: var(--soft);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  b {
+    display: block;
+    color: var(--ink);
+    font-size: 21px;
+  }
+  .wire {
+    top: 136px;
+    right: var(--to);
+    left: var(--from);
+    height: 40px;
+    overflow: hidden;
+  }
+  .wire::before {
+    position: absolute;
+    border-top: 2px dotted #8a8a94;
+    inset: 19px 0 auto;
+    content: "";
+  }
+  i {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    padding: 5px 14px;
+    border-radius: 99px;
+    background: var(--ink);
+    color: #17171a;
+    font-size: 17px;
+    font-style: normal;
+    font-weight: 700;
+    white-space: nowrap;
+    translate: -50% -50%;
+  }
+  .incoming i {
+    background: var(--blue);
+  }
 }
-.load {
+.log {
   position: absolute;
-  inset: 0;
-  color: #17141f;
+  top: var(--top);
+  left: 20px;
+  width: 740px;
+  height: 100%;
+  border-radius: 14px;
+  background: #1a191c;
+  box-shadow: 0 0 0 1px #ffffff2e;
+  overflow: hidden;
 
+  /* 窓の画像を、タブの列から下だけ見せる。 */
+  > div {
+    position: absolute;
+    top: calc(92px - var(--rows));
+    left: -10px;
+    zoom: 1.057;
+  }
+  img {
+    display: block;
+    max-width: none;
+  }
+}
+/* 一覧の行だけを、もう1枚の同じ画像で重ねて動かす。 */
+.log-rows {
+  position: absolute;
+  top: var(--rows);
+  left: 10px;
+  width: 700px;
+  height: calc(565px - var(--rows));
+  background: #1b1a1d;
+  overflow: hidden;
+
+  img {
+    margin: calc(-1 * var(--rows)) 0 0 -10px;
+    /* 窓の下端の状態の行は、動かさない。 */
+    clip-path: inset(0 0 36px);
+  }
+  &::after {
+    position: absolute;
+    height: 28px;
+    background: var(--blue);
+    opacity: 0;
+    inset: 0 0 auto;
+    content: "";
+  }
+}
+/* 1秒に1件ずつ、3件通信して、また初めから。 */
+@media (prefers-reduced-motion: no-preference) {
+  .on .calls {
+    li {
+      animation: call 4.5s calc(var(--order) * 1s) infinite backwards;
+    }
+    li:last-child {
+      animation-name: last-call;
+    }
+    i {
+      animation: carry 4.5s calc(var(--order) * 1s) infinite backwards;
+    }
+    .incoming i {
+      animation-name: bring;
+    }
+  }
+  .on .log-rows {
+    img {
+      animation: record 4.5s infinite;
+    }
+    &::after {
+      animation: recorded 4.5s infinite;
+    }
+  }
+}
+@keyframes call {
+  0%,
+  22.3%,
+  100% {
+    opacity: 0;
+  }
+  2%,
+  21% {
+    opacity: 1;
+  }
+}
+@keyframes last-call {
+  0%,
+  53%,
+  100% {
+    opacity: 0;
+  }
+  2%,
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes carry {
+  0%,
+  2% {
+    left: -60px;
+  }
+  16%,
+  100% {
+    left: calc(100% + 60px);
+  }
+}
+@keyframes bring {
+  0%,
+  2% {
+    left: calc(100% + 60px);
+  }
+  16%,
+  100% {
+    left: -60px;
+  }
+}
+@keyframes record {
+  0%,
+  100% {
+    opacity: 0;
+    translate: 0 -84px;
+  }
+  2%,
+  15% {
+    opacity: 1;
+    translate: 0 -84px;
+  }
+  21%,
+  37% {
+    translate: 0 -56px;
+  }
+  43%,
+  59% {
+    translate: 0 -28px;
+  }
+  65%,
+  96% {
+    opacity: 1;
+    translate: 0;
+  }
+  99% {
+    opacity: 0;
+    translate: 0;
+  }
+}
+@keyframes recorded {
+  0%,
+  15%,
+  35%,
+  37%,
+  57%,
+  59%,
+  80%,
+  100% {
+    opacity: 0;
+  }
+  19%,
+  41%,
+  63% {
+    opacity: 0.4;
+  }
+}
+
+/* 忙しさで速さが変わる羊。上のメニューバーから、下の段階までを1枚に並べる。 */
+.panel {
+  display: grid;
+  grid-template-columns: 520px minmax(0, 1fr);
+  column-gap: 28px;
+  margin-top: 260px;
+  padding: 0 64px 56px;
+  border-radius: 20px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--line);
+
+  .words {
+    grid-area: 2 / 1;
+    align-self: center;
+    padding-top: 60px;
+  }
   .menu-bar {
     display: flex;
+    grid-area: 1 / 1 / 2 / 3;
     align-items: center;
     justify-content: flex-end;
-    gap: 44px;
-    height: 150px;
-    padding: 0 60px;
-    color: #fff;
-    font-size: 44px;
-    font-weight: 500;
+    gap: 56px;
+    height: 176px;
+    margin: 0 -64px;
+    padding-right: 64px;
+    border-bottom: 1px solid var(--line);
+    border-radius: 20px 20px 0 0;
+    background: var(--bar);
+    font-size: 80px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1;
   }
-  .sheep {
-    width: 148px;
-    margin-top: 4px;
+  .menu-bar .sheep {
+    align-self: flex-end;
+    width: 300px;
+    margin-bottom: -4px;
   }
   .wifi {
-    width: 54px;
+    width: 96px;
   }
   .battery {
-    width: 74px;
+    width: 136px;
   }
   .unnoticed {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 20px;
     width: 0;
-    margin-left: -44px;
-    font-weight: 700;
+    margin-left: -56px;
     opacity: 0;
     transition:
       opacity 0.2s,
       width 0.3s,
       margin 0.3s;
   }
-  &.is-done .unnoticed {
-    width: 70px;
-    margin-left: -24px;
+  .is-done .unnoticed {
+    width: 112px;
+    margin-left: -20px;
     opacity: 1;
   }
   .unnoticed i {
     flex: none;
-    width: 25px;
-    height: 25px;
+    width: 44px;
+    height: 44px;
     border-radius: 50%;
-    background: #30d158;
+    background: var(--green);
   }
 }
+.load {
+  display: contents;
+}
 .jobs {
-  position: absolute;
-  inset: 192px 60px auto;
-  padding: 8px 28px 12px;
-  border-radius: 18px;
-  background: #141318;
-  box-shadow: 0 24px 50px #17141f33;
-  color: #fff;
-  font-size: 17px;
+  display: grid;
+  grid-area: 2 / 2;
+  grid-template-columns: 30px minmax(0, 1fr) auto auto auto;
+  align-self: center;
+  column-gap: 14px;
+  margin-top: 56px;
+  padding: 6px 26px 10px;
+  border-radius: 14px;
+  background: var(--sheet);
+  box-shadow: 0 0 0 1px var(--line);
 
   li {
     display: grid;
-    grid-template-columns: 36px 1fr 170px 100px 110px;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     align-items: center;
-    gap: 18px;
-    height: 64px;
+    min-height: 62px;
   }
   .job + .job {
     border-top: 1px solid #ffffff14;
   }
   .labels {
-    height: 42px;
-    color: #9c98a8;
+    min-height: 38px;
+    color: var(--soft);
     font-size: 14px;
   }
   .labels span:first-child {
     grid-column: 4;
   }
   b {
-    font-weight: 600;
+    line-height: 1.35;
   }
   .cpu,
   .memory,
   .labels span {
     text-align: right;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  /* 使用量が変わっても、幅を変えない。 */
+  .cpu {
+    min-width: 52px;
+  }
+  .memory {
+    min-width: 72px;
   }
   .is-high {
     color: #f5b440;
     font-weight: 700;
   }
+  .status {
+    display: grid;
+    font-size: 15px;
+    white-space: nowrap;
+  }
   .status > span {
     display: flex;
+    grid-area: 1 / 1;
     align-items: center;
-    gap: 9px;
+    gap: 8px;
   }
   .job:not(.is-done) .status > :last-child,
   .job.is-done .status > :first-child {
-    display: none;
+    visibility: hidden;
   }
   .status svg {
     flex: none;
     width: 17px;
-    color: #7db3ff;
+    color: var(--blue);
   }
   .status .check {
-    color: #4fd1a5;
+    color: var(--green);
   }
 }
 .stages {
-  position: absolute;
-  inset: auto 60px 44px;
   display: grid;
+  grid-area: 3 / 1 / 4 / 3;
   grid-template-columns: repeat(4, 1fr);
   gap: 28px;
+  margin-top: 52px;
 
   button {
     display: flex;
     flex-direction: column;
+    color: var(--dim);
     text-align: left;
+    transition: color 0.2s;
+  }
+  button[aria-pressed="true"],
+  button:hover {
+    color: var(--ink);
   }
   button:focus-visible {
-    outline-offset: 8px;
     border-radius: 6px;
+    outline-offset: 8px;
   }
   b {
-    font-size: 26px;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    line-height: 1.3;
+    font-size: 24px;
+    line-height: 1.5;
   }
   span {
-    margin: 3px 0 16px;
-    color: #57526a;
-    font-size: 15.5px;
-  }
-  button[aria-pressed="false"] :is(b, span) {
-    color: #7b758e;
+    margin-bottom: 14px;
+    font-size: 14px;
   }
   i {
     position: relative;
     height: 4px;
     margin-top: auto;
     border-radius: 2px;
-    background: #17141f29;
+    background: var(--line);
     overflow: hidden;
   }
   i::after {
-    content: "";
     position: absolute;
-    inset: 0;
-    background: #17141f;
+    background: var(--ink);
     transform: scaleX(0);
     transform-origin: left;
+    inset: 0;
+    content: "";
   }
   [aria-pressed="true"] i::after {
     transform: none;
@@ -349,52 +752,34 @@
 .load.is-auto [aria-pressed="true"] i::after {
   animation: fill 2.1s linear;
 }
-@keyframes fill {
-  from {
-    transform: scaleX(0);
-  }
-}
 
 /* 作ったフォルダを消す */
-.on-files {
-  .wall {
-    height: calc(100% - 60px);
-  }
-  .scene::after {
-    content: "";
-    position: absolute;
-    inset: auto 0 0;
-    height: 90px;
-    background: var(--panel);
-  }
-  .sheep {
-    position: absolute;
-    bottom: 87px;
-    left: 62px;
-    z-index: 1;
-    width: 320px;
-    transform-origin: 50% 100%;
-  }
+.on-files .sheep {
+  position: absolute;
+  bottom: -1px;
+  left: 96px;
+  width: 270px;
+  transform-origin: 50% 100%;
 }
 .files {
   position: absolute;
-  inset: 48px 48px auto 424px;
-  z-index: 2;
+  top: 0;
+  left: 464px;
+  width: 736px;
   padding: 6px 26px 8px;
-  border-radius: 20px;
-  background: #131217;
-  box-shadow: 0 24px 60px #5a120066;
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--line);
 
   header {
     display: flex;
     align-items: baseline;
-    gap: 12px;
+    gap: 14px;
     padding: 16px 0 14px;
-    font-size: 18px;
     white-space: nowrap;
   }
   .total {
-    color: #9c98a8;
+    color: var(--soft);
     font-size: 15px;
     font-variant-numeric: tabular-nums;
   }
@@ -424,13 +809,13 @@
     overflow: hidden;
   }
   li > div > * {
-    margin: 16px 0;
+    margin: 15px 0;
   }
   li p {
     min-width: 0;
+    color: var(--soft);
     font-size: 13px;
     line-height: 1.5;
-    color: #9c98a8;
   }
   p :is(b, span) {
     display: block;
@@ -439,16 +824,15 @@
     white-space: nowrap;
   }
   p b {
-    color: #fff;
+    color: var(--ink);
     font-size: 16px;
-    line-height: 1.4;
   }
   p i {
     display: inline-block;
     width: 1px;
     height: 10px;
     margin: 0 9px;
-    background: #5a5666;
+    background: #5a5a62;
   }
   .bar {
     height: 6px;
@@ -472,31 +856,31 @@
     place-items: center;
     width: 44px;
     height: 44px;
-    border-radius: 12px;
+    border-radius: 11px;
     background: #ffffff14;
     font-size: 18px;
     transition: background 0.15s;
   }
   button:is(:hover, .is-hit) {
-    background: #ff5a24;
+    background: #e5484d;
   }
   button:focus-visible {
     outline-offset: -2px;
   }
   .moved {
     position: absolute;
-    bottom: -22px;
-    left: 50%;
-    padding: 9px 20px;
+    right: 0;
+    bottom: -16px;
+    padding: 8px 20px;
     border-radius: 99px;
-    background: #fff;
-    color: #17141f;
-    font-size: 14.5px;
+    background: var(--ink);
+    color: #17171a;
+    font-size: 14px;
     font-weight: 700;
-    opacity: 0;
-    translate: -50% 100%;
-    transition: opacity 0.2s;
     white-space: nowrap;
+    opacity: 0;
+    translate: 0 100%;
+    transition: opacity 0.2s;
   }
   .moved.is-shown {
     opacity: 1;
@@ -504,8 +888,8 @@
 }
 .flying-folder {
   position: fixed;
-  left: 0;
   top: 0;
+  left: 0;
   z-index: 4;
   width: 54px;
   pointer-events: none;
@@ -514,271 +898,306 @@
 /* 完了の音 */
 .demo {
   position: relative;
-  height: 400px;
-  margin: 0 -40px 38px;
+  height: 412px;
+  border-bottom: 1px solid var(--line);
+  background: var(--raised);
   overflow: clip;
 }
 .sounds {
-  background: #2450f5;
-
-  .ripple {
-    --size: 300px;
-    position: absolute;
-    left: 50%;
-    top: 176px;
-    width: var(--size);
-    height: var(--size);
-    border-radius: 50%;
-    background: #ffffff14;
-    translate: -50% -50%;
-  }
-  .ripple:nth-child(2) {
-    --size: 500px;
-  }
-  .ripple:nth-child(3) {
-    --size: 720px;
-  }
   .notice {
-    position: absolute;
+    top: 30px;
     left: 50%;
-    top: 34px;
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    padding: 12px 22px 12px 14px;
-    border-radius: 18px;
-    background: #f4f2fa;
-    color: #17141f;
-    font-size: 14.5px;
-    line-height: 1.45;
     translate: -50% 0;
-    white-space: nowrap;
   }
-  .notice i {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-    background: #17141f;
-    color: #fff;
-  }
-  .notice .sheep {
-    width: 28px;
-  }
-  .notice b {
-    display: block;
-  }
-  canvas {
+  canvas,
+  &::after {
     position: absolute;
+    top: 130px;
     left: 44px;
-    top: 126px;
     width: calc(100% - 88px);
-    height: 100px;
+    height: 96px;
+  }
+  /* 波形を隠しておき、左から見せていく。 */
+  &::after {
+    background: var(--raised);
+    transform-origin: right;
+    opacity: 0;
+    content: "";
+  }
+  &.is-auto::after {
+    animation: sweep 4.2s linear infinite;
+  }
+  &.is-auto .notice {
+    animation: drop 4.2s infinite;
+  }
+}
+@keyframes sweep {
+  0%,
+  12% {
+    transform: none;
+    opacity: 0.72;
+  }
+  42% {
+    transform: scaleX(0);
+    opacity: 0.72;
+  }
+  43%,
+  100% {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+}
+@keyframes drop {
+  0% {
+    opacity: 0;
+    translate: -50% -24px;
+  }
+  8%,
+  92% {
+    opacity: 1;
+    translate: -50% 0;
+  }
+  100% {
+    opacity: 0;
+    translate: -50% 0;
   }
 }
 .prompts {
   position: absolute;
-  inset: auto 28px 26px;
   display: grid;
-  gap: 8px;
+  gap: 4px;
+  inset: auto 28px 24px;
 
   button {
     display: flex;
     align-items: center;
-    gap: 10px;
-    height: 40px;
-    padding: 0 14px;
-    border-radius: 12px;
-    background: #0000002e;
+    gap: 12px;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 10px;
+    color: var(--soft);
     font-size: 15px;
+    line-height: 1.4;
     text-align: left;
   }
+  button:hover {
+    color: var(--ink);
+  }
   button[aria-pressed="true"] {
-    background: #fff;
-    color: #17141f;
+    background: #ffffff14;
+    color: var(--ink);
+    font-weight: 700;
   }
 }
 
 /* メニューバーのアイコン */
 .icons {
-  background: #cdbfff;
-  color: #17141f;
-
   .menu-bar {
     display: flex;
     align-items: center;
     justify-content: flex-end;
     gap: 32px;
-    height: 128px;
-    padding: 0 38px;
-    background: #2b2838;
-    color: #fff;
-    font-size: 33px;
-    font-weight: 500;
+    height: 132px;
+    padding: 0 40px;
+    border-bottom: 1px solid var(--line);
+    background: var(--bar);
+    font-size: 36px;
+    font-weight: 700;
   }
   .shown {
     display: grid;
     place-items: center;
-    width: 104px;
-    height: 104px;
+    width: 108px;
+    height: 108px;
   }
   .shown .sheep {
-    width: 100px;
+    width: 104px;
   }
   .shown canvas {
-    width: 96px;
-    height: 96px;
+    width: 100px;
+    height: 100px;
   }
   .wifi {
-    width: 40px;
+    width: 44px;
   }
   .battery {
-    width: 56px;
+    width: 62px;
   }
   .prompt {
     position: absolute;
+    padding: 13px 20px;
+    border-radius: 12px;
+    background: var(--sheet);
+    box-shadow: 0 0 0 1px var(--line);
+    font-size: 15px;
     inset: 156px 28px auto;
-    padding: 14px 20px;
-    border-radius: 14px;
-    background: #fff;
-    font-size: 16px;
-    line-height: 1.5;
   }
   .choices {
     position: absolute;
-    inset: auto 28px 28px;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 12px;
+    inset: auto 28px 28px;
   }
   .choices button {
     display: grid;
     place-items: center;
-    height: 124px;
-    border-radius: 20px;
-    background: #ffffff59;
+    height: 134px;
+    border-radius: 14px;
+    background: #ffffff0a;
+    color: var(--soft);
+  }
+  .choices button:hover {
+    color: var(--ink);
   }
   .choices button[aria-pressed="true"] {
-    background: #17141f;
-    color: #fff;
+    background: var(--ink);
+    color: #17171a;
   }
   .choices canvas {
-    width: 70px;
-    height: 70px;
+    width: 78px;
+    height: 78px;
   }
   .choices .sheep {
-    width: 72px;
+    width: 80px;
   }
 }
 
 @media (max-width: 999px) {
-  .running {
-    inset: 14px 14px auto;
-    width: auto;
-    padding: 14px 16px 6px;
+  /* 窓は幅 700px に縮める。それより狭い画面では、右が切れる。 */
+  .app {
+    margin-top: 130px;
+    zoom: 0.5645;
 
-    li {
-      height: 38px;
-      font-size: 14px;
+    /* 縮めたタブを、指でも押せる大きさにする。 */
+    .tab::after {
+      position: absolute;
+      inset: -14px -2px;
+      content: "";
     }
   }
+  .stay {
+    .looks.is-auto .on & {
+      display: none;
+    }
+  }
+  .now {
+    zoom: 0.64;
+  }
+  .see-running .notice {
+    top: 12px;
+    right: 12px;
+    padding: 8px 18px 8px 10px;
+    font-size: 13px;
+  }
+  .see-context > img {
+    display: none;
+  }
   .pile {
-    left: 20px;
+    right: 0;
+    left: 0;
     width: calc(100% - 40px);
     max-width: 340px;
+    margin-inline: auto;
 
     .sheep {
       width: 110px;
     }
   }
   .pile-parts {
+    --full: 170px;
     font-size: 13px;
 
     div {
-      padding: 0 14px;
-    }
-    div:nth-child(4) {
-      height: 170px;
+      padding: 0 16px;
     }
   }
-  /* 縦の位置は、線の終わりに合わせて 0.78 倍にする。 */
-  .on-network {
+  .see-network {
+    --from: 94px;
+    --to: 152px;
+    --top: 130px;
+
     .sheep {
-      left: 12px;
-      top: 166px;
-      width: 120px;
+      left: 14px;
+      width: 84px;
     }
-    .lines {
-      left: 132px;
-      top: 13px;
-      width: 64px;
-      height: 421px;
+  }
+  .calls {
+    p {
+      top: 64px;
+      right: 12px;
+      width: 146px;
+      padding: 8px 11px;
+      font-size: 11px;
     }
-    .lines path {
-      stroke-width: 2.5;
-    }
-    .lines .data {
-      stroke-width: 9;
-    }
-    .hosts li {
-      left: 196px;
-      top: calc(var(--y) * 0.78 - 9px);
-      width: auto;
-      min-width: 142px;
-      height: 44px;
-      padding: 0 11px;
+    b {
       font-size: 12px;
     }
-    .hosts span {
-      display: none;
+    .wire {
+      top: 71px;
+    }
+    i {
+      padding: 3px 9px;
+      font-size: 13px;
     }
   }
-  .on-load .scene {
-    height: 620px;
+  .log {
+    left: 14px;
+
+    > div {
+      zoom: 0.8;
+    }
   }
-  .on-load .wall {
-    top: 92px;
-    height: calc(100% - 92px);
-  }
-  .load {
+
+  .panel {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 130px;
+    padding: 0 20px 28px;
+
+    .words {
+      padding: 32px 0 0;
+    }
     .menu-bar {
-      gap: 16px;
-      height: 92px;
-      padding: 0 18px;
-      font-size: 21px;
+      grid-area: 1 / 1;
+      gap: 14px;
+      height: 72px;
+      margin: 0 -20px;
+      padding-right: 18px;
+      font-size: 26px;
     }
-    .sheep {
-      width: 88px;
+    .menu-bar .sheep {
+      width: 110px;
+      margin-bottom: -2px;
     }
     .wifi {
-      width: 26px;
+      width: 28px;
     }
     .battery {
-      width: 36px;
+      width: 38px;
     }
     .unnoticed {
       gap: 6px;
-      margin-left: -16px;
+      margin-left: -14px;
     }
-    &.is-done .unnoticed {
-      width: 34px;
-      margin-left: -8px;
+    .is-done .unnoticed {
+      width: 36px;
+      margin-left: -6px;
     }
     .unnoticed i {
-      width: 13px;
-      height: 13px;
+      width: 14px;
+      height: 14px;
     }
   }
   .jobs {
-    inset: 108px 14px auto;
-    padding: 6px 14px 8px;
-    font-size: 14px;
+    grid-area: 3 / 1;
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    margin-top: 26px;
+    padding: 6px 16px 8px;
+    font-size: 15px;
 
     li {
-      grid-template-columns: 26px 1fr 62px;
-      gap: 0 10px;
-      height: 56px;
+      grid-template-rows: auto auto;
+      padding: 9px 0;
     }
     .labels,
     .memory {
@@ -787,62 +1206,49 @@
     .tool {
       grid-row: 1 / 3;
     }
-    b {
-      align-self: end;
-      overflow: hidden;
-      line-height: 1.3;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
     .status {
       grid-area: 2 / 2;
-      align-self: start;
-      font-size: 12.5px;
-    }
-    .status > span {
-      gap: 6px;
+      font-size: 13px;
     }
     .cpu {
       grid-area: 1 / 3 / 3;
     }
   }
   .stages {
-    inset: auto 18px 24px;
+    grid-area: 4 / 1;
     grid-template-columns: 1fr 1fr;
-    gap: 20px;
+    gap: 22px;
+    margin-top: 30px;
 
     b {
       font-size: 20px;
     }
     span {
-      margin-bottom: 9px;
+      margin-bottom: 10px;
       font-size: 13px;
     }
   }
-  .on-files {
-    .sheep {
-      bottom: 58px;
-      left: 22px;
-      width: 112px;
-    }
-    .scene::after {
-      height: 60px;
-    }
+
+  .on-files .sheep {
+    left: 6px;
+    width: 128px;
   }
   .files {
-    inset: 14px 14px auto;
+    width: auto;
     padding: 2px 14px 4px;
+    inset: 0 0 auto;
 
     header {
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 0 8px;
       padding: 12px 0 10px;
-      font-size: 13.5px;
+      font-size: 14px;
     }
     .total {
       font-size: 12px;
     }
     li > div {
-      grid-template-columns: 26px 1fr auto 34px;
+      grid-template-columns: 26px 1fr auto 36px;
       gap: 8px;
     }
     li > div > * {
@@ -853,52 +1259,45 @@
       display: none;
     }
     li p {
-      font-size: 11.5px;
+      font-size: 12px;
     }
     p b,
     strong {
-      font-size: 12px;
+      font-size: 13px;
     }
     button {
-      width: 34px;
-      height: 34px;
+      width: 36px;
+      height: 36px;
       border-radius: 10px;
     }
     .moved {
-      right: 0;
       bottom: -10px;
-      left: auto;
       font-size: 13px;
-      translate: 0 100%;
     }
   }
-  .demo {
-    height: 380px;
-    margin: 0 -24px 28px;
-  }
-  .sounds {
-    height: 410px;
 
-    canvas {
+  .sounds {
+    canvas,
+    &::after {
       left: 26px;
-      top: 122px;
       width: calc(100% - 52px);
-      height: 88px;
     }
   }
   .prompts {
-    inset: auto 18px 26px;
+    inset: auto 16px 20px;
 
     button {
       font-size: 14px;
     }
   }
   .icons {
+    height: 366px;
+
     .menu-bar {
       gap: 18px;
       height: 100px;
       padding: 0 20px;
-      font-size: 22px;
+      font-size: 24px;
     }
     .shown {
       width: 80px;
@@ -912,22 +1311,20 @@
       height: 76px;
     }
     .wifi {
-      width: 28px;
+      width: 30px;
     }
     .battery {
-      width: 38px;
+      width: 42px;
     }
     .prompt {
-      inset: 122px 18px auto;
-      font-size: 15px;
+      inset: 120px 18px auto;
     }
     .choices {
-      inset: auto 18px 24px;
       gap: 8px;
+      inset: auto 18px 22px;
     }
     .choices button {
       height: 96px;
-      border-radius: 16px;
     }
     .choices canvas {
       width: 54px;
@@ -935,6 +1332,40 @@
     }
     .choices .sheep {
       width: 56px;
+    }
+  }
+}
+/* 狭い画面では、羊を見えている幅に寄せて、5匹とも見えるようにする。 */
+@media (max-width: 739px) {
+  .app .flock span {
+    left: calc(var(--x) * 0.52);
+  }
+}
+@media (max-width: 379px) {
+  .now {
+    zoom: 0.5;
+  }
+  .see-network {
+    --from: 70px;
+    --to: 130px;
+
+    .sheep {
+      left: 10px;
+      width: 64px;
+    }
+  }
+  .calls {
+    p {
+      top: 73px;
+      right: 8px;
+      width: 126px;
+      padding: 7px 8px;
+    }
+    b {
+      font-size: 11px;
+    }
+    .wire {
+      top: 80px;
     }
   }
 }

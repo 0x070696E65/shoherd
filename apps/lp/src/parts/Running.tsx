@@ -1,34 +1,51 @@
+import lives from "../assets/app/live.json";
+import type { AppText } from "../copy";
 import type { Locale } from "../locales";
 import { clock } from "../shared/format";
 import { Spinner } from "./icons";
-import { titlesOf } from "./titles";
-import { ToolIcon, type ToolId } from "./Tool";
+import { Notice } from "./Notice";
+import { runningOf } from "./titles";
+import { at, RUNNING, type Lives } from "./window";
 
-/** 進行中のセッションだけを抜き出した一覧。経過時間は client/clock.ts が進める。 */
-export function Running({ locale, label }: { locale: Locale; label: string }) {
-  const title = titlesOf(locale);
-  // 名前と時間は、後ろに置くアプリの画面と同じにする。
-  const rows: [ToolId, string, number][] = [
-    ["t3-code", title.sort, 360],
-    ["claude-code", title.types, 180],
-    ["t3-code", title.tests, 181],
-    ["t3-code", title.login, 420],
-  ];
+const LIVES = lives as Lives;
+
+/** 進行中のセッションだけが並ぶアプリの画面。一番上の1つが終わった画面に替わり、通知が出る。 */
+export function Running({ locale, app }: { locale: Locale; app: AppText }) {
+  const { spinners, times } = LIVES[locale].running;
+  // 終わる会話が一番上に来る。
+  const rows = runningOf(locale);
+  const finished = rows[rows.length - 1];
+  const shown = [finished, ...rows.slice(0, -1)];
   return (
-    <div className="running">
-      <h3>
-        {label} <span>{rows.length}</span>
-      </h3>
-      <ul>
-        {rows.map(([tool, name, seconds]) => (
-          <li key={name}>
-            <Spinner />
-            <ToolIcon id={tool} />
-            <b>{name}</b>
-            <time data-seconds={seconds}>{clock(seconds)}</time>
-          </li>
+    <>
+      <div className="now">
+        {["running", "finished"].map((name) => (
+          <img
+            key={name}
+            className={name}
+            src={`/assets/app/${name}.${locale}.webp`}
+            {...RUNNING}
+            alt=""
+            loading="lazy"
+          />
         ))}
-      </ul>
-    </div>
+        {spinners.map((box, index) => (
+          <span key={box.join()} className={index === 0 ? "ends" : undefined} style={at(box)}>
+            <Spinner />
+          </span>
+        ))}
+        {times.map((box, index) => (
+          <time
+            key={box.join()}
+            className={index === 0 ? "ends" : undefined}
+            data-from={shown[index][2]}
+            style={at(box)}
+          >
+            {clock(shown[index][2])}
+          </time>
+        ))}
+      </div>
+      <Notice title={`${app["status.completed"]} | web-ui`}>{finished[1]}</Notice>
+    </>
   );
 }

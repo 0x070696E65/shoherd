@@ -23,11 +23,11 @@
       "body": "Prompt di sistema, file di istruzioni, definizioni degli strumenti e la conversazione fino a quel momento. Vedi cosa riceve il tuo agente, con una stima dei token di ogni parte."
     },
     "network": {
-      "title": "Vedi a cosa si collegano i tuoi agenti",
-      "body": "Modelli, server MCP, siti web e host raggiunti dai comandi, con la quantità di dati inviati e ricevuti."
+      "title": "Vedi il traffico di rete dei tuoi agenti",
+      "body": "La vista Rete elenca tutto ciò con cui comunicano i tuoi agenti: modelli, server MCP, siti web e host raggiunti dai comandi. Vedi quando è avvenuta ogni connessione e quanti dati sono stati inviati e ricevuti."
     },
     "load": {
-      "title": "Più i tuoi agenti lavorano, più la pecora corre veloce",
+      "title": "Più i tuoi agenti lavorano, più veloce corre la pecora nella barra dei menu",
       "body": "Più CPU e memoria usano i tuoi agenti, più veloce corre la pecora nella barra dei menu. Quando hanno finito tutti, si ferma."
     },
     "files": {
@@ -44,7 +44,7 @@
     },
     "privacy": {
       "title": "Le tue conversazioni restano sul tuo computer",
-      "body": "ShoHerd non invia mai le tue conversazioni da nessuna parte. Nessun account, nessuna telemetria."
+      "body": "Nessun account, nessuna telemetria."
     }
   },
   "stages": [
@@ -89,6 +89,5 @@
       "prompt": "Un razzo in volo"
     }
   ],
-  "end": ["Metti una pecora", "nella barra dei menu"],
-  "unofficial": "Progetto non ufficiale. I nomi e i loghi dei prodotti appartengono ai rispettivi proprietari."
+  "end": ["Metti una pecora", "nella barra dei menu"]
 }

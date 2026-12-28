@@ -6,7 +6,6 @@ type Props = { locale: Locale; copy: Copy & { app: AppText } };
 
 export const Footer = ({ locale, copy }: Props) => (
   <footer className="wrap site-footer">
-    <p>{copy.unofficial}</p>
     <ul>
       <li>
         <a href={LINKS.repository} data-click="github-footer">

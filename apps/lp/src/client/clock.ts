@@ -1,9 +1,9 @@
 import { clock } from "../shared/format";
 import { all } from "./dom";
 
-/** 進行中の一覧の経過時間を、1秒ずつ進める。 */
+/** 進行中のセッションの経過時間を、1秒ずつ進める。 */
 export function runClocks() {
-  const times = all(".running time").map((element) => ({
+  const times = all("[data-seconds]").map((element) => ({
     element,
     from: Number(element.dataset.seconds),
   }));

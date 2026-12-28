@@ -19,7 +19,7 @@ export function Load({ locale, app, stages }: Props) {
   return (
     <div className="load">
       <div className="menu-bar">
-        <Sheep pace={STAGES[0].pace} isShaded />
+        <Sheep pace={STAGES[0].pace} isGrounded />
         <span className="unnoticed">
           <i />
           {jobs.length}
