@@ -47,6 +47,7 @@ pnpm dev
 | `crates/shoherd-cli` | `shoherd` コマンド |
 | `crates/shoherd-e2e` | テスト用の作りもののデータと、画面をつなぐサーバー |
 | `apps/desktop` | デスクトップアプリ（Tauri v2 + React） |
+| `apps/lp` | 公式サイト（準備中。[使い方](apps/lp/README.md)） |
 | `locales` | 9言語の文。画面と通知で共有する |
 | `specs` | 通知、更新、ゴミ箱への移動など、状態の移り変わりの TLA+ 仕様 |
 | `.agents/skills` | このリポジトリで作業する AI エージェント向けの手順（`.claude` は `.agents` へのリンク） |

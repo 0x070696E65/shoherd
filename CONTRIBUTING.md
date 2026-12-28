@@ -47,6 +47,7 @@ When behavior changes, update the documents too. `README.md` has a version in ea
 | `crates/shoherd-cli` | The `shoherd` command |
 | `crates/shoherd-e2e` | Made-up test data and a server that connects the UI to it |
 | `apps/desktop` | Desktop app (Tauri v2 + React) |
+| `apps/lp` | Official website (in preparation, [usage in Japanese](apps/lp/README.md)) |
 | `locales` | Text in nine languages, shared by the UI and notifications |
 | `specs` | TLA+ specs for state transitions such as alerts, updates, and moving items to the Trash |
 | `.agents/skills` | Instructions for AI agents working on this repository (`.claude` links to `.agents`) |
