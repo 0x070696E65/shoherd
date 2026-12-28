@@ -136,7 +136,9 @@ export function Home({ locale }: { locale: Locale }) {
           <Sheep pace={0.5} />
           <h2>
             {copy.end.map((line) => (
-              <span key={line}>{line}</span>
+              <span key={line}>
+                <Phrases>{line}</Phrases>
+              </span>
             ))}
           </h2>
           <div className="actions">
