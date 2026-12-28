@@ -1,9 +1,8 @@
-import { ChevronDown, Folder, Lock, SquareArrowOutUpRight, Trash2 } from "lucide-react";
+import { ChevronDown, Folder, Lock, Trash2 } from "lucide-react";
 import { useCallback, useId, useState, type ReactNode } from "react";
 import {
   api,
   type DiskEntry,
-  type DiskKind,
   type DiskPart,
   type DiskPlace,
   type DiskReport,
@@ -22,6 +21,7 @@ import { oneOf, useStored } from "../common/stored";
 import { useToast } from "../common/toast";
 import { ToolIcon } from "../common/ToolIcon";
 import { CleanupDialog } from "./CleanupDialog";
+import { Details, detailsLabel, isSelecting } from "./Details";
 import { Skeleton, TotalSkeleton } from "./Skeleton";
 import {
   cleanupNote,
@@ -347,8 +347,8 @@ function DiskRow(props: RowProps) {
   const { entry, icon, name, note, share, readOnly, onOpen } = props;
   const [isOpen, setIsOpen] = useState(false);
   const detailsId = useId();
-  const hasDetails = entry.parts.length > 0;
-  const detailsLabel = t(DETAILS[entry.kind] ?? "disk.whatIsThis");
+  const hasDetails = entry.parts.length > 0 || entry.kind === "created-folder";
+  const label = t(detailsLabel(entry.kind));
   return (
     <div
       className="disk-row"
@@ -421,10 +421,10 @@ function DiskRow(props: RowProps) {
         <button
           type="button"
           className="disk-toggle"
-          aria-label={detailsLabel}
+          aria-label={label}
           aria-expanded={isOpen}
           aria-controls={detailsId}
-          title={detailsLabel}
+          title={label}
         >
           <ChevronDown size={14} aria-hidden />
         </button>
@@ -432,97 +432,4 @@ function DiskRow(props: RowProps) {
       {isOpen && <Details {...props} id={detailsId} />}
     </div>
   );
-}
-
-function EditButton({ path, onOpen }: { path: string; onOpen: () => void }) {
-  const t = useT();
-  return (
-    <button
-      type="button"
-      className="disk-icon disk-edit"
-      aria-label={t("disk.editLabel", { path })}
-      title={t("disk.edit")}
-      onClick={onOpen}
-    >
-      <SquareArrowOutUpRight size={13} strokeWidth={1.8} aria-hidden />
-    </button>
-  );
-}
-
-/** 文字を選択し終えて離したときは、押したことにしない。 */
-const isSelecting = () => Boolean(getSelection()?.toString());
-
-type DetailsProps = Pick<
-  RowProps,
-  "entry" | "now" | "shorten" | "readOnly" | "onOpen" | "onCleanup"
->;
-
-function Details({ id, ...props }: DetailsProps & { id: string }) {
-  const { entry, now, shorten, readOnly, onOpen, onCleanup } = props;
-  const t = useT();
-  const rest = entry.count - entry.parts.length;
-  return (
-    <div id={id} className="disk-details">
-      {helpKeys(entry).map((key) => (
-        <p key={key}>{t(key)}</p>
-      ))}
-      <ul>
-        {entry.parts.map((part) => (
-          <li key={part.name}>
-            <div className="disk-name">
-              <button
-                type="button"
-                className="disk-path"
-                onClick={() => !isSelecting() && onOpen({ part: part.name })}
-              >
-                {shorten(part.name)}
-              </button>
-              {part.editable && (
-                <EditButton
-                  path={shorten(part.name)}
-                  onOpen={() => onOpen({ part: part.name }, "editor")}
-                />
-              )}
-            </div>
-            {part.modifiedAt !== null && (
-              <time>{formatTime(part.modifiedAt, now, t.language)}</time>
-            )}
-            <span>{formatSize(part.bytes)}</span>
-            {entry.kind === "history" && (
-              <button
-                type="button"
-                className="disk-icon cleanup"
-                aria-label={t("disk.cleanupLabel", { path: shorten(part.name) })}
-                title={t(readOnly ? "app.readOnlyNote" : "cleanup.confirm")}
-                aria-disabled={readOnly}
-                onClick={() => onCleanup(part)}
-              >
-                <Trash2 size={14} strokeWidth={1.8} aria-hidden />
-              </button>
-            )}
-          </li>
-        ))}
-        {rest > 0 && <li>{t("disk.partsMore", { count: rest })}</li>}
-      </ul>
-      {!isToolData(entry) && <p>{t("disk.location", { path: shorten(entry.location) })}</p>}
-    </div>
-  );
-}
-
-const DETAILS: Partial<Record<DiskKind, Key>> = {
-  memory: "disk.memoryDetails",
-  history: "disk.historyDetails",
-};
-
-/** 何のデータかと、減らし方。 */
-function helpKeys(entry: DiskEntry): Key[] {
-  if (isToolData(entry)) {
-    const isClaudeApp = entry.source === "claude-desktop";
-    return [
-      `disk.about.${entry.kind}`,
-      isClaudeApp ? "disk.reduce.claude-desktop" : "disk.reduce.other",
-    ];
-  }
-  // Codex のメモリだけは、ほかのディレクトリにも関わる。
-  return entry.kind === "memory" && entry.source === "codex" ? ["disk.codexMemoryHelp"] : [];
 }

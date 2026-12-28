@@ -334,6 +334,7 @@
   "disk.conversations": "대화 {count}개",
   "disk.updated": "{time} 업데이트",
   "disk.tiny": "0.1% 미만",
+  "disk.folderDetails": "안에 있는 파일",
   "disk.memoryDetails": "메모리 파일",
   "disk.historyDetails": "대화 파일",
   "disk.location": "저장 위치: {path}",

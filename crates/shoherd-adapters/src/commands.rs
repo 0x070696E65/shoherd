@@ -25,7 +25,7 @@ use crate::disk::open_log;
 use crate::git::worktree_of;
 use crate::lines::{each_line, read_lines};
 use crate::log::parse_time;
-use crate::tally::{Tally, WORKERS};
+use crate::tally::{Tally, workers};
 
 /// 裏で動かしたコマンドは終わった時刻が分からないので、これだけ動いていたとみなす。
 const BACKGROUND: Millis = 10 * 60_000;
@@ -119,7 +119,7 @@ impl CommandStore {
         tally.expect(jobs.len());
         let next = AtomicUsize::new(0);
         thread::scope(|scope| {
-            for _ in 0..WORKERS {
+            for _ in 0..workers() {
                 scope.spawn(|| {
                     let mut places = Places::new(home);
                     while let Some(job) = jobs.get(next.fetch_add(1, Ordering::Relaxed)) {

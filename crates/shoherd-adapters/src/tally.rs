@@ -1,17 +1,21 @@
 //! 容量を調べる仕事の、手分けと進み具合。
 
 use std::sync::{Mutex, PoisonError};
+use std::thread::available_parallelism;
 
 use rayon::{ThreadPool, ThreadPoolBuilder};
 use shoherd_core::Progress;
 
-/// 同時に動かすスレッドの数。監視とほかのアプリの邪魔をしない程度にする。
-pub(crate) const WORKERS: usize = 4;
+/// 同時に動かすスレッドの数。監視とほかのアプリのために、CPU のコアの4分の1を空けておく。
+pub(crate) fn workers() -> usize {
+    let cores = available_parallelism().map_or(1, usize::from);
+    (cores * 3 / 4).max(4)
+}
 
 /// フォルダの中を手分けして調べるスレッド。使い終わったら捨てる。
 pub(crate) fn crew() -> ThreadPool {
     let crew = ThreadPoolBuilder::new()
-        .num_threads(WORKERS)
+        .num_threads(workers())
         // フォルダの深さだけ呼び出しが重なり、待つ間に引き受けた仕事も積み重なる。
         .stack_size(8 * 1024 * 1024);
     crew.build().expect("スレッドを作れる")

@@ -82,10 +82,19 @@ pub struct DiskPart {
     /// 1行の中で重ならない
     pub name: String,
     pub bytes: u64,
-    /// 会話だけが持つ
+    /// 会話と、作ったフォルダの中のファイルが持つ
     pub modified_at: Option<Millis>,
     /// テキストエディタで開けるファイルか
     pub editable: bool,
+}
+
+/// エージェントが作ったフォルダの中の、1段分。フォルダの名前は `/` で終わる
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DiskFolder {
+    /// 多いときは大きいものだけ
+    pub parts: Vec<DiskPart>,
+    /// 省略する前の件数
+    pub count: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

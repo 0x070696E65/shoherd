@@ -204,6 +204,10 @@ fn storage(world: &World) {
     ] {
         world.folder(&path, count);
     }
+    // 中にさらにフォルダがあるもの。
+    let dist = apps[0].join("dist");
+    world.write(&dist.join("assets/fonts/a.woff2"), &"x".repeat(50_000), 0);
+    world.write(&dist.join("index.html"), "<p>a</p>", 0);
     let title = "調査結果をまとめて";
     let mut lines = vec![
         claude::prompt(90 * MINUTE, &repo, "files", title),

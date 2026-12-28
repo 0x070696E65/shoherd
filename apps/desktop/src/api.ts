@@ -399,10 +399,17 @@ type FolderKind = "rebuildable" | "worktree" | "unknown";
 export interface DiskPart {
   name: string;
   bytes: number;
-  /** 会話だけが持つ */
+  /** 会話と、作ったフォルダの中のファイルが持つ */
   modifiedAt: number | null;
   /** テキストエディタで開けるファイルか */
   editable: boolean;
+}
+
+/** エージェントが作ったフォルダの中の1段分。フォルダの名前は `/` で終わる */
+interface DiskFolder {
+  parts: DiskPart[];
+  /** 省略する前の件数 */
+  count: number;
 }
 
 export interface DiskEntry {
@@ -541,6 +548,8 @@ export const api = {
   terminate: (id: string, force: boolean) => call<TerminateResult>("terminate", { id, force }),
   diskReport: (view: DiskView) => call<DiskReport>("disk-report", { view }),
   measure: (view: DiskView) => call<DiskReport>("measure", { view }),
+  /** `part` は行のフォルダからの場所。空なら直下 */
+  diskFolder: (entryId: string, part: string) => call<DiskFolder>("disk-folder", { entryId, part }),
   /** `part` は、会話履歴の行のうち1つの会話だけを移すときの、内訳の名前。 */
   planCleanup: (view: DiskView, entryId: string, part?: string) =>
     call<CleanupPlan>("plan-cleanup", { view, entryId, part }),

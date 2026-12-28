@@ -334,6 +334,7 @@
   "disk.conversations": "{count} 個對話",
   "disk.updated": "{time} 更新",
   "disk.tiny": "不到 0.1%",
+  "disk.folderDetails": "其中的檔案",
   "disk.memoryDetails": "記憶檔案",
   "disk.historyDetails": "對話檔案",
   "disk.location": "儲存位置：{path}",

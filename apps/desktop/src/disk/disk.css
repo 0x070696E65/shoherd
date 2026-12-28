@@ -300,6 +300,47 @@ button.disk-icon:hover:not(:disabled) {
   width: 26px;
   height: 24px;
 }
+/* 作ったフォルダの中のツリー */
+.disk-details .disk-tree {
+  max-height: 360px;
+  margin: 0 -18px 0 -6px;
+  padding-left: 6px;
+}
+.disk-tree li {
+  min-height: 24px;
+  margin-inline: -6px;
+  padding-inline: 6px;
+  border-radius: 5px;
+}
+.disk-branch {
+  cursor: pointer;
+}
+.disk-branch:hover {
+  background: var(--active);
+}
+.disk-twig {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 24px;
+}
+.disk-twig:hover {
+  background: none;
+}
+.disk-twig[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.disk-details .disk-note > span {
+  grid-column: 1 / -1;
+}
+.disk-tree .disk-note > span {
+  margin-left: 20px;
+}
+/* 時刻がない空のフォルダも、容量は同じ列に置く。 */
+.disk-tree .disk-bytes {
+  grid-column: 3;
+}
 .disk-details p {
   margin: 4px 0 0;
 }
@@ -350,6 +391,13 @@ button.disk-icon:hover:not(:disabled) {
     grid-column-start: 1;
     margin-left: 0;
     text-align: left;
+  }
+  /* ツリーは数が多いので、時刻を省いて1段に収める。 */
+  .disk-tree time {
+    display: none;
+  }
+  .disk-tree li > .disk-name {
+    grid-column: 1;
   }
 }
 

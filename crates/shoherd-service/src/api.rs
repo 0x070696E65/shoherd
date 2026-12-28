@@ -95,6 +95,12 @@ pub enum Request {
     Measure {
         view: DiskView,
     },
+    /// エージェントが作ったフォルダの中の1段分
+    DiskFolder {
+        entry_id: String,
+        /// 行のフォルダからの場所。空なら直下
+        part: String,
+    },
     PlanCleanup {
         view: DiskView,
         entry_id: String,
@@ -235,6 +241,7 @@ impl Service {
             Request::Terminate { id, force } => json(&self.terminate(&id, force)?),
             Request::DiskReport { view } => json(&self.disk_report(view)),
             Request::Measure { view } => json(&self.measure(view)),
+            Request::DiskFolder { entry_id, part } => json(&self.disk_folder(&entry_id, &part)?),
             Request::PlanCleanup {
                 view,
                 entry_id,

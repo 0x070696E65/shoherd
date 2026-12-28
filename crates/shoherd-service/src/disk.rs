@@ -2,19 +2,20 @@
 
 use std::collections::{HashMap, HashSet};
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use shoherd_adapters::{
     CommandStore, Conversation, ConversationGroup, DiskScanner, HarnessHomes, MadeFolder, Memory,
-    Stamps, Tally, ToolData, conversation_at, folder_stamp, free_space, is_agy, is_codex, size_of,
-    stamps_of, tool_data,
+    Stamps, Tally, ToolData, children_of, conversation_at, folder_stamp, free_space, is_agy,
+    is_codex, size_of, stamps_of, tool_data,
 };
 use shoherd_core::{
-    CleanupPlan, CleanupResult, DiskEntry, DiskKind, DiskLock, DiskPart, DiskReport, DiskSource,
-    DiskView, Harness, InUse, Millis, ProcessState, Progress, Status, display_line, mask,
+    CleanupPlan, CleanupResult, DiskEntry, DiskFolder, DiskKind, DiskLock, DiskPart, DiskReport,
+    DiskSource, DiskView, Harness, InUse, Millis, ProcessState, Progress, Status, display_line,
+    mask,
 };
 
 use crate::folders::uses_folder;
@@ -252,13 +253,39 @@ impl Service {
             DiskPlace::Storage => return Some(entry.location.clone()),
             DiskPlace::Part(name) => name,
         };
-        // 会話のファイルは、行の保存先とは別のフォルダにあることがある。
-        if let Some(Target::Conversations(conversations)) = measured.targets.get(entry_id) {
-            let one = conversations.iter().find(|one| one.name == *name)?;
-            return one.paths.first().cloned();
+        match measured.targets.get(entry_id) {
+            // 会話のファイルは、行の保存先とは別のフォルダにあることがある。
+            Some(Target::Conversations(conversations)) => {
+                let one = conversations.iter().find(|one| one.name == *name)?;
+                one.paths.first().cloned()
+            }
+            Some(Target::Made(folder)) => inside(&folder.path, name),
+            _ => {
+                let part = entry.parts.iter().find(|part| part.name == *name)?;
+                Some(entry.location.join(&part.name))
+            }
         }
-        let part = entry.parts.iter().find(|part| part.name == *name)?;
-        Some(entry.location.join(&part.name))
+    }
+
+    /// エージェントが作ったフォルダの中の1段分。`part` は、そのフォルダからの場所で、空なら直下。
+    pub fn disk_folder(&self, entry_id: &str, part: &str) -> Result<DiskFolder, Error> {
+        let place = DiskPlace::Part(part.to_owned());
+        let folder = self
+            .disk_location(DiskView::Storage, entry_id, &place)
+            // リンクはたどらない。
+            .filter(|folder| folder.canonicalize().is_ok_and(|real| real == *folder))
+            .ok_or(Error::NotFound)?;
+        let children = children_of(&folder)?.into_iter().map(|child| DiskPart {
+            name: child.name + if child.is_folder { "/" } else { "" },
+            bytes: child.size.allocated,
+            modified_at: (child.size.files > 0).then_some(child.size.modified_at),
+            editable: false,
+        });
+        let (mut parts, count) = parts(children.collect());
+        for part in &mut parts {
+            part.editable = is_text_file(&folder.join(&part.name));
+        }
+        Ok(DiskFolder { parts, count })
     }
 
     /// 容量の画面の行について、確認画面に出す内容を決める。
@@ -620,6 +647,18 @@ fn is_inside(path: &Path, root: Option<&Path>) -> bool {
     check().unwrap_or(false)
 }
 
+/// `folder` の中の場所。`..` や途中のリンクで、外に出るものは認めない。
+fn inside(folder: &Path, name: &str) -> Option<PathBuf> {
+    let name = Path::new(name);
+    let mut components = name.components();
+    if !components.all(|component| matches!(component, Component::Normal(_))) {
+        return None;
+    }
+    let holder = folder.join(name.parent().unwrap_or(name));
+    let is_real = holder.canonicalize().is_ok_and(|real| real == holder);
+    is_real.then(|| folder.join(name))
+}
+
 /// 中身は読まず、名前で決める。書類のフォルダなどでは、読むだけで OS が許可を求める。
 fn is_text_file(path: &Path) -> bool {
     let extension = path.extension().unwrap_or_default().to_string_lossy();
@@ -768,5 +807,24 @@ mod tests {
             assert!(!is_text(name), "{name}");
         }
         assert!(!is_text_file(dir.path()));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn places_outside_the_folder_are_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().canonicalize().unwrap();
+        let folder = home.join("made");
+        std::fs::create_dir_all(folder.join("a/b")).unwrap();
+        std::fs::create_dir(home.join("secret")).unwrap();
+        std::os::unix::fs::symlink(home.join("secret"), folder.join("link")).unwrap();
+
+        for name in ["", "a/", "a/b/", "a/b/file", "link"] {
+            assert_eq!(inside(&folder, name), Some(folder.join(name)), "{name}");
+        }
+        let outside = home.join("secret").display().to_string();
+        for name in ["..", "a/../..", "../secret", "link/file", &outside] {
+            assert_eq!(inside(&folder, name), None, "{name}");
+        }
     }
 }

@@ -173,7 +173,7 @@ test("再計測を押すと、一覧を残したまま、測り直す数字だ�
   await expect.poll(color).toBe(shown);
 });
 
-test("行を押すと Finder、アイコンからターミナルで開ける", async ({ page, app }) => {
+test("パスを押すと Finder、アイコンからターミナルで開ける", async ({ page, app }) => {
   await button(page, "ストレージ").click();
   await page.locator(entry("~/photo-app/dist")).locator(".disk-path").click();
   await page.getByLabel("~/photo-app/dist の開き方を選択").click();
@@ -231,11 +231,45 @@ test("行を押すと内訳を開閉し、内訳のファイルを押すと Find
   // 内訳の中の、ほかの場所を押しても閉じない。
   await details.locator("time").first().click();
   await expect(details).toBeVisible();
+});
 
-  // 内訳がない行は、どこを押しても開く。
+test("作ったフォルダの行を押すと、中のファイルをツリーで見せる", async ({ page, app }) => {
   await button(page, "ストレージ").click();
-  await page.locator(entry("~/photo-app/dist")).locator(".disk-body > small").click();
-  await expect.poll(async () => (await opened()).at(-1)).toMatch(/^Folder\(".*\/dist"\)$/);
+  const opened = async () => (await app.control("state")).opened;
+  const line = page.locator(entry("~/photo-app/dist"));
+  await line.locator(".disk-body > small").click();
+  const items = line.locator(".disk-tree li");
+  const names = line.locator(".disk-tree .disk-path");
+  // 大きい順に並び、フォルダは中の合計を出す。
+  await expect(names).toHaveText(["0", "1", "2", "assets/", "index.html"]);
+  await expect(items.nth(3)).toContainText(/5\d(\.\d)? KB/);
+
+  // フォルダは、名前のほかを押すと、中をその下に出す。
+  await items.nth(3).locator(".disk-bytes").click();
+  await expect(names).toHaveText(["0", "1", "2", "assets/", "fonts/", "index.html"]);
+  await button(line, "assets/fonts/").first().click();
+  await expect(names).toHaveText(["0", "1", "2", "assets/", "fonts/", "a.woff2", "index.html"]);
+  const left = (index: number) => names.nth(index).evaluate((x) => x.getBoundingClientRect().left);
+  expect(await left(5)).toBeGreaterThan(await left(4));
+  expect(await left(6)).toBe(await left(3));
+  expect(await opened()).toEqual([]);
+
+  // 名前を押すと Finder で示す。テキストのファイルだけは、エディタでも開ける。
+  await names.nth(5).click();
+  await expect.poll(opened).toEqual([expect.stringMatching(/^Reveal\(".*\/fonts\/a\.woff2"\)$/)]);
+  await names.nth(4).click();
+  await expect.poll(async () => (await opened()).at(-1)).toMatch(/^Folder\(".*\/fonts\/?"\)$/);
+  await expect(line.getByLabel("a.woff2 をエディタで開く")).toHaveCount(0);
+  await line.getByLabel("index.html をエディタで開く").click();
+  await expect.poll(async () => (await opened()).at(-1)).toMatch(/^Text\(".*\/index\.html"\)$/);
+  // 中のものだけを移すことはできない。
+  await expect(line.locator(".disk-details .cleanup")).toHaveCount(0);
+
+  // 閉じたフォルダは、中に開いたものもまとめて隠す。
+  await items.nth(3).locator(".disk-bytes").click();
+  await expect(names).toHaveText(["0", "1", "2", "assets/", "index.html"]);
+  await line.locator(".disk-size > b").click();
+  await expect(line.locator(".disk-details")).toHaveCount(0);
 });
 
 // ゴミ箱へ移す操作は、偽の実行部品でも確定しない。

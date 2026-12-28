@@ -334,6 +334,7 @@
   "disk.conversations": "Conversations: {count}",
   "disk.updated": "updated {time}",
   "disk.tiny": "under 0.1%",
+  "disk.folderDetails": "Files inside",
   "disk.memoryDetails": "Memory files",
   "disk.historyDetails": "Conversation files",
   "disk.location": "Stored in {path}",

@@ -110,6 +110,35 @@ fn file_usage(file: &DirEntry, seen: &Mutex<HashSet<u64>>) -> Size {
     size
 }
 
+/// フォルダの直下にある1つ。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Child {
+    pub name: String,
+    pub is_folder: bool,
+    pub size: Size,
+}
+
+/// `folder` の直下にあるもの。フォルダは、中の全部を合わせた大きさにする。リンクはたどらない。
+pub fn children_of(folder: &Path) -> io::Result<Vec<Child>> {
+    let entries: Vec<_> = fs::read_dir(folder)?.flatten().collect();
+    let child = |entry: &DirEntry| {
+        let metadata = entry.metadata().ok()?;
+        let is_folder = metadata.is_dir();
+        let mut size = Size::default();
+        if is_folder {
+            size = usage_of(&entry.path());
+        } else {
+            size.add(&metadata);
+        }
+        Some(Child {
+            name: entry.file_name().to_string_lossy().into_owned(),
+            is_folder,
+            size,
+        })
+    };
+    Ok(crew().install(|| entries.par_iter().filter_map(child).collect()))
+}
+
 fn size_of_all(paths: &[PathBuf]) -> Size {
     let sizes = paths.iter().map(|path| size_of(path));
     sizes.fold(Size::default(), Size::plus)
@@ -920,6 +949,30 @@ pub(crate) mod tests {
             summary,
             [(Some(Path::new("/w/a")), "MEMORY.md", 5), (None, "sub/", 3)]
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn children_are_measured_with_everything_inside() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("made");
+        write(&folder.join("a.md"), "1");
+        write(&folder.join("sub/deep/b.md"), "123");
+        write(&folder.join("sub/c.md"), "12");
+        write(&dir.path().join("outside/d.md"), "12345");
+        std::os::unix::fs::symlink(dir.path().join("outside"), folder.join("link")).unwrap();
+
+        let mut children = children_of(&folder).unwrap();
+        children.sort_by(|a, b| a.name.cmp(&b.name));
+        let summary: Vec<_> = children
+            .iter()
+            .map(|child| (child.name.as_str(), child.is_folder, child.size.files))
+            .collect();
+        // リンクの先は数えない。
+        let expected = [("a.md", false, 1), ("link", false, 1), ("sub", true, 2)];
+        assert_eq!(summary, expected);
+        assert_eq!(children[2].size.bytes, 5);
+        assert!(children_of(&folder.join("none")).is_err());
     }
 
     #[test]
