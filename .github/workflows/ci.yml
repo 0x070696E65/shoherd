@@ -4,7 +4,8 @@ on:
   push:
     branches: ["**"]
     # 文書だけの変更では動かさない。crates/ の中の .md はアプリに埋め込むので、"**/*.md" とは書かない。
-    paths-ignore: ["docs/**", "*.md"]
+    # 公式サイトだけの変更は、lp.yml で確かめる。
+    paths-ignore: ["docs/**", "*.md", "apps/lp/**", ".github/workflows/lp.yml"]
 
 permissions:
   contents: read

@@ -93,6 +93,7 @@
 - `shoherd-core` と `shoherd-adapters`: 匿名化した実ログ形状の fixture JSONL を使い、重複除去・パターン抽出・異常検知・フック生成を Rust のユニットテストで検証する。
 - 個人環境の絶対パスにテストや設定を依存させない。
 - CI（GitHub Actions）は Linux（`ubuntu-latest`）と macOS（`macos-latest`）でビルド・テストが通る状態を保つ。
+- 公式サイト（`apps/lp`）だけの変更では、アプリの CI を動かさず、`lp.yml` で静的チェック、ビルド、テストだけを Linux で行う。
 
 ---
 
