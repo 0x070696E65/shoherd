@@ -435,6 +435,8 @@
   "settings.language": "語言",
   "settings.languageNote": "自動會依照系統語言",
   "settings.languageAuto": "自動（系統）",
+  "settings.notifyWaiting": "等待輸入通知",
+  "settings.notifyWaitingNote": "代理停下來等待授權或回答時通知",
   "settings.notifyWarnings": "警告通知",
   "settings.notifyWarningsNote": "發生衝突、沒有回應、程序殘留或中斷時通知（你自行停止除外）",
   "settings.notifyCompletion": "完成通知",

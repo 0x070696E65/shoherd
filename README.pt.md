@@ -62,7 +62,7 @@ Funciona com Claude Code, Codex, Antigravity e Grok. Você não precisa mudar a 
 ### Encontrar a sessão que precisa de você
 
 - Veja o estado de cada sessão, no que ela está trabalhando, o tempo decorrido, os tokens e o uso de CPU e memória.
-- Receba uma notificação quando uma sessão fica sem resposta, é interrompida, deixa processos remanescentes ou altera a mesma worktree que outra sessão. As notificações e os sons de conclusão podem ser ativados e desativados.
+- Receba uma notificação quando uma sessão aguarda sua permissão ou resposta, fica sem resposta, é interrompida, deixa processos remanescentes ou altera a mesma worktree que outra sessão. As notificações de espera, as de conclusão e os sons podem ser ativados e desativados separadamente.
 - Clique no título de uma sessão para ir até a ferramenta em que ela está rodando. Uma sessão de CLI que já terminou é retomada em um novo terminal.
 - Encerre os processos de uma sessão travada.
 

@@ -62,7 +62,7 @@ Es una app de escritorio para macOS y Linux que permanece en la barra de menús,
 ### Encontrar la sesión que te necesita
 
 - Consulta el estado de cada sesión, en qué está trabajando, el tiempo transcurrido, los tokens y el uso de CPU y memoria.
-- Recibe un aviso cuando una sesión no responde, se interrumpe, deja procesos residuales o modifica el mismo worktree que otra sesión. Los avisos y los sonidos de finalización se pueden activar y desactivar.
+- Recibe un aviso cuando una sesión espera tu permiso o tu respuesta, no responde, se interrumpe, deja procesos residuales o modifica el mismo worktree que otra sesión. Los avisos de espera, los de finalización y los sonidos se pueden activar y desactivar por separado.
 - Haz clic en el título de una sesión para ir a la herramienta donde se ejecuta. Una sesión de CLI que ya terminó se reanuda en un terminal nuevo.
 - Finaliza los procesos de una sesión atascada.
 

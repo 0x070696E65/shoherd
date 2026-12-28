@@ -62,7 +62,7 @@ Funziona con Claude Code, Codex, Antigravity e Grok. Non devi cambiare il modo i
 ### Trovare la sessione che ha bisogno di te
 
 - Controlla lo stato di ogni sessione, a cosa sta lavorando, il tempo trascorso, i token e l’uso di CPU e memoria.
-- Ricevi una notifica quando una sessione non risponde, viene interrotta, lascia processi residui o modifica lo stesso worktree di un’altra sessione. Le notifiche e i suoni di completamento si possono attivare e disattivare.
+- Ricevi una notifica quando una sessione attende la tua autorizzazione o una risposta, non risponde, viene interrotta, lascia processi residui o modifica lo stesso worktree di un’altra sessione. Le notifiche di attesa, quelle di completamento e i suoni si possono attivare e disattivare separatamente.
 - Fai clic sul titolo di una sessione per passare allo strumento in cui è in esecuzione. Una sessione CLI già terminata riprende in un nuovo terminale.
 - Termina i processi di una sessione bloccata.
 

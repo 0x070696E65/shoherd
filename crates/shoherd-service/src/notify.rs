@@ -148,11 +148,10 @@ impl Service {
         let mut completed = false;
         for alert in alerts {
             completed |= alert.kind == AlertKind::Completed;
-            let is_finished = matches!(alert.kind, AlertKind::Completed | AlertKind::Question);
-            let enabled = if is_finished {
-                settings.notify_completion
-            } else {
-                settings.notify_warnings
+            let enabled = match alert.kind {
+                AlertKind::Completed => settings.notify_completion,
+                AlertKind::Question => settings.notify_waiting,
+                _ => settings.notify_warnings,
             };
             let sessions = &snapshot.sessions;
             let session = sessions.iter().find(|one| one.id == alert.session_id);

@@ -15,7 +15,9 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::Value;
 use serde_json::value::RawValue;
-use shoherd_core::{LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd, first_line};
+use shoherd_core::{
+    Activity, LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd, first_line,
+};
 
 use crate::discover::{entries, modified_at};
 use crate::disk::{Stored, open_log};
@@ -30,6 +32,8 @@ const ASK: &str = "ask_user_question";
 const SPAWN: &str = "spawn_subagent";
 /// 承認とは別に、利用者の答えを待つ道具
 const ASKING: [&str; 2] = [ASK, "exit_plan_mode"];
+/// 承認か答えを待っている。始まりの時刻は、道具と一緒に渡す
+const ASKING_NOW: Activity = Activity::Asking { since: None };
 /// 応答と裏のサブエージェントが終わってから、自分で次の処理を始めるまでの時間より、十分に長い時間
 const LAG: Millis = 5_000;
 
@@ -196,6 +200,7 @@ fn waiting(tool: String, at: Millis) -> PendingTool {
         },
         started_at: at,
         timeout: None,
+        needs_approval: false,
     }
 }
 
@@ -299,6 +304,7 @@ impl Update<'_> {
             id: self.call_id,
             question: (self.title == ASK).then(|| question.unwrap_or_default().to_owned()),
             timeout: input["timeout"].as_i64().filter(|timeout| *timeout > 0),
+            needs_approval: false,
             call: ToolCall {
                 name: self.title,
                 detail,
@@ -497,7 +503,7 @@ impl GrokConversation {
     ///
     /// 終わったかは `events.jsonl` で決める。ただし、裏のサブエージェントが終わると自分で再開するので、
     /// その直後と、次の指示だけが先に読めた間は、処理中として扱う（specs/GrokTurn.tla）。
-    pub fn complete(&self, log: &mut LogFacts, now: Millis) -> Option<bool> {
+    pub fn complete(&self, log: &mut LogFacts, now: Millis) -> Option<Activity> {
         let title = |text: &Option<String>| text.clone().filter(|text| !text.trim().is_empty());
         let summary = &self.summary;
         log.title = title(&summary.generated_title).or_else(|| title(&summary.session_summary));
@@ -561,14 +567,14 @@ impl GrokConversation {
         let Some(asked) = asked else {
             // 答えた後も、結果が書かれるまでは質問が残る。
             log.pending.iter_mut().for_each(|tool| tool.question = None);
-            return Some(true);
+            return Some(Activity::Busy);
         };
         // 並べて使った道具のうち、待っているものを最後にする。
         let is_asked = |tool: &PendingTool| tool.call.name == asked.call.name;
         let found = log.pending.iter().rposition(is_asked);
         let tool = found.map(|index| log.pending.remove(index));
         log.pending.push(tool.unwrap_or(asked));
-        Some(false)
+        Some(ASKING_NOW)
     }
 
     /// 会話を開いているプロセスの起動時刻から分かることを補い、処理中かを返す。
@@ -578,26 +584,26 @@ impl GrokConversation {
         &self,
         log: &mut LogFacts,
         process_started_at: Option<Millis>,
-        busy: Option<bool>,
-    ) -> Option<bool> {
+        activity: Option<Activity>,
+    ) -> Option<Activity> {
         let (Some(turn), Some(process_started_at)) = (&mut log.turn, process_started_at) else {
-            return busy;
+            return activity;
         };
         // 前のプロセスが途中で終わると、終わったことが書かれない。続きから開いただけでは、何も動かない。
         let is_from_before = turn.started_at.is_some_and(|at| at < process_started_at);
         if turn.ended.is_none() && is_from_before {
             log.pending.clear();
-            return Some(false);
+            return Some(Activity::Idle);
         }
         // サブエージェントの承認も、親の画面で求められる。
         let asked = self.asked.as_ref();
         let asked = asked.filter(|(id, _)| log.background_agents.contains_key(id));
-        let Some((_, tool)) = asked.filter(|_| busy != Some(false)) else {
-            return busy;
+        let Some((_, tool)) = asked.filter(|_| activity != Some(ASKING_NOW)) else {
+            return activity;
         };
         turn.ended = None;
         log.pending.push(tool.clone());
-        Some(false)
+        Some(ASKING_NOW)
     }
 }
 
@@ -712,12 +718,12 @@ mod tests {
     }
 
     /// 2つの記録を読み、`now` 秒の時点の結果を返す。
-    fn completed(events: &[String], updates: &[String], now: i64) -> (LogFacts, Option<bool>) {
+    fn completed(events: &[String], updates: &[String], now: i64) -> (LogFacts, Option<Activity>) {
         let mut log = read(GrokParser::default(), events).0;
         let mut conversation = GrokConversation::new(Path::new("/g/sessions/w/g1"));
         conversation.story.parser = read(Story::default(), updates);
-        let busy = conversation.complete(&mut log, at(now));
-        (log, busy)
+        let activity = conversation.complete(&mut log, at(now));
+        (log, activity)
     }
 
     fn end_of(log: &LogFacts) -> Option<TurnEnd> {
@@ -745,8 +751,8 @@ mod tests {
             tool(3, "tool_started", "run_terminal_command"),
             tool(3, "permission_requested", "run_terminal_command"),
         ];
-        let (log, busy) = completed(&events, &updates, 4);
-        assert_eq!(busy, Some(false));
+        let (log, activity) = completed(&events, &updates, 4);
+        assert_eq!(activity, Some(ASKING_NOW));
         let names: Vec<_> = log.pending.iter().map(|tool| &tool.call.name).collect();
         assert_eq!(names, ["grep", "run_terminal_command"]);
         assert_eq!(log.pending[1].call.detail.as_deref(), Some("pnpm test"));
@@ -758,14 +764,14 @@ mod tests {
 
         // 並べて使った、同じ名前の別の道具が終わっても、承認はまだ待っている。
         events.push(tool(5, "tool_completed", "run_terminal_command"));
-        assert_eq!(completed(&events, &updates, 5).1, Some(false));
+        assert_eq!(completed(&events, &updates, 5).1, Some(ASKING_NOW));
         events.push(tool(6, "permission_resolved", "run_terminal_command"));
-        assert_eq!(completed(&events, &updates, 6).1, Some(true));
+        assert_eq!(completed(&events, &updates, 6).1, Some(Activity::Busy));
 
         events.push(ended(7, "completed"));
         updates.push(says(7, "agent_message_chunk", "直しました。"));
-        let (log, busy) = completed(&events, &updates, 7);
-        assert_eq!((end_of(&log), busy), (Some(TurnEnd::Normal), None));
+        let (log, activity) = completed(&events, &updates, 7);
+        assert_eq!((end_of(&log), activity), (Some(TurnEnd::Normal), None));
         assert_eq!(log.last_text.as_deref(), Some("直しました。"));
         assert!(log.pending.is_empty());
     }
@@ -784,22 +790,25 @@ mod tests {
             tool(1, "permission_resolved", ASK),
         ];
         let question = |log: &LogFacts| log.pending[0].question.clone();
-        let (log, busy) = completed(&events, &updates, 2);
+        let (log, activity) = completed(&events, &updates, 2);
         assert_eq!(question(&log).as_deref(), Some("どちらにしますか？"));
-        assert_eq!(busy, Some(false));
+        assert_eq!(activity, Some(ASKING_NOW));
         // 引数がまだ書かれていなくても、待っていることは分かる。
-        let (log, busy) = completed(&events, &[], 2);
-        assert_eq!((question(&log), busy), (Some(String::new()), Some(false)));
+        let (log, activity) = completed(&events, &[], 2);
+        assert_eq!(
+            (question(&log), activity),
+            (Some(String::new()), Some(ASKING_NOW))
+        );
 
         events.push(tool(3, "tool_completed", ASK));
-        let (log, busy) = completed(&events, &updates, 3);
-        assert_eq!((question(&log), busy), (None, Some(true)));
+        let (log, activity) = completed(&events, &updates, 3);
+        assert_eq!((question(&log), activity), (None, Some(Activity::Busy)));
 
         // 引数を間違えた道具は、終わったことが書かれない。
         events.push(tool(4, "tool_started", ASK));
-        assert_eq!(completed(&events, &updates, 4).1, Some(false));
+        assert_eq!(completed(&events, &updates, 4).1, Some(ASKING_NOW));
         events.push(event(5, "loop_started", &json!({})));
-        assert_eq!(completed(&events, &updates, 5).1, Some(true));
+        assert_eq!(completed(&events, &updates, 5).1, Some(Activity::Busy));
     }
 
     #[test]
@@ -849,13 +858,13 @@ mod tests {
         // 指示の文だけが先に読めた。
         let result = "<system-reminder>\nBackground subagent completed";
         updates.push(says(32, "user_message_chunk", result));
-        let (log, busy) = completed(&events, &updates, 32);
-        assert_eq!((end_of(&log), busy), (None, Some(true)));
+        let (log, activity) = completed(&events, &updates, 32);
+        assert_eq!((end_of(&log), activity), (None, Some(Activity::Busy)));
         assert_eq!(log.first_prompt.as_deref(), Some("調べて"));
 
         events.push(started(32));
-        let (log, busy) = completed(&events, &updates, 33);
-        assert_eq!((end_of(&log), busy), (None, Some(true)));
+        let (log, activity) = completed(&events, &updates, 33);
+        assert_eq!((end_of(&log), activity), (None, Some(Activity::Busy)));
         assert!(log.background_agents.is_empty());
     }
 
@@ -914,9 +923,9 @@ mod tests {
             calls(1, "a", "read_file", &json!({"target_file": "/w/a"})),
         ];
         let events = [started(0), ended(2, "cancelled"), started(5)];
-        let (log, busy) = completed(&events, &updates, 5);
+        let (log, activity) = completed(&events, &updates, 5);
         assert_eq!((&log.last_tool, log.pending.len()), (&None, 0));
-        assert_eq!(busy, Some(true));
+        assert_eq!(activity, Some(Activity::Busy));
     }
 
     #[test]

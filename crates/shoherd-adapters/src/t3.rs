@@ -67,6 +67,8 @@ pub struct T3Data {
     pub natives: HashMap<String, String>,
     pub threads: HashMap<String, T3Thread>,
     pub children: HashMap<String, Vec<T3Child>>,
+    /// 許可か答えを利用者に求めているスレッドと、最後に求めた時刻
+    pub asking: HashMap<String, Millis>,
     /// ハーネスのセッション ID から、応答が終わっても続いている処理を引く
     pub pending: HashMap<String, T3Pending>,
 }
@@ -176,7 +178,24 @@ fn read(db: &Connection) -> rusqlite::Result<T3Data> {
         let (thread, child) = child?;
         data.children.entry(thread).or_default().push(child);
     }
+
+    // 後から加わった表なので、なくても、ほかの情報は使う。
+    data.asking = read_asking(db).unwrap_or_default();
     Ok(data)
+}
+
+fn read_asking(db: &Connection) -> rusqlite::Result<HashMap<String, Millis>> {
+    let mut query = db.prepare(
+        "SELECT thread_id, max(created_at) FROM orchestration_v2_projection_runtime_requests
+         WHERE status = 'pending' GROUP BY thread_id",
+    )?;
+    let rows = query.query_map([], |row| {
+        let created_at: String = row.get(1)?;
+        Ok((row.get(0)?, parse_time(&created_at)))
+    })?;
+    let rows = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+    let dated = rows.into_iter().filter_map(|(id, at)| Some((id, at?)));
+    Ok(dated.collect())
 }
 
 #[cfg(test)]
@@ -279,6 +298,25 @@ mod tests {
             assert_eq!(data.threads["new"].title.as_deref(), Some(title));
             assert!(files() == before);
         }
+    }
+
+    #[test]
+    fn only_requests_without_an_answer_are_waiting() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = database(dir.path());
+        let mut reader = T3Reader::default();
+        assert!(reader.refresh(dir.path()).asking.is_empty());
+        db.execute_batch(
+            "CREATE TABLE orchestration_v2_projection_runtime_requests (thread_id, status, created_at);
+            INSERT INTO orchestration_v2_projection_runtime_requests VALUES
+              ('new', 'resolved', '1970-01-01T00:00:09.000Z'),
+              ('new', 'pending', '1970-01-01T00:00:01.000Z'),
+              ('new', 'pending', '1970-01-01T00:00:02.000Z'),
+              ('kid', 'cancelled', '1970-01-01T00:00:03.000Z');",
+        )
+        .unwrap();
+        let asking = &reader.refresh(dir.path()).asking;
+        assert_eq!(asking, &HashMap::from([("new".to_owned(), 2000)]));
     }
 
     #[test]

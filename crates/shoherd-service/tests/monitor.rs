@@ -191,6 +191,36 @@ fn a_silent_tool_becomes_stalled_and_is_reported_once() {
 }
 
 #[test]
+fn waiting_for_permission_is_reported_only_while_claude_asks() {
+    let mut world = World::new();
+    let repo = world.repo("app");
+    world.claude("s1", 10, &repo, &[call(0, "pnpm publish")]);
+    let record = world.dir.path().join("claude/sessions/10.json");
+    let says = |status: &str, reason: &str, minute: Millis| {
+        let record_text = json!({"pid": 10, "sessionId": "s1", "startedAt": START, "status": status,
+            "waitingFor": reason, "statusUpdatedAt": START + minute * MINUTE});
+        fs::write(&record, record_text.to_string()).unwrap();
+    };
+    let look = |world: &mut World, minute: Millis| {
+        let (snapshot, alerts) = world.tick(minute);
+        (snapshot.sessions[0].status, kinds(&alerts))
+    };
+    assert_eq!(look(&mut world, 0), (Status::Running, vec![]));
+
+    says("waiting", "permission prompt", 1);
+    assert_eq!(look(&mut world, 1), (Status::Waiting, vec![]));
+    let reported = (Status::Waiting, vec![AlertKind::Question]);
+    assert_eq!(look(&mut world, 2), reported);
+    assert_eq!(look(&mut world, 3), (Status::Waiting, vec![]));
+
+    // 許可した後の長いコマンドと、利用者が設定の画面を開いただけのとき。
+    says("busy", "", 3);
+    assert_eq!(look(&mut world, 4), (Status::Running, vec![]));
+    says("waiting", "dialog open", 4);
+    assert_eq!(look(&mut world, 5), (Status::Running, vec![]));
+}
+
+#[test]
 fn completion_is_reported_once_with_its_duration() {
     let mut world = World::new();
     let repo = world.repo("app");

@@ -77,6 +77,8 @@ pub struct PendingTool {
     pub timeout: Option<Millis>,
     /// 利用者の答えを待つツールの質問文
     pub question: Option<String>,
+    /// 動かす前に、利用者の許可が要るか。許可されたかは、ログからは分からない
+    pub needs_approval: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -137,11 +139,22 @@ pub struct Leftover {
     pub command: String,
 }
 
+/// ハーネスが、今どうしているか。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Activity {
+    Busy,
+    Idle,
+    /// 許可か答えを、利用者に求めている。求めた時刻が分からなければ `None`
+    Asking {
+        since: Option<Millis>,
+    },
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct ProcessFacts {
     pub liveness: Liveness,
-    /// ハーネスが記録した「処理中か」。取れないときは `None`
-    pub busy: Option<bool>,
+    /// ハーネスの記録から分かったこと。取れないときは `None`
+    pub activity: Option<Activity>,
     pub leftovers: Vec<Leftover>,
 }
 
@@ -285,6 +298,8 @@ pub struct Session {
     pub turn_started_at: Option<Millis>,
     /// 正常に終わった処理の終了時刻。画面と通知は、これで処理を見分ける
     pub finished_at: Option<Millis>,
+    /// 処理の途中で、許可か答えを求めて止まった時刻。通知は、これで求めを見分ける
+    pub asked_at: Option<Millis>,
     /// 終わった処理にかかった時間（ミリ秒）
     pub last_duration: Option<Millis>,
     pub context_tokens: Option<u64>,

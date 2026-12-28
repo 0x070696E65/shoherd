@@ -285,6 +285,7 @@ export interface Settings {
   memoryWarningMb: number;
   notifyWarnings: boolean;
   notifyCompletion: boolean;
+  notifyWaiting: boolean;
   completionSound: boolean;
   useCustomSound: boolean;
   /** 作った効果音の名前 */

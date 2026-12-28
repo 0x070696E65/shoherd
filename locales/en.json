@@ -435,6 +435,8 @@
   "settings.language": "Language",
   "settings.languageNote": "Automatic follows your system language",
   "settings.languageAuto": "Automatic (system)",
+  "settings.notifyWaiting": "Waiting notifications",
+  "settings.notifyWaitingNote": "Notify when an agent stops to ask for permission or an answer",
   "settings.notifyWarnings": "Warning notifications",
   "settings.notifyWarningsNote": "Notify on conflicts, no response, leftover processes, and interruptions (not when you stop it yourself)",
   "settings.notifyCompletion": "Completion notifications",

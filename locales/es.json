@@ -435,6 +435,8 @@
   "settings.language": "Idioma",
   "settings.languageNote": "En automático se usa el idioma del sistema",
   "settings.languageAuto": "Automático (sistema)",
+  "settings.notifyWaiting": "Notificaciones de espera",
+  "settings.notifyWaitingNote": "Notificar cuando un agente se detiene a pedir permiso o una respuesta",
   "settings.notifyWarnings": "Notificaciones de aviso",
   "settings.notifyWarningsNote": "Notificar conflictos, falta de respuesta, procesos residuales e interrupciones (no cuando la detienes tú)",
   "settings.notifyCompletion": "Notificaciones de finalización",

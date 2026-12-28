@@ -95,6 +95,12 @@ function NotificationCard({ settings, change }: CardProps) {
   return (
     <Card title={t("settings.section.notifications")}>
       <Toggle
+        label={t("settings.notifyWaiting")}
+        note={t("settings.notifyWaitingNote")}
+        checked={settings.notifyWaiting}
+        onChange={(notifyWaiting) => change({ notifyWaiting })}
+      />
+      <Toggle
         label={t("settings.notifyWarnings")}
         note={t("settings.notifyWarningsNote")}
         checked={settings.notifyWarnings}

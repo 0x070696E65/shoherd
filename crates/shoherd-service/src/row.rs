@@ -9,8 +9,8 @@ use shoherd_adapters::{
     T3Data, T3Pending,
 };
 use shoherd_core::{
-    Delegation, Harness, Liveness, LogFacts, Millis, Origin, ProcessFacts, Session, Status,
-    Summary, TerminateBlock, ToolCall, TurnEnd, display_line, first_line, judge, mask,
+    Activity, Delegation, Harness, Liveness, LogFacts, Millis, Origin, ProcessFacts, Session,
+    Status, Summary, TerminateBlock, ToolCall, TurnEnd, display_line, first_line, judge, mask,
 };
 
 use crate::herdr::is_herdr;
@@ -75,7 +75,7 @@ impl Round<'_> {
         if grok.is_some_and(|conversation| !conversation.is_listed()) {
             return None;
         }
-        let busy = grok.and_then(|conversation| conversation.complete(&mut log, self.now));
+        let activity = grok.and_then(|conversation| conversation.complete(&mut log, self.now));
         let thread = self.t3.thread_of(&log.session_id);
         if thread.is_none() && is_from_claude_app(&log) {
             return None;
@@ -100,12 +100,18 @@ impl Round<'_> {
         }
         if let Some(conversation) = agy {
             let has_exited = has_exited(&attached.facts);
-            attached.facts.busy = conversation.complete(&mut log, has_exited, self.now);
+            attached.facts.activity = conversation.complete(&mut log, has_exited, self.now);
         } else if let Some(conversation) = grok {
-            attached.facts.busy = conversation.settle(&mut log, attached.started_at, busy);
+            attached.facts.activity = conversation.settle(&mut log, attached.started_at, activity);
+        }
+        // Claude Code の記録は T3 Code より早く変わるので、答えた後の古い求めを拾わない。
+        if harness != Harness::ClaudeCode
+            && let Some(at) = thread.and_then(|(id, _)| self.t3.asking.get(id))
+        {
+            attached.facts.activity = Some(Activity::Asking { since: Some(*at) });
         }
         let origin = self.terminal(&id, &log, origin, attached.view.pid, terminals);
-        let (status, summary) = self.status(&id, &log, &attached.facts, agy)?;
+        let (status, summary, asked_at) = self.status(&id, &log, &attached.facts, agy)?;
         let mut process = attached.view;
         if self.terminating.contains(&id) {
             process.blocked = Some(TerminateBlock::InProgress);
@@ -120,7 +126,8 @@ impl Round<'_> {
             .or_else(|| log.cwd.as_deref().and_then(name_of))
             .unwrap_or_default();
         let started_at = log.turn.as_ref().and_then(|turn| turn.started_at);
-        let finished_at = finished_at(&log, status);
+        // 裏のエージェントが許可を待っている間は、まだ終わっていない。
+        let finished_at = finished_at(&log, status).filter(|_| asked_at.is_none());
         let is_unread = |at| status == Status::Completed && self.store.is_unread(&id, at);
         let session = Session {
             unread: finished_at.is_some_and(is_unread),
@@ -135,6 +142,7 @@ impl Round<'_> {
             last_io: log.last_io,
             turn_started_at: started_at.filter(|_| status.is_processing()),
             finished_at,
+            asked_at,
             last_duration: duration(&log, status, &attached.facts.liveness),
             context_tokens: log.context_tokens,
             usage: log.usage.clone(),
@@ -188,24 +196,28 @@ impl Round<'_> {
         log: &LogFacts,
         facts: &ProcessFacts,
         agy: Option<&AgyConversation>,
-    ) -> Option<(Status, Summary)> {
+    ) -> Option<(Status, Summary, Option<Millis>)> {
         let thresholds = self.store.settings().thresholds();
         let judged = judge(log, facts, thresholds, self.awake_since, self.now)?;
         let is_terminated = self.store.terminated().iter().any(|mark| {
             mark.id == id && facts.liveness != Liveness::Alive && log.last_io <= mark.at + 5_000
         });
         if is_terminated && !self.terminating.contains(id) {
-            return Some((Status::Stopped, Summary::StoppedByShoherd));
+            return Some((Status::Stopped, Summary::StoppedByShoherd, None));
+        }
+        if judged.asked_at.is_some() {
+            return Some((judged.status, judged.summary, judged.asked_at));
         }
         // 応答は終わっていても、裏の処理の結果を待って自分で再開する。
         let has_ended = matches!(judged.status, Status::Completed | Status::Waiting);
-        Some(match self.pending(log, facts, agy).filter(|_| has_ended) {
+        let (status, summary) = match self.pending(log, facts, agy).filter(|_| has_ended) {
             Some(T3Pending {
                 needs_user: true, ..
             }) => (Status::Waiting, judged.summary),
             Some(T3Pending { count, .. }) => (Status::Running, Summary::BackgroundTasks { count }),
             None => (judged.status, judged.summary),
-        })
+        };
+        Some((status, summary, None))
     }
 
     /// 結果を待っている、裏の処理。

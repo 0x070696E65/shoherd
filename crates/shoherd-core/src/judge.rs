@@ -28,6 +28,8 @@ const TIMEOUT_GRACE: Millis = 60_000;
 pub struct Judged {
     pub status: Status,
     pub summary: Summary,
+    /// 処理の途中で、許可か答えを求めて止まった時刻
+    pub asked_at: Option<Millis>,
 }
 
 /// まだ処理が始まっていないセッションでは `None` を返す。
@@ -46,7 +48,13 @@ pub fn judge(
         Liveness::Ended { since } => Some(since),
         _ => None,
     };
-    let done = |status, summary| Some(Judged { status, summary });
+    let done = |status, summary| {
+        Some(Judged {
+            status,
+            summary,
+            asked_at: None,
+        })
+    };
 
     let stopped_at = match ended {
         Some((at, TurnEnd::Interrupted)) => Some(*at),
@@ -74,7 +82,15 @@ pub fn judge(
         Some((_, TurnEnd::Interrupted)) => {
             return done(Status::Stopped, Summary::StoppedByUser);
         }
-        Some((_, TurnEnd::Normal)) => {
+        Some((at, TurnEnd::Normal)) => {
+            // 応答が終わっていても、裏で動くエージェントが許可を求めることがある。
+            if let Some(Activity::Asking { since }) = process.activity {
+                return Some(Judged {
+                    status: Status::Waiting,
+                    asked_at: Some(since.unwrap_or(*at)),
+                    ..finished(log)
+                });
+            }
             let agents = log.background_agents.len();
             let waiting_for_agents = agents > 0
                 && process.liveness == Liveness::Alive
@@ -95,21 +111,18 @@ pub fn judge(
         return done(Status::Interrupted, interrupted(log));
     }
 
-    if let Some(question) = log.pending.iter().find_map(|tool| tool.question.clone()) {
-        return done(Status::Waiting, Summary::Question { text: question });
-    }
-    if let (Some(tool), Some(false)) = (log.pending.last(), process.busy) {
-        return done(
-            Status::Waiting,
-            Summary::Tool {
-                call: tool.call.clone(),
-            },
-        );
+    let is_idle = process.activity == Some(Activity::Idle);
+    if let Some((summary, asked_at)) = asking(log, process).filter(|_| !is_idle) {
+        return Some(Judged {
+            status: Status::Waiting,
+            summary,
+            asked_at: Some(asked_at),
+        });
     }
 
     // 処理の途中で終わった会話を、再開しただけで何も送っていないとき。
     let quiet_for = now - log.last_io.max(awake_since);
-    if process.busy == Some(false) && quiet_for >= IDLE_GRACE {
+    if is_idle && quiet_for >= IDLE_GRACE {
         return done(Status::Interrupted, interrupted(log));
     }
 
@@ -136,6 +149,27 @@ pub fn judge(
     done(Status::Running, running(log))
 }
 
+/// 処理の途中で、許可か答えを待っていれば、その内容と始まった時刻。
+fn asking(log: &LogFacts, process: &ProcessFacts) -> Option<(Summary, Millis)> {
+    let question = log
+        .pending
+        .iter()
+        .find_map(|tool| Some((tool, tool.question.clone()?)));
+    if let Some((tool, text)) = question {
+        let summary = Summary::Question { text };
+        return Some((summary, tool.started_at));
+    }
+    let Some(Activity::Asking { since }) = process.activity else {
+        return None;
+    };
+    // 求めた時刻が書かれないハーネスでは、ツールを呼んだ時刻で見分ける。
+    let tool = log.pending.last();
+    let asked_at = since.or(tool.map(|tool| tool.started_at));
+    let call = tool.map(|tool| tool.call.clone());
+    let summary = call.map_or_else(|| running(log), |call| Summary::Tool { call });
+    Some((summary, asked_at.unwrap_or(log.last_io)))
+}
+
 fn running(log: &LogFacts) -> Summary {
     if let Some(call) = &log.last_tool {
         return Summary::Tool { call: call.clone() };
@@ -159,6 +193,7 @@ fn finished(log: &LogFacts) -> Judged {
         return Judged {
             status: Status::Completed,
             summary: Summary::None,
+            asked_at: None,
         };
     };
 
@@ -173,12 +208,14 @@ fn finished(log: &LogFacts) -> Judged {
             summary: Summary::Question {
                 text: crate::text::last_sentence(question).to_owned(),
             },
+            asked_at: None,
         };
     }
 
     Judged {
         status: Status::Completed,
         summary: first_line(Some(text)).unwrap_or(Summary::None),
+        asked_at: None,
     }
 }
 
@@ -209,6 +246,7 @@ mod tests {
             started_at: 0,
             timeout,
             question: None,
+            needs_approval: false,
         }
     }
 
@@ -358,19 +396,43 @@ mod tests {
         log.pending = vec![pending(None)];
         let mut process = alive();
         assert_eq!(status(&log, &process), Status::Running);
-        process.busy = Some(false);
-        assert_eq!(status(&log, &process), Status::Waiting);
+        let asked_at = |process: &ProcessFacts| {
+            let judged = judge(&log, process, Thresholds::default(), 0, NOW).unwrap();
+            assert_eq!(judged.status, Status::Waiting);
+            judged.asked_at
+        };
+        process.activity = Some(Activity::Asking { since: None });
+        assert_eq!(asked_at(&process), Some(0));
+        process.activity = Some(Activity::Asking { since: Some(7) });
+        assert_eq!(asked_at(&process), Some(7));
+        // 途中で終わった会話を再開しただけなら、もう誰も許可を待っていない。
+        process.activity = Some(Activity::Idle);
+        assert_eq!(status(&log, &process), Status::Running);
+    }
+
+    #[test]
+    fn a_background_agent_can_ask_after_the_turn_ended() {
+        let mut log = log(Some((NOW - 60_000, TurnEnd::Normal)));
+        log.background_agents.insert("a1".into(), 0);
+        let mut process = alive();
+        assert_eq!(status(&log, &process), Status::Running);
+        process.activity = Some(Activity::Asking { since: Some(NOW) });
+        let judged = judge(&log, &process, Thresholds::default(), 0, NOW).unwrap();
+        assert_eq!(
+            (judged.status, judged.asked_at),
+            (Status::Waiting, Some(NOW))
+        );
     }
 
     #[test]
     fn a_resumed_session_waiting_for_input_is_not_stalled() {
         let mut log = log(None);
         let mut process = alive();
-        process.busy = Some(false);
+        process.activity = Some(Activity::Idle);
         assert_eq!(status(&log, &process), Status::Running);
         log.last_io = NOW - 60 * 60_000;
         assert_eq!(status(&log, &process), Status::Interrupted);
-        process.busy = Some(true);
+        process.activity = Some(Activity::Busy);
         assert_eq!(status(&log, &process), Status::Stalled);
     }
 

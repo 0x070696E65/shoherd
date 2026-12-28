@@ -435,6 +435,8 @@
   "settings.language": "表示言語",
   "settings.languageNote": "自動では OS の設定に合わせます",
   "settings.languageAuto": "自動（OS設定）",
+  "settings.notifyWaiting": "入力待ちの OS 通知",
+  "settings.notifyWaitingNote": "許可や質問の答えを待って止まったときに通知",
   "settings.notifyWarnings": "異常検知の OS 通知",
   "settings.notifyWarningsNote": "衝突・応答なし・プロセス残留・中断を検知したら通知（ユーザーによる停止を除く）",
   "settings.notifyCompletion": "完了時の OS 通知",

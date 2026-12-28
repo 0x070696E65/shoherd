@@ -14,7 +14,7 @@ pub enum AlertKind {
     Interrupted,
     Conflict,
     Completed,
-    /// 正常に終わり、最後が質問だったもの。効果音は鳴らさない
+    /// 許可か答えを待っているもの。効果音は鳴らさない
     Question,
 }
 
@@ -29,7 +29,10 @@ pub struct Alert {
 /// ログに書かれるのが、起きた時刻より少し遅れるため。
 const WRITE_DELAY: Millis = 10_000;
 
-/// 守る条件は specs/Alerts.tla に書いてある。
+/// その場で許可したものまで知らせないよう、求めがこの時間だけ続いてから知らせる。
+const ASKED_GRACE: Millis = 5_000;
+
+/// 守る条件は specs/Alerts.tla と specs/Asking.tla に書いてある。
 #[derive(Debug, Default)]
 pub struct AlertTracker {
     /// 前回までに当てはまっていた警告
@@ -37,6 +40,8 @@ pub struct AlertTracker {
     sent: HashMap<(String, AlertKind), Millis>,
     /// 最後に見た処理の終了時刻。監視の間に短い処理が始まって終わっても、見落とさない
     finished: HashMap<String, Option<Millis>>,
+    /// 知らせた求めが始まった時刻。待っている間だけ覚える
+    asked: HashMap<String, Millis>,
     updated_at: Option<Millis>,
 }
 
@@ -64,6 +69,7 @@ impl AlertTracker {
         let mut alerts = Vec::new();
         let mut active = HashSet::new();
         let mut finished = HashMap::new();
+        let mut asked = HashMap::new();
 
         for session in sessions {
             let id = &session.id;
@@ -73,6 +79,7 @@ impl AlertTracker {
             // 設定を変えて一覧に出たものなど。今の状態を基準にして、前からの警告は知らせない。
             if known.is_none() && (muted(id) || !is_recent(session.last_io)) {
                 finished.insert(id.clone(), session.finished_at);
+                asked.extend(session.asked_at.map(|at| (id.clone(), at)));
                 if !session.excluded {
                     active.extend(warnings(session).map(|kind| (id.clone(), kind)));
                 }
@@ -80,13 +87,28 @@ impl AlertTracker {
             }
             if muted(id) {
                 finished.insert(id.clone(), known.flatten());
+                asked.extend(session.asked_at.map(|at| (id.clone(), at)));
                 let kept = self.active.iter().filter(|(owner, _)| owner == id);
                 active.extend(kept.cloned());
                 continue;
             }
             finished.insert(id.clone(), session.finished_at.or(known.flatten()));
             if session.excluded {
+                asked.extend(session.asked_at.map(|at| (id.clone(), at)));
                 continue;
+            }
+
+            if let Some(at) = session.asked_at {
+                let is_new = self.asked.get(id) != Some(&at);
+                if is_new && now - at >= ASKED_GRACE {
+                    alerts.push(Alert {
+                        kind: AlertKind::Question,
+                        session_id: id.clone(),
+                    });
+                }
+                if !is_new || now - at >= ASKED_GRACE {
+                    asked.insert(id.clone(), at);
+                }
             }
 
             for kind in warnings(session) {
@@ -126,6 +148,7 @@ impl AlertTracker {
         self.sent.retain(|_, at| now - *at < repeat_after);
         self.active = active;
         self.finished = finished;
+        self.asked = asked;
         self.updated_at = Some(now);
         alerts
     }
@@ -162,6 +185,7 @@ mod tests {
             last_io: 0,
             turn_started_at: Some(0),
             finished_at: (status == Status::Completed).then_some(1),
+            asked_at: None,
             last_duration: (!status.is_processing()).then_some(1),
             context_tokens: None,
             usage: vec![],
@@ -333,6 +357,42 @@ mod tests {
             kinds(tracker.update(&[asked], |_| false, QUIET, 2)),
             [AlertKind::Question]
         );
+    }
+
+    /// specs/Asking.tla の AskNotMissed、AskedAtMostOnce、NeverHasty。
+    #[test]
+    fn each_request_is_reported_once_if_it_is_not_answered_soon() {
+        let mut tracker = AlertTracker::default();
+        tracker.update(&[session(Status::Running)], |_| false, QUIET, 0);
+        let mut at = |asked_at: Option<Millis>, now| {
+            let mut one = session(match asked_at {
+                Some(_) => Status::Waiting,
+                None => Status::Running,
+            });
+            one.asked_at = asked_at;
+            kinds(tracker.update(&[one], |_| false, QUIET, now))
+        };
+        assert!(at(Some(1_000), 2_000).is_empty());
+        assert_eq!(at(Some(1_000), 6_000), [AlertKind::Question]);
+        assert!(at(Some(1_000), 60_000).is_empty());
+        // 答えた直後に次の求めが来て、待っていなかった間を見ていない。
+        assert_eq!(at(Some(61_000), 66_000), [AlertKind::Question]);
+        assert!(at(None, 68_000).is_empty());
+        // その場で答えたもの。
+        assert!(at(Some(70_000), 71_000).is_empty());
+        assert!(at(None, 80_000).is_empty());
+    }
+
+    /// specs/Asking.tla の BaseIsSilent。
+    #[test]
+    fn a_request_from_before_the_first_look_is_silent() {
+        let mut tracker = AlertTracker::default();
+        let mut asked = session(Status::Waiting);
+        asked.asked_at = Some(1);
+        for now in [10_000, 20_000] {
+            let found = tracker.update(std::slice::from_ref(&asked), |_| false, QUIET, now);
+            assert!(found.is_empty());
+        }
     }
 
     #[test]

@@ -70,6 +70,8 @@ pub struct Settings {
     pub memory_warning_mb: u32,
     pub notify_warnings: bool,
     pub notify_completion: bool,
+    /// 許可か答えを待って止まったとき
+    pub notify_waiting: bool,
     pub completion_sound: bool,
     /// 標準の音の代わりに、作った音を鳴らす
     pub use_custom_sound: bool,
@@ -122,6 +124,7 @@ impl Default for Settings {
             memory_warning_mb: 2048,
             notify_warnings: true,
             notify_completion: true,
+            notify_waiting: true,
             completion_sound: true,
             use_custom_sound: false,
             custom_sound: None,

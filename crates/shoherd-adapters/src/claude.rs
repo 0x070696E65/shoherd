@@ -7,7 +7,9 @@ use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::Value;
 use serde_json::value::RawValue;
-use shoherd_core::{LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd, first_line};
+use shoherd_core::{
+    Activity, LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd, first_line,
+};
 
 use crate::log::{Parser, parse_time, relative_to, start_turn};
 
@@ -17,8 +19,8 @@ pub struct ClaudeProcess {
     pub pid: u32,
     pub session_id: String,
     pub started_at: Millis,
-    /// `status` が `busy` か。書かれていなければ `None`
-    pub busy: Option<bool>,
+    /// `status` が表すこと。書かれていないか、知らない値なら `None`
+    pub activity: Option<Activity>,
 }
 
 /// 実行中の Claude Code の一覧。フォルダを読めなければエラーを返す。
@@ -30,6 +32,8 @@ pub fn claude_processes(claude_home: &Path) -> io::Result<Vec<ClaudeProcess>> {
         session_id: String,
         started_at: Millis,
         status: Option<String>,
+        waiting_for: Option<String>,
+        status_updated_at: Option<Millis>,
     }
 
     let mut processes = Vec::new();
@@ -47,7 +51,17 @@ pub fn claude_processes(claude_home: &Path) -> io::Result<Vec<ClaudeProcess>> {
                 pid: record.pid,
                 session_id: record.session_id,
                 started_at: record.started_at,
-                busy: record.status.map(|status| status == "busy"),
+                activity: match record.status.as_deref() {
+                    Some("busy") => Some(Activity::Busy),
+                    Some("idle") => Some(Activity::Idle),
+                    // 利用者が設定などの画面を開いただけのときも `waiting` になる。
+                    Some("waiting") if record.waiting_for.as_deref() != Some("dialog open") => {
+                        Some(Activity::Asking {
+                            since: record.status_updated_at,
+                        })
+                    }
+                    _ => None,
+                },
             });
         }
     }
@@ -365,6 +379,7 @@ impl ClaudeParser {
             started_at: at,
             timeout: input["timeout"].as_i64(),
             question,
+            needs_approval: false,
         });
     }
 
@@ -784,7 +799,8 @@ mod tests {
         fs::create_dir(&dir).unwrap();
         fs::write(
             dir.join("10.json"),
-            r#"{"pid":10,"sessionId":"a","startedAt":5,"status":"idle"}"#,
+            r#"{"pid":10,"sessionId":"a","startedAt":5,"status":"waiting",
+                "waitingFor":"permission prompt","statusUpdatedAt":7}"#,
         )
         .unwrap();
         fs::write(dir.join("11.json"), r#"{"pid":11,"#).unwrap();
@@ -795,7 +811,7 @@ mod tests {
                 pid: 10,
                 session_id: "a".into(),
                 started_at: 5,
-                busy: Some(false)
+                activity: Some(Activity::Asking { since: Some(7) })
             }]
         );
     }

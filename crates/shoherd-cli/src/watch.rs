@@ -262,6 +262,7 @@ mod tests {
             last_io: 0,
             turn_started_at: None,
             finished_at: None,
+            asked_at: None,
             last_duration: None,
             context_tokens: None,
             usage: Vec::new(),

@@ -62,7 +62,7 @@ It is a desktop app for macOS and Linux that stays in the menu bar, plus a `shoh
 ### Find the session that needs you
 
 - See each session's status, what it is working on, elapsed time, tokens, and CPU and memory use.
-- Get notified when a session stops responding, is interrupted, leaves processes behind, or changes the same working tree as another session. Completion notifications and sounds can be switched on and off.
+- Get notified when a session is waiting for your permission or answer, stops responding, is interrupted, leaves processes behind, or changes the same working tree as another session. Notifications for waiting and completed sessions, and completion sounds, can each be switched on and off.
 - Click a session's title to jump to the tool it runs in. A CLI session that has already ended resumes in a new terminal.
 - End the processes of a session that is stuck.
 

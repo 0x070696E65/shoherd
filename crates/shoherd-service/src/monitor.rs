@@ -4,12 +4,12 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use shoherd_adapters::{
-    AgyReader, ClaudeProcess, CmuxReader, CmuxSurface, GrokReader, HarnessHomes, LogFile, LogTail,
-    ProcessPlace, ProcessSource, ProcessTable, T3Reader, claude_processes, codex_thread_names,
-    recent_logs,
+    AgyReader, ClaudeProcess, CmuxReader, CmuxSurface, CodexServers, GrokReader, HarnessHomes,
+    LogFile, LogTail, ProcessPlace, ProcessSource, ProcessTable, T3Reader, claude_processes,
+    codex_thread_names, recent_logs,
 };
 use shoherd_core::{
-    Alert, AlertKind, AlertTracker, Footprint, Harness, Millis, Recent, Session, Snapshot,
+    Alert, AlertKind, AlertTracker, Footprint, Harness, Millis, Origin, Recent, Session, Snapshot,
     TerminateBlock,
 };
 
@@ -43,6 +43,7 @@ pub struct Monitor {
     names: ThreadNames,
     tracker: ProcessTracker,
     codex_cli: CodexCli,
+    codex_servers: CodexServers,
     alerts: AlertTracker,
     recent: Recent,
     t3: T3Reader,
@@ -101,6 +102,7 @@ impl Monitor {
             names: ThreadNames::default(),
             tracker: ProcessTracker::default(),
             codex_cli: CodexCli::default(),
+            codex_servers: CodexServers::default(),
             alerts: AlertTracker::default(),
             recent: Recent::default(),
             t3: T3Reader::default(),
@@ -134,7 +136,21 @@ impl Monitor {
         let grok = grok.map(|(path, watched)| (path.as_path(), watched.tail.facts()));
         self.grok.refresh(grok, now);
         self.names.refresh(&homes);
-        let scan = self.match_codex_cli(scan);
+        let mut scan = self.match_codex_cli(scan);
+        // 聞く相手は CLI が動かすサーバーなので、終わっていない CLI の会話があるときだけ聞く。
+        // 端末を閉じても、サーバーは会話を動かし続ける。
+        let is_open = |watched: &Watched| {
+            let log = watched.tail.facts();
+            let is_cli = log.is_subagent || origin_of(log) == Origin::CodexCli;
+            let turn = log.turn.as_ref();
+            watched.tail.harness() == Harness::Codex
+                && is_cli
+                && turn.is_some_and(|turn| turn.ended.is_none())
+        };
+        if self.logs.values().any(is_open) {
+            let homes = homes.of(Harness::Codex);
+            scan.codex_asking = self.codex_servers.asking(homes, now);
+        }
         let round = Round {
             store,
             scan: &scan,
@@ -263,6 +279,7 @@ impl Monitor {
             claude,
             table: self.source.list(),
             codex_cli: HashMap::new(),
+            codex_asking: HashMap::new(),
             own_pid: self.own_pid,
             now,
         }

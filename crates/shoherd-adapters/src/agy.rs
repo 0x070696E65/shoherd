@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use rusqlite::{Connection, OptionalExtension};
 use serde::Deserialize;
 use serde_json::{Map, Value};
-use shoherd_core::{LogFacts, Millis, PendingTool, ToolCall, TurnEnd, first_line};
+use shoherd_core::{Activity, LogFacts, Millis, PendingTool, ToolCall, TurnEnd, first_line};
 
 use crate::discover::{entries, modified_at};
 use crate::disk::Stored;
@@ -336,6 +336,7 @@ impl Parser for AgyParser {
             facts.pending.push(PendingTool {
                 id: String::new(),
                 question: call.question(),
+                needs_approval: false,
                 call: summary,
                 started_at: at,
                 timeout: None,
@@ -402,7 +403,7 @@ impl AgyConversation {
     ///
     /// 会話ログには、途中の発言も最後の返事と同じ形で残る。DB は少し遅れて変わる。
     /// 両方が終わったと言うまで、処理中として扱う（specs/AgyTurn.tla）。
-    pub fn complete(&self, log: &mut LogFacts, has_exited: bool, now: Millis) -> Option<bool> {
+    pub fn complete(&self, log: &mut LogFacts, has_exited: bool, now: Millis) -> Option<Activity> {
         log.title.clone_from(&self.title);
         log.cwd.clone_from(&self.cwd);
         if !self.running {
@@ -419,7 +420,11 @@ impl AgyConversation {
         {
             turn.ended = None;
         }
-        Some(!self.waiting)
+        Some(if self.waiting {
+            Activity::Asking { since: None }
+        } else {
+            Activity::Busy
+        })
     }
 }
 

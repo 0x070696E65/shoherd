@@ -34,6 +34,8 @@ pub(crate) fn conversations_of(pid: u32) -> Vec<String> {
 pub struct CodexParser {
     facts: LogFacts,
     has_meta: bool,
+    /// 砂場の外で動かすときに、利用者の許可を求める設定か
+    asks_user: bool,
 }
 
 #[derive(Deserialize)]
@@ -108,6 +110,7 @@ impl Parser for CodexParser {
 
         match kind.as_str() {
             "session_meta" => self.meta(payload),
+            "turn_context" => self.asks_user = asks_user(payload),
             "event_msg" => {
                 if let Some(at) = at {
                     self.event(payload, at);
@@ -264,6 +267,7 @@ impl CodexParser {
                         })
                         .unwrap_or_default()
                 });
+                let needs_approval = self.asks_user && body.contains("require_escalated");
                 let call = tool_call(name, &body);
                 self.facts.last_tool = Some(call.clone());
                 self.facts.last_io = at;
@@ -273,6 +277,7 @@ impl CodexParser {
                     started_at: at,
                     timeout: None,
                     question,
+                    needs_approval,
                 });
             }
             "function_call_output" | "custom_tool_call_output" => {
@@ -335,6 +340,25 @@ impl CodexParser {
             ended: Some((at, end)),
         });
     }
+}
+
+/// 許可を求める相手が利用者か。求めずに断る設定と、ほかのモデルに審査させる設定がある。
+fn asks_user(payload: &str) -> bool {
+    #[derive(Deserialize)]
+    struct Context {
+        #[serde(default)]
+        approval_policy: Value,
+        approvals_reviewer: Option<String>,
+    }
+    let Ok(context) = serde_json::from_str::<Context>(payload) else {
+        return false;
+    };
+    let policy = &context.approval_policy;
+    let is_asked = match policy.as_str() {
+        Some(name) => name != "never",
+        None => policy["granular"]["sandbox_approval"] == true,
+    };
+    is_asked && context.approvals_reviewer.is_none_or(|name| name == "user")
 }
 
 /// `exec` などの入力はコードなので、その中のコマンドを取り出す。
@@ -438,6 +462,41 @@ mod tests {
             parser.push(line.to_string().as_bytes());
         }
         parser.facts
+    }
+
+    #[test]
+    fn a_call_out_of_the_sandbox_needs_the_user_only_when_the_settings_ask() {
+        let needs = |policy: Value, reviewer: &str, code: &str| {
+            let context = json!({"approval_policy": policy, "approvals_reviewer": reviewer});
+            let call = json!({"type": "custom_tool_call", "call_id": "x", "name": "exec",
+                "input": code});
+            let facts = parse(&[
+                meta(),
+                started(),
+                line(1, "turn_context", context),
+                line(2, "response_item", call),
+            ]);
+            facts.pending[0].needs_approval
+        };
+        let out = r#"tools.exec_command({"cmd":"ls","sandbox_permissions":"require_escalated"})"#;
+        assert!(needs(json!("on-request"), "user", out));
+        assert!(needs(
+            json!({"granular": {"sandbox_approval": true}}),
+            "user",
+            out
+        ));
+        assert!(!needs(
+            json!({"granular": {"sandbox_approval": false}}),
+            "user",
+            out
+        ));
+        assert!(!needs(json!("never"), "user", out));
+        assert!(!needs(json!("on-request"), "auto_review", out));
+        assert!(!needs(
+            json!("on-request"),
+            "user",
+            r#"tools.exec_command({"cmd":"ls"})"#
+        ));
     }
 
     #[cfg(unix)]

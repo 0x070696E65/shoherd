@@ -4,8 +4,8 @@ use std::collections::{HashMap, HashSet};
 
 use shoherd_adapters::{ClaudeProcess, ProcessInfo, ProcessTable, is_agy, is_codex, is_grok};
 use shoherd_core::{
-    Harness, Leftover, Liveness, LogFacts, Millis, Origin, ProcessFacts, ProcessState, ProcessView,
-    TerminateBlock, TurnEnd,
+    Activity, Harness, Leftover, Liveness, LogFacts, Millis, Origin, ProcessFacts, ProcessState,
+    ProcessView, TerminateBlock, TurnEnd,
 };
 
 /// 記録の時刻と起動時刻がこれ以上違えば、PID が使い回されたとみなす。
@@ -46,6 +46,8 @@ pub struct Scan {
     pub claude: Option<Vec<ClaudeProcess>>,
     /// Codex の CLI と対応するプロセス。キーはセッション ID
     pub codex_cli: HashMap<String, u32>,
+    /// Codex のサーバーが答えた、会話ごとの、許可か答えを待っているか
+    pub codex_asking: HashMap<String, bool>,
     pub own_pid: u32,
     pub now: Millis,
 }
@@ -120,22 +122,27 @@ impl ProcessTracker {
                         Some((record, ProcessId::of(recorded_process(record, table)?)))
                     })
                     .collect();
-                // 状態が食い違うときは、どちらかが処理中なら処理中とする。
-                let busy = records
+                // 状態が食い違うときは、待っているもの、処理中のものの順に選ぶ。
+                let activity = records
                     .iter()
-                    .filter_map(|(record, _)| record.busy)
-                    .reduce(|a, b| a || b);
+                    .filter_map(|(record, _)| record.activity)
+                    .min_by_key(|activity| match activity {
+                        Activity::Asking { .. } => 0,
+                        Activity::Busy => 1,
+                        Activity::Idle => 2,
+                    });
                 let roots = records.into_iter().map(|(_, root)| root).collect();
-                self.own_process(id, roots, busy, log, table, scan)
+                self.own_process(id, roots, activity, log, table, scan)
             }
             Harness::Codex => {
+                let activity = codex_activity(log, scan);
                 if let Some(process) = scan
                     .codex_cli
                     .get(&log.session_id)
                     .and_then(|pid| table.get(*pid))
                 {
                     let roots = vec![ProcessId::of(process)];
-                    return self.own_process(id, roots, None, log, table, scan);
+                    return self.own_process(id, roots, activity, log, table, scan);
                 }
                 if let Some(tracked) = self.sessions.get(id) {
                     if tracked.roots.iter().any(|root| root.find(table).is_some()) {
@@ -148,7 +155,9 @@ impl ProcessTracker {
                     // 終わった後に書かれていれば、別のプロセスで再開している。
                     self.sessions.remove(id);
                 }
-                shared_codex(origin, log, table)
+                let mut attached = shared_codex(origin, log, table);
+                attached.facts.activity = activity;
+                attached
             }
             Harness::Agy | Harness::Grok => {
                 let has = |process: &&ProcessInfo| process.conversations.contains(&log.session_id);
@@ -179,7 +188,7 @@ impl ProcessTracker {
         &mut self,
         id: &str,
         roots: Vec<ProcessId>,
-        busy: Option<bool>,
+        activity: Option<Activity>,
         log: &LogFacts,
         table: &ProcessTable,
         scan: &Scan,
@@ -248,7 +257,7 @@ impl ProcessTracker {
         Attached {
             facts: ProcessFacts {
                 liveness,
-                busy,
+                activity,
                 leftovers: leftovers(tracked, &family, log, alive),
             },
             view: ProcessView {
@@ -350,6 +359,24 @@ fn leftovers(
         .collect();
     leftovers.sort_by_key(|leftover| leftover.pid);
     leftovers
+}
+
+/// Codex は、許可を求めたことをログに書かない。サーバーに聞けた会話のほかは、許可の要るコマンドを
+/// 呼んだのに、まだ何も動いていないことから決める。
+fn codex_activity(log: &LogFacts, scan: &Scan) -> Option<Activity> {
+    const ASKING: Activity = Activity::Asking { since: None };
+    if let Some(is_asking) = scan.codex_asking.get(&log.session_id) {
+        return is_asking.then_some(ASKING);
+    }
+    let table = scan.table.as_ref()?;
+    let tool = log.pending.last().filter(|tool| tool.needs_approval)?;
+    let has_started = |process: &ProcessInfo| {
+        // ほかの会話のコマンドかもしれないが、迷えば待っていないとみなす。
+        process.started_at + LAUNCH_SKEW >= tool.started_at
+            && table.ancestors(process.pid).into_iter().any(is_codex)
+    };
+    let is_late = scan.now - tool.started_at >= LAUNCH_SKEW;
+    (is_late && !table.iter().any(has_started)).then_some(ASKING)
 }
 
 /// 多数のスレッドが共有する Codex のサーバー。
@@ -483,7 +510,7 @@ fn unknown() -> Attached {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use shoherd_core::Turn;
+    use shoherd_core::{PendingTool, ToolCall, Turn};
 
     const NOW: Millis = 1_000_000;
 
@@ -531,7 +558,7 @@ mod tests {
             pid,
             session_id: "s".into(),
             started_at: 1_900,
-            busy: Some(true),
+            activity: Some(Activity::Busy),
         }
     }
 
@@ -546,6 +573,7 @@ mod tests {
             table: Some(table.clone()),
             claude: Some(records.to_vec()),
             codex_cli: HashMap::new(),
+            codex_asking: HashMap::new(),
             own_pid,
             now: NOW,
         };
@@ -565,6 +593,49 @@ mod tests {
             .iter()
             .map(|left| left.pid)
             .collect()
+    }
+
+    #[test]
+    fn codex_waits_for_permission_until_the_command_starts() {
+        let mut log = log(None);
+        log.pending = vec![PendingTool {
+            id: "c1".into(),
+            call: ToolCall {
+                name: "Shell".into(),
+                detail: Some("pnpm publish".into()),
+            },
+            started_at: NOW - 60_000,
+            timeout: None,
+            question: None,
+            needs_approval: true,
+        }];
+        let server = process(17, 1, 17, 55_000, "codex app-server");
+        let tool_server = process(18, 17, 17, 56_000, "node mcp.js");
+        let command = process(19, 17, 19, NOW - 40_000, "pnpm publish");
+        let activity = |log: &LogFacts, processes: &[&ProcessInfo], answer: Option<bool>| {
+            let scan = Scan {
+                table: Some(ProcessTable::new(processes.iter().copied().cloned())),
+                claude: None,
+                codex_cli: HashMap::new(),
+                codex_asking: answer
+                    .map(|one| ("s".to_owned(), one))
+                    .into_iter()
+                    .collect(),
+                own_pid: 1,
+                now: NOW,
+            };
+            codex_activity(log, &scan)
+        };
+        let asking = Some(Activity::Asking { since: None });
+        assert_eq!(activity(&log, &[&server, &tool_server], None), asking);
+        let started = [&server, &tool_server, &command];
+        assert_eq!(activity(&log, &started, None), None);
+        // サーバーが答えたときは、それに従う。
+        assert_eq!(activity(&log, &started, Some(true)), asking);
+        assert_eq!(activity(&log, &[&server], Some(false)), None);
+
+        log.pending[0].needs_approval = false;
+        assert_eq!(activity(&log, &[&server], None), None);
     }
 
     #[test]
@@ -617,6 +688,7 @@ mod tests {
                 table: Some(ProcessTable::new([process])),
                 claude: None,
                 codex_cli: HashMap::new(),
+                codex_asking: HashMap::new(),
                 own_pid: 0,
                 now: NOW,
             };
@@ -667,6 +739,7 @@ mod tests {
                 table,
                 claude,
                 codex_cli: HashMap::new(),
+                codex_asking: HashMap::new(),
                 own_pid: 0,
                 now: NOW,
             };

@@ -899,6 +899,54 @@ fn a_thread_waiting_for_its_background_work_is_still_running() {
     assert_eq!(scene.status(), Status::Completed);
 }
 
+/// Codex は許可を求めたことをログに書かないので、T3 Code の記録で知る。
+#[test]
+fn a_codex_thread_asking_for_permission_in_t3_code_is_reported() {
+    let scene = scene();
+    let db = t3_database(&scene);
+    db.execute_batch(
+        "CREATE TABLE orchestration_v2_projection_runtime_requests (thread_id, status, created_at);",
+    )
+    .unwrap();
+    let native = json!({"nativeThreadRef": {"nativeId": A}}).to_string();
+    let link = "UPDATE orchestration_v2_projection_provider_threads
+         SET payload_json = ?1 WHERE thread_id = 'a'";
+    db.execute(link, [native]).unwrap();
+    let step = |sql: &str| {
+        std::thread::sleep(Duration::from_millis(20));
+        db.execute_batch(sql).unwrap();
+        scene.service.step();
+        (scene.status(), scene.notified())
+    };
+    scene.start_codex(51, 10 * MINUTE, &["codex", "app-server"]);
+    let lines = codex::start(MINUTE, A, &scene.repo, "T3 Code", "公開して");
+    scene.world.append(&scene.world.codex_log(A), &lines, 0);
+    scene.service.step();
+    assert_eq!((scene.status(), scene.notified()), (Status::Running, 0));
+
+    // 求めてから5秒を過ぎたものだけを知らせる。
+    let ask = |seconds: i64| {
+        format!(
+            "INSERT INTO orchestration_v2_projection_runtime_requests VALUES
+               ('a', 'pending', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-{seconds} seconds'))"
+        )
+    };
+    let answer = "UPDATE orchestration_v2_projection_runtime_requests SET status = 'resolved'";
+    assert_eq!(step(&ask(0)), (Status::Waiting, 0));
+    assert_eq!(step(answer), (Status::Running, 0));
+    assert_eq!(step(&ask(9)), (Status::Waiting, 1));
+    assert_eq!(step(""), (Status::Waiting, 1));
+    let heading = scene.world.fake.state().notified[0].clone();
+    assert!(format!("{heading:?}").contains("入力待ち"), "{heading:?}");
+    assert_eq!(step(answer), (Status::Running, 1));
+
+    // 設定で止められる。
+    let mut settings = scene.service.settings();
+    settings.notify_waiting = false;
+    scene.service.update_settings(settings).unwrap();
+    assert_eq!(step(&ask(7)), (Status::Waiting, 1));
+}
+
 /// 終わったセッションでも、動いていた cmux の画面を開く。
 #[test]
 fn a_session_in_cmux_opens_its_surface() {

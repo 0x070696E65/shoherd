@@ -62,7 +62,7 @@ C’est une app de bureau pour macOS et Linux qui reste dans la barre des menus,
 ### Trouver la session qui a besoin de vous
 
 - Consultez l’état de chaque session, son travail en cours, le temps écoulé, les tokens et l’utilisation du CPU et de la mémoire.
-- Recevez une notification quand une session ne répond pas, est interrompue, laisse des processus résiduels ou modifie le même worktree qu’une autre session. Les notifications et les sons de fin peuvent être activés ou désactivés.
+- Recevez une notification quand une session attend votre autorisation ou votre réponse, ne répond pas, est interrompue, laisse des processus résiduels ou modifie le même worktree qu’une autre session. Les notifications d’attente, celles de fin et les sons peuvent être activés ou désactivés séparément.
 - Cliquez sur le titre d’une session pour ouvrir l’outil dans lequel elle s’exécute. Une session CLI déjà terminée reprend dans un nouveau terminal.
 - Arrêtez les processus d’une session bloquée.
 
