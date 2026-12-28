@@ -25,7 +25,12 @@ export function Header({ locale, copy, versions }: Props) {
       <a className="section-link" href={`${home}#tools`}>
         {copy.nav.tools}
       </a>
-      <a className="icon-link" href={LINKS.repository} data-click="github-header">
+      <a
+        className="icon-link"
+        href={LINKS.repository}
+        aria-label="GitHub"
+        data-click="github-header"
+      >
         <GitHub />
         <span>GitHub</span>
       </a>
