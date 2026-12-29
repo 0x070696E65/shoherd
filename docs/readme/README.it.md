@@ -1,4 +1,4 @@
-<p align="center"><img src="apps/desktop/app-icon.svg" width="120" alt=""></p>
+<p align="center"><img src="../../apps/desktop/app-icon.svg" width="120" alt=""></p>
 
 <h1 align="center">ShoHerd</h1>
 
@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/hukusuke1007/shoherd/releases/latest"><img src="https://img.shields.io/github/v/release/hukusuke1007/shoherd?label=release" alt="latest release"></a>
   <a href="https://github.com/hukusuke1007/shoherd/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/hukusuke1007/shoherd/ci.yml?branch=main&label=CI" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
+  <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
   <a href="#installazione"><img src="https://img.shields.io/badge/macOS-supported-blue" alt="macOS: supported"></a>
   <a href="#installazione"><img src="https://img.shields.io/badge/Linux-preview-blue" alt="Linux: preview"></a>
 </p>
@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> |
+  <a href="../../README.md">English</a> |
   <a href="README.ja.md">日本語</a> |
   <a href="README.zh-Hans.md">简体中文</a> |
   <a href="README.zh-Hant.md">繁體中文</a> |
@@ -52,7 +52,7 @@ ShoHerd rende di nuovo visibile il lavoro che affidi agli agenti.
 
 Funziona con Claude Code, Codex, Antigravity, Grok e OpenCode. Non devi cambiare il modo in cui li usi, e ShoHerd non invia mai le tue conversazioni da nessuna parte.
 
-<p align="center"><img src="docs/images/sessions.it.webp" alt="Elenco delle sessioni in ShoHerd con stato, tempo trascorso e un avviso di conflitto"></p>
+<p align="center"><img src="../images/sessions.it.webp" alt="Elenco delle sessioni in ShoHerd con stato, tempo trascorso e un avviso di conflitto"></p>
 
 È un’app desktop per macOS e Linux che resta nella barra dei menu, con in più il comando `shoherd`. Tutto viene eseguito sul tuo computer. Non servono account e non c’è telemetria.
 
@@ -69,19 +69,19 @@ Funziona con Claude Code, Codex, Antigravity, Grok e OpenCode. Non devi cambiare
 
 ### Vedere cosa viene inviato all’agente
 
-![Il contesto di una sessione, diviso in definizioni degli strumenti, file di istruzioni, messaggi e altro, con la dimensione di ogni parte](docs/images/context.it.webp)
+![Il contesto di una sessione, diviso in definizioni degli strumenti, file di istruzioni, messaggi e altro, con la dimensione di ogni parte](../images/context.it.webp)
 
 Espandi una sessione per vedere il contesto attuale: definizioni degli strumenti, prompt di sistema, file di istruzioni, riepiloghi e messaggi, con una stima dei token di ogni parte. Puoi anche aprire il testo completo nel tuo editor.
 
 ### Vedere con chi comunica
 
-![Il traffico di rete di una sessione, con host, scopo, byte inviati e ricevuti e durata](docs/images/network.it.webp)
+![Il traffico di rete di una sessione, con host, scopo, byte inviati e ricevuti e durata](../images/network.it.webp)
 
 La scheda Rete elenca le richieste a modelli, server MCP, siti web e host raggiunti dai comandi, con i byte inviati e ricevuti e la durata. Puoi esportare l’elenco in un file di log.
 
 ### Recuperare spazio su disco
 
-![Lo spazio usato dagli agenti, con le cartelle che hanno creato dalla più grande alla più piccola](docs/images/storage.it.webp)
+![Lo spazio usato dagli agenti, con le cartelle che hanno creato dalla più grande alla più piccola](../images/storage.it.webp)
 
 Gli agenti lasciano dietro di sé `node_modules`, file di build, worktree e vecchie conversazioni. ShoHerd li trova, ne mostra la dimensione e sposta nel Cestino quelli che scegli. Non elimina mai nulla in modo definitivo.
 
@@ -167,11 +167,11 @@ ShoHerd conserva le proprie impostazioni in `~/Library/Application Support/app.p
 
 ## Contribuire
 
-Esegui `pnpm install` e `pnpm dev` per avviare l’app dal codice sorgente. [CONTRIBUTING.md](CONTRIBUTING.md) (in inglese) descrive i controlli da eseguire, la struttura del repository e i documenti di progettazione.
+Esegui `pnpm install` e `pnpm dev` per avviare l’app dal codice sorgente. [CONTRIBUTING.md](../../CONTRIBUTING.md) (in inglese) descrive i controlli da eseguire, la struttura del repository e i documenti di progettazione.
 
 ## Licenza
 
-[MIT](LICENSE). Le licenze delle librerie usate sono elencate nell’app, in Impostazioni > Informazioni.
+[MIT](../../LICENSE). Le licenze delle librerie usate sono elencate nell’app, in Impostazioni > Informazioni.
 
 ShoHerd è un progetto non ufficiale e non è affiliato ad Anthropic, OpenAI, Google, xAI, OpenCode, T3 Tools, cmux, Herdr o Orca, né approvato da loro. I nomi e i loghi dei prodotti appartengono ai rispettivi proprietari e non sono coperti dalla licenza MIT. Su macOS l’app mostra le icone degli strumenti installati sul tuo computer.
 

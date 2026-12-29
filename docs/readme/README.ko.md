@@ -1,4 +1,4 @@
-<p align="center"><img src="apps/desktop/app-icon.svg" width="120" alt=""></p>
+<p align="center"><img src="../../apps/desktop/app-icon.svg" width="120" alt=""></p>
 
 <h1 align="center">ShoHerd</h1>
 
@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/hukusuke1007/shoherd/releases/latest"><img src="https://img.shields.io/github/v/release/hukusuke1007/shoherd?label=release" alt="latest release"></a>
   <a href="https://github.com/hukusuke1007/shoherd/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/hukusuke1007/shoherd/ci.yml?branch=main&label=CI" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
+  <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
   <a href="#설치"><img src="https://img.shields.io/badge/macOS-supported-blue" alt="macOS: supported"></a>
   <a href="#설치"><img src="https://img.shields.io/badge/Linux-preview-blue" alt="Linux: preview"></a>
 </p>
@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> |
+  <a href="../../README.md">English</a> |
   <a href="README.ja.md">日本語</a> |
   <a href="README.zh-Hans.md">简体中文</a> |
   <a href="README.zh-Hant.md">繁體中文</a> |
@@ -52,7 +52,7 @@ ShoHerd는 맡겨 두고 보이지 않게 된 에이전트의 작업을 다시 �
 
 Claude Code, Codex, Antigravity, Grok, OpenCode를 지원합니다. 평소 사용 방식을 바꿀 필요가 없고, ShoHerd가 대화 내용을 외부로 보내는 일도 없습니다.
 
-<p align="center"><img src="docs/images/sessions.ko.webp" alt="ShoHerd의 세션 목록. 상태, 경과 시간, 충돌 경고가 표시됨"></p>
+<p align="center"><img src="../images/sessions.ko.webp" alt="ShoHerd의 세션 목록. 상태, 경과 시간, 충돌 경고가 표시됨"></p>
 
 메뉴 막대에 상주하는 macOS·Linux용 데스크톱 앱이며, 터미널에서 쓰는 `shoherd` 명령도 있습니다. 모든 것이 내 컴퓨터에서 실행됩니다. 계정도 필요 없고, 사용 정보를 수집하지도 않습니다.
 
@@ -69,19 +69,19 @@ Claude Code, Codex, Antigravity, Grok, OpenCode를 지원합니다. 평소 사�
 
 ### 에이전트에 무엇이 전달되는지 보기
 
-![세션의 컨텍스트. 도구 정의, 지시 파일, 메시지 등의 크기가 나열되어 있음](docs/images/context.ko.webp)
+![세션의 컨텍스트. 도구 정의, 지시 파일, 메시지 등의 크기가 나열되어 있음](../images/context.ko.webp)
 
 세션을 펼치면 현재 컨텍스트를 볼 수 있습니다. 도구 정의, 시스템 프롬프트, 지시 파일, 요약, 메시지로 나누어 각각의 대략적인 토큰 수를 보여 줍니다. 전체 텍스트를 편집기에서 열 수도 있습니다.
 
 ### 어디와 통신하는지 보기
 
-![세션의 네트워크 통신. 호스트, 용도, 송수신량, 소요 시간이 나열되어 있음](docs/images/network.ko.webp)
+![세션의 네트워크 통신. 호스트, 용도, 송수신량, 소요 시간이 나열되어 있음](../images/network.ko.webp)
 
 네트워크 탭에는 모델, MCP 서버, 웹사이트, 명령이 접속한 호스트로 보낸 요청이 송수신량, 소요 시간과 함께 표시됩니다. 목록은 로그 파일로 내보낼 수 있습니다.
 
 ### 디스크 공간 되찾기
 
-![에이전트가 사용하는 저장 공간. 에이전트가 만든 폴더가 큰 순서대로 나열되어 있음](docs/images/storage.ko.webp)
+![에이전트가 사용하는 저장 공간. 에이전트가 만든 폴더가 큰 순서대로 나열되어 있음](../images/storage.ko.webp)
 
 에이전트는 `node_modules`, 빌드 결과물, 워크트리, 오래된 대화를 남깁니다. ShoHerd는 이것들을 찾아 크기를 보여 주고, 선택한 것을 휴지통으로 옮깁니다. 완전히 삭제하는 일은 없습니다.
 
@@ -167,11 +167,11 @@ ShoHerd의 설정은 macOS에서는 `~/Library/Application Support/app.product.s
 
 ## 기여하기
 
-`pnpm install`과 `pnpm dev`를 실행하면 소스에서 앱이 시작됩니다. 실행해야 할 검사, 저장소 구조, 설계 문서는 [CONTRIBUTING.md](CONTRIBUTING.md)(영어)에 정리되어 있습니다.
+`pnpm install`과 `pnpm dev`를 실행하면 소스에서 앱이 시작됩니다. 실행해야 할 검사, 저장소 구조, 설계 문서는 [CONTRIBUTING.md](../../CONTRIBUTING.md)(영어)에 정리되어 있습니다.
 
 ## 라이선스
 
-[MIT](LICENSE) 라이선스입니다. 사용한 라이브러리의 라이선스는 앱의 설정 > 앱 정보에서 볼 수 있습니다.
+[MIT](../../LICENSE) 라이선스입니다. 사용한 라이브러리의 라이선스는 앱의 설정 > 앱 정보에서 볼 수 있습니다.
 
 ShoHerd는 비공식 프로젝트이며 Anthropic, OpenAI, Google, xAI, OpenCode, T3 Tools, cmux, Herdr, Orca와 제휴 관계가 없고 승인을 받지도 않았습니다. 제품 이름과 로고는 각 소유자의 것이며 MIT 라이선스가 적용되지 않습니다. macOS에서는 컴퓨터에 설치된 도구의 아이콘을 표시합니다.
 

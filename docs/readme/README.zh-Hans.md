@@ -1,4 +1,4 @@
-<p align="center"><img src="apps/desktop/app-icon.svg" width="120" alt=""></p>
+<p align="center"><img src="../../apps/desktop/app-icon.svg" width="120" alt=""></p>
 
 <h1 align="center">ShoHerd</h1>
 
@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/hukusuke1007/shoherd/releases/latest"><img src="https://img.shields.io/github/v/release/hukusuke1007/shoherd?label=release" alt="latest release"></a>
   <a href="https://github.com/hukusuke1007/shoherd/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/hukusuke1007/shoherd/ci.yml?branch=main&label=CI" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
+  <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
   <a href="#安装"><img src="https://img.shields.io/badge/macOS-supported-blue" alt="macOS: supported"></a>
   <a href="#安装"><img src="https://img.shields.io/badge/Linux-preview-blue" alt="Linux: preview"></a>
 </p>
@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> |
+  <a href="../../README.md">English</a> |
   <a href="README.ja.md">日本語</a> |
   简体中文 |
   <a href="README.zh-Hant.md">繁體中文</a> |
@@ -52,7 +52,7 @@ ShoHerd 让你交给代理、却看不见的工作重新清晰可见。
 
 支持 Claude Code、Codex、Antigravity、Grok 和 OpenCode。你无需改变平时的用法，ShoHerd 也绝不会把对话内容发送到外部。
 
-<p align="center"><img src="docs/images/sessions.zh-Hans.webp" alt="ShoHerd 的会话列表，显示状态、已用时间和冲突警告"></p>
+<p align="center"><img src="../images/sessions.zh-Hans.webp" alt="ShoHerd 的会话列表，显示状态、已用时间和冲突警告"></p>
 
 它是一款常驻菜单栏的 macOS 和 Linux 桌面应用，另外还提供 `shoherd` 命令。一切都在你的电脑上运行，无需账号，也不收集使用数据。
 
@@ -69,19 +69,19 @@ ShoHerd 让你交给代理、却看不见的工作重新清晰可见。
 
 ### 查看发送给代理的内容
 
-![会话的上下文，按工具定义、指令文件、消息等分类，并显示各部分的大小](docs/images/context.zh-Hans.webp)
+![会话的上下文，按工具定义、指令文件、消息等分类，并显示各部分的大小](../images/context.zh-Hans.webp)
 
 展开会话即可查看当前的上下文：工具定义、系统提示词、指令文件、摘要和消息，以及各部分大约占用的 token 数。你也可以在编辑器中打开全文。
 
 ### 查看它在与谁通信
 
-![会话的网络通信，包括主机、用途、收发字节数和耗时](docs/images/network.zh-Hans.webp)
+![会话的网络通信，包括主机、用途、收发字节数和耗时](../images/network.zh-Hans.webp)
 
 “网络”标签页列出发往模型、MCP 服务器、网站以及命令所访问主机的请求，并显示收发字节数和耗时。你可以把列表导出为日志文件。
 
 ### 找回磁盘空间
 
-![代理使用的存储空间，按从大到小列出它们创建的文件夹](docs/images/storage.zh-Hans.webp)
+![代理使用的存储空间，按从大到小列出它们创建的文件夹](../images/storage.zh-Hans.webp)
 
 代理会留下 `node_modules`、构建产物、工作树和旧对话。ShoHerd 会找到它们、显示大小，并把你选中的移到废纸篓。它从不永久删除任何内容。
 
@@ -167,11 +167,11 @@ ShoHerd 自己的设置在 macOS 上保存在 `~/Library/Application Support/app
 
 ## 参与开发
 
-运行 `pnpm install` 和 `pnpm dev` 即可从源代码启动应用。需要运行的检查、仓库结构和设计文档见 [CONTRIBUTING.md](CONTRIBUTING.md)（英文）。
+运行 `pnpm install` 和 `pnpm dev` 即可从源代码启动应用。需要运行的检查、仓库结构和设计文档见 [CONTRIBUTING.md](../../CONTRIBUTING.md)（英文）。
 
 ## 许可证
 
-[MIT](LICENSE)。所用开源库的许可证可在应用的“设置”>“关于”中查看。
+[MIT](../../LICENSE)。所用开源库的许可证可在应用的“设置”>“关于”中查看。
 
 ShoHerd 是非官方项目，与 Anthropic、OpenAI、Google、xAI、OpenCode、T3 Tools、cmux、Herdr 或 Orca 没有关联，也未获得其认可。产品名称和标志归各自所有者所有，不在 MIT 许可证的范围内。在 macOS 上，应用会显示你电脑上已安装工具的图标。
 

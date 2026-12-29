@@ -1,4 +1,4 @@
-<p align="center"><img src="apps/desktop/app-icon.svg" width="120" alt=""></p>
+<p align="center"><img src="../../apps/desktop/app-icon.svg" width="120" alt=""></p>
 
 <h1 align="center">ShoHerd</h1>
 
@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/hukusuke1007/shoherd/releases/latest"><img src="https://img.shields.io/github/v/release/hukusuke1007/shoherd?label=release" alt="latest release"></a>
   <a href="https://github.com/hukusuke1007/shoherd/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/hukusuke1007/shoherd/ci.yml?branch=main&label=CI" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
+  <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
   <a href="#インストール"><img src="https://img.shields.io/badge/macOS-supported-blue" alt="macOS: supported"></a>
   <a href="#インストール"><img src="https://img.shields.io/badge/Linux-preview-blue" alt="Linux: preview"></a>
 </p>
@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> |
+  <a href="../../README.md">English</a> |
   日本語 |
   <a href="README.zh-Hans.md">简体中文</a> |
   <a href="README.zh-Hant.md">繁體中文</a> |
@@ -52,7 +52,7 @@ ShoHerd は、任せきりで見えなくなったエージェントの仕事を
 
 Claude Code、Codex、Antigravity、Grok、OpenCode に対応しています。いつもの使い方を変える必要はなく、ShoHerd が会話の内容を外に送ることもありません。
 
-<p align="center"><img src="docs/images/sessions.ja.webp" alt="ShoHerd のセッション一覧。状態、経過時間、衝突の警告が並ぶ"></p>
+<p align="center"><img src="../images/sessions.ja.webp" alt="ShoHerd のセッション一覧。状態、経過時間、衝突の警告が並ぶ"></p>
 
 macOS と Linux のデスクトップアプリで、メニューバーに常駐します。ターミナルで使う `shoherd` コマンドもあります。すべて手元の PC で動き、アカウントの登録も利用状況の送信もありません。
 
@@ -69,19 +69,19 @@ macOS と Linux のデスクトップアプリで、メニューバーに常駐�
 
 ### エージェントに何が送られているかがわかる
 
-![セッションのコンテキスト。ツールの定義、指示ファイル、メッセージなどの量が並ぶ](docs/images/context.ja.webp)
+![セッションのコンテキスト。ツールの定義、指示ファイル、メッセージなどの量が並ぶ](../images/context.ja.webp)
 
 セッションの行を開くと、今のコンテキストを確かめられます。ツールの定義、システムプロンプト、指示ファイル、要約、メッセージに分け、それぞれのおおよそのトークン数を示します。全文をエディタで開くこともできます。
 
 ### どこと通信しているかがわかる
 
-![セッションの通信。相手、内容、送受信の量、時間が並ぶ](docs/images/network.ja.webp)
+![セッションの通信。相手、内容、送受信の量、時間が並ぶ](../images/network.ja.webp)
 
 「ネットワーク」には、モデル、MCP サーバー、Web サイト、コマンドの通信先が、送受信の量とかかった時間と一緒に並びます。一覧はログファイルに書き出せます。
 
 ### 容量を取り戻せる
 
-![エージェントのストレージ使用量。作ったフォルダが大きい順に並ぶ](docs/images/storage.ja.webp)
+![エージェントのストレージ使用量。作ったフォルダが大きい順に並ぶ](../images/storage.ja.webp)
 
 エージェントが動いた後には、`node_modules`、ビルドの結果、作業ツリー、古い会話が残ります。ShoHerd はそれらを見つけて容量を示し、選んだものをゴミ箱に移します。完全な削除はしません。
 
@@ -167,11 +167,11 @@ ShoHerd の設定は、macOS では `~/Library/Application Support/app.product.s
 
 ## 開発に参加する
 
-`pnpm install` と `pnpm dev` で、ソースからアプリを起動できます。変更の確かめ方、リポジトリの構成、設計の文書は [CONTRIBUTING.ja.md](CONTRIBUTING.ja.md) にまとめています。
+`pnpm install` と `pnpm dev` で、ソースからアプリを起動できます。変更の確かめ方、リポジトリの構成、設計の文書は [CONTRIBUTING.ja.md](../../CONTRIBUTING.ja.md) にまとめています。
 
 ## ライセンス
 
-[MIT](LICENSE) です。使用しているライブラリのライセンスは、アプリの「設定」の「アプリについて」で読めます。
+[MIT](../../LICENSE) です。使用しているライブラリのライセンスは、アプリの「設定」の「アプリについて」で読めます。
 
 ShoHerd は非公式のプロジェクトで、Anthropic、OpenAI、Google、xAI、OpenCode、T3 Tools、cmux、Herdr、Orca とは提携しておらず、承認も受けていません。製品名とロゴは各社のもので、MIT ライセンスの対象ではありません。macOS では、PC に入っているアプリのアイコンを表示します。
 

@@ -1,4 +1,4 @@
-<p align="center"><img src="apps/desktop/app-icon.svg" width="120" alt=""></p>
+<p align="center"><img src="../../apps/desktop/app-icon.svg" width="120" alt=""></p>
 
 <h1 align="center">ShoHerd</h1>
 
@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/hukusuke1007/shoherd/releases/latest"><img src="https://img.shields.io/github/v/release/hukusuke1007/shoherd?label=release" alt="latest release"></a>
   <a href="https://github.com/hukusuke1007/shoherd/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/hukusuke1007/shoherd/ci.yml?branch=main&label=CI" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
+  <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license: MIT"></a>
   <a href="#安裝"><img src="https://img.shields.io/badge/macOS-supported-blue" alt="macOS: supported"></a>
   <a href="#安裝"><img src="https://img.shields.io/badge/Linux-preview-blue" alt="Linux: preview"></a>
 </p>
@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> |
+  <a href="../../README.md">English</a> |
   <a href="README.ja.md">日本語</a> |
   <a href="README.zh-Hans.md">简体中文</a> |
   繁體中文 |
@@ -52,7 +52,7 @@ ShoHerd 讓你交給代理、卻看不見的工作重新清晰可見。
 
 支援 Claude Code、Codex、Antigravity、Grok 和 OpenCode。你不需要改變平時的用法，ShoHerd 也絕不會把對話內容傳送到外部。
 
-<p align="center"><img src="docs/images/sessions.zh-Hant.webp" alt="ShoHerd 的工作階段清單，顯示狀態、經過時間和衝突警告"></p>
+<p align="center"><img src="../images/sessions.zh-Hant.webp" alt="ShoHerd 的工作階段清單，顯示狀態、經過時間和衝突警告"></p>
 
 它是一款常駐選單列的 macOS 和 Linux 桌面應用程式，另外還提供 `shoherd` 指令。一切都在你的電腦上執行，不需要帳號，也不收集使用資料。
 
@@ -69,19 +69,19 @@ ShoHerd 讓你交給代理、卻看不見的工作重新清晰可見。
 
 ### 查看傳送給代理的內容
 
-![工作階段的上下文，依工具定義、指示檔案、訊息等分類，並顯示各部分的大小](docs/images/context.zh-Hant.webp)
+![工作階段的上下文，依工具定義、指示檔案、訊息等分類，並顯示各部分的大小](../images/context.zh-Hant.webp)
 
 展開工作階段即可查看目前的上下文：工具定義、系統提示詞、指示檔案、摘要和訊息，以及各部分大約佔用的 token 數。你也可以在編輯器中打開全文。
 
 ### 查看它在與誰通訊
 
-![工作階段的網路通訊，包括主機、用途、收發位元組數和耗時](docs/images/network.zh-Hant.webp)
+![工作階段的網路通訊，包括主機、用途、收發位元組數和耗時](../images/network.zh-Hant.webp)
 
 「網路」分頁列出傳送到模型、MCP 伺服器、網站以及指令所連線主機的請求，並顯示收發位元組數和耗時。你可以把清單匯出為記錄檔。
 
 ### 找回磁碟空間
 
-![代理使用的儲存空間，由大到小列出它們建立的資料夾](docs/images/storage.zh-Hant.webp)
+![代理使用的儲存空間，由大到小列出它們建立的資料夾](../images/storage.zh-Hant.webp)
 
 代理會留下 `node_modules`、建置產物、工作樹和舊對話。ShoHerd 會找出它們、顯示大小，並把你選取的移到垃圾桶。它從不永久刪除任何內容。
 
@@ -167,11 +167,11 @@ ShoHerd 自己的設定在 macOS 上存放於 `~/Library/Application Support/app
 
 ## 參與開發
 
-執行 `pnpm install` 和 `pnpm dev` 即可從原始碼啟動應用程式。需要執行的檢查、儲存庫結構和設計文件請見 [CONTRIBUTING.md](CONTRIBUTING.md)（英文）。
+執行 `pnpm install` 和 `pnpm dev` 即可從原始碼啟動應用程式。需要執行的檢查、儲存庫結構和設計文件請見 [CONTRIBUTING.md](../../CONTRIBUTING.md)（英文）。
 
 ## 授權條款
 
-[MIT](LICENSE)。所用開放原始碼函式庫的授權條款可在應用程式的「設定」>「關於」中查看。
+[MIT](../../LICENSE)。所用開放原始碼函式庫的授權條款可在應用程式的「設定」>「關於」中查看。
 
 ShoHerd 是非官方專案，與 Anthropic、OpenAI、Google、xAI、OpenCode、T3 Tools、cmux、Herdr 或 Orca 沒有關聯，也未獲得其認可。產品名稱和標誌歸各自擁有者所有，不在 MIT 授權條款的範圍內。在 macOS 上，應用程式會顯示你電腦上已安裝工具的圖像。
 
