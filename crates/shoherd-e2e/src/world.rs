@@ -7,6 +7,7 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use rusqlite::Connection;
 use serde_json::{Value, json};
 use shoherd_adapters::HarnessHomes;
 use shoherd_core::Millis;
@@ -121,6 +122,30 @@ impl World {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
         touch(path, ago);
+    }
+
+    /// OpenCode の会話を1つ保存した DB。アーカイブ済みなので、一覧には出ない。
+    pub fn opencode_history(&self, cwd: &Path, title: &str) {
+        let folder = self.homes().opencode;
+        fs::create_dir_all(&folder).unwrap();
+        let db = Connection::open(folder.join("opencode.db")).unwrap();
+        db.execute_batch(
+            "CREATE TABLE session_v2 (id TEXT PRIMARY KEY, parent_id TEXT, directory TEXT, title TEXT,
+               time_updated INTEGER, time_busy INTEGER, time_idle INTEGER, idle_outcome TEXT,
+               time_compacting INTEGER, time_archived INTEGER);
+             CREATE TABLE session_message (id TEXT, session_id TEXT, type TEXT, seq INTEGER,
+               time_created INTEGER, time_updated INTEGER, data TEXT);
+             CREATE TABLE session_part (message_id TEXT, session_id TEXT, ordinal INTEGER, type TEXT,
+               time_created INTEGER, time_updated INTEGER, data TEXT);
+             CREATE TABLE credential (id TEXT);",
+        )
+        .unwrap();
+        let (cwd, at) = (cwd.display().to_string(), now() - 90 * MINUTE);
+        let sql = "INSERT INTO session_v2 VALUES ('ses_1', NULL, ?1, ?2, ?3, ?3, ?3, 'succeeded', \
+            NULL, ?3)";
+        db.execute(sql, (cwd, title, at)).unwrap();
+        let sql = "INSERT INTO session_part VALUES ('m', 'ses_1', 0, 'text', ?1, ?1, ?2)";
+        db.execute(sql, (at, "x".repeat(3000))).unwrap();
     }
 
     pub fn append(&self, path: &Path, lines: &[Value], ago: Millis) {

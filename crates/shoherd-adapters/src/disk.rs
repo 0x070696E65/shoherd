@@ -15,7 +15,7 @@ use shoherd_core::{Harness, Millis};
 use crate::codex::conversation_in;
 use crate::discover::{entries, to_millis};
 use crate::tally::crew;
-use crate::{HarnessHomes, agy, grok};
+use crate::{HarnessHomes, agy, grok, opencode};
 
 /// 作業ディレクトリを探すために読む、ログの先頭の長さ。
 const HEAD: u64 = 4 * 1024 * 1024;
@@ -246,10 +246,14 @@ pub fn free_space(_: &Path) -> Option<(u64, u64)> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Memory {
     pub harness: Harness,
-    /// 対象のディレクトリ。Codex は全体で共通なので `None`
+    /// 対象のディレクトリ。全体で共通のものと、分からないものは `None`
     pub cwd: Option<PathBuf>,
+    /// すべてのディレクトリで共通か
+    pub is_shared: bool,
     pub location: PathBuf,
-    /// 直下のファイルとフォルダの名前と容量
+    /// `location` は、必ずこの中にある
+    pub root: PathBuf,
+    /// `location` からの場所と容量。フォルダは `/` で終わり、中の合計を持つ
     pub parts: Vec<(String, Size)>,
 }
 
@@ -261,15 +265,17 @@ pub struct Conversation {
     /// 一緒に移す、サブエージェントの会話の ID
     pub children: Vec<String>,
     pub name: String,
-    /// 会話ログと、同じ名前のフォルダ
+    /// 会話の題名。会話ごとのファイルがない OpenCode だけが持つ
+    pub title: Option<String>,
+    /// 会話ログと、同じ名前のフォルダ。OpenCode では空
     pub paths: Vec<PathBuf>,
     /// `paths` は、必ずこの中にある
     pub root: PathBuf,
     pub size: Size,
 }
 
-/// agy か Grok が保存している、1つの会話。
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// agy、Grok、OpenCode が保存している、1つの会話。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Stored {
     pub id: String,
     pub cwd: Option<PathBuf>,
@@ -277,7 +283,10 @@ pub(crate) struct Stored {
     pub has_no_project: bool,
     /// 親の会話の ID
     pub parent: Option<String>,
+    pub title: Option<String>,
     pub paths: Vec<PathBuf>,
+    /// `paths` のほかに使っている量
+    pub size: Size,
 }
 
 /// サブエージェントの会話を、始めた会話にまとめる。親が残っていないものは、1つの会話とする。
@@ -308,6 +317,9 @@ fn with_children(harness: Harness, root: &Path, stored: Vec<Stored>) -> Vec<Conv
         let top = members.iter().find(is_top);
         let cwd = top.and_then(|top| top.cwd.clone());
         let has_no_project = top.is_some_and(|top| top.has_no_project);
+        let title = top.and_then(|top| top.title.clone());
+        let inner = members.iter().map(|one| one.size);
+        let inner = inner.fold(Size::default(), Size::plus);
         let children = members.iter().map(|one| one.id.clone());
         let children = children.filter(|id| *id != session_id).collect();
         let paths: Vec<_> = members.into_iter().flat_map(|one| one.paths).collect();
@@ -316,7 +328,8 @@ fn with_children(harness: Harness, root: &Path, stored: Vec<Stored>) -> Vec<Conv
             name: session_id.clone(),
             session_id,
             children,
-            size: size_of_all(&paths),
+            title,
+            size: size_of_all(&paths).plus(inner),
             paths,
             root: root.to_owned(),
         };
@@ -365,7 +378,9 @@ impl DiskScanner {
                 found.push(Memory {
                     harness: Harness::ClaudeCode,
                     cwd: self.claude_cwd(&project),
+                    is_shared: false,
                     location,
+                    root: project,
                     parts,
                 });
             }
@@ -377,11 +392,15 @@ impl DiskScanner {
                 found.push(Memory {
                     harness: Harness::Codex,
                     cwd: None,
+                    is_shared: true,
+                    root: homes.holding(Harness::Codex, &location).to_owned(),
                     location,
                     parts,
                 });
             }
         }
+        found.extend(grok::memories(&homes.grok));
+        found.extend(opencode::memory(&homes.opencode));
         found
     }
 
@@ -446,6 +465,7 @@ impl DiskScanner {
         }));
         groups.extend(agy_groups(homes));
         groups.extend(grok_groups(homes));
+        groups.extend(opencode_groups(homes));
         groups
     }
 
@@ -522,16 +542,41 @@ fn grok_groups(homes: &HarnessHomes) -> Vec<ConversationGroup> {
         .collect()
 }
 
+/// 会話ごとのファイルがないので、容量は DB の中で会話が使っている量にする。
+fn opencode_groups(homes: &HarnessHomes) -> Vec<ConversationGroup> {
+    let db = opencode::database(&homes.opencode);
+    // 知らない形の DB なら、会話がないものとする。
+    let stored = opencode::stored(&db).unwrap_or_default();
+    let mut groups: BTreeMap<_, Vec<Conversation>> = BTreeMap::new();
+    for one in with_children(Harness::OpenCode, &homes.opencode, stored) {
+        groups.entry(one.cwd).or_default().push(one.conversation);
+    }
+    let groups = groups
+        .into_iter()
+        .map(|(cwd, conversations)| ConversationGroup {
+            harness: Harness::OpenCode,
+            key: key_of(cwd.as_deref()),
+            cwd,
+            has_no_project: false,
+            location: db.clone(),
+            conversations,
+        });
+    groups.collect()
+}
+
 fn key_of(cwd: Option<&Path>) -> String {
     cwd.map_or_else(String::new, |cwd| cwd.display().to_string())
 }
 
-/// 会話履歴として数える、agy と Grok のフォルダ。
-pub(crate) fn conversation_folders(homes: &HarnessHomes) -> Vec<PathBuf> {
+/// 会話履歴とエージェントメモリの画面で数える、agy、Grok、OpenCode のフォルダ。
+pub(crate) fn folders_in_other_views(homes: &HarnessHomes) -> Vec<PathBuf> {
     let agy = agy::folders(homes).into_iter();
     let agy = agy.flat_map(|folder| agy::PLACES.map(|place| folder.join(place)));
     let grok = entries(&homes.grok.join("sessions"), true).map(|(folder, _)| folder);
-    agy.chain(grok).collect()
+    let memories = grok::memories(&homes.grok).into_iter();
+    let memories = memories.chain(opencode::memory(&homes.opencode));
+    let memories = memories.map(|memory| memory.location);
+    agy.chain(grok).chain(memories).collect()
 }
 
 fn name_of(path: &Path) -> String {
@@ -541,7 +586,20 @@ fn name_of(path: &Path) -> String {
         .into_owned()
 }
 
-fn parts_of(dir: &Path) -> Vec<(String, Size)> {
+/// フォルダの中の、すべてのファイル。名前は `dir` からの場所にする。
+pub(crate) fn files_in(dir: &Path) -> Vec<(String, Size)> {
+    let mut files = Vec::new();
+    walk(dir, &[], &mut |path, metadata| {
+        let mut size = Size::default();
+        size.add(metadata);
+        if let Ok(name) = path.strip_prefix(dir) {
+            files.push((name.display().to_string(), size));
+        }
+    });
+    files
+}
+
+pub(crate) fn parts_of(dir: &Path) -> Vec<(String, Size)> {
     // リンクになっているフォルダは、保存先の外を指しているかもしれない。
     if !fs::symlink_metadata(dir).is_ok_and(|metadata| metadata.is_dir()) {
         return Vec::new();
@@ -600,6 +658,7 @@ fn claude_conversation(root: &Path, path: PathBuf) -> Option<Conversation> {
         session_id,
         children: Vec::new(),
         name,
+        title: None,
         paths,
         root: root.to_owned(),
         size,
@@ -620,6 +679,7 @@ fn codex_conversation(
         session_id,
         children: Vec::new(),
         name: path.strip_prefix(folder).ok()?.display().to_string(),
+        title: None,
         paths: vec![path.to_owned()],
         root: home.to_owned(),
         size,
@@ -952,6 +1012,138 @@ pub(crate) mod tests {
             summary,
             [(Some(Path::new("/w/a")), "MEMORY.md", 5), (None, "sub/", 3)]
         );
+    }
+
+    /// メモリの場所、ディレクトリ、共通か、内訳の名前。
+    type Found = (PathBuf, Option<PathBuf>, bool, Vec<String>);
+
+    fn memories_of(homes: &HarnessHomes) -> Vec<Found> {
+        let memories = DiskScanner::default().memories(homes).into_iter();
+        let mut found: Vec<_> = memories
+            .map(|memory| {
+                assert!(memory.location.starts_with(&memory.root));
+                let mut names: Vec<_> = memory.parts.into_iter().map(|(name, _)| name).collect();
+                names.sort();
+                (memory.location, memory.cwd, memory.is_shared, names)
+            })
+            .collect();
+        found.sort();
+        found
+    }
+
+    #[test]
+    fn grok_memories_are_listed_only_when_they_have_notes() {
+        let dir = tempfile::tempdir().unwrap();
+        let homes = homes(dir.path());
+        let root = homes.grok.join("memory-v2");
+        // 有効にして起動しただけのもの。索引だけがある。
+        for scope in ["global", "workspaces/new-1"] {
+            for name in ["MEMORY.md", "index.sqlite", "archive/old.md"] {
+                write(&root.join(scope).join(name), "1");
+            }
+        }
+        assert_eq!(memories_of(&homes), []);
+
+        write(&root.join("global/topics/style.md"), "1");
+        let api = root.join("workspaces/api-1");
+        write(&api.join("MEMORY.md"), "1");
+        write(&api.join("observations/_inbox/a.md"), "1");
+        write(&root.join("workspaces/gone-1/topics/a.md"), "1");
+        // 作業ツリーとサブフォルダで動かした会話も、同じメモリを使う。
+        for (id, cwd) in [
+            ("1", "/w/api/apps/web"),
+            ("2", "/w/api"),
+            ("3", "/w/copy/api"),
+        ] {
+            let context = serde_json::json!({
+                "memory_workspace_path": api, "working_directory": cwd, "other": 1,
+            });
+            let place = format!("sessions/{id}/{id}/prompt_context.json");
+            write(&homes.grok.join(place), &context.to_string());
+        }
+        write(&homes.grok.join("sessions/4/4/prompt_context.json"), "{");
+
+        let names = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
+        let global = ["MEMORY.md", "archive/", "index.sqlite", "topics/style.md"];
+        assert_eq!(
+            memories_of(&homes),
+            [
+                (root.join("global"), None, true, names(&global)),
+                (
+                    api,
+                    Some("/w/api".into()),
+                    false,
+                    names(&["MEMORY.md", "observations/_inbox/a.md"]),
+                ),
+                // 会話が残っていなければ、どのディレクトリのものか分からない。
+                (
+                    root.join("workspaces/gone-1"),
+                    None,
+                    false,
+                    names(&["topics/a.md"])
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn opencode_has_one_memory_for_every_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let homes = homes(dir.path());
+        let files = homes.opencode.join("files");
+        // 有効にして起動しただけだと、空のフォルダができる。
+        fs::create_dir_all(files.join("memory/projects")).unwrap();
+        write(&files.join("docs/plan.md"), "1");
+        assert_eq!(memories_of(&homes), []);
+
+        write(&files.join("memory/user.md"), "1");
+        write(&files.join("memory/projects/api/notes.md"), "1");
+        let names = ["projects/api/notes.md", "user.md"].map(str::to_owned);
+        let expected = (files.join("memory"), None, true, names.to_vec());
+        assert_eq!(memories_of(&homes), [expected]);
+    }
+
+    #[test]
+    fn opencode_conversations_are_read_from_its_database() {
+        let dir = tempfile::tempdir().unwrap();
+        let homes = homes(dir.path());
+        assert_eq!(found(&homes, Harness::OpenCode), []);
+        fs::create_dir_all(&homes.opencode).unwrap();
+        let path = opencode::database(&homes.opencode);
+        let db = rusqlite::Connection::open(&path).unwrap();
+        // 知らない形なら、何も出さない。
+        assert_eq!(found(&homes, Harness::OpenCode), []);
+        db.execute_batch(
+            "CREATE TABLE session_v2 (id TEXT, parent_id TEXT, directory TEXT, title TEXT,
+               time_updated INTEGER);
+             CREATE TABLE session_message (session_id TEXT, data TEXT);
+             CREATE TABLE session_part (session_id TEXT, data TEXT);
+             INSERT INTO session_v2 VALUES ('a', NULL, '/w/api', '直して', 5),
+               ('b', 'a', '/w/other', '調べて', 9), ('c', NULL, '/w/api', NULL, 3),
+               ('d', NULL, '/w/web', '', 1);
+             INSERT INTO session_message VALUES ('a', '1'), ('a', 'あ'), ('b', '12');
+             INSERT INTO session_part VALUES ('a', '12345'), ('c', '1');",
+        )
+        .unwrap();
+
+        let groups = found(&homes, Harness::OpenCode);
+        let summary: Vec<_> = groups
+            .iter()
+            .map(|group| (group.key.as_str(), group.location.clone()))
+            .collect();
+        assert_eq!(summary, [("/w/api", path.clone()), ("/w/web", path)]);
+        let summary: Vec<_> = groups[0]
+            .conversations
+            .iter()
+            .map(|one| {
+                let size = (one.size.bytes, one.size.modified_at);
+                (&*one.name, one.title.as_deref(), one.children.len(), size)
+            })
+            .collect();
+        // サブエージェントの分も合わせる。文字数ではなく、バイト数で数える。
+        let expected = [("a", Some("直して"), 1, (11, 9)), ("c", None, 0, (1, 3))];
+        assert_eq!(summary, expected);
+        assert!(groups[0].conversations[0].paths.is_empty());
     }
 
     #[cfg(unix)]

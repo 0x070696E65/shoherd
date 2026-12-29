@@ -7,6 +7,7 @@
 //! - `updates.jsonl` — 指示、発言、道具の引数、サブエージェント
 //! - `summary.json` — 作業名、フォルダ、サブエージェントの会話か
 //! - `subagents/<会話 ID>/` — その会話が始めたサブエージェント
+//! - `prompt_context.json` — 作業フォルダと、使っているエージェントメモリの場所
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io;
@@ -16,17 +17,20 @@ use serde::Deserialize;
 use serde_json::Value;
 use serde_json::value::RawValue;
 use shoherd_core::{
-    Activity, LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd, first_line,
+    Activity, Harness, LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd,
+    first_line,
 };
 
 use crate::discover::{entries, modified_at};
-use crate::disk::{Stored, open_log};
+use crate::disk::{Memory, Stored, files_in, open_log, parts_of};
 use crate::lines::each_line;
 use crate::log::{Parser, Tail, parse_time, start_turn};
 use crate::process::open_files;
 use crate::{HarnessHomes, ProcessInfo};
 
 const EVENTS: &str = "events.jsonl";
+/// エージェントメモリの中の、覚え書きを置くフォルダ。ほかは、覚え書きから作り直す索引など
+const NOTES: [&str; 2] = ["topics", "observations"];
 pub(crate) const UPDATES: &str = "updates.jsonl";
 const ASK: &str = "ask_user_question";
 const SPAWN: &str = "spawn_subagent";
@@ -80,9 +84,77 @@ pub(crate) fn stored(folder: &Path) -> Vec<Stored> {
             parent: parents.remove(&id),
             id,
             paths: vec![path],
+            ..Stored::default()
         }
     });
     stored.collect()
+}
+
+/// エージェントメモリ。全体で共通のものと、リポジトリごとのものがある。
+///
+/// メモリを有効にして起動するだけで、中身のないフォルダができるので、覚え書きがあるものだけにする。
+pub(crate) fn memories(home: &Path) -> Vec<Memory> {
+    let root = home.join("memory-v2");
+    let shared = [(root.join("global"), true)].into_iter();
+    let projects = entries(&root.join("workspaces"), true).map(|(path, _)| (path, false));
+    let found = shared.chain(projects).filter_map(|(location, is_shared)| {
+        let notes: Vec<_> = NOTES
+            .iter()
+            .flat_map(|folder| {
+                let notes = files_in(&location.join(folder)).into_iter();
+                notes.map(move |(name, size)| (format!("{folder}/{name}"), size))
+            })
+            .collect();
+        let has_notes = !notes.is_empty();
+        let rest = parts_of(&location).into_iter();
+        let rest = rest.filter(|(name, _)| !NOTES.contains(&name.trim_end_matches('/')));
+        has_notes.then(|| Memory {
+            harness: Harness::Grok,
+            cwd: None,
+            is_shared,
+            root: root.clone(),
+            parts: notes.into_iter().chain(rest).collect(),
+            location,
+        })
+    });
+    let mut found: Vec<_> = found.collect();
+    if found.iter().any(|memory| !memory.is_shared) {
+        let mut folders = memory_folders(home);
+        for memory in &mut found {
+            memory.cwd = folders.remove(&name_of(&memory.location));
+        }
+    }
+    found
+}
+
+/// リポジトリごとのメモリのフォルダの名前と、そのディレクトリ。
+///
+/// メモリのフォルダには元の場所が書かれていないので、それを使った会話から調べる。同じリポジトリの
+/// 作業ツリーやサブフォルダも1つを共有するので、いちばん短いものを選ぶ。
+fn memory_folders(home: &Path) -> HashMap<String, PathBuf> {
+    #[derive(Deserialize)]
+    struct Context {
+        memory_workspace_path: Option<PathBuf>,
+        working_directory: Option<PathBuf>,
+    }
+    let folders = entries(&home.join("sessions"), true);
+    let conversations = folders.flat_map(|(folder, _)| entries(&folder, true));
+    let mut found: HashMap<String, PathBuf> = HashMap::new();
+    for (conversation, _) in conversations {
+        let context = std::fs::read(conversation.join("prompt_context.json")).unwrap_or_default();
+        if let Ok(Context {
+            memory_workspace_path: Some(memory),
+            working_directory: Some(folder),
+        }) = serde_json::from_slice(&context)
+        {
+            let known = found.entry(name_of(&memory)).or_insert(folder.clone());
+            let order = |path: &Path| (path.as_os_str().len(), path.to_owned());
+            if order(&folder) < order(known) {
+                *known = folder;
+            }
+        }
+    }
+    found
 }
 
 fn name_of(path: &Path) -> String {

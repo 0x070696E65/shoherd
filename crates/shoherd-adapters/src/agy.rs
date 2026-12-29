@@ -109,6 +109,7 @@ pub(crate) fn stored(folder: &Path) -> Vec<Stored> {
             has_no_project,
             parent,
             paths,
+            ..Stored::default()
         }
     });
     stored.collect()

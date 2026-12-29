@@ -12,8 +12,8 @@ import {
 import { Bone } from "../common/Bone";
 import { describeError } from "../common/errors";
 import { formatSize, formatTime } from "../common/format";
-import { useT, type Key } from "../common/i18n";
-import { isToolData } from "./text";
+import { useT, type Key, type Translator } from "../common/i18n";
+import { isToolData, SOURCE_NAMES } from "./text";
 
 interface DetailsProps {
   id: string;
@@ -40,14 +40,20 @@ export function Details(props: DetailsProps) {
   }
   return (
     <div id={id} className="disk-details">
-      {helpKeys(entry).map((key) => (
-        <p key={key}>{t(key)}</p>
+      {help(entry, t).map((text) => (
+        <p key={text}>{text}</p>
       ))}
       <ul>
         {entry.parts.map((part) => (
           <li key={part.name}>
-            <PartCells part={part} name={shorten(part.name)} now={now} onOpen={onOpen} />
-            {entry.kind === "history" && (
+            <PartCells
+              part={part}
+              name={part.title ?? shorten(part.name)}
+              now={now}
+              // データベースの中の会話には、開くファイルがない。
+              onOpen={entry.kind === "history" && entry.lock ? undefined : onOpen}
+            />
+            {entry.kind === "history" && !entry.lock && (
               <button
                 type="button"
                 className="disk-icon cleanup"
@@ -153,8 +159,9 @@ function File({ entryId, part, name, depth, now, onOpen }: FileProps) {
   );
 }
 
-interface PartCellsProps extends Pick<DetailsProps, "now" | "onOpen"> {
+interface PartCellsProps extends Pick<DetailsProps, "now"> {
   part: DiskPart;
+  onOpen: DetailsProps["onOpen"] | undefined;
   name: string;
   depth?: number;
   /** 名前の左に置くもの */
@@ -167,14 +174,18 @@ function PartCells({ part, name, depth = 0, now, onOpen, children }: PartCellsPr
     <>
       <div className="disk-name" style={indent(depth)}>
         {children}
-        <button
-          type="button"
-          className="disk-path"
-          onClick={() => !isSelecting() && onOpen({ part: part.name })}
-        >
-          {name}
-        </button>
-        {part.editable && (
+        {onOpen ? (
+          <button
+            type="button"
+            className="disk-path"
+            onClick={() => !isSelecting() && onOpen({ part: part.name })}
+          >
+            {name}
+          </button>
+        ) : (
+          <span>{name}</span>
+        )}
+        {onOpen && part.editable && (
           <button
             type="button"
             className="disk-icon disk-edit"
@@ -221,14 +232,14 @@ const LABELS: Partial<Record<DiskKind, Key>> = {
 export const detailsLabel = (kind: DiskKind): Key => LABELS[kind] ?? "disk.whatIsThis";
 
 /** 何のデータかと、減らし方。 */
-function helpKeys(entry: DiskEntry): Key[] {
+function help(entry: DiskEntry, t: Translator): string[] {
   if (isToolData(entry)) {
     const isClaudeApp = entry.source === "claude-desktop";
     return [
-      `disk.about.${entry.kind}`,
-      isClaudeApp ? "disk.reduce.claude-desktop" : "disk.reduce.other",
+      t(`disk.about.${entry.kind}`),
+      t(isClaudeApp ? "disk.reduce.claude-desktop" : "disk.reduce.other"),
     ];
   }
-  // Codex のメモリだけは、ほかのディレクトリにも関わる。
-  return entry.kind === "memory" && entry.source === "codex" ? ["disk.codexMemoryHelp"] : [];
+  // ほかのディレクトリにも関わる。
+  return entry.isShared ? [t("disk.sharedMemoryHelp", { app: SOURCE_NAMES[entry.source] })] : [];
 }

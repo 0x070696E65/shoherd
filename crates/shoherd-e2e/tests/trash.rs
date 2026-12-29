@@ -255,6 +255,57 @@ fn memory_is_moved_as_a_whole_folder() {
     assert!(scene.log("s1").exists());
 }
 
+#[test]
+fn a_grok_memory_is_moved_with_everything_in_its_scope() {
+    let scene = scene(false);
+    let memory = scene.world.homes().grok.join("memory-v2/workspaces/api-1");
+    for name in ["topics/a.md", "observations/_inbox/b.md", "index.sqlite"] {
+        scene.world.write(&memory.join(name), "x", OLD);
+    }
+    let entry = scene.entry(DiskView::Memory, "api-1");
+    assert_eq!((entry.count, entry.bytes, entry.is_shared), (3, 3, false));
+    let place = DiskPlace::Part("topics/a.md".to_owned());
+    let view = DiskView::Memory;
+    let open = OpenWith::Files;
+    scene
+        .service
+        .open_disk(view, &entry.id, open, &place)
+        .unwrap();
+    let opened = scene.world.fake.state().opened.pop();
+    assert_eq!(
+        opened,
+        Some(Destination::Reveal(memory.join("topics/a.md")))
+    );
+
+    let plan = scene.service.plan_cleanup(view, &entry.id, None).unwrap();
+    assert_eq!((plan.count, plan.bytes), (1, 3));
+    assert_eq!(scene.service.cleanup(plan.plan_id), Ok(result(1, 0, 0)));
+    assert_eq!(scene.world.fake.state().trashed, [memory]);
+}
+
+/// 1つの DB に入っていて、1つだけを移せない。
+#[test]
+fn opencode_conversations_are_shown_but_never_moved() {
+    let scene = scene(false);
+    scene.world.opencode_history(&scene.repo, "見直して");
+    let entry = scene.entry(DiskView::History, "opencode");
+    assert_eq!(entry.lock, Some(DiskLock::Database));
+    let titles: Vec<_> = entry.parts.iter().map(|part| part.title.clone()).collect();
+    assert_eq!(titles, [Some("見直して".to_owned())]);
+
+    let view = DiskView::History;
+    let name = entry.parts[0].name.as_str();
+    for part in [None, Some(name)] {
+        let plan = scene.service.plan_cleanup(view, &entry.id, part);
+        assert_eq!(plan.unwrap_err(), Error::NotFound);
+    }
+    let place = DiskPlace::Part(name.to_owned());
+    let opened = scene
+        .service
+        .open_disk(view, &entry.id, OpenWith::Files, &place);
+    assert_eq!(opened, Err(Error::NotFound));
+}
+
 /// `node_modules` と `dist` を作ったコマンドの記録がある、リポジトリ。
 fn made(scene: &Scene) -> PathBuf {
     let repo = scene.world.git("web");

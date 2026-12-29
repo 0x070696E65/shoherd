@@ -97,9 +97,9 @@ Claude Code, Codex, Antigravity, Grok, OpenCode를 지원합니다. 평소 사�
 |---|---|---|---|
 | Claude Code(CLI) | 지원 | 지원 | 지원 |
 | Codex(CLI와 ChatGPT 앱) | 지원 | 지원 | 지원 |
-| Antigravity(`agy` CLI와 앱) | 지원 | 지원 | 미지원 |
-| Grok Build(CLI) | 지원(도구 정의 제외) | 지원 | 미지원 |
-| OpenCode 2(CLI) | 지원(시스템 프롬프트와 도구 정의 제외) | 미지원 | 미지원 |
+| Antigravity(`agy` CLI와 앱) | 지원 | 지원 | 아직 미지원 |
+| Grok Build(CLI) | 지원(도구 정의 제외) | 지원 | 지원 |
+| OpenCode 2(CLI) | 지원(시스템 프롬프트와 도구 정의 제외) | 지원(보기 전용) | 지원 |
 
 T3 Code, cmux, Orca, Herdr에서 시작한 세션은 해당 앱의 세션으로 표시되며, 제목을 클릭하면 그 앱으로 이동합니다. Claude 데스크톱 앱에서 시작한 세션은 표시하지 않습니다. 일부는 클라우드에서 실행되어 컴퓨터에 기록이 남지 않기 때문입니다.
 

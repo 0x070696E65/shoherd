@@ -30,7 +30,7 @@ export function sourceIcon(source: DiskSource, { appIcons, toolIcons }: Icons) {
   return { ...appIcons, ...toolIcons }[source];
 }
 
-const HISTORY_SOURCES: DiskSource[] = ["claude-code", "codex", "agy", "grok"];
+const HISTORY_SOURCES: DiskSource[] = ["claude-code", "codex", "agy", "grok", "opencode"];
 
 /** 絞り込みで選べるツール。会話履歴では、まだ会話がないものも選べるようにする。 */
 export function sourcesOf(view: DiskView, entries: DiskEntry[]): DiskSource[] {
@@ -57,7 +57,7 @@ export function entryName(entry: DiskEntry, shorten: (path: string) => string, t
   if (isToolData(entry)) return `${SOURCE_NAMES[entry.source]} ${t(`disk.kind.${entry.kind}`)}`;
   if (entry.path) return shorten(entry.path);
   if (entry.hasNoProject) return t("row.noProject");
-  if (entry.kind === "memory" && entry.source === "codex") return t("disk.shared");
+  if (entry.isShared) return t("disk.shared");
   // エージェントメモリは `<ディレクトリを表す名前>/memory` に置かれている。
   const names = entry.location.split("/").filter((name) => name && name !== "memory");
   return t("disk.unknownDirectory", { name: names.at(-1) ?? entry.location });
@@ -126,5 +126,7 @@ export function cleanupNote({ entry, part }: Cleanup, t: Translator): string {
     // 作業ツリーを使っていたスレッドは、T3 Code に残る。
     return `${note} ${t("cleanup.appNote", { app: SOURCE_NAMES["t3-code"] })}`;
   }
-  return t(entry.source === "codex" ? "cleanup.codexMemoryNote" : "cleanup.memoryNote");
+  return entry.isShared
+    ? t("cleanup.sharedMemoryNote", { app: SOURCE_NAMES[entry.source] })
+    : t("cleanup.memoryNote");
 }

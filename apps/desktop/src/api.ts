@@ -406,6 +406,8 @@ type FolderKind = "rebuildable" | "worktree" | "unknown";
 
 export interface DiskPart {
   name: string;
+  /** 名前の代わりに見せる、会話の題名 */
+  title: string | null;
   bytes: number;
   /** 会話と、作ったフォルダの中のファイルが持つ */
   modifiedAt: number | null;
@@ -427,6 +429,8 @@ export interface DiskEntry {
   path: string | null;
   /** プロジェクトを選ばずに始めた会話か。`path` がなくても、読めなかったのではない */
   hasNoProject: boolean;
+  /** すべてのディレクトリで共通のものか */
+  isShared: boolean;
   location: string;
   title: string | null;
   bytes: number;

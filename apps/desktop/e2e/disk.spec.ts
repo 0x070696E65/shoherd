@@ -311,7 +311,14 @@ test("エージェントメモリと会話履歴は、内訳を開ける", async
   const memory = page.locator(entry("~/web-ui"));
   await button(memory, "メモリファイル").click();
   await expect(memory).toContainText("style.md");
-  await expect(page.locator(".disk-row")).toHaveCount(2);
+  await expect(page.locator(".disk-row")).toHaveCount(3);
+  // 全体で共通のものは、ツールごとに1行にする。
+  await page.getByLabel("エージェント", { exact: true }).selectOption("Grok");
+  const shared = page.locator(".disk-row");
+  await expect(shared).toContainText("すべてのディレクトリ（共通）Grok 1 ファイル");
+  await button(shared, "メモリファイル").click();
+  await expect(shared).toContainText("Grok のすべてのディレクトリで共有されます");
+  await expect(shared.locator("li")).toContainText(["topics/reply.md"]);
   await button(page, "会話履歴").click();
   const history = page.locator(entry("~/api-server")).filter({ hasText: "Claude Code" });
   await expect(history).toContainText("会話 4 件");
@@ -320,8 +327,8 @@ test("エージェントメモリと会話履歴は、内訳を開ける", async
 test("会話履歴は、agy と Grok の会話も出し、まだ会話がないツールも選べる", async ({ page }) => {
   await button(page, "会話履歴").click();
   const agent = page.getByLabel("エージェント");
-  const names = ["すべてのエージェント", "Claude Code", "Codex", "Antigravity (agy)", "Grok"];
-  await expect(agent.locator("option")).toHaveText(names);
+  const tools = ["Claude Code", "Codex", "Antigravity (agy)", "Grok", "OpenCode"];
+  await expect(agent.locator("option")).toHaveText(["すべてのエージェント", ...tools]);
   await agent.selectOption("Antigravity (agy)");
   await expect(page.locator(".disk-row")).toHaveCount(1);
   const agy = page.locator(entry("~/search-api"));
@@ -342,6 +349,28 @@ test("会話履歴は、agy と Grok の会話も出し、まだ会話がない�
   await agent.selectOption("Grok");
   await expect(page.locator(".disk-row")).toHaveCount(1);
   await expect(page.locator(".disk-row")).toContainText("Grok 会話 1 件");
+});
+
+test("OpenCode の会話は、題名で見せる。データベースの中にあるので、移せない", async ({
+  page,
+  app,
+}) => {
+  await button(page, "会話履歴").click();
+  await page.getByLabel("エージェント", { exact: true }).selectOption("OpenCode");
+  const line = page.locator(".disk-row");
+  await expect(line).toContainText("~/web-ui");
+  await expect(line).toContainText("OpenCode 会話 1 件");
+  await button(line, "会話ファイル").click();
+  await expect(line.locator("li")).toContainText("変更をレビューして");
+  await expect(line.locator("li button")).toHaveCount(0);
+  await expect(line.locator(".cleanup")).toHaveCount(0);
+  await line.locator(".disk-lock").click();
+  await expect(page.getByRole("status").last()).toContainText("データベースのため");
+  // 保存先を開くと、データベースのファイルを示す。
+  await line.locator(".disk-folder").click();
+  await button(page, "保存先を開く").click();
+  const opened = async () => (await app.control("state")).opened;
+  await expect.poll(opened).toEqual([expect.stringMatching(/^Reveal\(".*\/opencode\.db"\)$/)]);
 });
 
 test("内訳の矢印は、押せる範囲の色が変わる。開いても、行の中のものは動かない", async ({ page }) => {

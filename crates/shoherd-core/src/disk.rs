@@ -84,6 +84,8 @@ pub enum FolderKind {
 pub struct DiskPart {
     /// 1行の中で重ならない
     pub name: String,
+    /// 名前の代わりに見せる、会話の題名
+    pub title: Option<String>,
     pub bytes: u64,
     /// 会話と、作ったフォルダの中のファイルが持つ
     pub modified_at: Option<Millis>,
@@ -110,6 +112,8 @@ pub struct DiskEntry {
     pub path: Option<PathBuf>,
     /// プロジェクトを選ばずに始めた会話か。`path` が `None` でも、読めなかったのではない
     pub has_no_project: bool,
+    /// すべてのディレクトリで共通のものか。`path` が `None` でも、読めなかったのではない
+    pub is_shared: bool,
     /// 実際に開く場所
     pub location: PathBuf,
     /// 作成したセッションの作業名

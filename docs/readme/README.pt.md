@@ -97,9 +97,9 @@ O app e o comando `shoherd` estão disponíveis em português, inglês, francês
 |---|---|---|---|
 | Claude Code (CLI) | Sim | Sim | Sim |
 | Codex (CLI e app ChatGPT) | Sim | Sim | Sim |
-| Antigravity (CLI `agy` e app) | Sim | Sim | Não |
-| Grok Build (CLI) | Sim, sem as definições das ferramentas | Sim | Não |
-| OpenCode 2 (CLI) | Sim, sem o prompt do sistema e as definições das ferramentas | Não | Não |
+| Antigravity (CLI `agy` e app) | Sim | Sim | Ainda não |
+| Grok Build (CLI) | Sim, sem as definições das ferramentas | Sim | Sim |
+| OpenCode 2 (CLI) | Sim, sem o prompt do sistema e as definições das ferramentas | Sim, somente leitura | Sim |
 
 As sessões iniciadas pelo T3 Code, cmux, Orca ou Herdr aparecem como sendo desse app, e clicar no título leva você até lá. As sessões iniciadas no app de desktop do Claude não aparecem, porque algumas rodam na nuvem e não deixam registro no seu computador.
 

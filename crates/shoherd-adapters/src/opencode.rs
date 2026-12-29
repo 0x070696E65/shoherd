@@ -8,6 +8,8 @@
 //! - `session_message` — 指示、応答ごとのトークン数、圧縮、処理の終わり
 //! - `session_part` — 発言とツール。ツールの状態が変わるたびに、同じ行が書き換わる
 //!
+//! エージェントメモリは DB でなく、`files/memory/` に置く。
+//!
 //! 許可を求めていることは、サーバーの中だけにあり、DB には書かれない。
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -16,9 +18,12 @@ use std::path::{Path, PathBuf};
 use rusqlite::{Connection, Row};
 use serde::Deserialize;
 use serde_json::Value;
-use shoherd_core::{LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd, first_line};
+use shoherd_core::{
+    Harness, LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd, first_line,
+};
 
 use crate::ProcessInfo;
+use crate::disk::{Memory, Size, Stored, files_in};
 use crate::grok::tool_detail;
 use crate::process::open_files;
 use crate::sqlite::{self, Stamp};
@@ -72,6 +77,52 @@ pub(crate) fn count(db: &Path) -> std::io::Result<u64> {
     let sql = "SELECT count(*) FROM session_v2 WHERE parent_id IS NULL";
     let found = read(db, |db| db.query_row(sql, [], |row| row.get::<_, i64>(0)))?;
     Ok(u64::try_from(found).unwrap_or_default())
+}
+
+/// 保存しているすべての会話。アーカイブしたものも含む。
+pub(crate) fn stored(db: &Path) -> std::io::Result<Vec<Stored>> {
+    let sql = "SELECT id, directory, parent_id, title, time_updated, \
+        (SELECT total(octet_length(data)) FROM session_message WHERE session_id = session_v2.id) + \
+        (SELECT total(octet_length(data)) FROM session_part WHERE session_id = session_v2.id) \
+        FROM session_v2";
+    read(db, |db| {
+        let mut query = db.prepare(sql)?;
+        let rows = query.query_map([], |row| {
+            #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let bytes = row.get::<_, f64>(5)? as u64;
+            Ok(Stored {
+                id: row.get(0)?,
+                cwd: Some(row.get::<_, String>(1)?.into()),
+                parent: row.get(2)?,
+                title: row.get(3)?,
+                size: Size {
+                    bytes,
+                    allocated: bytes,
+                    files: 0,
+                    modified_at: row.get(4)?,
+                },
+                ..Stored::default()
+            })
+        })?;
+        rows.collect()
+    })
+}
+
+/// エージェントメモリ。すべてのディレクトリで共通のものが、1つだけある。
+///
+/// 設定で有効にしたときだけ使われる。プロジェクトごとの覚え書きも、この中の `projects/` に置く。
+pub(crate) fn memory(data: &Path) -> Option<Memory> {
+    let root = data.join("files");
+    let location = root.join("memory");
+    let parts = files_in(&location);
+    (!parts.is_empty()).then_some(Memory {
+        harness: Harness::OpenCode,
+        cwd: None,
+        is_shared: true,
+        location,
+        root,
+        parts,
+    })
 }
 
 /// どこかの会社にログインしているか。分からなければ `None`

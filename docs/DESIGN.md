@@ -7,7 +7,7 @@
 
 | 区分 | 作る | v0.1 では作らない（理由） |
 |---|---|---|
-| ハーネス | Claude Code、Codex、agy（CLI、デスクトップアプリ、T3 Code などからの起動）、Grok Build と OpenCode 2 の CLI | Claude のデスクトップアプリから始めたセッション（クラウドで動くものは記録がこの PC に残らないため）。Grok Build のデスクトップアプリ。Antigravity IDE。agy と Grok のエージェントメモリ（6章） |
+| ハーネス | Claude Code、Codex、agy（CLI、デスクトップアプリ、T3 Code などからの起動）、Grok Build と OpenCode 2 の CLI | Claude のデスクトップアプリから始めたセッション（クラウドで動くものは記録がこの PC に残らないため）。Grok Build のデスクトップアプリ。Antigravity IDE。agy のエージェントメモリ（6章） |
 | オーケストレーター | T3 Code（スレッド名、親子関係、worktree）、cmux と Herdr（起動元の表示と、画面を開く操作） | Orca のデータの読み取り（手元に確認できる実データがない）。Orca から起動した Claude Code は起動元の名前だけ表示する |
 | 画面 | セッション、会話履歴、エージェントメモリ、ストレージ、設定、トレイ | Evidence Gate、Retrospective |
 | 配布 | ローカルビルド、CI、macOS の署名と公証、自動アップデート、`install.sh` | Intel の Mac 向けのビルド（利用者の決定） |
@@ -153,7 +153,7 @@ Grok が裏に回したコマンドは、応答の後も Grok が見ているの
 
 - 会話を動かすプロセスはどれも共有なので、終了の対象にしない。CPU とメモリも、セッションには分けない。
 - 行を押したときに開くターミナルは、同じフォルダで動く画面が1つだけのときに決める。画面がどの会話を開いているかは、記録にない。画面がなければ `opencode --session <会話 ID>` で開く。
-- すべての会話が1つの DB にあるので、会話を1つずつゴミ箱に移せない。会話履歴には出さず、DB の容量はストレージに出す。
+- すべての会話が1つの DB にあるので、会話を1つずつゴミ箱に移せない。会話履歴には見るだけの行として出す（6章）。
 
 ### T3 Code
 
@@ -360,7 +360,13 @@ T3 Code の委譲は、親の行に「委譲 2件中1件完了」、子の行に
 - Grok の会話は `sessions/<符号化したフォルダ>/<会話 ID>/` を1件とする。
 - agy と Grok のサブエージェントの会話は、始めた会話と一緒に数え、一緒に移す。親が残っていなければ1件とする。
 - agy と Grok は、会話のファイルのほかに一覧や検索の DB も持つ。ShoHerd は DB を書き換えない。複製した会話で試し、ファイルを移すと `agy conversations list`、`grok sessions list`、`grok sessions search` に出なくなり、戻すと再び出ることを確かめた。agy の対話画面と Antigravity のアプリの一覧は確かめていないため、確認画面で「一覧には残ることがあります」と伝える。
-- agy と Grok のエージェントメモリと、作ったフォルダは集めない。
+- OpenCode の会話は、`session_v2` のフォルダごとに1行とし、題名で見せる。アーカイブしたものも含める。容量は、その会話の `session_message` と `session_part` の本文のバイト数の合計で、本文は読まない。同じ量が、ストレージの DB の容量にも入っている。DB は書き換えないので、行は鍵付きにして移さない。公式の `opencode session delete` は元に戻せない削除なので、使っていない。
+- エージェントメモリは、覚え書きが1つもないフォルダを出さない。Grok と OpenCode は、メモリを有効にして起動しただけでフォルダを作るため。
+- Grok のメモリは `~/.grok/memory-v2/` の `global/`（全体で共通）と `workspaces/<名前>-<ハッシュ>/`（リポジトリごと）を1件とする。覚え書きは `topics/` と `observations/` にあり、ほかは Grok が作り直す索引などである。フォルダには元の場所が書かれていないので、会話の `prompt_context.json` の `memory_workspace_path` と `working_directory` から引く。同じリポジトリの作業ツリーやサブフォルダも1つを共有するので、最も短い場所を選ぶ。移すときは `global/` などのフォルダごと移す。公式の `grok memory clear` も同じフォルダを丸ごと消し、次の起動で作り直す。古い `~/.grok/memory/` は使われていないので、ストレージに残す。
+- OpenCode のメモリは `~/.local/share/opencode/files/memory/` で、全体で1つを共有する。プロジェクトごとの覚え書きも、その中の `projects/<名前>/` に入る。設定の `experimental.home_memory` を有効にした人だけが使う。隣の `docs/` と `scripts/` はストレージで数える。
+- 2026-12-29 に、Grok 1.0.116 と OpenCode 2.6.7 を隔離したホームと偽のモデルで動かし、保存先と形を確かめた。
+- agy のエージェントメモリは出さない。agy 1.6.5 には、記憶を読み書きする道具と `/memory` のスキルが入っている。しかし、隔離したホームと偽のモデルで動かし、設定の `nativeMemoryEnabled` を有効にしても道具は現れず、ファイルもできなかった。更新履歴とヘルプにも記述がない。Antigravity の `knowledge/` も、この Mac では空だった。保存先と形を実物で確かめられるまで、対応しない。
+- 作ったフォルダは、agy、Grok、OpenCode では集めない。
 
 ## 7. 元のツールを開く
 

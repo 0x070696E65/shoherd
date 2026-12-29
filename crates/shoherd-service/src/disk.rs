@@ -45,7 +45,7 @@ const BINARY: [&str; 54] = [
 #[derive(Clone)]
 enum Target {
     Conversations(Vec<Conversation>),
-    Memory(PathBuf),
+    Memory { folder: PathBuf, root: PathBuf },
     Made(MadeFolder),
 }
 
@@ -264,6 +264,8 @@ impl Service {
                 one.paths.first().cloned()
             }
             Some(Target::Made(folder)) => inside(&folder.path, name),
+            // OpenCode の会話には、ファイルがない。
+            None if entry.kind == DiskKind::History => None,
             _ => {
                 let part = entry.parts.iter().find(|part| part.name == *name)?;
                 Some(entry.location.join(&part.name))
@@ -281,6 +283,7 @@ impl Service {
             .ok_or(Error::NotFound)?;
         let children = children_of(&folder)?.into_iter().map(|child| DiskPart {
             name: child.name + if child.is_folder { "/" } else { "" },
+            title: None,
             bytes: child.size.allocated,
             modified_at: (child.size.files > 0).then_some(child.size.modified_at),
             editable: false,
@@ -340,12 +343,7 @@ impl Service {
                     found.push((Content::Conversation(conversation), paths, root));
                 }
             }
-            Target::Memory(folder) => {
-                let mut claude = homes.of(Harness::ClaudeCode);
-                let root = match claude.find(|home| folder.starts_with(home)) {
-                    Some(home) => home.join("projects"),
-                    None => homes.holding(Harness::Codex, &folder).to_owned(),
-                };
+            Target::Memory { folder, root } => {
                 found.push((Content::Memory, vec![folder], Some(root)));
             }
             Target::Made(folder) => {
@@ -684,6 +682,7 @@ fn memory_entry(memory: Memory) -> (DiskEntry, Option<Target>) {
     let modified_at = sizes.map(|size| size.modified_at).max();
     let list = memory.parts.iter().map(|(name, size)| DiskPart {
         name: name.clone(),
+        title: None,
         bytes: size.bytes,
         modified_at: None,
         editable: is_text_file(&memory.location.join(name)),
@@ -695,6 +694,7 @@ fn memory_entry(memory: Memory) -> (DiskEntry, Option<Target>) {
         kind: DiskKind::Memory,
         path: memory.cwd,
         has_no_project: false,
+        is_shared: memory.is_shared,
         location: memory.location.clone(),
         title: None,
         bytes,
@@ -704,13 +704,24 @@ fn memory_entry(memory: Memory) -> (DiskEntry, Option<Target>) {
         lock: None,
         folder: None,
     };
-    (entry, Some(Target::Memory(memory.location)))
+    let target = Target::Memory {
+        folder: memory.location,
+        root: memory.root,
+    };
+    (entry, Some(target))
 }
 
 fn history_entry(group: ConversationGroup) -> (DiskEntry, Option<Target>) {
+    // 会話ごとのファイルがなく、1つの DB に入っている。
+    let is_locked = group.harness == Harness::OpenCode;
     let sizes = group.conversations.iter().map(|one| one.size);
     let list = group.conversations.iter().map(|one| DiskPart {
         name: one.name.clone(),
+        title: one
+            .title
+            .as_deref()
+            .and_then(display_line)
+            .map(|title| mask(&title)),
         bytes: one.size.bytes,
         modified_at: Some(one.size.modified_at),
         editable: one.paths.first().is_some_and(|path| is_text_file(path)),
@@ -726,16 +737,18 @@ fn history_entry(group: ConversationGroup) -> (DiskEntry, Option<Target>) {
         kind: DiskKind::History,
         path: group.cwd,
         has_no_project: group.has_no_project,
+        is_shared: false,
         location: group.location,
         title: None,
         bytes,
         modified_at,
         parts,
         count,
-        lock: None,
+        lock: is_locked.then_some(DiskLock::Database),
         folder: None,
     };
-    (entry, Some(Target::Conversations(group.conversations)))
+    let target = Target::Conversations(group.conversations);
+    (entry, (!is_locked).then_some(target))
 }
 
 fn made_entry(folder: MadeFolder) -> (DiskEntry, Option<Target>) {
@@ -746,6 +759,7 @@ fn made_entry(folder: MadeFolder) -> (DiskEntry, Option<Target>) {
         kind: DiskKind::CreatedFolder,
         path: Some(folder.path.clone()),
         has_no_project: false,
+        is_shared: false,
         location: folder.path.clone(),
         title: title.map(|title| mask(&title)),
         bytes: folder.size.allocated,
@@ -766,6 +780,7 @@ fn tool_entry(data: ToolData) -> DiskEntry {
             .into_iter()
             .map(|(path, bytes)| DiskPart {
                 name: path.display().to_string(),
+                title: None,
                 bytes,
                 modified_at: None,
                 // ツールが使っている途中のデータなので、書き換えさせない。
@@ -779,6 +794,7 @@ fn tool_entry(data: ToolData) -> DiskEntry {
         kind: data.kind,
         path: None,
         has_no_project: false,
+        is_shared: false,
         location: data.location,
         title: None,
         bytes: data.bytes,

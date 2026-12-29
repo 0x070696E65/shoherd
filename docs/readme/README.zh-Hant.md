@@ -97,9 +97,9 @@ ShoHerd 讓你交給代理、卻看不見的工作重新清晰可見。
 |---|---|---|---|
 | Claude Code（CLI） | 支援 | 支援 | 支援 |
 | Codex（CLI 和 ChatGPT 應用程式） | 支援 | 支援 | 支援 |
-| Antigravity（`agy` CLI 和應用程式） | 支援 | 支援 | 不支援 |
-| Grok Build（CLI） | 支援（不含工具定義） | 支援 | 不支援 |
-| OpenCode 2（CLI） | 支援（不含系統提示詞和工具定義） | 不支援 | 不支援 |
+| Antigravity（`agy` CLI 和應用程式） | 支援 | 支援 | 尚未支援 |
+| Grok Build（CLI） | 支援（不含工具定義） | 支援 | 支援 |
+| OpenCode 2（CLI） | 支援（不含系統提示詞和工具定義） | 支援（僅供檢視） | 支援 |
 
 從 T3 Code、cmux、Orca 或 Herdr 啟動的工作階段會顯示為該應用程式的工作階段，點一下標題即可跳過去。從 Claude 桌面應用程式啟動的工作階段不會顯示，因為其中一些在雲端執行，不會在你的電腦上留下紀錄。
 

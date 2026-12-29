@@ -226,6 +226,9 @@ fn storage(world: &World) {
     }
     let shared = root.join("codex/memories/MEMORY.md");
     world.write(&shared, &"x".repeat(9000), 30 * MINUTE);
+    let grok = root.join("grok/memory-v2/global/topics/reply.md");
+    world.write(&grok, &"x".repeat(700), 30 * MINUTE);
+    world.opencode_history(&repo, "変更をレビューして");
     let claude = shoherd_adapters::claude_desktop_home(&root.join("work"));
     for (name, size) in [
         ("vm_bundles/disk.img", 900_000),

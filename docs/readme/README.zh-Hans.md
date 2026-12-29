@@ -97,9 +97,9 @@ ShoHerd 让你交给代理、却看不见的工作重新清晰可见。
 |---|---|---|---|
 | Claude Code（CLI） | 支持 | 支持 | 支持 |
 | Codex（CLI 和 ChatGPT 应用） | 支持 | 支持 | 支持 |
-| Antigravity（`agy` CLI 和应用） | 支持 | 支持 | 不支持 |
-| Grok Build（CLI） | 支持（不含工具定义） | 支持 | 不支持 |
-| OpenCode 2（CLI） | 支持（不含系统提示词和工具定义） | 不支持 | 不支持 |
+| Antigravity（`agy` CLI 和应用） | 支持 | 支持 | 暂不支持 |
+| Grok Build（CLI） | 支持（不含工具定义） | 支持 | 支持 |
+| OpenCode 2（CLI） | 支持（不含系统提示词和工具定义） | 支持（仅查看） | 支持 |
 
 从 T3 Code、cmux、Orca 或 Herdr 启动的会话会显示为该应用的会话，点击标题即可跳转过去。从 Claude 桌面应用启动的会话不会显示，因为其中一些在云端运行，不会在你的电脑上留下记录。
 

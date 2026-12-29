@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use shoherd_core::{DiskKind, DiskSource, Harness, Millis};
 
 use crate::HarnessHomes;
-use crate::disk::{conversation_folders, size_without};
+use crate::disk::{folders_in_other_views, size_without};
 use crate::tally::Tally;
 
 /// 1つのツールの、1つの種類のデータ。
@@ -95,10 +95,10 @@ pub fn tool_data(
     tally.expect(places.len());
 
     // agy は、T3 Code のフォルダの奥にも会話を置く。
-    let conversations = conversation_folders(homes);
+    let skip = folders_in_other_views(homes);
     let mut found: BTreeMap<(DiskSource, DiskKind), ToolData> = BTreeMap::new();
     for (source, kind, path) in places {
-        let size = size_without(&path, &conversations);
+        let size = size_without(&path, &skip);
         tally.finish();
         if size.files == 0 {
             continue;
@@ -217,7 +217,7 @@ fn is_counted_elsewhere(source: DiskSource, name: &str) -> bool {
             ["sessions", "archived_sessions"].contains(&name) || name.starts_with("memories")
         }
         DiskSource::T3Code => ["worktrees", "userdata"].contains(&name),
-        // 会話は、フォルダの場所を調べて別に除く。
+        // 会話とエージェントメモリは、フォルダの場所を調べて別に除く。
         DiskSource::ClaudeDesktop
         | DiskSource::Cmux
         | DiskSource::Orca
@@ -257,11 +257,8 @@ mod tests {
     use super::*;
     use crate::disk::size_of;
 
-    #[test]
-    fn data_is_grouped_by_tool_and_kind_without_conversations() {
-        let home = tempfile::tempdir().unwrap();
-        let home = home.path();
-        let homes = HarnessHomes {
+    fn homes_in(home: &Path) -> HarnessHomes {
+        HarnessHomes {
             claude: home.join(".claude"),
             codex: home.join(".codex"),
             t3: home.join(".t3"),
@@ -270,7 +267,14 @@ mod tests {
             grok: home.join(".grok"),
             opencode: home.join(".local/share/opencode"),
             others: Vec::new(),
-        };
+        }
+    }
+
+    #[test]
+    fn data_is_grouped_by_tool_and_kind_without_conversations() {
+        let home = tempfile::tempdir().unwrap();
+        let home = home.path();
+        let homes = homes_in(home);
         let write = |path: PathBuf, size: usize| {
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, vec![1; size]).unwrap();
@@ -310,6 +314,9 @@ mod tests {
         write(homes.grok.join("sessions/w/g/events.jsonl"), 9000);
         write(homes.grok.join("sessions/session_search.sqlite"), 9000);
         write(homes.grok.join("downloads/grok"), 9000);
+        write(homes.grok.join("memory-v2/global/topics/a.md"), 90_000);
+        write(homes.opencode.join("files/memory/a.md"), 90_000);
+        write(homes.opencode.join("files/docs/a.md"), 9000);
 
         let all = [
             DiskSource::ClaudeCode,
@@ -320,6 +327,7 @@ mod tests {
             DiskSource::Orca,
             DiskSource::Agy,
             DiskSource::Grok,
+            DiskSource::OpenCode,
         ];
         let found = tool_data(&homes, home, &all, &Tally::new(&|_| {}));
         let names: Vec<_> = found
@@ -343,6 +351,7 @@ mod tests {
                 (DiskSource::Agy, DiskKind::Other, 1),
                 (DiskSource::Grok, DiskKind::Program, 1),
                 (DiskSource::Grok, DiskKind::Other, 1),
+                (DiskSource::OpenCode, DiskKind::Other, 1),
             ]
         );
         // 1か所だけならその場所、2か所以上ならそのツールの代表の場所にする。
@@ -350,6 +359,7 @@ mod tests {
         assert_eq!(found[2].location, home.join(".cache/codex-runtimes"));
         // 同じフォルダにあっても、会話だけを除く。
         assert!((9000..90_000).contains(&found[4].bytes));
+        assert!((9000..90_000).contains(&found[14].bytes));
         assert_eq!(found[6].location, claude_desktop_home(home));
         assert!(found[6].parts[0].0.ends_with("GPUCache"));
         assert!(found[6].bytes >= 99_000);

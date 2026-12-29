@@ -13,6 +13,27 @@ test("プロジェクトを選ばずに始めた会話と、場所を読めな�
   expect(name(null, false)).toBe("ディレクトリ不明（agy）");
 });
 
+test("全体で共通のメモリは、どのツールでも、すべてのディレクトリに関わると伝える", () => {
+  const texts = (source: string, isShared: boolean) => {
+    const location = "/home/me/memory-v2/workspaces/api-1";
+    const memory = { kind: "memory", source, path: null, location, isShared } as DiskEntry;
+    const t = translator("ja");
+    return [entryName(memory, (full) => full, t), cleanupNote({ entry: memory }, t)];
+  };
+  for (const [source, name] of [
+    ["codex", "Codex"],
+    ["grok", "Grok"],
+    ["opencode", "OpenCode"],
+  ] as const) {
+    const [title, note] = texts(source, true);
+    expect(title).toBe("すべてのディレクトリ（共通）");
+    expect(note).toContain(`${name} の共通のメモリフォルダ全体`);
+  }
+  const [title, note] = texts("grok", false);
+  expect(title).toBe("ディレクトリ不明（api-1）");
+  expect(note).not.toContain("すべてのディレクトリ");
+});
+
 test("エージェントが作ったフォルダを移す前に、失うものを伝える", () => {
   const note = (folder: DiskEntry["folder"], source = "codex") => {
     const entry = { kind: "created-folder", source, folder };
