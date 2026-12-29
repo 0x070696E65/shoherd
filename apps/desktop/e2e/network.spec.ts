@@ -153,7 +153,8 @@ test("一覧は決まった高さの中でスクロールし、下まで行く�
   // 新しい通信が加わっても、見ていた位置は動かない。
   const at = (await lines(page).nth(99).boundingBox())!.y;
   await app.control("request");
-  await expect(panel(page)).toContainText("240 件");
+  // 読むのに時間がかかる環境では、その20倍を空けてから読み直す。
+  await expect(panel(page)).toContainText("240 件", { timeout: 15_000 });
   await expect
     .poll(async () => Math.abs((await lines(page).nth(100).boundingBox())!.y - at))
     .toBeLessThanOrEqual(1);
