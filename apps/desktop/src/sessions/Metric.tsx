@@ -4,15 +4,13 @@ import { Tip } from "../common/Tip";
 interface Props {
   kind: "cpu" | "gpu" | "memory";
   value: string;
-  /** 値の左に名前を出す */
-  isNamed?: boolean;
   /** 吹き出しに出す、何の値かと補足 */
   tip: string;
   note: string;
 }
 
-/** CPU、GPU、メモリの使用量。どの値かは、名前と吹き出しで分かる。 */
-export function Metric({ kind, value, isNamed, tip, note }: Props) {
+/** CPU、GPU、メモリの使用量。どの値かは、並ぶ順と吹き出しで分かる。 */
+export function Metric({ kind, value, tip, note }: Props) {
   const t = useT();
   return (
     <Tip
@@ -22,7 +20,6 @@ export function Metric({ kind, value, isNamed, tip, note }: Props) {
       title={tip}
       note={note}
     >
-      {isNamed && <span>{t(`usage.${kind}`)}</span>}
       {value}
     </Tip>
   );

@@ -76,7 +76,7 @@
 }
 .grid .resource {
   grid-area: 3 / 1 / 4 / 3;
-  justify-self: start;
+  text-align: left;
 }
 .grid .metrics {
   grid-area: 3 / 3;

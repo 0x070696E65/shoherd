@@ -364,7 +364,6 @@ function Resource({ session, cpuWarning, gpuWarning, memoryWarning }: Props) {
     <div className={["resource", high && "high", usesGpu && "three"].filter(Boolean).join(" ")}>
       <Metric
         kind="cpu"
-        isNamed
         value={formatCpu(cpu)}
         tip={t("usage.rowCpu")}
         note={shared ?? t("usage.rowCpuNote")}
@@ -372,7 +371,6 @@ function Resource({ session, cpuWarning, gpuWarning, memoryWarning }: Props) {
       {usesGpu && (
         <Metric
           kind="gpu"
-          isNamed
           value={formatCpu(gpu)}
           tip={t("usage.rowGpu")}
           note={shared ?? t("usage.rowGpuNote")}
@@ -380,7 +378,6 @@ function Resource({ session, cpuWarning, gpuWarning, memoryWarning }: Props) {
       )}
       <Metric
         kind="memory"
-        isNamed
         value={formatMemory(memory)}
         tip={t("usage.rowMemory")}
         note={shared ?? t("usage.rowMemoryNote")}

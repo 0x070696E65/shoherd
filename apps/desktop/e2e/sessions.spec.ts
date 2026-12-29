@@ -687,7 +687,7 @@ test("使用量と時間は、どの行でも右端が縦に揃う", async ({ pa
 test("GPU は、使っている行と見出しに出て、行の高さは変わらない", async ({ page }) => {
   const gpu = page.locator(".session-item .metric.gpu");
   await expect(gpu).toHaveCount(1);
-  await expect(row(page, "run").locator(".metric.gpu")).toContainText("34%");
+  await expect(row(page, "run").locator(".metric.gpu")).toHaveText("34%");
   await expect(page.locator(".group-usage .metric.gpu")).toHaveText("34%");
   await gpu.hover();
   await expect(page.getByRole("tooltip")).toContainText("GPU を使い切ると 100%");
