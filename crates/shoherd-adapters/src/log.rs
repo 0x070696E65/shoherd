@@ -16,8 +16,8 @@ use crate::lines::{next_line_start, read_lines};
 
 /// 先頭から読む量。作業ディレクトリと最初の指示が入る。
 const HEAD: u64 = 256 * 1024;
-/// 末尾から読む量。処理の開始が見つからなければ、次の大きさで読み直す。
-const TAILS: [u64; 2] = [4 * 1024 * 1024, 16 * 1024 * 1024];
+/// 末尾から読む量。処理の開始が見つかるまで、4倍ずつ広げて読み直す。
+const TAIL: u64 = 4 * 1024 * 1024;
 
 pub(crate) trait Parser: Send {
     fn push(&mut self, line: &[u8]);
@@ -156,7 +156,7 @@ impl<P: Parser> Tail<P> {
     }
 
     fn first_read(&mut self, file: &File, len: u64) -> io::Result<()> {
-        if len <= HEAD + TAILS[0] {
+        if len <= HEAD + TAIL {
             self.parser = (self.empty)();
             let parser = &mut self.parser;
             self.offset = read_lines(file, 0, len, |line| parser.push(line))?;
@@ -166,28 +166,17 @@ impl<P: Parser> Tail<P> {
         let mut head = (self.empty)();
         read_lines(file, 0, HEAD, |line| head.push(line))?;
 
-        for size in TAILS {
+        // 長い処理は、開始がはるか前にある。途中までで諦めると、経過時間が分からない。
+        let mut size = TAIL;
+        loop {
             let start = next_line_start(file, len.saturating_sub(size), len)?;
-            let mut tail = (self.empty)();
-            self.offset = read_lines(file, start, len, |line| tail.push(line))?;
-            // 末尾だけを読むと、途中から始まった処理の開始時刻は正しくない。
-            let has_start = start == 0 || tail.has_start();
-            self.parser = tail;
-            if has_start {
+            self.parser = (self.empty)();
+            let parser = &mut self.parser;
+            self.offset = read_lines(file, start, len, |line| parser.push(line))?;
+            if start == 0 || self.parser.has_start() {
                 break;
             }
-            let facts = self.parser.facts_mut();
-            match &mut facts.turn {
-                Some(turn) => turn.started_at = None,
-                // 開始がはるか前にあり、まだ終わっていない。
-                None if facts.last_io > 0 => {
-                    facts.turn = Some(Turn {
-                        started_at: None,
-                        ended: None,
-                    });
-                }
-                None => {}
-            }
+            size = size.saturating_mul(4);
         }
         merge_head(self.parser.facts_mut(), head.facts());
         Ok(())
@@ -351,7 +340,7 @@ mod tests {
     }
 
     #[test]
-    fn start_time_is_unknown_when_it_is_beyond_the_tail() {
+    fn the_start_is_found_however_long_the_turn_is() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("s1.jsonl");
         append(&path, &user(0, "first"));
@@ -361,7 +350,8 @@ mod tests {
         }
         let tail = tail(&path);
         let turn = tail.facts().turn.as_ref().unwrap();
-        assert_eq!((turn.started_at, turn.ended.is_none()), (None, true));
+        assert_eq!(turn.started_at, parse_time("2026-12-24T01:00:00Z"));
+        assert_eq!(turn.ended, None);
     }
 
     #[test]
