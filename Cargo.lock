@@ -3505,7 +3505,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "shoherd-adapters"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "jiff",
  "libc",
@@ -3523,7 +3523,7 @@ dependencies = [
 
 [[package]]
 name = "shoherd-cli"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "clap",
  "jiff",
@@ -3536,7 +3536,7 @@ dependencies = [
 
 [[package]]
 name = "shoherd-core"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "png",
  "serde",
@@ -3546,7 +3546,7 @@ dependencies = [
 
 [[package]]
 name = "shoherd-desktop"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "block2",
  "gtk",
@@ -3576,7 +3576,7 @@ dependencies = [
 
 [[package]]
 name = "shoherd-e2e"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "jiff",
  "rusqlite",
@@ -3589,7 +3589,7 @@ dependencies = [
 
 [[package]]
 name = "shoherd-service"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "base64 0.23.1",
  "jiff",
