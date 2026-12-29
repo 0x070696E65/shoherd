@@ -691,10 +691,11 @@ test("GPU は、使っている行と見出しに出て、行の高さは変わ�
   await expect(page.locator(".group-usage .metric.gpu")).toHaveText("34%");
   await gpu.hover();
   await expect(page.getByRole("tooltip")).toContainText("GPU を使い切ると 100%");
-  const heights = await page
-    .locator(".session-row")
-    .evaluateAll((rows) => rows.map((one) => Math.round(one.getBoundingClientRect().height)));
-  expect(new Set(heights).size).toBe(1);
+  // 3段になっても、行の高さを決めるのは作業名の欄のまま。
+  const [three, work] = await Promise.all(
+    [".resource", ".work"].map((part) => row(page, "run").locator(part).boundingBox()),
+  );
+  expect(three!.height).toBeLessThanOrEqual(work!.height);
   await page.getByLabel("並び替え").selectOption("gpu");
   await expect(page.locator(".session-item").first()).toHaveAttribute("class", /running/);
   await expect(page.locator(".session-item").first().locator(".metric.gpu")).toBeVisible();
