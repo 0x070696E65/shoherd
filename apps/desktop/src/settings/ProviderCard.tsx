@@ -155,7 +155,7 @@ function State({ account, showsVersion = false }: StateProps) {
   if (isLoggingIn) {
     return (
       <span className="setting-note provider-state out" role="status">
-        {t("providers.loggingIn")}
+        {t(account?.harness === "opencode" ? "providers.loggingInTerminal" : "providers.loggingIn")}
       </span>
     );
   }
@@ -163,18 +163,16 @@ function State({ account, showsVersion = false }: StateProps) {
   const version = showsVersion && account?.version;
   return (
     <span className={`setting-note provider-state ${state}`}>
-      <Divided items={present([text && t(text), version && `v${version}`])} oneLine />
+      <Divided items={present([t(text), version && `v${version}`])} oneLine />
     </span>
   );
 }
 
-function describe(account: Provider | null): [string, Key | null] {
+function describe(account: Provider | null): [string, Key] {
   if (!account) return ["off", "providers.unknown"];
   if (isMissing(account)) return ["off", "providers.notInstalled"];
   if (!account.installed) return ["off", "providers.missing"];
   if (account.home && !account.exists) return ["out", "providers.noFolder"];
-  // どの会社にもログインせずに使えるので、版だけを出す。
-  if (account.harness === "opencode" && account.version) return ["off", null];
   if (account.signedIn === null) return ["off", "providers.unknown"];
   return account.signedIn ? ["in", "providers.signedIn"] : ["out", "providers.signedOut"];
 }
@@ -189,7 +187,9 @@ function Details({ tool, accounts, settings, info, change }: RowProps) {
   const usual = main?.path ?? source.replace(/\/(projects|sessions)$/, "");
   const found = main?.foundCommand;
   // 「ログアウト」を2つ並べない。別のアカウントの行に出ている間は、そちらだけにする。
-  const canLogOut = main?.signedIn && !accounts?.slice(1).some((one) => one.signedIn);
+  // OpenCode は、いくつもの会社にログインできるので、どれからかをターミナルで選ぶ。
+  const canLogOut =
+    harness !== "opencode" && main?.signedIn && !accounts?.slice(1).some((one) => one.signedIn);
   return (
     <>
       {home ? (

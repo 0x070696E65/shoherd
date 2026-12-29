@@ -57,7 +57,10 @@ pub use folders::MadeFolder;
 pub use grok::{GrokConversation, GrokReader, is_grok};
 pub use log::{LogTail, codex_thread_names};
 pub use names::{Resolver, SystemResolver};
-pub use opencode::{OpenCodeReader, database as opencode_database, is_opencode};
+pub use opencode::{
+    OpenCodeReader, database as opencode_database, is_opencode,
+    is_signed_in as is_signed_in_to_opencode,
+};
 pub use process::{
     ProcessInfo, ProcessPlace, ProcessSource, ProcessTable, SystemProcesses, is_codex,
 };

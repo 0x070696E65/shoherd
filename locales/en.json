@@ -394,6 +394,7 @@
   "providers.login": "Sign in",
   "providers.loginTo": "Sign in to {name}",
   "providers.loggingIn": "Sign in from your browser",
+  "providers.loggingInTerminal": "Sign in from the terminal",
   "providers.cancelLogin": "Stop",
   "providers.cancelLoginOf": "Stop signing in to {name}",
   "providers.loginFailed": "Could not sign in to {name}",

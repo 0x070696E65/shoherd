@@ -394,6 +394,7 @@
   "providers.login": "Entrar",
   "providers.loginTo": "Entrar em {name}",
   "providers.loggingIn": "Entre pelo navegador",
+  "providers.loggingInTerminal": "Entre pelo terminal",
   "providers.cancelLogin": "Parar",
   "providers.cancelLoginOf": "Parar de entrar em {name}",
   "providers.loginFailed": "Não foi possível entrar em {name}",

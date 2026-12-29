@@ -394,6 +394,7 @@
   "providers.login": "登入",
   "providers.loginTo": "登入 {name}",
   "providers.loggingIn": "請在瀏覽器中登入",
+  "providers.loggingInTerminal": "請在終端機中登入",
   "providers.cancelLogin": "停止",
   "providers.cancelLoginOf": "停止登入 {name}",
   "providers.loginFailed": "無法登入 {name}",

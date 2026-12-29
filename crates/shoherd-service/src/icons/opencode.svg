@@ -1,0 +1,8 @@
+<!-- OpenCode のロゴ（暗い背景用）。Anomaly の商標で、MIT ライセンスの対象ではない。https://opencode.ai/brand -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#131313" />
+  <g transform="translate(336 292) scale(1.466667)">
+    <path d="M180 240H60V120H180V240Z" fill="#4B4B4B" />
+    <path d="M180 60H60V240H180V60ZM240 300H0V0H240V300Z" fill="#EEEEEE" />
+  </g>
+</svg>

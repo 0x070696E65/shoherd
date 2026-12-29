@@ -480,9 +480,14 @@ test("入っていないツールとアプリの公式ページを開け、入�
   await page.evaluate(() => dispatchEvent(new Event("focus")));
   await expect(download).toHaveCount(0);
   await expect(provider(page, "Grok Build")).toContainText("未ログイン");
-  // OpenCode は、ログインしなくても使える。
-  await expect(provider(page, "OpenCode")).toContainText("v2.6.7");
-  await expect(provider(page, "OpenCode")).not.toContainText("ログイン");
+  // OpenCode は、つなぐ会社をターミナルで選ぶ。
+  const opencode = provider(page, "OpenCode");
+  await expect(opencode).toContainText("未ログイン v2.6.7");
+  await expect(opencode.locator("img.tool-icon")).toHaveCount(1);
+  await button(page, "OpenCode にログイン").click();
+  await expect(opencode).toContainText("ターミナルでログインしてください");
+  await button(page, "OpenCode のログインをやめる").click();
+  await expect(opencode).toContainText("未ログイン");
   // コマンドで動く Herdr だけは、アイコンがない。
   await expect(apps.locator("span.tool-icon")).toHaveText(["H"]);
 });

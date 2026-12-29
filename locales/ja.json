@@ -394,6 +394,7 @@
   "providers.login": "ログイン",
   "providers.loginTo": "{name} にログイン",
   "providers.loggingIn": "ブラウザでログインしてください",
+  "providers.loggingInTerminal": "ターミナルでログインしてください",
   "providers.cancelLogin": "やめる",
   "providers.cancelLoginOf": "{name} のログインをやめる",
   "providers.loginFailed": "{name} にログインできませんでした",

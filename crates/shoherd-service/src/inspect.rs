@@ -50,7 +50,7 @@ pub fn inspect(tool: &Tool, is_used: bool) -> Option<Inspection> {
             Harness::Codex => codex(tool),
             Harness::Agy => acp::inspect(tool, LIMIT),
             Harness::Grok => (grok(tool), Vec::new()),
-            // 聞くと、会話を動かすサーバーが立ち上がって残る。どの会社にもログインせずに使えるモデルもある。
+            // 聞くと、会話を動かすサーバーが立ち上がって残る。ログインしているかは DB で調べる（`provider`）。
             Harness::OpenCode => (None, Vec::new()),
         };
         (version.join().ok().flatten(), found)
@@ -73,11 +73,14 @@ fn version(tool: &Tool) -> Option<String> {
     version_in(&String::from_utf8_lossy(&output))
 }
 
-/// `codex-cli 0.180.0` などの、最初に出てくる番号。
+/// `codex-cli 0.180.0` や `opencode v2.6.7` などの、最初に出てくる番号。
 fn version_in(text: &str) -> Option<String> {
     let is_version =
         |word: &&str| word.contains('.') && word.starts_with(|first: char| first.is_ascii_digit());
-    text.split_whitespace().find(is_version).map(str::to_owned)
+    let mut words = text
+        .split_whitespace()
+        .map(|word| word.strip_prefix('v').unwrap_or(word));
+    words.find(is_version).map(str::to_owned)
 }
 
 fn claude(tool: &Tool) -> (Option<bool>, Vec<Model>) {
@@ -279,6 +282,7 @@ mod tests {
             ("2.1.358 (Claude Code)\n", Some("2.1.358")),
             ("codex-cli 0.180.0\n", Some("0.180.0")),
             ("grok 0.2.3 (14d81fd875e) [stable]\n", Some("0.2.3")),
+            ("opencode v2.6.7\n", Some("2.6.7")),
             ("unknown\n", None),
         ] {
             assert_eq!(version_in(text).as_deref(), version, "{text}");

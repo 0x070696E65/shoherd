@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
+use rusqlite::Connection;
 use serde_json::json;
 use shoherd_core::{DiskView, Harness, Status};
 use shoherd_e2e::world::{MINUTE, World, claude, codex, now};
@@ -324,4 +325,63 @@ fn an_added_account_can_be_signed_in_through_the_browser() {
     let service = scene.world.service("ja", Duration::ZERO, true);
     assert_eq!(service.login(Harness::Codex, None), Err(Error::ReadOnly));
     assert_eq!(service.logout(Harness::Codex, None), Err(Error::ReadOnly));
+}
+
+/// どの会社につなぐかを選ぶので、ターミナルで進める。
+#[test]
+fn opencode_is_signed_in_from_the_terminal() {
+    let scene = scene();
+    let fake = &scene.world.fake;
+    fake.state().has_all = true;
+    let signed_in = || {
+        let all = scene.service.providers();
+        let found = all.iter().find(|one| one.harness == Harness::OpenCode);
+        found.and_then(|one| one.signed_in)
+    };
+    let login = || scene.service.login(Harness::OpenCode, None);
+    let opened = || fake.state().opened.len();
+    let wait_for = |count| {
+        while opened() < count {
+            thread::sleep(Duration::from_millis(5));
+        }
+    };
+    // まだ使っていなければ、DB がない。
+    assert_eq!(signed_in(), Some(false));
+
+    // やめると、ターミナルを残して待つのをやめる。
+    thread::scope(|scope| {
+        let waiting = scope.spawn(login);
+        wait_for(1);
+        while !waiting.is_finished() {
+            scene.service.cancel_login(Harness::OpenCode);
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(waiting.join().unwrap(), Ok(LoginResult::Cancelled));
+    });
+
+    let folder = scene.world.homes().opencode;
+    fs::create_dir_all(&folder).unwrap();
+    let db = Connection::open(folder.join("opencode.db")).unwrap();
+    // 知らない形の DB では、分からないとする。
+    db.execute_batch("CREATE TABLE other (id TEXT);").unwrap();
+    assert_eq!(signed_in(), None);
+    db.execute_batch("CREATE TABLE credential (id TEXT, value TEXT);")
+        .unwrap();
+    assert_eq!(signed_in(), Some(false));
+    thread::scope(|scope| {
+        let waiting = scope.spawn(login);
+        wait_for(2);
+        assert!(!waiting.is_finished());
+        db.execute_batch("INSERT INTO credential VALUES ('a', 'b');")
+            .unwrap();
+        assert_eq!(waiting.join().unwrap(), Ok(LoginResult::SignedIn));
+    });
+    assert_eq!(signed_in(), Some(true));
+    let Some(Destination::Run { command: ran, .. }) = fake.state().opened.last().cloned() else {
+        panic!("ターミナルを開いていない");
+    };
+    assert_eq!(ran, ["opencode", "auth", "login"]);
+
+    fake.state().cannot_open = true;
+    assert_eq!(login(), Err(Error::NotFound));
 }

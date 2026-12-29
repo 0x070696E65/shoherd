@@ -74,6 +74,17 @@ pub(crate) fn count(db: &Path) -> std::io::Result<u64> {
     Ok(u64::try_from(found).unwrap_or_default())
 }
 
+/// どこかの会社にログインしているか。分からなければ `None`
+///
+/// 認証の情報が入る表なので、行があるかだけを調べ、中身は読まない。
+pub fn is_signed_in(data: &Path) -> Option<bool> {
+    let sql = "SELECT EXISTS (SELECT 1 FROM credential)";
+    read(&database(data), |db| {
+        db.query_row(sql, [], |row| row.get(0))
+    })
+    .ok()
+}
+
 /// `session_v2` の1行。
 #[derive(Debug, Clone, Default, PartialEq)]
 struct Head {

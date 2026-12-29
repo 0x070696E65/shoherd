@@ -394,6 +394,7 @@
   "providers.login": "登录",
   "providers.loginTo": "登录 {name}",
   "providers.loggingIn": "请在浏览器中登录",
+  "providers.loggingInTerminal": "请在终端中登录",
   "providers.cancelLogin": "停止",
   "providers.cancelLoginOf": "停止登录 {name}",
   "providers.loginFailed": "无法登录 {name}",

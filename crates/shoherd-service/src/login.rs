@@ -13,15 +13,19 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
+use shoherd_adapters::is_signed_in_to_opencode;
 use shoherd_core::Harness;
 
 use crate::agent::Tool;
-use crate::command::{prepare, run};
+use crate::command::{name_of, prepare, run, variable};
+use crate::open::Destination;
 use crate::service::{Error, Service, lock};
 
 /// ブラウザでのログインを待つ時間。ページを閉じられても、CLI には伝わらない。
 const LIMIT: Duration = Duration::from_secs(5 * 60);
 const POLL: Duration = Duration::from_millis(100);
+/// ターミナルでのログインが済んだかを、調べる間隔
+const LOOK: Duration = Duration::from_secs(1);
 /// 止めるよう頼んでから、強制的に終わらせるまでの時間
 const GRACE: Duration = Duration::from_secs(1);
 /// コードを渡してから、CLI が確かめ終わるのを待つ時間
@@ -140,9 +144,28 @@ impl Service {
     /// ブラウザでログインが終わるまで待つ。`home` は別のアカウントの場所
     pub fn login(&self, harness: Harness, home: Option<&Path>) -> Result<LoginResult, Error> {
         let tool = self.login_tool(harness, home)?;
-        let start = || self.ports.agent.login(&tool);
+        let start = || match harness {
+            Harness::OpenCode => self.login_in_terminal(&tool),
+            _ => self.ports.agent.login(&tool),
+        };
         let result = self.logins.run(harness, home, start, LIMIT);
         result.ok_or(Error::NotFound)
+    }
+
+    /// つなぐ会社を選んだり、鍵を貼り付けたりするので、利用者のターミナルで動かす。
+    fn login_in_terminal(&self, tool: &Tool) -> Option<Box<dyn LoginRun>> {
+        let program = match &tool.command {
+            Some(program) => program.to_str()?,
+            None => name_of(tool.harness),
+        };
+        let command = [program, "auth", "login"].map(str::to_owned).into();
+        let folder = self.ports.home.clone()?;
+        let opened = (self.ports.opener).open(&Destination::Run { folder, command });
+        opened.ok()?;
+        Some(Box::new(InTerminal {
+            data: self.homes().main(tool.harness).to_owned(),
+            looked_at: Instant::now(),
+        }))
     }
 
     /// 同じアカウントを使っている、ターミナルやほかのアプリもログアウトする。できたかを返す。
@@ -155,7 +178,8 @@ impl Service {
         self.refuse_if_read_only()?;
         let tool = self.account(harness, home).ok_or(Error::NotFound)?;
         // 外したディスクの中などに、フォルダを作り直させない。
-        if tool.home.as_ref().is_some_and(|home| !home.is_dir()) {
+        let given = tool.home.as_ref().filter(|_| variable(harness).is_some());
+        if given.is_some_and(|home| !home.is_dir()) {
             return Err(Error::NotFound);
         }
         Ok(tool)
@@ -192,7 +216,7 @@ pub(crate) fn start(tool: &Tool) -> Option<Box<dyn LoginRun>> {
         Harness::ClaudeCode => &["auth", "login"][..],
         Harness::Codex | Harness::Agy => &["login"],
         Harness::Grok => &["login", "--oauth"],
-        // つなぐ会社を選ぶ画面が、ターミナルに出る。
+        // ターミナルで動かす（`login_in_terminal`）。
         Harness::OpenCode => return None,
     });
     Some(Box::new(Cli::start(command)?))
@@ -209,6 +233,25 @@ pub(crate) fn end(tool: &Tool) -> bool {
         Harness::OpenCode => return false,
     });
     run(command, "", LOGOUT_LIMIT).is_ok()
+}
+
+/// ターミナルで進めているログイン。やめても、ターミナルは利用者のものなので閉じない。
+struct InTerminal {
+    /// OpenCode のデータのフォルダ
+    data: PathBuf,
+    looked_at: Instant,
+}
+
+impl LoginRun for InTerminal {
+    fn finished(&mut self) -> Option<bool> {
+        if self.looked_at.elapsed() < LOOK {
+            return None;
+        }
+        self.looked_at = Instant::now();
+        is_signed_in_to_opencode(&self.data).filter(|is_signed_in| *is_signed_in)
+    }
+
+    fn enter(&mut self, _: &str) {}
 }
 
 struct Cli {

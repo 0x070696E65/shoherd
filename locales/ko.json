@@ -394,6 +394,7 @@
   "providers.login": "로그인",
   "providers.loginTo": "{name}에 로그인",
   "providers.loggingIn": "브라우저에서 로그인하세요",
+  "providers.loggingInTerminal": "터미널에서 로그인하세요",
   "providers.cancelLogin": "그만두기",
   "providers.cancelLoginOf": "{name} 로그인 그만두기",
   "providers.loginFailed": "{name}에 로그인하지 못했습니다",

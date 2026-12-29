@@ -185,7 +185,8 @@ pub struct Info {
     /// 「自動」のときに使う言語
     pub system_language: &'static str,
     pub sources: Vec<LogSource>,
-    /// ツールのアイコン（`data:` の URL）。各社のロゴは配布物に含めず、入っているアプリから読む
+    /// ツールのアイコン（`data:` の URL）。各社のロゴは配布物に含めず、入っているアプリから読む。
+    /// 借りるアプリがない OpenCode だけは、公式のロゴを使う（docs/DESIGN.md）
     pub app_icons: HashMap<Origin, String>,
     /// 設定の「プロバイダー」に出すアイコン
     pub tool_icons: HashMap<Harness, String>,
@@ -201,13 +202,14 @@ const WITH_ICON: [Origin; 5] = [
 ];
 
 /// 各ツールの、アイコンを借りるアプリ。
-const TOOL_APPS: [(Harness, Option<&str>); 5] = [
+const TOOL_APPS: [(Harness, Option<&str>); 4] = [
     (Harness::ClaudeCode, Some("com.anthropic.claudefordesktop")),
     (Harness::Codex, bundle_id(Origin::ChatGpt)),
     (Harness::Agy, bundle_id(Origin::Antigravity)),
     (Harness::Grok, Some(GROK_BUILD)),
-    (Harness::OpenCode, None),
 ];
+
+const OPENCODE_ICON: &str = include_str!("icons/opencode.svg");
 
 impl Service {
     pub fn handle(&self, request: Request) -> Result<Value, Error> {
@@ -221,7 +223,7 @@ impl Service {
                 system_language: crate::language::supported(&self.ports.system_language),
                 sources: self.log_sources(),
                 app_icons: self.icons(WITH_ICON.map(|origin| (origin, bundle_id(origin)))),
-                tool_icons: self.icons(TOOL_APPS),
+                tool_icons: self.tool_icons(),
             }),
             Request::Settings => json(&self.settings()),
             Request::UpdateSettings { settings } => json(&self.update_settings(*settings)?),
@@ -290,6 +292,12 @@ impl Service {
         }
     }
 
+    fn tool_icons(&self) -> HashMap<Harness, String> {
+        let mut icons = self.icons(TOOL_APPS);
+        icons.insert(Harness::OpenCode, data_url("svg+xml", OPENCODE_ICON));
+        icons
+    }
+
     fn icons<K: Eq + Hash, const N: usize>(
         &self,
         apps: [(K, Option<&str>); N],
@@ -301,11 +309,12 @@ impl Service {
     /// `data:` の URL にしたアイコン。アプリがなければ `None`
     pub(crate) fn icon(&self, bundle_id: &str) -> Option<String> {
         let png = self.ports.desktop.app_icon(bundle_id)?;
-        Some(format!(
-            "data:image/png;base64,{}",
-            BASE64_STANDARD.encode(png)
-        ))
+        Some(data_url("png", png))
     }
+}
+
+fn data_url(kind: &str, image: impl AsRef<[u8]>) -> String {
+    format!("data:image/{kind};base64,{}", BASE64_STANDARD.encode(image))
 }
 
 fn json<T: Serialize>(value: &T) -> Result<Value, Error> {

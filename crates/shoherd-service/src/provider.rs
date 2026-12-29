@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 
 use serde::{Deserialize, Serialize};
+use shoherd_adapters::is_signed_in_to_opencode;
 use shoherd_core::Harness;
 
 use crate::agent::{Effort, Tool};
@@ -113,7 +114,10 @@ impl Service {
             found_command: self.ports.agent.find(harness),
             installed: found.is_some(),
             version: found.as_ref().and_then(|found| found.version.clone()),
-            signed_in: found.as_ref().and_then(|found| found.signed_in),
+            signed_in: found.as_ref().and_then(|found| match harness {
+                Harness::OpenCode => is_signed_in_to_opencode(path),
+                _ => found.signed_in,
+            }),
             can_create: can_create(harness),
             models: found.map(|found| found.models).unwrap_or_default(),
         }

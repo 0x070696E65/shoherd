@@ -394,6 +394,7 @@
   "providers.login": "Se connecter",
   "providers.loginTo": "Se connecter à {name}",
   "providers.loggingIn": "Connectez-vous dans le navigateur",
+  "providers.loggingInTerminal": "Connectez-vous dans le terminal",
   "providers.cancelLogin": "Arrêter",
   "providers.cancelLoginOf": "Arrêter la connexion à {name}",
   "providers.loginFailed": "Impossible de se connecter à {name}",

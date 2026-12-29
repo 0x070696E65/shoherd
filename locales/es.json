@@ -394,6 +394,7 @@
   "providers.login": "Iniciar sesión",
   "providers.loginTo": "Iniciar sesión en {name}",
   "providers.loggingIn": "Inicia sesión en el navegador",
+  "providers.loggingInTerminal": "Inicia sesión en la terminal",
   "providers.cancelLogin": "Detener",
   "providers.cancelLoginOf": "Detener el inicio de sesión en {name}",
   "providers.loginFailed": "No se pudo iniciar sesión en {name}",

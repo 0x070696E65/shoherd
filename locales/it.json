@@ -394,6 +394,7 @@
   "providers.login": "Accedi",
   "providers.loginTo": "Accedi a {name}",
   "providers.loggingIn": "Accedi dal browser",
+  "providers.loggingInTerminal": "Accedi dal terminale",
   "providers.cancelLogin": "Interrompi",
   "providers.cancelLoginOf": "Interrompi l’accesso a {name}",
   "providers.loginFailed": "Impossibile accedere a {name}",
