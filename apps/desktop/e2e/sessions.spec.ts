@@ -704,6 +704,7 @@ test("GPU は、使っている行と見出しに出て、行の高さは変わ�
 test("監視中の見出しに、CPU、GPU、メモリの直近5分の動きを棒で出す", async ({ page }) => {
   const usage = page.locator(".group-usage");
   await expect(usage.locator(".usage-bars")).toHaveCount(3);
+  await expect(usage.locator(".usage-bars").first().locator("i")).toHaveCount(15);
   await expect(usage.getByTitle("直近5分の動き").first()).toBeVisible();
   // 絞り込むと合計が変わるので、全部を見ているときだけ出す。
   await pickTool(page, "ChatGPT");

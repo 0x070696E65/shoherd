@@ -7,9 +7,9 @@ use serde::Serialize;
 use crate::{Millis, ProcessState, Session};
 
 /// 1つにまとめる時間
-const STEP: Millis = 10_000;
+const STEP: Millis = 20_000;
 /// 残す数。合わせて5分になる
-const KEPT: usize = 30;
+const KEPT: usize = 15;
 
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -43,7 +43,7 @@ impl Footprint {
     }
 }
 
-/// 最近の合計。10秒ごとの平均で持つ。
+/// 最近の合計。20秒ごとの平均で持つ。
 #[derive(Default)]
 pub struct Recent(VecDeque<Step>);
 
@@ -117,8 +117,8 @@ mod tests {
         assert_eq!(recent.list(), []);
         recent.add(100_000, one(10.0, 100));
         recent.add(102_000, one(20.0, 300));
-        recent.add(109_999, one(60.0, 200));
-        recent.add(110_000, one(5.0, 50));
+        recent.add(119_999, one(60.0, 200));
+        recent.add(120_000, one(5.0, 50));
         let list = recent.list();
         assert_eq!(list.len(), KEPT);
         assert_eq!(list[KEPT - 2..], [Some(one(30.0, 200)), Some(one(5.0, 50))]);
@@ -135,7 +135,7 @@ mod tests {
         let [second, third] = [Some(one(2.0, 2)), Some(one(3.0, 3))];
         assert_eq!(list[KEPT - 4..], [second, None, None, third]);
         // 5分前のものは、もう出さない。
-        recent.add(STEP * 30, one(4.0, 4));
+        recent.add(STEP * KEPT as Millis, one(4.0, 4));
         let list = recent.list();
         assert_eq!(list.iter().flatten().count(), 3);
         assert_eq!(list[0], second);
