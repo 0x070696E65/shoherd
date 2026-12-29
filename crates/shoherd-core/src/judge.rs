@@ -171,7 +171,9 @@ fn asking(log: &LogFacts, process: &ProcessFacts) -> Option<(Summary, Millis)> {
 }
 
 fn running(log: &LogFacts) -> Summary {
-    if let Some(call) = &log.last_tool {
+    // 同時に呼んだツールは、後のものが先に終わることがある。
+    let working = log.pending.last().map(|tool| &tool.call);
+    if let Some(call) = working.or(log.last_tool.as_ref()) {
         return Summary::Tool { call: call.clone() };
     }
     first_line(log.last_text.as_deref()).unwrap_or(Summary::Thinking)
@@ -314,6 +316,15 @@ mod tests {
 
         let call = pending(None).call;
         log.last_tool = Some(call.clone());
+        assert_eq!(summary(&log), Summary::Tool { call });
+
+        // 後に呼んで先に終わったものより、まだ動いているもの。
+        let call = pending(None).call;
+        log.pending = vec![pending(None)];
+        log.last_tool = Some(ToolCall {
+            name: "Read".into(),
+            detail: None,
+        });
         assert_eq!(summary(&log), Summary::Tool { call });
     }
 
