@@ -97,7 +97,7 @@
     "about": "Circa",
     "unit": "MB",
     "whole": "Tutta la memoria di un Mac da 8 GB",
-    "note": "Misurato con la versione 0.1.4 su un Mac con M5 Pro. Varia in base al numero di sessioni e ad altri fattori."
+    "note": "Varia in base al modello di Mac."
   },
   "end": ["Lascia che la pecora", "sorvegli i tuoi agenti"]
 }

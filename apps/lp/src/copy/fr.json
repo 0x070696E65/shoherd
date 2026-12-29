@@ -97,7 +97,7 @@
     "about": "Environ",
     "unit": "Mo",
     "whole": "Toute la mémoire d’un Mac de 8 Go",
-    "note": "Mesuré avec la version 0.1.4 sur un Mac M5 Pro. Varie selon le nombre de sessions, entre autres."
+    "note": "Varie selon le modèle de Mac."
   },
   "end": ["Laissez le mouton", "surveiller vos agents"]
 }

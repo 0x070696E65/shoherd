@@ -97,7 +97,7 @@
     "about": "About",
     "unit": "MB",
     "whole": "All the memory in an 8 GB Mac",
-    "note": "Measured with version 0.1.4 on an M5 Pro Mac. Varies with the number of sessions and other factors."
+    "note": "Varies by Mac model."
   },
   "end": ["Let the sheep", "watch your agents"]
 }
