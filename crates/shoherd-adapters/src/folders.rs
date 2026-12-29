@@ -232,6 +232,11 @@ fn kind_of(path: &Path, git: &GitFolders) -> (PathBuf, FolderKind) {
     (project.to_owned(), kind)
 }
 
+/// コマンドが作り直すフォルダの名前か。
+pub(crate) fn is_rebuilt(dir: &Path) -> bool {
+    PACKAGES.iter().any(|name| dir.ends_with(name)) || rebuilt_from(dir).is_some()
+}
+
 /// コマンドで作り直せるフォルダか、その中なら、作り直す元があるフォルダと、人も付けそうな名前か。
 fn rebuilt_from(path: &Path) -> Option<(&Path, bool)> {
     path.ancestors().find_map(|dir| {
@@ -254,15 +259,28 @@ type FileId = (u64, u64);
 
 /// Git で管理しているファイルが入っているフォルダ。
 #[derive(Default)]
-struct GitFolders {
+pub(crate) struct GitFolders {
+    /// 今でなく、この時刻に管理していたものを調べる。ファイルも見分ける
+    before: Option<Millis>,
     roots: Mutex<HashMap<PathBuf, Option<PathBuf>>>,
-    folders: Mutex<HashMap<PathBuf, Arc<Tracked>>>,
+    repositories: Mutex<HashMap<PathBuf, Arc<Repository>>>,
 }
 
-/// 確かめられなければ `None`。同じリポジトリを、いくつものスレッドが別々に調べないようにする。
-type Tracked = OnceLock<Option<HashSet<FileId>>>;
+/// 1つのリポジトリについて、調べたこと。同じことを、いくつものスレッドが別々に調べないようにする。
+#[derive(Default)]
+struct Repository {
+    tracked: OnceLock<Option<HashSet<FileId>>>,
+    ignored: OnceLock<HashSet<FileId>>,
+}
 
 impl GitFolders {
+    pub fn before(at: Millis) -> Self {
+        Self {
+            before: Some(at),
+            ..Self::default()
+        }
+    }
+
     fn root_of(&self, path: &Path) -> Option<PathBuf> {
         let parent = path.parent()?;
         let roots = || self.roots.lock().unwrap_or_else(PoisonError::into_inner);
@@ -275,16 +293,31 @@ impl GitFolders {
     }
 
     /// `dir` の中に、管理しているファイルがあるか。確かめられなければ `None`
-    fn tracks(&self, dir: &Path) -> Option<bool> {
+    pub fn tracks(&self, dir: &Path) -> Option<bool> {
         let Some(root) = self.root_of(dir) else {
             return Some(false);
         };
-        let folders = {
-            let mut folders = self.folders.lock().unwrap_or_else(PoisonError::into_inner);
-            Arc::clone(folders.entry(root.clone()).or_default())
+        let repository = self.repository(&root);
+        let tracked = || tracked_folders(&root, self.before).ok();
+        let folders = repository.tracked.get_or_init(tracked).as_ref()?;
+        Some(folders.contains(&file_id(dir).ok()?))
+    }
+
+    fn repository(&self, root: &Path) -> Arc<Repository> {
+        let known = self.repositories.lock();
+        let mut known = known.unwrap_or_else(PoisonError::into_inner);
+        Arc::clone(known.entry(root.to_owned()).or_default())
+    }
+
+    /// Git が無視するフォルダか。リポジトリの全体をまとめて調べるので、いくつも確かめるときに使う
+    pub fn skips(&self, dir: &Path) -> bool {
+        let Some(root) = self.root_of(dir) else {
+            return false;
         };
-        let folders = folders.get_or_init(|| tracked_folders(&root).ok());
-        Some(folders.as_ref()?.contains(&file_id(dir).ok()?))
+        let repository = self.repository(&root);
+        let ignored = || ignored_folders(&root).unwrap_or_default();
+        let ignored = repository.ignored.get_or_init(ignored);
+        file_id(dir).is_ok_and(|id| ignored.contains(&id))
     }
 
     /// Git が無視するか。リポジトリの外なら `None`
@@ -320,16 +353,54 @@ fn file_id(path: &Path) -> io::Result<FileId> {
 }
 
 #[cfg(unix)]
-fn tracked_folders(root: &Path) -> io::Result<HashSet<FileId>> {
+#[cfg(unix)]
+fn output_of(root: &Path, args: &[&str]) -> io::Result<Vec<u8>> {
+    let output = git(root).args(args).output()?;
+    let is_done = output.status.success();
+    is_done
+        .then_some(output.stdout)
+        .ok_or_else(|| io::Error::other("git failed"))
+}
+
+/// Git が、フォルダごと無視しているもの。
+#[cfg(unix)]
+fn ignored_folders(root: &Path) -> io::Result<HashSet<FileId>> {
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt;
 
-    let output = git(root).args(["ls-files", "-z"]).output()?;
-    if !output.status.success() {
-        return Err(io::Error::other("git ls-files failed"));
-    }
+    #[rustfmt::skip]
+    let args = ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"];
+    let names = output_of(root, &args)?;
+    let folders = names
+        .split(|byte| *byte == 0)
+        .filter_map(|name| name.strip_suffix(b"/"));
+    let folders = folders.map(|name| file_id(&root.join(OsStr::from_bytes(name))));
+    Ok(folders.filter_map(Result::ok).collect())
+}
+
+#[cfg(unix)]
+fn tracked_folders(root: &Path, before: Option<Millis>) -> io::Result<HashSet<FileId>> {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let run = |args: &[&str]| output_of(root, args);
+    let files = match before {
+        None => run(&["ls-files", "-z"])?,
+        Some(at) => {
+            let at = jiff::Timestamp::from_millisecond(at).map_err(io::Error::other)?;
+            let commit = run(&["rev-list", "-1", &format!("--before={at:.0}"), "HEAD"])?;
+            let commit = String::from_utf8_lossy(&commit);
+            if commit.trim().is_empty() {
+                return Ok(HashSet::new());
+            }
+            run(&["ls-tree", "-r", "-z", "--name-only", commit.trim()])?
+        }
+    };
     let mut names = HashSet::new();
-    for file in output.stdout.split(|byte| *byte == 0) {
+    for file in files.split(|byte| *byte == 0) {
+        if before.is_some() && !file.is_empty() {
+            names.insert(Path::new(OsStr::from_bytes(file)));
+        }
         // 途中のフォルダを知っていれば、その上も知っている。
         for folder in Path::new(OsStr::from_bytes(file)).ancestors().skip(1) {
             if folder.as_os_str().is_empty() || !names.insert(folder) {
@@ -348,7 +419,12 @@ fn file_id(_: &Path) -> io::Result<FileId> {
 }
 
 #[cfg(not(unix))]
-fn tracked_folders(_: &Path) -> io::Result<HashSet<FileId>> {
+fn ignored_folders(_: &Path) -> io::Result<HashSet<FileId>> {
+    Err(io::Error::from(io::ErrorKind::Unsupported))
+}
+
+#[cfg(not(unix))]
+fn tracked_folders(_: &Path, _: Option<Millis>) -> io::Result<HashSet<FileId>> {
     Err(io::Error::from(io::ErrorKind::Unsupported))
 }
 

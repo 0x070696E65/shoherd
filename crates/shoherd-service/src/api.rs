@@ -78,6 +78,22 @@ pub enum Request {
     ExportNetwork {
         id: String,
     },
+    /// エージェントが作ったファイルとフォルダ。前に読んだときから変わっていなければ `null`
+    SessionFiles {
+        id: String,
+        /// 前に読んだときの印
+        seen: Option<String>,
+    },
+    /// 同じ一覧のフォルダの中の1段分
+    SessionFolder {
+        id: String,
+        path: PathBuf,
+    },
+    OpenSessionFile {
+        id: String,
+        path: PathBuf,
+        with: OpenWith,
+    },
     /// ロゴを zip にまとめ、選んだ場所に保存する。取り消したら `false`
     SaveLogos {
         logos: Vec<Logo>,
@@ -242,6 +258,11 @@ impl Service {
             } => json(&self.network(&id, seen.as_deref(), kind, &part)?),
             Request::NetworkContents { id, row } => json(&self.network_contents(&id, &row)?),
             Request::ExportNetwork { id } => json(&self.export_network(&id)?),
+            Request::SessionFiles { id, seen } => json(&self.session_files(&id, seen.as_deref())?),
+            Request::SessionFolder { id, path } => json(&self.session_folder(&id, &path)?),
+            Request::OpenSessionFile { id, path, with } => {
+                json(&self.open_session_file(&id, &path, with)?)
+            }
             Request::SaveLogos { logos } => json(&self.save_logos(&logos)?),
             Request::TerminateTargets { id } => json(&self.terminate_targets(&id)?),
             Request::Terminate { id, force } => json(&self.terminate(&id, force)?),

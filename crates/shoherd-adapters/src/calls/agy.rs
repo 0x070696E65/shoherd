@@ -134,6 +134,11 @@ impl Parser {
             if let Some(action) = action(call) {
                 self.book.open(&tool, at, action);
             }
+            if call.name.contains("write")
+                && let Some(path) = call.arg("TargetFile")
+            {
+                self.book.wrote(&tool, at, &path);
+            }
             if let Some(notes) = &mut self.book.notes {
                 notes.called(&id, &shown(tool.clone(), call));
             }

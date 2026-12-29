@@ -21,6 +21,7 @@ use crate::design::DesignError;
 use crate::disk::Disk;
 use crate::icon;
 use crate::login::Logins;
+use crate::made::MadeReadings;
 use crate::monitor::Monitor;
 use crate::network::Network;
 use crate::notify::Tray;
@@ -127,6 +128,7 @@ pub struct Service {
     resumed: Mutex<Resumed>,
     pub(crate) logins: Logins,
     pub(crate) network: Network,
+    pub(crate) made: MadeReadings,
     pub(crate) updates: Updates,
     read_only: bool,
     /// 起動した時刻
@@ -160,6 +162,7 @@ impl Service {
             drawing_tray: Mutex::default(),
             resumed: Mutex::default(),
             logins: Logins::default(),
+            made: MadeReadings::default(),
             network: Network::new(config, Arc::clone(&ports.resolver)),
             updates: Updates::default(),
             disk: Disk::default(),
@@ -372,7 +375,7 @@ impl Service {
         self.open_path(&path, with)
     }
 
-    fn open_path(&self, path: &Path, with: OpenWith) -> Result<(), Error> {
+    pub(crate) fn open_path(&self, path: &Path, with: OpenWith) -> Result<(), Error> {
         if !path.exists() {
             return Err(Error::NotFound);
         }

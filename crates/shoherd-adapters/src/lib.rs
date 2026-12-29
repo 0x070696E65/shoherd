@@ -17,6 +17,7 @@ pub mod git;
 mod grok;
 mod lines;
 mod log;
+mod made;
 mod names;
 #[cfg(any(target_os = "macos", test))]
 mod nettop;
@@ -56,6 +57,7 @@ pub use disk::{
 pub use folders::MadeFolder;
 pub use grok::{GrokConversation, GrokReader, is_grok};
 pub use log::{LogTail, codex_thread_names};
+pub use made::{Made, MadeReader};
 pub use names::{Resolver, SystemResolver};
 pub use opencode::{
     OpenCodeReader, database as opencode_database, is_opencode,

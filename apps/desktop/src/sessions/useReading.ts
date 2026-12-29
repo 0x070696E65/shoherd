@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { sleep } from "../common/clock";
 
 /** 読み直しは一瞬で終わる。押したことが分かるように、これだけはインジケーターを出す。 */
@@ -34,6 +34,7 @@ export function useReading<T extends Reading>(
   /** `last` は前に読んだもの。変わっていなければ `null` を返す */
   read: (last?: T) => Promise<T | null>,
 ) {
+  const isForced = useRef(false);
   const { data, error, isFetchedAfterMount, refetch } = useQuery({
     queryKey: key,
     gcTime: KEEP_MS,
@@ -44,14 +45,17 @@ export function useReading<T extends Reading>(
     queryFn: async ({ client, queryKey }): Promise<T & Timed> => {
       const last = client.getQueryData<T & Timed>(queryKey);
       const startedAt = performance.now();
-      const reading = await read(last);
+      // 押したときは、記録が変わっていなくても読み直す。
+      const reading = await read(isForced.current ? undefined : last);
       return reading ? { ...reading, took: performance.now() - startedAt } : last!;
     },
   });
   const [renewing, setRenewing] = useState(false);
   const renew = async () => {
     setRenewing(true);
-    await Promise.all([refetch(), sleep(SPIN_MS)]);
+    isForced.current = true;
+    const fetched = refetch().finally(() => (isForced.current = false));
+    await Promise.all([fetched, sleep(SPIN_MS)]);
     setRenewing(false);
   };
   // ひとりでに読み直すときは、何も出さない。

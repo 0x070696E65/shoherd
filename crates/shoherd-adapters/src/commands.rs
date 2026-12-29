@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::SystemTime;
 
@@ -22,15 +22,18 @@ use shoherd_core::{Harness, Millis};
 use crate::HarnessHomes;
 use crate::discover::entries;
 use crate::disk::open_log;
-use crate::git::worktree_of;
+use crate::git::{is_linked_worktree, worktree_of};
 use crate::lines::{each_line, read_lines};
 use crate::log::parse_time;
+use crate::made::Writes;
 use crate::tally::{Tally, workers};
 
 /// 裏で動かしたコマンドは終わった時刻が分からないので、これだけ動いていたとみなす。
 const BACKGROUND: Millis = 10 * 60_000;
 /// これより長く動くものは、開発サーバーのように動かしたままにしたもの。
 const LONGEST: Millis = 60 * 60_000;
+/// Codex がファイルを書いてから、書いたことを記録するまで。
+const BEFORE_CHANGE: Millis = 5_000;
 
 /// 1つのコマンドを動かしていた時間と、場所の1つ。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,36 +51,70 @@ impl Run {
     }
 }
 
+/// 結果をまだ読んでいないコマンド。動かしている間に場所ができることがあるので、場所は終わってから調べる。
+#[derive(Debug, Clone)]
+struct Waiting {
+    start: Millis,
+    cwd: PathBuf,
+    command: String,
+}
+
 #[derive(Debug, Clone, Default)]
-struct Scanned {
+pub(crate) struct Scanned {
     len: u64,
     modified: Option<SystemTime>,
     next: u64,
     title: Option<String>,
-    places: Vec<PathBuf>,
+    places: Vec<Arc<Path>>,
+    /// `places` の位置
+    known: HashMap<Arc<Path>, u32>,
     runs: Vec<Run>,
-    /// 結果をまだ読んでいないコマンドの、始めた時刻と場所
-    waiting: HashMap<String, (Millis, Vec<u32>)>,
+    waiting: HashMap<String, Waiting>,
+    /// ファイルを書くツールが扱ったもの。1つの会話を詳しく見るときだけ集める
+    pub writes: Option<Writes>,
 }
 
 impl Scanned {
     fn place(&mut self, root: PathBuf) -> u32 {
-        let known = self.places.iter().position(|place| *place == root);
-        let index = known.unwrap_or_else(|| {
-            self.places.push(root);
-            self.places.len() - 1
-        });
-        u32::try_from(index).unwrap_or(u32::MAX)
+        if let Some(index) = self.known.get(root.as_path()) {
+            return *index;
+        }
+        let index = u32::try_from(self.places.len()).unwrap_or(u32::MAX);
+        let root: Arc<Path> = root.into();
+        self.places.push(Arc::clone(&root));
+        self.known.insert(root, index);
+        index
     }
 
-    fn add(&mut self, start: Millis, end: Millis, places: &[u32]) {
+    /// `start` から `end` まで動いていたコマンド。
+    pub fn add(&mut self, start: Millis, end: Millis, places: Vec<PathBuf>) {
         let length = u32::try_from((end - start).clamp(0, LONGEST)).unwrap_or_default();
-        let runs = places.iter().map(|place| Run {
-            start,
-            length,
-            place: *place,
-        });
-        self.runs.extend(runs);
+        for place in places {
+            let place = self.place(place);
+            self.runs.push(Run {
+                start,
+                length,
+                place,
+            });
+        }
+    }
+
+    /// まだ終わっていないコマンドを、`now` まで動いていたことにしたもの。
+    pub fn until(&self, now: Millis, places: &mut Places) -> Self {
+        let mut all = self.clone();
+        for (_, one) in all.waiting.drain().collect::<Vec<_>>() {
+            all.add(one.start, now, places.of(&one.cwd, &one.command));
+        }
+        all
+    }
+
+    pub fn places(&self) -> impl Iterator<Item = &Path> {
+        self.places.iter().map(AsRef::as_ref)
+    }
+
+    /// 最初のコマンドを始めた時刻。
+    pub fn started_at(&self) -> Option<Millis> {
+        self.runs.iter().map(|run| run.start).min()
     }
 }
 
@@ -142,27 +179,11 @@ impl CommandStore {
     /// コマンドを動かした場所。重なりも含む。
     pub(crate) fn places(&self) -> impl Iterator<Item = &Path> {
         let logs = self.logs.values();
-        logs.flat_map(|(_, scanned)| scanned.places.iter().map(PathBuf::as_path))
+        logs.flat_map(|(_, scanned)| scanned.places())
     }
 
     pub(crate) fn timeline(&self) -> Timeline<'_> {
-        let logs: Vec<_> = self.logs.values().collect();
-        let mut runs: Vec<(Run, u32)> = Vec::new();
-        for (index, (_, scanned)) in logs.iter().enumerate() {
-            let log = u32::try_from(index).unwrap_or(u32::MAX);
-            runs.extend(scanned.runs.iter().map(|run| (*run, log)));
-        }
-        runs.sort_unstable_by_key(|(run, _)| run.start);
-        let mut last = Millis::MIN;
-        let latest = runs.iter().map(|(run, _)| {
-            last = last.max(run.end());
-            last
-        });
-        Timeline {
-            latest: latest.collect(),
-            runs,
-            logs,
-        }
+        Timeline::of(self.logs.values().collect())
     }
 }
 
@@ -183,7 +204,26 @@ pub(crate) struct Timeline<'a> {
 
 impl<'a> Timeline<'a> {
     /// ファイルシステムとログの時刻のずれとして許す長さ。
-    const SLACK: Millis = 1000;
+    pub const SLACK: Millis = 1000;
+
+    pub fn of(logs: Vec<&'a (Harness, Scanned)>) -> Self {
+        let mut runs: Vec<(Run, u32)> = Vec::new();
+        for (index, (_, scanned)) in logs.iter().enumerate() {
+            let log = u32::try_from(index).unwrap_or(u32::MAX);
+            runs.extend(scanned.runs.iter().map(|run| (*run, log)));
+        }
+        runs.sort_unstable_by_key(|(run, _)| run.start);
+        let mut last = Millis::MIN;
+        let latest = runs.iter().map(|(run, _)| {
+            last = last.max(run.end());
+            last
+        });
+        Timeline {
+            latest: latest.collect(),
+            runs,
+            logs,
+        }
+    }
 
     /// `born` に動いていて、`path` を含む場所のコマンド。いくつかあれば、場所が最も近いもの。
     pub fn maker(&self, path: &Path, born: Millis) -> Option<Maker<'a>> {
@@ -217,19 +257,31 @@ impl<'a> Timeline<'a> {
 }
 
 /// パスから、調べる場所を決める。同じパスは1度だけ調べる。
-struct Places<'a> {
+pub(crate) struct Places<'a> {
     home: &'a Path,
     known: HashMap<PathBuf, Option<PathBuf>>,
+    /// コマンドに書かれたパスは、それを含むリポジトリでなく、そのものだけを場所にする
+    is_strict: bool,
 }
 
 impl<'a> Places<'a> {
-    fn new(home: &'a Path) -> Self {
-        let known = HashMap::new();
-        Self { home, known }
+    pub fn new(home: &'a Path) -> Self {
+        Self {
+            home,
+            known: HashMap::new(),
+            is_strict: false,
+        }
+    }
+
+    pub fn strict(home: &'a Path) -> Self {
+        Self {
+            is_strict: true,
+            ..Self::new(home)
+        }
     }
 
     /// コマンドを動かしたフォルダと、コマンドに書かれたパスの場所。
-    fn of(&mut self, cwd: &Path, command: &str) -> Vec<PathBuf> {
+    pub fn of(&mut self, cwd: &Path, command: &str) -> Vec<PathBuf> {
         let is_edge = |letter: char| letter.is_whitespace() || "'\"`;|&()<>=,".contains(letter);
         let home = self.home;
         let written = command.split(is_edge).filter_map(|word| {
@@ -242,15 +294,27 @@ impl<'a> Places<'a> {
                 None => (word.contains('/') || word == "..").then(|| cwd.join(word)),
             }
         });
-        let mut roots = Vec::new();
-        for path in std::iter::once(cwd.to_owned()).chain(written) {
-            if let Some(root) = self.root(path)
-                && !roots.contains(&root)
-            {
-                roots.push(root);
-            }
+        let mut roots: Vec<PathBuf> = self.root(cwd.to_owned()).into_iter().collect();
+        for path in written {
+            let root = match self.is_strict {
+                true => self.exact(path, cwd),
+                false => self.root(path),
+            };
+            roots.extend(root.filter(|root| !roots.contains(root)));
         }
         roots
+    }
+
+    /// 書かれたパスそのもの。
+    fn exact(&mut self, path: PathBuf, cwd: &Path) -> Option<PathBuf> {
+        let real = path.canonicalize().ok()?;
+        // `cd` の後の `../..` は、どこを指すか分からない。作業フォルダの外側は広すぎて、
+        // ほかのプログラムが作ったものまで入る。
+        if cwd.starts_with(&real) || is_shared(&real, self.home) {
+            return None;
+        }
+        self.root(path)?;
+        Some(real)
     }
 
     /// リポジトリの中なら、その一番上。もう残っていない場所と、調べない場所は `None`
@@ -266,8 +330,16 @@ impl<'a> Places<'a> {
     fn find(&self, path: &Path) -> Option<PathBuf> {
         let real = path.canonicalize().ok()?;
         let dir = if real.is_dir() { &real } else { real.parent()? };
-        if !is_searchable(dir, self.home) {
+        if self.is_strict && real == *dir && is_shared(dir, self.home) {
             return None;
+        }
+        if !is_searchable(dir, self.home) {
+            // T3 Code などは、作業ツリーを自分のデータのフォルダの中に作る。
+            let is_ours = |root: &PathBuf| is_linked_worktree(root) && root.starts_with(self.home);
+            let root = worktree_of(dir).filter(|_| self.is_strict)?.root;
+            return Some(root)
+                .filter(is_ours)
+                .filter(|root| !is_protected(root, self.home));
         }
         // ホーム全体を Git で管理していることもある。
         let root = worktree_of(dir).map(|worktree| worktree.root);
@@ -276,11 +348,19 @@ impl<'a> Places<'a> {
     }
 }
 
-/// 中を調べてよい場所か。
-///
-/// OS、道具、設定の置き場所は、エージェントが作ったものがあっても片付ける対象にしない。
+/// ほかのプログラムとも共用する、一時フォルダそのものか。
+fn is_shared(dir: &Path, home: &Path) -> bool {
+    if dir.starts_with(home) {
+        return false;
+    }
+    let is_temporary = ["/tmp", "/private/tmp"].iter().any(|root| dir == *root);
+    // macOS は、利用者ごとに `/private/var/folders/xx/yyyy/T` を使う。
+    let rest = dir.strip_prefix("/private/var/folders");
+    is_temporary || rest.is_ok_and(|rest| rest.components().count() <= 3)
+}
+
 /// macOS の書類などのフォルダは、読むだけで OS が許可を求める。
-fn is_searchable(dir: &Path, home: &Path) -> bool {
+pub(crate) fn is_protected(path: &Path, home: &Path) -> bool {
     const PROTECTED: [&str; 8] = [
         "Library",
         "Applications",
@@ -291,6 +371,18 @@ fn is_searchable(dir: &Path, home: &Path) -> bool {
         "Music",
         "Pictures",
     ];
+    let first = path
+        .strip_prefix(home)
+        .ok()
+        .and_then(|path| path.iter().next());
+    cfg!(target_os = "macos")
+        && first.is_some_and(|first| PROTECTED.iter().any(|name| first == *name))
+}
+
+/// 中を調べてよい場所か。
+///
+/// OS、道具、設定の置き場所は、エージェントが作ったものがあっても片付ける対象にしない。
+fn is_searchable(dir: &Path, home: &Path) -> bool {
     const TEMPORARY: [&str; 3] = ["/tmp", "/private/tmp", "/private/var/folders"];
     const SYSTEM: [&str; 22] = [
         "/Applications",
@@ -322,8 +414,7 @@ fn is_searchable(dir: &Path, home: &Path) -> bool {
             return false;
         };
         let first = first.as_os_str().to_string_lossy();
-        return !first.starts_with('.')
-            && !(cfg!(target_os = "macos") && PROTECTED.contains(&&*first));
+        return !first.starts_with('.') && !is_protected(dir, home);
     }
     !home.starts_with(dir)
         && (TEMPORARY.iter().any(|root| dir.starts_with(root))
@@ -343,7 +434,7 @@ fn find_logs(dir: &Path, harness: Harness, logs: &mut Vec<(Harness, PathBuf)>) {
     }
 }
 
-fn scan(
+pub(crate) fn scan(
     harness: Harness,
     path: &Path,
     scanned: &mut Scanned,
@@ -356,7 +447,10 @@ fn scan(
     }
     let is_zst = path.extension().is_some_and(|kind| kind == "zst");
     if len < scanned.next || is_zst {
-        *scanned = Scanned::default();
+        *scanned = Scanned {
+            writes: scanned.writes.take().map(|_| Writes::default()),
+            ..Scanned::default()
+        };
     }
 
     let finders = Finders::new(harness);
@@ -379,6 +473,7 @@ struct Finders {
     command: memmem::Finder<'static>,
     result: memmem::Finder<'static>,
     title: memmem::Finder<'static>,
+    write: memmem::Finder<'static>,
 }
 
 #[derive(Deserialize)]
@@ -388,6 +483,7 @@ struct ClaudeLine<'a> {
     kind: Option<String>,
     timestamp: Option<String>,
     cwd: Option<PathBuf>,
+    forked_from: Option<IgnoredAny>,
     custom_title: Option<String>,
     ai_title: Option<String>,
     #[serde(borrow)]
@@ -415,11 +511,14 @@ struct ClaudeBlock {
 #[derive(Deserialize)]
 struct ClaudeInput {
     command: Option<Value>,
+    file_path: Option<Value>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ClaudeResult {
+    #[serde(rename = "type")]
+    kind: Option<Value>,
     background_task_id: Option<IgnoredAny>,
 }
 
@@ -442,6 +541,9 @@ struct CodexItem {
     #[serde(default)]
     command: Vec<String>,
     duration: Option<CodexDuration>,
+    /// パスごとの変更
+    #[serde(default)]
+    changes: HashMap<PathBuf, Value>,
 }
 
 #[derive(Deserialize)]
@@ -457,8 +559,13 @@ impl Finders {
                 "\"CommandExecution\""
             }
         };
+        let write = match harness {
+            Harness::ClaudeCode => "\"name\":\"Write\"",
+            _ => "\"FileChange\"",
+        };
         Self {
             harness,
+            write: memmem::Finder::new(write),
             command: memmem::Finder::new(command),
             result: memmem::Finder::new("\"tool_use_id\""),
             title: memmem::Finder::new("-title\""),
@@ -467,14 +574,17 @@ impl Finders {
 
     fn read(&self, line: &[u8], scanned: &mut Scanned, places: &mut Places) {
         let has = |finder: &memmem::Finder| finder.find(line).is_some();
+        let writes = scanned.writes.as_ref();
+        let is_writing = writes.is_some_and(Writes::is_waiting);
+        let has_write = writes.is_some() && has(&self.write);
         match self.harness {
             Harness::ClaudeCode => {
-                let is_result = !scanned.waiting.is_empty() && has(&self.result);
-                if is_result || has(&self.command) || has(&self.title) {
+                let is_result = (is_writing || !scanned.waiting.is_empty()) && has(&self.result);
+                if is_result || has_write || has(&self.command) || has(&self.title) {
                     read_claude(line, scanned, places);
                 }
             }
-            Harness::Codex if has(&self.command) => read_codex(line, scanned, places),
+            Harness::Codex if has_write || has(&self.command) => read_codex(line, scanned, places),
             _ => {}
         }
     }
@@ -490,6 +600,10 @@ fn read_claude(line: &[u8], scanned: &mut Scanned, places: &mut Places) {
         Some("ai-title") if scanned.title.is_none() => scanned.title = line.ai_title,
         _ => {}
     }
+    // 分岐したときに、元の会話から写された行。
+    if line.forked_from.is_some() && scanned.writes.is_some() {
+        return;
+    }
     let blocks = line
         .message
         .and_then(|message| message.content)
@@ -502,22 +616,40 @@ fn read_claude(line: &[u8], scanned: &mut Scanned, places: &mut Places) {
             ("tool_use", Some(id), _) if block.name.as_deref() == Some("Bash") => {
                 let command = block.input.and_then(|input| input.command);
                 let command = command.as_ref().and_then(Value::as_str).unwrap_or_default();
-                let roots = places.of(line.cwd.as_deref().unwrap_or(Path::new("/")), command);
-                let roots: Vec<_> = roots.into_iter().map(|root| scanned.place(root)).collect();
-                if !roots.is_empty() {
-                    scanned.waiting.insert(id, (at, roots));
+                let waiting = Waiting {
+                    start: at,
+                    cwd: line.cwd.clone().unwrap_or_else(|| PathBuf::from("/")),
+                    command: command.to_owned(),
+                };
+                scanned.waiting.insert(id, waiting);
+            }
+            ("tool_use", Some(id), _) if block.name.as_deref() == Some("Write") => {
+                let path = block.input.and_then(|input| input.file_path);
+                let path = path.as_ref().and_then(Value::as_str);
+                if let Some((writes, path)) = scanned.writes.as_mut().zip(path) {
+                    writes.open(&id, at, path);
                 }
             }
             ("tool_result", _, Some(id)) => {
-                let Some((start, roots)) = scanned.waiting.remove(&id) else {
-                    continue;
-                };
                 let result = line
                     .tool_use_result
                     .and_then(|raw| serde_json::from_str::<ClaudeResult>(raw.get()).ok());
-                let continues = result.is_some_and(|result| result.background_task_id.is_some());
-                let end = if continues { at + BACKGROUND } else { at };
-                scanned.add(start, end, &roots);
+                if let Some(writes) = &mut scanned.writes {
+                    // 前からあったファイルの上書き。
+                    let is_update = |result: &ClaudeResult| {
+                        result.kind.as_ref().is_some_and(|kind| kind == "update")
+                    };
+                    if result.as_ref().is_some_and(is_update) {
+                        writes.cancel(&id);
+                    }
+                    writes.close(&id, at);
+                }
+                if let Some(ran) = scanned.waiting.remove(&id) {
+                    let continues =
+                        result.is_some_and(|result| result.background_task_id.is_some());
+                    let end = if continues { at + BACKGROUND } else { at };
+                    scanned.add(ran.start, end, places.of(&ran.cwd, &ran.command));
+                }
             }
             _ => {}
         }
@@ -534,6 +666,16 @@ fn read_codex(line: &[u8], scanned: &mut Scanned, places: &mut Places) {
     ) else {
         return;
     };
+    if let Some(writes) = &mut scanned.writes
+        && item.kind == "FileChange"
+    {
+        let added = item.changes.iter().filter(|(_, how)| how["type"] == "add");
+        for (path, _) in added {
+            let id = path.to_string_lossy();
+            writes.open(&id, at - BEFORE_CHANGE, path);
+            writes.close(&id, at);
+        }
+    }
     if item.kind != "CommandExecution" {
         return;
     }
@@ -543,8 +685,7 @@ fn read_codex(line: &[u8], scanned: &mut Scanned, places: &mut Places) {
         item.cwd.as_deref().unwrap_or(Path::new("/")),
         &item.command.join(" "),
     );
-    let roots: Vec<_> = roots.into_iter().map(|root| scanned.place(root)).collect();
-    scanned.add(at - length.min(LONGEST), at, &roots);
+    scanned.add(at - length.min(LONGEST), at, roots);
 }
 
 #[cfg(test)]

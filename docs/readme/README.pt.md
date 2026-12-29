@@ -83,7 +83,7 @@ A aba Rede lista as requisições a modelos, servidores MCP, sites e hosts acess
 
 ![O armazenamento usado pelos agentes, com as pastas que eles criaram da maior para a menor](../images/storage.pt.webp)
 
-Os agentes deixam para trás `node_modules`, arquivos de build, worktrees e conversas antigas. O ShoHerd os encontra, mostra o tamanho e move para a Lixeira os que você escolher. Só as conversas do OpenCode, que não podem ir para a Lixeira, são excluídas permanentemente, uma por vez e após a sua confirmação.
+Os agentes deixam para trás `node_modules`, arquivos de build, worktrees e conversas antigas. O ShoHerd os encontra, mostra o tamanho e move para a Lixeira os que você escolher. Só as conversas do OpenCode, que não podem ir para a Lixeira, são excluídas permanentemente, uma por vez e após a sua confirmação. Para ver só o que uma sessão criou, expanda-a e abra a aba Armazenamento.
 
 ### Saber sem olhar
 

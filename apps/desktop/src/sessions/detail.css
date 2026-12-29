@@ -89,6 +89,24 @@
 .btn.main:hover {
   opacity: 0.9;
 }
+/* 作ったファイル。右端は、行の経過時間やトークン数と揃える。 */
+.disk-details.detail-files {
+  padding: 0;
+}
+.disk-details.detail-files > .disk-tree {
+  max-height: var(--list-height);
+  margin: 0;
+  padding: 0 var(--row-end) 8px var(--inset);
+}
+.detail-files .disk-tree li {
+  min-height: 28px;
+}
+.session-detail .disk-twig[aria-expanded="false"] > svg {
+  transform: none;
+}
+.skeleton > .disk-tree .bone:last-child {
+  justify-self: end;
+}
 @media (max-width: 640px) {
   .session-detail {
     --row-end: var(--inset);

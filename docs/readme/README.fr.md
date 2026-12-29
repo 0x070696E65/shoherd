@@ -83,7 +83,7 @@ L’onglet Réseau liste les requêtes vers les modèles, les serveurs MCP, les 
 
 ![Le stockage utilisé par les agents, avec les dossiers qu’ils ont créés du plus grand au plus petit](../images/storage.fr.webp)
 
-Les agents laissent derrière eux des `node_modules`, des fichiers de build, des worktrees et d’anciennes conversations. ShoHerd les trouve, affiche leur taille et place dans la corbeille ceux que vous choisissez. Seules les conversations OpenCode, qui ne peuvent pas aller dans la corbeille, sont supprimées définitivement, une par une et après votre confirmation.
+Les agents laissent derrière eux des `node_modules`, des fichiers de build, des worktrees et d’anciennes conversations. ShoHerd les trouve, affiche leur taille et place dans la corbeille ceux que vous choisissez. Seules les conversations OpenCode, qui ne peuvent pas aller dans la corbeille, sont supprimées définitivement, une par une et après votre confirmation. Pour voir uniquement ce qu’une session a créé, dépliez-la et ouvrez son onglet Stockage.
 
 ### Savoir sans regarder
 

@@ -83,7 +83,7 @@ The Network tab lists requests to models, MCP servers, websites, and hosts reach
 
 ![Storage used by agents, listing the folders they created from largest to smallest](docs/images/storage.en.webp)
 
-Agents leave behind `node_modules`, build output, worktrees, and old conversations. ShoHerd finds them, shows their size, and moves the ones you choose to the Trash. Only OpenCode conversations, which cannot go to the Trash, are deleted permanently, one at a time and after you confirm.
+Agents leave behind `node_modules`, build output, worktrees, and old conversations. ShoHerd finds them, shows their size, and moves the ones you choose to the Trash. Only OpenCode conversations, which cannot go to the Trash, are deleted permanently, one at a time and after you confirm. To see only what one session created, expand it and open its Storage tab.
 
 ### Know without looking
 

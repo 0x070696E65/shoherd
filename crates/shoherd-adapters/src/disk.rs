@@ -30,7 +30,7 @@ pub struct Size {
 }
 
 impl Size {
-    fn add(&mut self, metadata: &Metadata) {
+    pub(crate) fn add(&mut self, metadata: &Metadata) {
         self.bytes += metadata.len();
         self.allocated += allocated(metadata);
         self.files += 1;

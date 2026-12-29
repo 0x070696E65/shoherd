@@ -83,7 +83,7 @@ La pestaña Red muestra las solicitudes a modelos, servidores MCP, sitios web y 
 
 ![El almacenamiento que usan los agentes, con las carpetas que crearon ordenadas de mayor a menor](../images/storage.es.webp)
 
-Los agentes dejan atrás `node_modules`, resultados de compilación, worktrees y conversaciones antiguas. ShoHerd los encuentra, muestra su tamaño y mueve a la papelera los que elijas. Solo las conversaciones de OpenCode, que no pueden ir a la papelera, se eliminan de forma permanente, una a una y tras tu confirmación.
+Los agentes dejan atrás `node_modules`, resultados de compilación, worktrees y conversaciones antiguas. ShoHerd los encuentra, muestra su tamaño y mueve a la papelera los que elijas. Solo las conversaciones de OpenCode, que no pueden ir a la papelera, se eliminan de forma permanente, una a una y tras tu confirmación. Para ver solo lo que creó una sesión, despliégala y abre su pestaña Almacenamiento.
 
 ### Saberlo sin mirar
 

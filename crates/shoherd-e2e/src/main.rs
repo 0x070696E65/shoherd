@@ -255,6 +255,7 @@ impl App {
             "cannot-open" => world.fake.state().cannot_open = true,
             "traffic" => scenario::traffic(world, body["past"].as_i64().unwrap_or(0)),
             "request" => scenario::request(world),
+            "made" => scenario::made(world),
             // 配布元に新しい版が出る。`stuck` なら、入れ替えが途中で止まる。
             "release" => {
                 let updates = &mut world.fake.state().updates;

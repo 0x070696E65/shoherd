@@ -78,6 +78,13 @@ fn action(name: &str, input: &Value) -> Option<Action> {
     text("url").map(|url| web(false, url))
 }
 
+/// ツールが書いたファイル。前の内容を指定する書き換えでは、新しくはできない。
+fn created<'a>(name: &str, input: &'a Value) -> Option<&'a str> {
+    let is_edit = |key: &str| input[key].as_str().is_some_and(|text| !text.is_empty());
+    let is_new = name.starts_with("write") || name == "search_replace" && !is_edit("old_string");
+    input["file_path"].as_str().filter(|_| is_new)
+}
+
 impl CallParser for Parser {
     fn push(&mut self, line: &[u8]) {
         if let Ok(event) = serde_json::from_slice::<Event>(line) {
@@ -151,6 +158,11 @@ impl Parser {
             && let Some(action) = action(&update.title, &update.raw_input)
         {
             self.book.open(&id, at, action);
+        }
+        if update.kind == "tool_call"
+            && let Some(path) = created(&update.title, &update.raw_input)
+        {
+            self.book.wrote(&id, at, path);
         }
         if matches!(update.status.as_deref(), Some("completed" | "failed")) {
             self.book.close(&id, at);

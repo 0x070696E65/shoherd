@@ -15,6 +15,7 @@ use shoherd_core::{Action, Call, Contents, Failure, Millis, ModelCall, PieceKind
 use super::contents::Notes;
 use super::{command, web};
 use crate::context::{Call as ToolUse, Said, body, readable, title_of};
+use crate::made::Writes;
 use crate::opencode::{Part, Tokens, bytes, read, split};
 
 /// `session_message` の `data` のうち、応答と圧縮のもの。
@@ -109,21 +110,42 @@ fn models(db: &Connection, id: &str, since: Millis) -> rusqlite::Result<Vec<Call
     Ok(calls)
 }
 
+/// ファイルを書くツールが扱ったもの。
+pub fn writes(place: &Path) -> io::Result<Writes> {
+    let mut writes = Writes::default();
+    let Some((db, id)) = split(place) else {
+        return Ok(writes);
+    };
+    let used = read(db, |db| tool_parts(db, id, 0))?;
+    for (id, started_at, part) in used {
+        for (nth, path) in (0..).zip(created(&part)) {
+            let id = format!("{id}:{nth}");
+            writes.open(&id, started_at, path);
+            if let Some(at) = part.time.completed {
+                writes.close(&id, at);
+            }
+        }
+    }
+    Ok(writes)
+}
+
+/// ツールが新しく書いたファイル。
+fn created(part: &Part) -> Vec<&str> {
+    let text = |key: &str| part.state.input[key].as_str();
+    match part.name.as_str() {
+        "write" => text("path").or(text("filePath")).into_iter().collect(),
+        "patch" | "apply_patch" => {
+            let lines = text("patchText").unwrap_or_default().lines();
+            let added = lines.filter_map(|line| line.strip_prefix("*** Add File: "));
+            added.map(str::trim).collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
 fn tools(db: &Connection, id: &str, since: Millis) -> rusqlite::Result<Vec<Call>> {
-    let mut query = db.prepare(&format!(
-        "{FAMILY} SELECT p.message_id, p.ordinal, p.time_created, p.data \
-         FROM session_part p JOIN family f ON p.session_id = f.id \
-         WHERE p.time_created >= ?2 AND p.type = 'tool'"
-    ))?;
-    let mut rows = query.query((id, since))?;
     let mut calls = Vec::new();
-    while let Some(row) = rows.next()? {
-        let Ok(part) = serde_json::from_slice::<Part>(bytes(row, 3)?) else {
-            continue;
-        };
-        let id = name_of(&row.get::<_, String>(0)?, row.get(1)?);
-        let created_at = row.get(2)?;
-        let started_at = part.time.ran.or(part.time.created).unwrap_or(created_at);
+    for (id, started_at, part) in tool_parts(db, id, since)? {
         let call = |id: String, action: Action| Call {
             id,
             started_at,
@@ -139,6 +161,31 @@ fn tools(db: &Connection, id: &str, since: Millis) -> rusqlite::Result<Vec<Call>
         }
     }
     Ok(calls)
+}
+
+/// 使ったツールの、名前と始まりと中身。
+fn tool_parts(
+    db: &Connection,
+    id: &str,
+    since: Millis,
+) -> rusqlite::Result<Vec<(String, Millis, Part)>> {
+    let mut query = db.prepare(&format!(
+        "{FAMILY} SELECT p.message_id, p.ordinal, p.time_created, p.data \
+         FROM session_part p JOIN family f ON p.session_id = f.id \
+         WHERE p.time_created >= ?2 AND p.type = 'tool'"
+    ))?;
+    let mut rows = query.query((id, since))?;
+    let mut parts = Vec::new();
+    while let Some(row) = rows.next()? {
+        let Ok(part) = serde_json::from_slice::<Part>(bytes(row, 3)?) else {
+            continue;
+        };
+        let id = name_of(&row.get::<_, String>(0)?, row.get(1)?);
+        let created_at = row.get(2)?;
+        let started_at = part.time.ran.or(part.time.created).unwrap_or(created_at);
+        parts.push((id, started_at, part));
+    }
+    Ok(parts)
 }
 
 /// 会話が違えば、ツールの呼び出しの ID は重なることがある。

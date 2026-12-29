@@ -83,7 +83,7 @@ La scheda Rete elenca le richieste a modelli, server MCP, siti web e host raggiu
 
 ![Lo spazio usato dagli agenti, con le cartelle che hanno creato dalla più grande alla più piccola](../images/storage.it.webp)
 
-Gli agenti lasciano dietro di sé `node_modules`, file di build, worktree e vecchie conversazioni. ShoHerd li trova, ne mostra la dimensione e sposta nel Cestino quelli che scegli. Solo le conversazioni di OpenCode, che non possono finire nel Cestino, vengono eliminate definitivamente, una alla volta e dopo la tua conferma.
+Gli agenti lasciano dietro di sé `node_modules`, file di build, worktree e vecchie conversazioni. ShoHerd li trova, ne mostra la dimensione e sposta nel Cestino quelli che scegli. Solo le conversazioni di OpenCode, che non possono finire nel Cestino, vengono eliminate definitivamente, una alla volta e dopo la tua conferma. Per vedere solo ciò che ha creato una sessione, espandila e apri la scheda Spazio.
 
 ### Saperlo senza guardare
 

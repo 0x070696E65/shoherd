@@ -416,10 +416,17 @@ export interface DiskPart {
 }
 
 /** エージェントが作ったフォルダの中の1段分。フォルダの名前は `/` で終わる */
-interface DiskFolder {
+export interface DiskFolder {
   parts: DiskPart[];
   /** 省略する前の件数 */
   count: number;
+}
+
+/** セッションでエージェントが作ったもの。名前は絶対パス */
+interface SessionFiles extends DiskFolder {
+  mark: string;
+  /** 省略したものも含む合計 */
+  bytes: number;
 }
 
 export interface DiskEntry {
@@ -558,6 +565,12 @@ export const api = {
   networkContents: (id: string, row: NetworkPlace) =>
     call<NetworkContents>("network-contents", { id, row: { at: row.at, id: row.id } }),
   exportNetwork: (id: string) => call<boolean>("export-network", { id }),
+  sessionFiles: (id: string, seen?: string) =>
+    call<SessionFiles | null>("session-files", { id, seen }),
+  /** `path` は、`sessionFiles` のフォルダか、その中のフォルダ */
+  sessionFolder: (id: string, path: string) => call<DiskFolder>("session-folder", { id, path }),
+  openSessionFile: (id: string, path: string, openWith: OpenWith) =>
+    call<null>("open-session-file", { id, path, with: openWith }),
   /** zip にまとめ、選んだ場所に保存する。取り消したら `false` */
   saveLogos: (logos: Logo[]) => call<boolean>("save-logos", { logos }),
   terminateTargets: (id: string) => call<Target[]>("terminate-targets", { id }),

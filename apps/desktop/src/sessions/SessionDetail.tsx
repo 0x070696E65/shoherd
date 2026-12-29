@@ -4,8 +4,9 @@ import { useT } from "../common/i18n";
 import { oneOf, useStored } from "../common/stored";
 import { ContextPanel } from "./ContextPanel";
 import { NetworkPanel } from "./NetworkPanel";
+import { StoragePanel } from "./StoragePanel";
 
-const TABS = ["context", "network"] as const;
+const TABS = ["context", "network", "storage"] as const;
 type Tab = (typeof TABS)[number];
 
 export interface DetailProps {
@@ -46,6 +47,9 @@ export function SessionDetail(props: DetailProps) {
         </Activity>
         <Activity mode={tab === "network" ? "visible" : "hidden"}>
           <NetworkPanel {...props} />
+        </Activity>
+        <Activity mode={tab === "storage" ? "visible" : "hidden"}>
+          <StoragePanel {...props} />
         </Activity>
       </div>
     </section>

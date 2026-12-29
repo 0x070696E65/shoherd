@@ -163,7 +163,11 @@ test("読み込み中は、項目の形だけを仮に出す", async ({ page }) 
   await expand(page, "run");
   await expect(panel(page).getByRole("status")).toHaveClass(/skeleton/);
   // タブの切り替えだけを出す。
-  await expect(panel(page).getByRole("button")).toHaveText(["コンテキスト", "ネットワーク"]);
+  await expect(panel(page).getByRole("button")).toHaveText([
+    "コンテキスト",
+    "ネットワーク",
+    "ストレージ",
+  ]);
   const height = async () =>
     (await panel(page).locator(".context-head").first().boundingBox())!.height;
   const drawn = await height();

@@ -283,21 +283,8 @@ impl Service {
         let place = DiskPlace::Part(part.to_owned());
         let folder = self
             .disk_location(DiskView::Storage, entry_id, &place)
-            // リンクはたどらない。
-            .filter(|folder| folder.canonicalize().is_ok_and(|real| real == *folder))
             .ok_or(Error::NotFound)?;
-        let children = children_of(&folder)?.into_iter().map(|child| DiskPart {
-            name: child.name + if child.is_folder { "/" } else { "" },
-            title: None,
-            bytes: child.size.allocated,
-            modified_at: (child.size.files > 0).then_some(child.size.modified_at),
-            editable: false,
-        });
-        let (mut parts, count) = parts(children.collect());
-        for part in &mut parts {
-            part.editable = is_text_file(&folder.join(&part.name));
-        }
-        Ok(DiskFolder { parts, count })
+        level(&folder)
     }
 
     /// 容量の画面の行について、確認画面に出す内容を決める。
@@ -672,8 +659,28 @@ fn is_inside(path: &Path, root: Option<&Path>) -> bool {
     check().unwrap_or(false)
 }
 
+/// `folder` の中の1段分。
+pub(crate) fn level(folder: &Path) -> Result<DiskFolder, Error> {
+    // リンクはたどらない。
+    if !folder.canonicalize().is_ok_and(|real| real == folder) {
+        return Err(Error::NotFound);
+    }
+    let children = children_of(folder)?.into_iter().map(|child| DiskPart {
+        name: child.name + if child.is_folder { "/" } else { "" },
+        title: None,
+        bytes: child.size.allocated,
+        modified_at: (child.size.files > 0).then_some(child.size.modified_at),
+        editable: false,
+    });
+    let (mut parts, count) = parts(children.collect());
+    for part in &mut parts {
+        part.editable = is_text_file(&folder.join(&part.name));
+    }
+    Ok(DiskFolder { parts, count })
+}
+
 /// `folder` の中の場所。`..` や途中のリンクで、外に出るものは認めない。
-fn inside(folder: &Path, name: &str) -> Option<PathBuf> {
+pub(crate) fn inside(folder: &Path, name: &str) -> Option<PathBuf> {
     let name = Path::new(name);
     let mut components = name.components();
     if !components.all(|component| matches!(component, Component::Normal(_))) {
@@ -685,12 +692,12 @@ fn inside(folder: &Path, name: &str) -> Option<PathBuf> {
 }
 
 /// 中身は読まず、名前で決める。書類のフォルダなどでは、読むだけで OS が許可を求める。
-fn is_text_file(path: &Path) -> bool {
+pub(crate) fn is_text_file(path: &Path) -> bool {
     let extension = path.extension().unwrap_or_default().to_string_lossy();
     path.is_file() && !BINARY.contains(&extension.to_lowercase().as_str())
 }
 
-fn parts(mut parts: Vec<DiskPart>) -> (Vec<DiskPart>, usize) {
+pub(crate) fn parts(mut parts: Vec<DiskPart>) -> (Vec<DiskPart>, usize) {
     let count = parts.len();
     parts.sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| a.name.cmp(&b.name)));
     parts.truncate(MAX_PARTS);

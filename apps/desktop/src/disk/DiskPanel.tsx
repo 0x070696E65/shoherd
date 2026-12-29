@@ -21,8 +21,9 @@ import { oneOf, useStored } from "../common/stored";
 import { useToast } from "../common/toast";
 import { ToolIcon } from "../common/ToolIcon";
 import { CleanupDialog } from "./CleanupDialog";
-import { Details, detailsLabel, isSelecting } from "./Details";
+import { Details, detailsLabel } from "./Details";
 import { Skeleton, TotalSkeleton } from "./Skeleton";
+import { isSelecting } from "./Tree";
 import {
   cleanupNote,
   cleanupTarget,

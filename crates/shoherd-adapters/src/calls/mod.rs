@@ -25,6 +25,7 @@ use crate::context::context_files;
 use crate::discover::entries;
 use crate::lines::{next_line_start, read_lines};
 use crate::log::parse_time;
+use crate::made::Writes;
 
 /// 覚えておくコマンドの長さ。ファイルの中身を丸ごと渡すコマンドがある
 const MAX_COMMAND: usize = 4000;
@@ -34,16 +35,37 @@ pub struct CallReader {
     harness: Harness,
     log: PathBuf,
     files: HashMap<PathBuf, Follower>,
+    /// ファイルを書くツールが扱ったものも集める
+    with_writes: bool,
 }
 
 impl CallReader {
     pub fn new(harness: Harness, log: PathBuf) -> Self {
-        let files = HashMap::new();
         Self {
             harness,
             log,
-            files,
+            files: HashMap::new(),
+            with_writes: false,
         }
+    }
+
+    pub(crate) fn with_writes(harness: Harness, log: PathBuf) -> Self {
+        Self {
+            with_writes: true,
+            ..Self::new(harness, log)
+        }
+    }
+
+    /// 読んだところまでの、ファイルを書くツールが扱ったもの。
+    pub(crate) fn writes(&mut self) -> io::Result<Writes> {
+        if self.harness == Harness::OpenCode {
+            return opencode::writes(&self.log);
+        }
+        let mut writes = Writes::default();
+        for follower in self.files.values_mut() {
+            writes.extend(follower.parser.book().writes.as_ref());
+        }
+        Ok(writes)
     }
 
     pub fn log(&self) -> &Path {
@@ -59,11 +81,12 @@ impl CallReader {
         self.files.retain(|path, _| logs.contains(path));
         let mut calls = Vec::new();
         for path in logs {
-            let harness = self.harness;
-            let follower = self
-                .files
-                .entry(path.clone())
-                .or_insert_with(|| Follower::new(parser(harness)));
+            let (harness, with_writes) = (self.harness, self.with_writes);
+            let follower = self.files.entry(path.clone()).or_insert_with(|| {
+                let mut parser = parser(harness);
+                parser.book().writes = with_writes.then(Writes::default);
+                Follower::new(parser)
+            });
             follower.update(&path, since)?;
             follower.parser.collect(&mut calls);
         }
@@ -236,6 +259,8 @@ struct Book {
     calls: HashMap<String, Call>,
     /// 送受信した内容。1つのやりとりを詳しく見るときだけ集める
     notes: Option<Notes>,
+    /// ファイルを書くツールが扱ったもの。作ったファイルを調べるときだけ集める
+    writes: Option<Writes>,
 }
 
 impl Book {
@@ -254,7 +279,16 @@ impl Book {
         self.calls.insert(id.to_owned(), call);
     }
 
+    fn wrote(&mut self, id: &str, at: Millis, path: &str) {
+        if let Some(writes) = &mut self.writes {
+            writes.open(id, at, path);
+        }
+    }
+
     fn close(&mut self, id: &str, at: Millis) {
+        if let Some(writes) = &mut self.writes {
+            writes.close(id, at);
+        }
         if let Some(call) = self.calls.get_mut(id) {
             call.ended_at = Some(at.max(call.started_at));
         }

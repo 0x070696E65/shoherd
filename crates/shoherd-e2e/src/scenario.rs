@@ -415,6 +415,20 @@ pub fn traffic(world: &World, past: i64) {
     ]);
 }
 
+/// ファイルとフォルダを作った会話。
+pub fn made(world: &World) {
+    let repo = world.git("made");
+    // 前からあるものが、この後のコマンドと同じ時刻にできたとみなされないようにする。
+    std::thread::sleep(std::time::Duration::from_millis(1200));
+    let mut lines = vec![claude::prompt(MINUTE, &repo, "made", "資料を作って")];
+    lines.extend(claude::command(0, 0, &repo));
+    world.append(&log(world, &repo, "made"), &claude::chain(lines), 0);
+    world.write(&repo.join("plan.md"), "# 計画\n", 0);
+    world.folder(&repo.join("dist/images"), 2);
+    world.write(&repo.join("dist/index.html"), "<p>資料</p>", 0);
+    world.run_claude(95, "made", now() - 10 * MINUTE);
+}
+
 /// `traffic` の会話に、今始まった通信を1つ足す。
 pub fn request(world: &World) {
     let mut state = world.fake.state();
