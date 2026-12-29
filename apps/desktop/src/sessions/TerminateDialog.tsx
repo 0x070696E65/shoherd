@@ -57,7 +57,7 @@ export function TerminateDialog({ session, home, onClose, onDone }: Props) {
     onDone();
   };
 
-  const { pid, children, cpu, memory } = session.process;
+  const { pid, children, cpu, gpu, memory } = session.process;
   return (
     <Dialog title={t("kill.title")} onClose={onClose} locked={phase === "working"}>
       <p>
@@ -76,6 +76,12 @@ export function TerminateDialog({ session, home, onClose, onDone }: Props) {
           <>
             <dt>{t("usage.cpu")}</dt>
             <dd>{formatCpu(cpu)}</dd>
+            {gpu >= 1 && (
+              <>
+                <dt>{t("usage.gpu")}</dt>
+                <dd>{formatCpu(gpu)}</dd>
+              </>
+            )}
             <dt>{t("usage.memory")}</dt>
             <dd>{formatMemory(memory)}</dd>
           </>

@@ -8,7 +8,7 @@ use shoherd_adapters::{
 };
 use shoherd_core::{
     Activity, Harness, Leftover, Liveness, LogFacts, Millis, Origin, PendingTool, ProcessFacts,
-    ProcessState, ProcessView, TerminateBlock, TurnEnd,
+    ProcessState, ProcessView, TerminateBlock, TurnEnd, total_gpu,
 };
 
 /// 記録の時刻と起動時刻がこれ以上違えば、PID が使い回されたとみなす。
@@ -307,6 +307,7 @@ impl ProcessTracker {
                 pid: tracked.roots.first().filter(|_| alive).map(|root| root.pid),
                 children: family.len(),
                 cpu: (!counted.is_empty()).then(|| counted.iter().map(|p| p.cpu).sum()),
+                gpu: total_gpu(counted.iter().map(|p| p.gpu)),
                 memory: (!counted.is_empty()).then(|| counted.iter().map(|p| p.memory).sum()),
                 blocked,
             },
@@ -573,6 +574,7 @@ fn shared(server: &ProcessInfo, liveness: Liveness, table: &ProcessTable) -> Att
             pid: Some(server.pid),
             children: counted.len() - 1,
             cpu: Some(counted.iter().map(|process| process.cpu).sum()),
+            gpu: total_gpu(counted.iter().map(|process| process.gpu)),
             memory: Some(counted.iter().map(|process| process.memory).sum()),
             blocked: Some(TerminateBlock::Shared),
         },
@@ -609,6 +611,7 @@ fn unknown() -> Attached {
             pid: None,
             children: 0,
             cpu: None,
+            gpu: 0.0,
             memory: None,
             blocked: Some(TerminateBlock::Unknown),
         },
@@ -641,6 +644,7 @@ mod tests {
             args,
             cwd: Some("/w".into()),
             cpu: 10.0,
+            gpu: 40.0,
             memory: 100,
             conversations: Vec::new(),
         }
@@ -915,6 +919,8 @@ mod tests {
         assert_eq!(attached.view.pid, Some(10));
         assert_eq!(attached.view.children, 2);
         assert_eq!(attached.view.cpu, Some(30.0));
+        // 1つの GPU を分け合うので、40 が3つでも 100 を超えない。
+        assert_eq!(attached.view.gpu, 100.0);
         assert_eq!(attached.view.memory, Some(300));
         assert_eq!(attached.view.blocked, None);
         assert_eq!(attached.facts.liveness, Liveness::Alive);

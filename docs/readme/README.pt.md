@@ -62,7 +62,7 @@ Funciona com Claude Code, Codex, Antigravity, Grok e OpenCode. Você não precis
 
 ### Encontrar a sessão que precisa de você
 
-- Veja o estado de cada sessão, no que ela está trabalhando, o tempo decorrido, os tokens e o uso de CPU e memória.
+- Veja o estado de cada sessão, no que ela está trabalhando, o tempo decorrido, os tokens e o uso de CPU, GPU (macOS) e memória.
 - Receba uma notificação quando uma sessão aguarda sua permissão ou resposta, fica sem resposta, é interrompida, deixa processos remanescentes ou altera a mesma worktree que outra sessão. As notificações de espera, as de conclusão e os sons podem ser ativados e desativados separadamente.
 - Clique no título de uma sessão para ir até a ferramenta em que ela está rodando. Uma sessão de CLI que já terminou é retomada em um novo terminal.
 - Encerre os processos de uma sessão travada.
@@ -87,7 +87,7 @@ Os agentes deixam para trás `node_modules`, arquivos de build, worktrees e conv
 
 ### Saber sem olhar
 
-Enquanto um agente trabalha, a ovelha na barra de menus anda. Quanto mais CPU e memória as sessões usam, mais rápido ela vai. Você pode descrever um ícone ou um som de conclusão em palavras e pedir que o Claude Code, o Codex ou o Antigravity o crie.
+Enquanto um agente trabalha, a ovelha na barra de menus anda. Quanto mais CPU, GPU e memória as sessões usam, mais rápido ela vai. Você pode descrever um ícone ou um som de conclusão em palavras e pedir que o Claude Code, o Codex ou o Antigravity o crie.
 
 O app e o comando `shoherd` estão disponíveis em português, inglês, francês, italiano, japonês, coreano, espanhol e chinês (simplificado e tradicional).
 

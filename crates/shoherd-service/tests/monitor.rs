@@ -33,6 +33,7 @@ impl ProcessSource for FakeProcesses {
         Machine {
             cores: 10,
             memory: 32 << 30,
+            has_gpu: true,
         }
     }
 }
@@ -112,6 +113,7 @@ impl World {
             name: "claude".into(),
             args: vec!["claude".into()],
             cpu: 5.0,
+            gpu: 0.0,
             memory: 1 << 20,
             ..ProcessInfo::default()
         });

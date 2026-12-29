@@ -69,7 +69,7 @@ export function flipTool(groups: string[][], off: string[], tool: string): strin
   return groups.filter((group) => group.includes(tool)).flatMap((group) => flip(group, tool));
 }
 
-export const SORTS = ["recent", "project", "status", "cpu", "memory", "manual"] as const;
+export const SORTS = ["recent", "project", "status", "cpu", "gpu", "memory", "manual"] as const;
 export type Sort = (typeof SORTS)[number];
 
 const isWorking = (s: Session) => s.status === "running" || s.status === "compacting";
@@ -122,6 +122,8 @@ export function comparator(sort: Sort, manual: string[], language: string) {
         return statusRank(a) - statusRank(b) || newer(a, b);
       case "cpu":
         return (b.process.cpu ?? -1) - (a.process.cpu ?? -1) || newer(a, b);
+      case "gpu":
+        return b.process.gpu - a.process.gpu || newer(a, b);
       case "memory":
         return (b.process.memory ?? -1) - (a.process.memory ?? -1) || newer(a, b);
       case "manual":
@@ -210,7 +212,7 @@ export function moveNextTo(ids: string[], id: string, over: string, after: boole
 /** 使用量の合計。複数のセッションが共有するプロセスは1回だけ数える。 */
 export function totalUsage(sessions: Session[]) {
   const counted = new Set<number>();
-  let [cpu, memory, count] = [0, 0, 0];
+  let [cpu, gpu, memory, count] = [0, 0, 0, 0];
   for (const { process } of sessions) {
     if (process.cpu === null || process.memory === null) continue;
     count += 1;
@@ -219,7 +221,9 @@ export function totalUsage(sessions: Session[]) {
       counted.add(process.pid);
     }
     cpu += process.cpu;
+    gpu += process.gpu;
     memory += process.memory;
   }
-  return { cpu, memory, count };
+  // 1つの GPU を分け合うので、合わせても 100 は超えない。
+  return { cpu, gpu: Math.min(gpu, 100), memory, count };
 }

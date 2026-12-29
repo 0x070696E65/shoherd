@@ -76,10 +76,11 @@
 }
 .grid .resource {
   grid-area: 3 / 1 / 4 / 3;
-  text-align: left;
+  justify-self: start;
 }
 .grid .metrics {
   grid-area: 3 / 3;
+  align-self: end;
 }
 @media (hover: hover) and (pointer: fine) {
   .grid .session-row {

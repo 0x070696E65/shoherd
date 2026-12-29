@@ -1,4 +1,4 @@
-//! 監視中のセッションが使う、CPU とメモリの合計と、その最近の動き。
+//! 監視中のセッションが使う、CPU、GPU、メモリの合計と、その最近の動き。
 
 use std::collections::{HashSet, VecDeque};
 
@@ -16,7 +16,14 @@ const KEPT: usize = 30;
 pub struct Footprint {
     /// 1コアを100とした使用率
     pub cpu: f32,
+    /// GPU 全体を100とした使用率
+    pub gpu: f32,
     pub memory: u64,
+}
+
+/// 1つの GPU を分け合うので、合わせても 100 は超えない。別々の処理が重なった時間は、二重に数えられている。
+pub fn total_gpu(rates: impl IntoIterator<Item = f32>) -> f32 {
+    rates.into_iter().sum::<f32>().min(100.0)
 }
 
 impl Footprint {
@@ -30,6 +37,7 @@ impl Footprint {
         });
         processes.fold(Self::default(), |total, process| Self {
             cpu: total.cpu + process.cpu.unwrap_or_default(),
+            gpu: total_gpu([total.gpu, process.gpu]),
             memory: total.memory + process.memory.unwrap_or_default(),
         })
     }
@@ -83,8 +91,9 @@ impl Recent {
 impl Step {
     fn add(&mut self, one: Footprint) {
         self.count += 1;
-        let Footprint { cpu, memory } = &mut self.mean;
+        let Footprint { cpu, gpu, memory } = &mut self.mean;
         *cpu += (one.cpu - *cpu) / self.count as f32;
+        *gpu += (one.gpu - *gpu) / self.count as f32;
         *memory = memory
             .saturating_add_signed((one.memory as i64 - *memory as i64) / i64::from(self.count));
     }
@@ -95,7 +104,11 @@ mod tests {
     use super::*;
 
     fn one(cpu: f32, memory: u64) -> Footprint {
-        Footprint { cpu, memory }
+        Footprint {
+            cpu,
+            gpu: cpu / 2.0,
+            memory,
+        }
     }
 
     #[test]

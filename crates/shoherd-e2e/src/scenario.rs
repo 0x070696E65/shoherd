@@ -47,6 +47,8 @@ fn running(world: &World) {
         .fake
         .start(11, 10, now() - 5000, &["zsh", "-c", "pnpm test"]);
 
+    world.fake.state().processes.get_mut(&11).unwrap().gpu = 34.0;
+
     // 同じ作業ツリーを変更している2つ。並びが作る速さで変わらないよう、時刻を1秒ずつ離す。
     let shared = world.repo("shared-lib");
     let cases = [

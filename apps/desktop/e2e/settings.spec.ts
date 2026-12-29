@@ -97,6 +97,17 @@ test("設定は起動し直しても残る", async ({ page, app }) => {
   await expect(tools.getByLabel("T3 Code")).toHaveCount(0);
 });
 
+test("GPU の基準を下げると、超えた行を警告色にする", async ({ page }) => {
+  test.skip(process.platform !== "darwin", "GPU の使用率は macOS でだけ分かる");
+  await expect(row(page, "run").locator(".metric.gpu")).toBeVisible();
+  await expect(row(page, "run").locator(".resource.high")).toHaveCount(0);
+  await button(page, "設定").click();
+  await page.getByLabel("GPU の警告色").fill("30");
+  await saveSettings(page, () => page.getByLabel("GPU の警告色").press("Enter"));
+  await button(page, "セッション").click();
+  await expect(row(page, "run").locator(".resource.high")).toHaveCount(1);
+});
+
 test("メニューバーのアイコンの動きは最初からオンで、止めると起動し直しても残る", async ({
   page,
   app,

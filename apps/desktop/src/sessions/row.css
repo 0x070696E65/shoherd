@@ -48,7 +48,7 @@
   display: grid;
   align-items: center;
   gap: 0 16px;
-  grid-template-columns: 28px minmax(0, 1fr) 132px 76px 132px;
+  grid-template-columns: 28px minmax(0, 1fr) 132px 106px 132px;
   padding: 9px var(--row-end) 9px var(--inset);
   font-size: 12px;
   line-height: 19px;
@@ -226,12 +226,24 @@
 }
 .resource {
   color: var(--mid);
-  font-size: 12px;
+  font-size: 11.5px;
 }
-.resource > .memory,
+/* 名前は左、値は右に揃える。 */
+.resource > .metric {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.metric > span {
+  color: var(--sub);
+}
 .resource.none {
   color: var(--sub);
   font-size: 11px;
+}
+/* GPU を挟んで3段にしても、行の高さを変えない。 */
+.session-list:not(.grid) .resource.three {
+  line-height: 12.6px;
 }
 .resource.none {
   line-height: 1.4;
@@ -350,7 +362,7 @@
     --text-start: calc(var(--inset) + 38px);
   }
   .session-row {
-    grid-template-columns: 28px minmax(0, 1fr) 104px 62px 122px;
+    grid-template-columns: 28px minmax(0, 1fr) 104px 104px 122px;
     gap: 0 10px;
   }
 }
@@ -399,6 +411,9 @@
     justify-self: start;
     font-size: 11px;
   }
+  .session-list:not(.grid) .resource > .metric {
+    gap: 4px;
+  }
   .session-list:not(.grid) .metrics {
     flex-direction: row-reverse;
     justify-self: end;
@@ -408,5 +423,11 @@
   }
   .session-list:not(.grid) .duration {
     font-size: 13px;
+  }
+}
+@media (max-width: 460px) {
+  /* 時間と重なるので、単位で分かるメモリだけは名前を省く。 */
+  .session-list:not(.grid) .memory > span {
+    display: none;
   }
 }

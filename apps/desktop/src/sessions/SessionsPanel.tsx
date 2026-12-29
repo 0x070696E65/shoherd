@@ -87,7 +87,8 @@ export function SessionsPanel(props: Props) {
   const { harnesses, apps } = watchedTools(settings, info.platform);
   const range = t("range.latest", { range: formatRange(settings.listedHours, t) });
 
-  const { sessions } = snapshot;
+  const { sessions, machine } = snapshot;
+  const sorts = SORTS.filter((value) => value !== "gpu" || machine.hasGpu);
   const { manual, drop } = useManualOrder(sessions, sort === "manual");
   const compare = useMemo(() => comparator(sort, manual, t.language), [sort, manual, t.language]);
   const watched = useMemo(
@@ -209,6 +210,7 @@ export function SessionsPanel(props: Props) {
         lifted={lifted === session.id}
         paused={!settings.monitoring}
         cpuWarning={settings.cpuWarning}
+        gpuWarning={settings.gpuWarning}
         memoryWarning={settings.memoryWarningMb * MB}
         actions={actions}
       />
@@ -268,7 +270,7 @@ export function SessionsPanel(props: Props) {
               value={sort}
               onChange={(event) => relist(() => setSort(event.target.value as Sort))}
             >
-              {SORTS.map((value) => (
+              {sorts.map((value) => (
                 <option key={value} value={value}>
                   {t(`sort.${value}`)}
                 </option>
@@ -351,7 +353,7 @@ export function SessionsPanel(props: Props) {
               aside={
                 <WholeUsage
                   sessions={rows}
-                  machine={snapshot.machine}
+                  machine={machine}
                   recent={rows.length === watched.length ? snapshot.recent : undefined}
                 />
               }

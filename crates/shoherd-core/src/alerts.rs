@@ -198,6 +198,7 @@ mod tests {
                 pid: None,
                 children: 0,
                 cpu: None,
+                gpu: 0.0,
                 memory: None,
                 blocked: None,
             },

@@ -269,6 +269,7 @@ impl Service {
 /// 進行中のセッションがあるか、警告色の行、PC 全体に対するメモリの合計のうち、最も激しいもの。
 fn load(snapshot: &Snapshot, settings: &Settings) -> Load {
     let cpu_warning = f64::from(settings.cpu_warning);
+    let gpu_warning = f64::from(settings.gpu_warning);
     let memory_warning = f64::from(settings.memory_warning_mb) * f64::from(1 << 20);
     let watched = || snapshot.sessions.iter().filter(|session| !session.excluded);
     let working = if watched().any(is_in_progress) {
@@ -282,7 +283,9 @@ fn load(snapshot: &Snapshot, settings: &Settings) -> Load {
         let cpu = session.process.cpu.map(f64::from);
         let memory = session.process.memory.map(|memory| memory as f64);
         let cpu = cpu.map(|cpu| Load::over(cpu, cpu_warning));
+        let gpu = Load::of_gpu(f64::from(session.process.gpu), gpu_warning);
         cpu.into_iter()
+            .chain([gpu])
             .chain(memory.map(|memory| Load::over(memory, memory_warning)))
     });
     let whole = Load::of_whole(

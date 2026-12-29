@@ -62,7 +62,7 @@ C’est une app de bureau pour macOS et Linux qui reste dans la barre des menus,
 
 ### Trouver la session qui a besoin de vous
 
-- Consultez l’état de chaque session, son travail en cours, le temps écoulé, les tokens et l’utilisation du CPU et de la mémoire.
+- Consultez l’état de chaque session, son travail en cours, le temps écoulé, les tokens et l’utilisation du CPU, du GPU (macOS) et de la mémoire.
 - Recevez une notification quand une session attend votre autorisation ou votre réponse, ne répond pas, est interrompue, laisse des processus résiduels ou modifie le même worktree qu’une autre session. Les notifications d’attente, celles de fin et les sons peuvent être activés ou désactivés séparément.
 - Cliquez sur le titre d’une session pour ouvrir l’outil dans lequel elle s’exécute. Une session CLI déjà terminée reprend dans un nouveau terminal.
 - Arrêtez les processus d’une session bloquée.
@@ -87,7 +87,7 @@ Les agents laissent derrière eux des `node_modules`, des fichiers de build, des
 
 ### Savoir sans regarder
 
-Quand un agent travaille, le mouton de la barre des menus marche. Plus les sessions utilisent de CPU et de mémoire, plus il va vite. Vous pouvez décrire une icône ou un son de fin avec des mots et demander à Claude Code, Codex ou Antigravity de les créer.
+Quand un agent travaille, le mouton de la barre des menus marche. Plus les sessions utilisent de CPU, de GPU et de mémoire, plus il va vite. Vous pouvez décrire une icône ou un son de fin avec des mots et demander à Claude Code, Codex ou Antigravity de les créer.
 
 L’app et la commande `shoherd` sont disponibles en français, anglais, italien, japonais, coréen, portugais, espagnol et chinois (simplifié et traditionnel).
 

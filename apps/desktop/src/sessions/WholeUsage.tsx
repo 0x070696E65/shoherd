@@ -5,7 +5,7 @@ import { Metric } from "./Metric";
 import { totalUsage } from "./view";
 
 /** 棒の高さの基準にする、いちばん小さい値。わずかな増減を大きく見せない。 */
-const LEAST = { cpu: 25, memory: 512 * 1024 * 1024 };
+const LEAST = { cpu: 25, gpu: 25, memory: 512 * 1024 * 1024 };
 
 interface Props {
   /** 一覧に出している、監視中のセッション */
@@ -15,10 +15,10 @@ interface Props {
   recent?: Snapshot["recent"];
 }
 
-/** 監視中のセッションが使う、CPU とメモリの合計。 */
+/** 監視中のセッションが使う、CPU、GPU、メモリの合計。 */
 export function WholeUsage({ sessions, machine, recent }: Props) {
   const t = useT();
-  const { cpu, memory, count } = totalUsage(sessions);
+  const { cpu, gpu, memory, count } = totalUsage(sessions);
   if (!machine.cores || !machine.memory) return null;
   const percent = (rate: number) => (rate < 10 ? `${rate.toFixed(1)}%` : formatCpu(rate));
   return (
@@ -34,6 +34,18 @@ export function WholeUsage({ sessions, machine, recent }: Props) {
           rate: percent(cpu / machine.cores),
         })}
       />
+      {machine.hasGpu && (
+        <>
+          <span>{t("usage.gpu")}</span>
+          <Bars kind="gpu" recent={recent} />
+          <Metric
+            kind="gpu"
+            value={formatCpu(gpu)}
+            tip={t("usage.wholeGpu", { count })}
+            note={t("usage.wholeGpuNote")}
+          />
+        </>
+      )}
       <span>{t("usage.memory")}</span>
       <Bars kind="memory" recent={recent} />
       <Metric

@@ -168,7 +168,7 @@
   text-align: right;
 }
 /* 桁が増えても、左にあるものを動かさない。 */
-.group-usage > .cpu {
+.group-usage > :is(.cpu, .gpu) {
   min-width: 34px;
 }
 .group-usage > .memory {
@@ -250,5 +250,22 @@
   }
   .state-tab {
     padding-inline: 7px;
+  }
+}
+@media (max-width: 460px) {
+  /* 合計の3つが入らなければ、名前の下に折り返す。 */
+  .group-toggle:has(> .group-usage) {
+    flex-wrap: wrap;
+  }
+  .group-toggle > .group-usage {
+    gap: 4px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .group-usage > :is(.cpu, .gpu, .memory) {
+    min-width: 0;
+  }
+  .group-usage > .metric + span {
+    margin-left: 5px;
   }
 }

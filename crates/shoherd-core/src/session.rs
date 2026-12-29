@@ -272,6 +272,8 @@ pub struct ProcessView {
     pub children: usize,
     /// 1コアを100とした使用率
     pub cpu: Option<f32>,
+    /// GPU 全体を100とした使用率。使っていないか、分からなければ 0
+    pub gpu: f32,
     pub memory: Option<u64>,
     pub blocked: Option<TerminateBlock>,
 }
@@ -327,6 +329,8 @@ pub struct Session {
 pub struct Machine {
     pub cores: usize,
     pub memory: u64,
+    /// セッションごとの GPU の使用率が分かる OS か
+    pub has_gpu: bool,
 }
 
 /// ある時点の一覧。画面と CLI は、これを表示するだけにする。

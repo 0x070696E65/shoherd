@@ -6,6 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::agy::{self, is_agy};
 use crate::codex;
+use crate::gpu::{self, GpuMeter};
 use crate::grok::{self, is_grok};
 use crate::opencode::{self, OPENCODE, is_opencode};
 #[cfg(target_os = "macos")]
@@ -27,6 +28,8 @@ pub struct ProcessInfo {
     /// Codex と OpenCode のプロセスでだけ調べる。ほかでは使わず、すべて覚えるとプロセスの数だけメモリを使う
     pub cwd: Option<PathBuf>,
     pub cpu: f32,
+    /// GPU 全体を100とした使用率。分からなければ 0
+    pub gpu: f32,
     pub memory: u64,
     /// 開いている会話の ID。agy、Antigravity、Grok、Codex のプロセスでだけ調べる。
     /// OpenCode では、開いている DB の場所
@@ -144,6 +147,7 @@ pub trait ProcessSource: Send {
 pub struct SystemProcesses {
     system: System,
     machine: Machine,
+    gpu: GpuMeter,
 }
 
 impl Default for SystemProcesses {
@@ -153,8 +157,13 @@ impl Default for SystemProcesses {
         let machine = Machine {
             cores: std::thread::available_parallelism().map_or(1, usize::from),
             memory: system.total_memory(),
+            has_gpu: gpu::IS_READABLE,
         };
-        Self { system, machine }
+        Self {
+            system,
+            machine,
+            gpu: GpuMeter::default(),
+        }
     }
 }
 
@@ -199,6 +208,7 @@ impl ProcessSource for SystemProcesses {
         if count == 0 {
             return None;
         }
+        self.gpu.read();
         self.reread_young();
         let place = ProcessRefreshKind::nothing().with_cwd(UpdateKind::OnlyIfNotSet);
         self.read_more(place, |process| {
@@ -230,6 +240,7 @@ impl ProcessSource for SystemProcesses {
                     .collect(),
                 cwd: process.cwd().map(Path::to_owned),
                 cpu: process.cpu_usage(),
+                gpu: self.gpu.rate_of(pid),
                 memory: process.memory(),
                 conversations: Vec::new(),
             };

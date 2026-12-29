@@ -94,8 +94,12 @@ fn render_session(session: &Session, now: Millis, text: Text) -> String {
     };
     let usage = match (session.process.cpu, session.process.memory) {
         (Some(cpu), Some(memory)) => {
+            let gpu = match session.process.gpu {
+                used if used >= 1.0 => format!("  GPU {used:.0}%"),
+                _ => String::new(),
+            };
             format!(
-                "CPU {cpu:.0}%  {} {}",
+                "CPU {cpu:.0}%{gpu}  {} {}",
                 text.get("usage.memory"),
                 size(memory)
             )
@@ -275,6 +279,7 @@ mod tests {
                 pid: None,
                 children: 0,
                 cpu: None,
+                gpu: 0.0,
                 memory: None,
                 blocked: None,
             },

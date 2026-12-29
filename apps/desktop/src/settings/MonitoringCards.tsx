@@ -68,6 +68,16 @@ export function MonitoringCards({ settings, info, isShown, change }: Props) {
           value={settings.cpuWarning}
           onChange={(cpuWarning) => change({ cpuWarning })}
         />
+        {info.platform === "macos" && (
+          <NumberInput
+            label={t("settings.gpu")}
+            note={t("settings.gpuNote")}
+            unit="%"
+            range={[1, 100]}
+            value={settings.gpuWarning}
+            onChange={(gpuWarning) => change({ gpuWarning })}
+          />
+        )}
         <NumberInput
           label={t("settings.memory")}
           note={t("settings.memoryNote")}

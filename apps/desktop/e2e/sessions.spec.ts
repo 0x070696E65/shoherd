@@ -684,9 +684,25 @@ test("使用量と時間は、どの行でも右端が縦に揃う", async ({ pa
   }
 });
 
-test("監視中の見出しに、CPU とメモリの直近5分の動きを棒で出す", async ({ page }) => {
+test("GPU は、使っている行と見出しに出て、行の高さは変わらない", async ({ page }) => {
+  const gpu = page.locator(".session-item .metric.gpu");
+  await expect(gpu).toHaveCount(1);
+  await expect(row(page, "run").locator(".metric.gpu")).toContainText("34%");
+  await expect(page.locator(".group-usage .metric.gpu")).toHaveText("34%");
+  await gpu.hover();
+  await expect(page.getByRole("tooltip")).toContainText("GPU を使い切ると 100%");
+  const heights = await page
+    .locator(".session-row")
+    .evaluateAll((rows) => rows.map((one) => Math.round(one.getBoundingClientRect().height)));
+  expect(new Set(heights).size).toBe(1);
+  await page.getByLabel("並び替え").selectOption("gpu");
+  await expect(page.locator(".session-item").first()).toHaveAttribute("class", /running/);
+  await expect(page.locator(".session-item").first().locator(".metric.gpu")).toBeVisible();
+});
+
+test("監視中の見出しに、CPU、GPU、メモリの直近5分の動きを棒で出す", async ({ page }) => {
   const usage = page.locator(".group-usage");
-  await expect(usage.locator(".usage-bars")).toHaveCount(2);
+  await expect(usage.locator(".usage-bars")).toHaveCount(3);
   await expect(usage.getByTitle("直近5分の動き").first()).toBeVisible();
   // 絞り込むと合計が変わるので、全部を見ているときだけ出す。
   await pickTool(page, "ChatGPT");

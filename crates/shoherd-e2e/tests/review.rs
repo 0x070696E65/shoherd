@@ -483,6 +483,32 @@ fn the_tray_animation_speeds_up_when_a_row_turns_to_the_warning_color() {
         assert_eq!(load(&scene), expected, "{cpu}% {mb} MB");
     }
 
+    // GPU で学習すると CPU はほとんど使わないので、GPU だけでも速くする。
+    for (gpu, expected) in [
+        (49.0, Load::Working),
+        (50.0, Load::Light),
+        (95.0, Load::Extreme),
+    ] {
+        set(b'2', 1.0, 100);
+        let mut state = scene.world.fake.state();
+        state
+            .processes
+            .get_mut(&(100 + u32::from(b'2')))
+            .unwrap()
+            .gpu = gpu;
+        drop(state);
+        scene.service.step();
+        assert_eq!(load(&scene), expected, "GPU {gpu}%");
+    }
+    let mut state = scene.world.fake.state();
+    state
+        .processes
+        .get_mut(&(100 + u32::from(b'2')))
+        .unwrap()
+        .gpu = 0.0;
+    drop(state);
+    set(b'2', 700.0, 100);
+
     // 基準を変えると、次の監視を待たずに反映する。
     let settings = Settings {
         cpu_warning: 1000,

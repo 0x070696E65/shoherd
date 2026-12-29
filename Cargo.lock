@@ -3510,6 +3510,8 @@ dependencies = [
  "jiff",
  "libc",
  "memchr",
+ "objc2-core-foundation",
+ "objc2-io-kit",
  "rayon",
  "rusqlite",
  "rustix",

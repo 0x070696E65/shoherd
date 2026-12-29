@@ -24,6 +24,8 @@ memchr = "2"
 png = "0.18"
 rayon = "1.12"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSFileManager", "NSString", "NSURL"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFDictionary", "CFNumber", "CFString"] }
+objc2-io-kit = { version = "0.3", default-features = false, features = ["std", "libc"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 libc = "0.2"
 rustix = { version = "1", features = ["fs", "process", "pty", "stdio", "termios"] }

@@ -14,6 +14,7 @@ mod discover;
 mod disk;
 mod folders;
 pub mod git;
+mod gpu;
 mod grok;
 mod lines;
 mod log;

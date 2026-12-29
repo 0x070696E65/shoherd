@@ -144,6 +144,7 @@ impl Fake {
             args: command.iter().map(|arg| (*arg).to_owned()).collect(),
             cwd: None,
             cpu: 4.0,
+            gpu: 0.0,
             memory: 200 << 20,
             conversations: Vec::new(),
         };
@@ -176,6 +177,7 @@ impl ProcessSource for Fake {
         Machine {
             cores: 10,
             memory: 32 << 30,
+            has_gpu: true,
         }
     }
 }

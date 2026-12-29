@@ -45,6 +45,7 @@ function session(id: string, changes: Changes = {}): Session {
       pid: null,
       children: 0,
       cpu: null,
+      gpu: 0,
       memory: null,
       blocked: null,
       ...changes.process,
@@ -190,12 +191,14 @@ test("停止は「完了」に、圧縮中は「進行中」に入る", () => {
 });
 
 test("共有するプロセスの使用量は1回だけ数える", () => {
-  const shared = { state: "shared", pid: 1, cpu: 10, memory: 100 } as const;
+  const shared = { state: "shared", pid: 1, cpu: 10, gpu: 30, memory: 100 } as const;
   const sessions = [
     session("a", { process: shared }),
     session("b", { process: shared }),
-    session("c", { process: { pid: 2, cpu: 5, memory: 50 } }),
+    session("c", { process: { pid: 2, cpu: 5, gpu: 20, memory: 50 } }),
     session("d"),
   ];
-  expect(totalUsage(sessions)).toEqual({ cpu: 15, memory: 150, count: 3 });
+  expect(totalUsage(sessions)).toEqual({ cpu: 15, gpu: 50, memory: 150, count: 3 });
+  const busy = session("e", { process: { pid: 3, cpu: 0, gpu: 90, memory: 0 } });
+  expect(totalUsage([...sessions, busy]).gpu).toBe(100);
 });

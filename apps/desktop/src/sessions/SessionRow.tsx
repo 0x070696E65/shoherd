@@ -43,6 +43,7 @@ interface Props {
   /** 監視を止めている間は、経過時間も一覧を作った時点で止める */
   paused: boolean;
   cpuWarning: number;
+  gpuWarning: number;
   memoryWarning: number;
   actions: RowActions;
 }
@@ -343,9 +344,9 @@ function UsageGauge({ session, takenAt }: { session: Session; takenAt: number })
   );
 }
 
-function Resource({ session, cpuWarning, memoryWarning }: Props) {
+function Resource({ session, cpuWarning, gpuWarning, memoryWarning }: Props) {
   const t = useT();
-  const { cpu, memory, state } = session.process;
+  const { cpu, gpu, memory, state } = session.process;
   if (cpu === null || memory === null) {
     const ended = state === "ended";
     return (
@@ -356,17 +357,30 @@ function Resource({ session, cpuWarning, memoryWarning }: Props) {
   }
   const shared = state === "shared" ? t("usage.sharedNote") : undefined;
   // 共有のプロセスの値はアプリ全体のもので、1つのセッションの基準とは比べられない。
-  const high = !shared && (cpu >= cpuWarning || memory >= memoryWarning);
+  const high = !shared && (cpu >= cpuWarning || gpu >= gpuWarning || memory >= memoryWarning);
+  // 使うセッションは少ないので、使っているときだけ間に挟む。
+  const usesGpu = gpu >= 1;
   return (
-    <div className={high ? "resource high" : "resource"}>
+    <div className={["resource", high && "high", usesGpu && "three"].filter(Boolean).join(" ")}>
       <Metric
         kind="cpu"
+        isNamed
         value={formatCpu(cpu)}
         tip={t("usage.rowCpu")}
         note={shared ?? t("usage.rowCpuNote")}
       />
+      {usesGpu && (
+        <Metric
+          kind="gpu"
+          isNamed
+          value={formatCpu(gpu)}
+          tip={t("usage.rowGpu")}
+          note={shared ?? t("usage.rowGpuNote")}
+        />
+      )}
       <Metric
         kind="memory"
+        isNamed
         value={formatMemory(memory)}
         tip={t("usage.rowMemory")}
         note={shared ?? t("usage.rowMemoryNote")}

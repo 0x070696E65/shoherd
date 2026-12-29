@@ -72,6 +72,7 @@ pub struct Settings {
     pub orphan_seconds: u32,
     pub repeat_minutes: u32,
     pub cpu_warning: u32,
+    pub gpu_warning: u32,
     pub memory_warning_mb: u32,
     pub notify_warnings: bool,
     pub notify_completion: bool,
@@ -130,6 +131,7 @@ impl Default for Settings {
             orphan_seconds: 30,
             repeat_minutes: 15,
             cpu_warning: 80,
+            gpu_warning: 50,
             memory_warning_mb: 2048,
             notify_warnings: true,
             notify_completion: true,
@@ -159,6 +161,7 @@ impl Settings {
         self.orphan_seconds = self.orphan_seconds.clamp(5, 300);
         self.repeat_minutes = self.repeat_minutes.clamp(1, 120);
         self.cpu_warning = self.cpu_warning.clamp(1, 10_000);
+        self.gpu_warning = self.gpu_warning.clamp(1, 100);
         self.memory_warning_mb = self.memory_warning_mb.clamp(1, 1_048_576);
         // 相対パスは、起動した場所によって意味が変わる。
         for path in self.single_paths() {
