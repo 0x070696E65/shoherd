@@ -1,6 +1,6 @@
 # ShoHerd の開発に参加する
 
-[English](CONTRIBUTING.md) | 日本語
+[English](../CONTRIBUTING.md) | 日本語
 
 ## 準備
 
@@ -35,7 +35,7 @@ pnpm dev
 
 本物の会話ログ、会話の文、秘密の値、個人のパスを、コード、テスト、スクリーンショットに入れないでください。E2E は `crates/shoherd-e2e` の作りもののデータで動きます。テストで本物のファイルをゴミ箱に移したり、本物のプロセスを終了したりしてはいけません。
 
-動作を変えたら、文書も直します。`README.md` にはアプリと同じ9言語の版（`docs/readme/README.<言語>.md`）が、`CONTRIBUTING.md` には日本語版があります。どの版も同じ内容に揃えます。README の先頭のバッジとリンクは、全言語で共通です。
+動作を変えたら、文書も直します。`README.md` にはアプリと同じ9言語の版（`docs/readme/README.<言語>.md`）が、`CONTRIBUTING.md` には日本語版（`docs/CONTRIBUTING.ja.md`）があります。どの版も同じ内容に揃えます。README の先頭のバッジとリンクは、全言語で共通です。
 
 ## 構成
 
@@ -47,12 +47,12 @@ pnpm dev
 | `crates/shoherd-cli` | `shoherd` コマンド |
 | `crates/shoherd-e2e` | テスト用の作りもののデータと、画面をつなぐサーバー |
 | `apps/desktop` | デスクトップアプリ（Tauri v2 + React） |
-| `apps/lp` | 公式サイト（準備中。[使い方](apps/lp/README.md)） |
+| `apps/lp` | [公式サイト](https://shoherd.pages.dev/ja/)（[使い方](../apps/lp/README.md)） |
 | `locales` | 9言語の文。画面と通知で共有する |
 | `specs` | 通知、更新、ゴミ箱への移動など、状態の移り変わりの TLA+ 仕様 |
 | `.agents/skills` | このリポジトリで作業する AI エージェント向けの手順（`.claude` は `.agents` へのリンク） |
 | `docs` | 設計の文書 |
 
-`docs` には、[企画](docs/README.md)、[要件](docs/REQUIREMENTS.md)、[アーキテクチャの図解](docs/ARCHITECTURE.md)、[設計](docs/DESIGN.md)、[技術構成](docs/TECH-STACK.md)、[配布の計画](docs/RELEASE.md)、[進捗](docs/PROGRESS.md)、[画面のモック](docs/mock/index.html)があります。
+`docs` には、[企画](README.md)、[要件](REQUIREMENTS.md)、[アーキテクチャの図解](ARCHITECTURE.md)、[設計](DESIGN.md)、[技術構成](TECH-STACK.md)、[配布の計画](RELEASE.md)、[進捗](PROGRESS.md)、[画面のモック](mock/index.html)があります。
 
 アプリのアイコンを変えるときは `apps/desktop/app-icon.svg` を編集し、`pnpm --filter desktop tauri icon app-icon.svg` で `src-tauri/icons` の画像を、`pnpm --filter desktop icons:logo` で `logos` のロゴを作り直します。

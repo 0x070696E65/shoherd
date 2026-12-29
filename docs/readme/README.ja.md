@@ -167,7 +167,7 @@ ShoHerd の設定は、macOS では `~/Library/Application Support/app.product.s
 
 ## 開発に参加する
 
-`pnpm install` と `pnpm dev` で、ソースからアプリを起動できます。変更の確かめ方、リポジトリの構成、設計の文書は [CONTRIBUTING.ja.md](../../CONTRIBUTING.ja.md) にまとめています。
+`pnpm install` と `pnpm dev` で、ソースからアプリを起動できます。変更の確かめ方、リポジトリの構成、設計の文書は [CONTRIBUTING.ja.md](../CONTRIBUTING.ja.md) にまとめています。
 
 ## ライセンス
 

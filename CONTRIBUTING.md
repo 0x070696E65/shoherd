@@ -1,6 +1,6 @@
 # Contributing to ShoHerd
 
-English | [日本語](CONTRIBUTING.ja.md)
+English | [日本語](docs/CONTRIBUTING.ja.md)
 
 ## Set up
 
@@ -35,7 +35,7 @@ To try the command without installing it, run `cargo run --bin shoherd -- watch 
 
 Do not put real session logs, conversation text, secrets, or personal paths in code, tests, or screenshots. The E2E tests run on made-up data from `crates/shoherd-e2e`. Tests must never move real files to the Trash or end real processes.
 
-When behavior changes, update the documents too. `README.md` has a version in each of the app's nine languages (`docs/readme/README.<language>.md`), and `CONTRIBUTING.md` has a Japanese version. Keep the content of all versions the same. The badges and links at the top are shared by every README.
+When behavior changes, update the documents too. `README.md` has a version in each of the app's nine languages (`docs/readme/README.<language>.md`), and `CONTRIBUTING.md` has a Japanese version (`docs/CONTRIBUTING.ja.md`). Keep the content of all versions the same. The badges and links at the top are shared by every README.
 
 ## Layout
 
