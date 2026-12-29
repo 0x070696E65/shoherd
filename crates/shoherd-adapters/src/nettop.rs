@@ -214,14 +214,7 @@ mod system {
             .stdin(Stdio::piped())
             .stdout(terminal)
             .stderr(Stdio::null());
-        // このアプリが強制的に終わらせられると、端末が閉じ、OS が `nettop` も終わらせる。
-        // SAFETY: 呼ぶのは、fork した後に使ってよいシステムコールだけ。
-        unsafe {
-            command.pre_exec(|| {
-                setsid()?;
-                Ok(ioctl_tiocsctty(rustix::stdio::stdout())?)
-            });
-        }
+        end_with_terminal(&mut command);
         let mut child = command.spawn()?;
         // 端末の口が残っていると、`nettop` が終わっても読み終わらない。
         drop(command);
@@ -230,6 +223,21 @@ mod system {
         reading.spawn(move || read(output, &waiting))?;
         let input = child.stdin.take().ok_or(io::ErrorKind::BrokenPipe)?;
         Ok((child, input))
+    }
+
+    /// 標準出力の端末が閉じたら、OS に終わらせてもらう。このアプリが強制的に終わらせられても残らない。
+    fn end_with_terminal(command: &mut Command) {
+        // SAFETY: 呼ぶのは、fork した後に使ってよいシステムコールだけ。
+        unsafe {
+            command.pre_exec(|| {
+                // `nohup` などから起動されていると、端末が閉じた知らせを無視する設定を引き継いでいる。
+                if libc::signal(libc::SIGHUP, libc::SIG_DFL) == libc::SIG_ERR {
+                    return Err(io::Error::last_os_error());
+                }
+                setsid()?;
+                Ok(ioctl_tiocsctty(rustix::stdio::stdout())?)
+            });
+        }
     }
 
     fn read(output: File, waiting: &Mutex<Vec<Moment>>) {
@@ -246,6 +254,35 @@ mod system {
             }
             line.clear();
         }
+    }
+
+    /// `nohup` などから起動されたアプリが強制的に終わらせられても、動かしたものは残らない。
+    #[cfg(test)]
+    #[test]
+    fn nothing_is_left_when_the_terminal_closes() {
+        let (output, terminal) = open_terminal().unwrap();
+        let mut command = Command::new("/bin/sleep");
+        command.arg("60").stdout(terminal);
+        // SAFETY: `signal` は fork した後に使ってよい。
+        unsafe {
+            command.pre_exec(|| {
+                libc::signal(libc::SIGHUP, libc::SIG_IGN);
+                Ok(())
+            });
+        }
+        end_with_terminal(&mut command);
+        let mut child = command.spawn().unwrap();
+        drop(command);
+        assert!(child.try_wait().unwrap().is_none());
+        drop(output);
+        let limit = Instant::now() + Duration::from_secs(10);
+        while child.try_wait().unwrap().is_none() && Instant::now() < limit {
+            thread::sleep(Duration::from_millis(20));
+        }
+        let ended = child.try_wait().unwrap();
+        let _ = child.kill();
+        let _ = child.wait();
+        assert!(ended.is_some(), "残っている");
     }
 }
 
