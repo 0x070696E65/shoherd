@@ -21,7 +21,7 @@ const AGAIN: Millis = 60_000;
 const RETRY: Millis = 60 * 60_000;
 
 /// どの会話でも使うことがある相手。IP アドレスからは名前が分からないものが多い
-const COMMON: [&str; 28] = [
+const COMMON: [&str; 31] = [
     "api.anthropic.com",
     "mcp-proxy.anthropic.com",
     "bridge.claudeusercontent.com",
@@ -34,6 +34,9 @@ const COMMON: [&str; 28] = [
     "play.googleapis.com",
     "cli-chat-proxy.grok.com",
     "api.x.ai",
+    "opencode.ai",
+    "openrouter.ai",
+    "api.githubcopilot.com",
     "http-intake.logs.us5.datadoghq.com",
     "api.mixpanel.com",
     "github.com",
@@ -225,6 +228,7 @@ fn is_public(address: &IpAddr) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use shoherd_core::{Harness, model_hosts};
     use std::time::{Duration, Instant};
 
     #[derive(Default)]
@@ -250,6 +254,17 @@ mod tests {
                 _ => return None,
             };
             Some(name.into())
+        }
+    }
+
+    /// 名前を聞かない相手は、IP アドレスのまま見える。
+    #[test]
+    fn every_model_host_is_asked() {
+        use Harness::{Agy, ClaudeCode, Codex, Grok, OpenCode};
+        for harness in [ClaudeCode, Codex, Agy, Grok, OpenCode] {
+            for host in model_hosts(harness) {
+                assert!(COMMON.contains(host), "{host}");
+            }
         }
     }
 

@@ -1,7 +1,8 @@
 //! OpenCode の会話の、DB の行。
 //!
 //! 応答1つが、モデルへの依頼1回にあたる。MCP のツールは、`execute` に渡すプログラムの中から呼ばれ、
-//! どのサーバーを呼んだかは残らない。
+//! どのサーバーを呼んだかは残らない。ページを読むツールもその中から呼ばれることがあり、URL は
+//! プログラムの文から読む。
 
 use std::io;
 use std::path::Path;
@@ -120,14 +121,21 @@ fn tools(db: &Connection, id: &str, since: Millis) -> rusqlite::Result<Vec<Call>
         let Ok(part) = serde_json::from_slice::<Part>(bytes(row, 3)?) else {
             continue;
         };
-        if let Some(action) = action(&part.name, &part.state.input) {
-            let created_at = row.get(2)?;
-            calls.push(Call {
-                id: name_of(&row.get::<_, String>(0)?, row.get(1)?),
-                started_at: part.time.ran.or(part.time.created).unwrap_or(created_at),
-                ended_at: part.time.completed,
-                action,
-            });
+        let id = name_of(&row.get::<_, String>(0)?, row.get(1)?);
+        let created_at = row.get(2)?;
+        let started_at = part.time.ran.or(part.time.created).unwrap_or(created_at);
+        let call = |id: String, action: Action| Call {
+            id,
+            started_at,
+            ended_at: part.time.completed,
+            action,
+        };
+        if part.name == "execute" {
+            let code = part.state.input["code"].as_str().unwrap_or_default();
+            let pages = (0..).zip(pages_in(code));
+            calls.extend(pages.map(|(nth, url)| call(format!("{id}:{nth}"), web(false, url))));
+        } else if let Some(action) = action(&part.name, &part.state.input) {
+            calls.push(call(id, action));
         }
     }
     Ok(calls)
@@ -136,6 +144,17 @@ fn tools(db: &Connection, id: &str, since: Millis) -> rusqlite::Result<Vec<Call>
 /// 会話が違えば、ツールの呼び出しの ID は重なることがある。
 fn name_of(message: &str, ordinal: i64) -> String {
     format!("{message}:{ordinal}")
+}
+
+/// `execute` に渡すプログラムが読むページ。URL を文字のまま書いたものだけが分かる。
+fn pages_in(code: &str) -> impl Iterator<Item = &str> {
+    code.split("webfetch(").skip(1).filter_map(|rest| {
+        let (_, rest) = rest.split_once("url")?;
+        let rest = rest.trim_start_matches(['"', '\'', ':', ' ', '\n', '\t']);
+        let rest = rest.strip_prefix('`').unwrap_or(rest);
+        let (url, _) = rest.split_once(['"', '\'', '`'])?;
+        (url.starts_with("http") && !url.contains("${")).then_some(url)
+    })
 }
 
 fn action(name: &str, input: &Value) -> Option<Action> {
@@ -153,9 +172,11 @@ pub fn contents(place: &Path, id: &str) -> io::Result<Contents> {
     let Some((db, _)) = split(place) else {
         return Ok(Contents::default());
     };
-    let message = id.split_once(':').map_or(id, |(message, _)| message);
+    let message = id.split(':').next().unwrap_or(id);
+    // プログラムの中から読んだページには、そのプログラムの内容を出す。
+    let whole = id.match_indices(':').nth(1).map_or(id, |(at, _)| &id[..at]);
     let notes = read(db, |db| gather(db, message))?;
-    Ok(notes.into_kept(id))
+    Ok(notes.into_kept(whole))
 }
 
 /// 1つ前の応答から、`id` の応答までを読む。
@@ -277,6 +298,28 @@ mod tests {
         assert_eq!((model.input, model.cached), (Some(1000), Some(100)));
         assert_eq!(calls[1].action, web(false, "https://example.com/a"));
         assert_eq!(calls[3].action, command("curl https://example.com"));
+    }
+
+    #[test]
+    fn pages_read_by_a_program_are_found_in_its_text() {
+        let code = r#"const a = await tools.webfetch({ url: "https://example.com/a", format: "html" });
+            const b = await tools.webfetch({format: 'text', "url": 'https://example.net/b'});
+            const c = await tools.webfetch({ url: next });
+            const d = await tools.webfetch({ url: `https://example.org/${id}` });
+            return "webfetch";"#;
+        let found: Vec<_> = pages_in(code).collect();
+        assert_eq!(found, ["https://example.com/a", "https://example.net/b"]);
+
+        let fake = Fake::new();
+        fake.session("a", None, 1000, None);
+        fake.message("a", 2, "assistant", 1100, &assistant(1100, Some(1500), 9));
+        let run = json!({"code": code});
+        fake.part("a", 2, 1, 1450, &tool("execute", "completed", &run, 1450));
+        let calls = calls(&fake.place("a"), 1050).unwrap();
+        assert_eq!(calls[2].id, "a-2:1:1");
+        assert_eq!(calls[2].action, web(false, "https://example.net/b"));
+        let found = contents(&fake.place("a"), "a-2:1:1").unwrap();
+        assert_eq!(found.received[0].text, "結果");
     }
 
     #[test]

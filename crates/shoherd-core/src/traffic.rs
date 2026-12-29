@@ -229,6 +229,8 @@ impl Trips {
             Some(open) => {
                 let silence = at - open.trip.ended_at;
                 silence > PATIENCE
+                    // 閉じた接続の残りは、間が空けば別の接続のもの。
+                    || (counter.route.is_none() && silence > QUIET)
                     || (sent >= SMALL && silence > QUIET)
                     || (sent >= LARGE && at - open.asked_at > QUIET)
             }
@@ -466,6 +468,24 @@ mod tests {
         // 送り続けている間は、1つのまま。
         let flows = [(1, 9000, 0), (2, 9000, 0), (4, 9000, 0)];
         assert_eq!(trips(&flows), [(1, 4, 27_000, 0)]);
+    }
+
+    #[test]
+    fn what_closed_connections_left_is_not_joined_after_a_pause() {
+        let mut trips = Trips::default();
+        for (at, received) in [(1000, 3400), (2000, 200), (50_000, 3000)] {
+            let counter = Counter {
+                received,
+                ..Counter::default()
+            };
+            let flow = Flow {
+                pid: 1,
+                name: String::new(),
+                counter,
+            };
+            let over = trips.add(at, flow, Vec::new).map(|trip| trip.received);
+            assert_eq!(over, (at == 50_000).then_some(3600));
+        }
     }
 
     #[test]

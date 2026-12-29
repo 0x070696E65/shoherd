@@ -345,10 +345,12 @@ pub fn exchanges(material: Material) -> Vec<Exchange> {
     rows
 }
 
-/// 1つの会話の依頼を、1つの接続で続けてするハーネスの癖。
-///
-/// 同じ相手に、利用状況なども別の接続で送るので、量と近さだけでは依頼を見分けられない。
+/// 1つの接続で続けて依頼するハーネスの癖。
 struct Talking {
+    /// 1つの会話の依頼を、いつも同じ接続でするか。
+    ///
+    /// 同じ相手に、利用状況なども別の接続で送るので、量と近さだけでは依頼を見分けられない。
+    keeps_line: bool,
     /// 依頼は、これより大きい。
     least: u64,
     /// ログの時刻が、送った時刻より遅れる長さ
@@ -364,6 +366,7 @@ impl Talking {
         match harness {
             // 2回目からの依頼は、増えた分だけを送るので小さい。
             Harness::Codex => Some(Self {
+                keeps_line: true,
                 least: 100,
                 early: EARLY,
                 searches: false,
@@ -371,6 +374,7 @@ impl Talking {
             }),
             // ログの時刻は、秒より下が切り捨てられている。
             Harness::Agy => Some(Self {
+                keeps_line: true,
                 least: ASKS,
                 early: 0,
                 searches: true,
@@ -378,12 +382,21 @@ impl Talking {
             }),
             // 会話の記録を送る別の接続も、依頼と同じくらい大きい。そちらは、ほとんど受け取らない。
             Harness::Grok => Some(Self {
+                keeps_line: true,
                 least: ASKS,
                 early: EARLY,
                 searches: false,
                 replies_more: true,
             }),
-            Harness::ClaudeCode | Harness::OpenCode => None,
+            // 会話の途中でも接続を替える。
+            Harness::OpenCode => Some(Self {
+                keeps_line: false,
+                least: ASKS,
+                early: EARLY,
+                searches: false,
+                replies_more: false,
+            }),
+            Harness::ClaudeCode => None,
         }
     }
 
@@ -560,14 +573,16 @@ impl<'a> Matcher<'a> {
 
     fn models(&mut self) {
         let asked = self.numbers(|action| matches!(action, Action::Model(_)));
-        if self.talking.is_some() {
+        if self.talking.as_ref().is_some_and(|one| one.keeps_line) {
             self.talk(&asked);
         } else {
-            for number in asked {
+            for &number in &asked {
                 let call = &self.calls[number];
                 let best = self.requests(number).min_by_key(|(_, trip)| {
                     (
                         self.names_of(trip).is_empty(),
+                        // 終わった後に始まったのは、すぐ次にした依頼かもしれない。
+                        trip.started_at > self.end(call),
                         Self::is_answered(call) && trip.received < ANSWER,
                         (trip.started_at - call.started_at).abs(),
                         Reverse(trip.sent),
@@ -579,6 +594,38 @@ impl<'a> Matcher<'a> {
             }
         }
         self.follow();
+        self.join_closed(&asked);
+    }
+
+    /// 応答を受け取ってすぐに閉じた接続の、残りの受信。どの接続のものかは記録に残らない。
+    fn join_closed(&mut self, asked: &[usize]) {
+        let mut silent: HashMap<usize, &Trip> = HashMap::new();
+        let mut heard = HashSet::new();
+        for (trip, owner) in self.trips.iter().zip(&self.owners) {
+            let Some(number) = *owner else { continue };
+            if trip.received > 0 {
+                heard.insert(number);
+            } else {
+                silent.entry(number).or_insert(trip);
+            }
+        }
+        for number in asked {
+            let Some(asking) = silent.get(number).filter(|_| !heard.contains(number)) else {
+                continue;
+            };
+            let until = self.end(&self.calls[*number]) + TAIL;
+            let rest = self
+                .free(*number, asking.started_at, until)
+                .find(|(_, trip)| {
+                    trip.route.is_none()
+                        && is_direct(trip)
+                        && pid(trip) == pid(asking)
+                        && trip.received > trip.sent
+                });
+            if let Some((index, _)) = rest {
+                self.owners[index] = Some(*number);
+            }
+        }
     }
 
     /// 1つの接続で続けてした依頼。
@@ -679,9 +726,8 @@ impl<'a> Matcher<'a> {
             Action::Mcp { server, .. } => self.host_of_server(server),
             // Codex の検索は、見る間に終わる接続で行うので、どれのことか分からない。
             // Grok の検索は、どの接続でするかを確かめられていない。
+            // OpenCode の検索は、モデルとは別の会社に頼む。
             Action::Web { search: true, .. } if self.talking.is_some() => None,
-            // 検索は、モデルとは別の会社に頼む。
-            Action::Web { search: true, .. } if self.harness == Harness::OpenCode => None,
             Action::Web { search: true, .. } => self.model_hosts.first().copied(),
             Action::Web { target, .. } => host_of(target),
             _ => None,
@@ -1423,6 +1469,44 @@ mod tests {
         expected.sort_unstable();
         assert_eq!(found, expected);
         assert_eq!(rows[0].host.as_deref(), Some("api.anthropic.com"));
+    }
+
+    /// OpenCode 2.6.7 で測った並び。1回ごとに接続を替え、応答の後にすぐ次の依頼をする。
+    #[test]
+    fn requests_that_follow_at_once_each_take_their_own_trip() {
+        let mut world = World::new(&[(MODEL, &["opencode.ai"])], &[]);
+        world.harness = Harness::OpenCode;
+        let calls = vec![
+            call("a", 24_358, 26_386, model()),
+            call("b", 26_391, 28_347, model()),
+        ];
+        let mut rest = long(26_343, OTHER, 0, &[(0, 5_663)]);
+        rest.route = None;
+        let trips = vec![
+            long(25_343, MODEL, 51_342, &[(14_997, 0)]),
+            rest,
+            // ツールが読んだページ
+            long(27_343, OTHER, 51_597, &[(2_105, 7_295)]),
+            long(27_343, MODEL, 51_532, &[(16_185, 0), (0, 5_056)]),
+        ];
+        let rows = world.rows(calls, trips);
+        let measured = |id: &str| {
+            let row = rows.iter().find(|row| row.id == id).unwrap();
+            let measured = row.measured.as_ref().unwrap();
+            (row.host.as_deref(), measured.sent, measured.received)
+        };
+        assert_eq!(measured("a"), (Some("opencode.ai"), 14_997, 5_663));
+        assert_eq!(measured("b"), (Some("opencode.ai"), 16_185, 5_056));
+
+        // 同じ接続を使うと、2回の依頼が1つの往復に見える。
+        let calls = vec![
+            call("a", 33_998, 35_645, model()),
+            call("b", 35_660, 38_438, model()),
+        ];
+        let values = [(18_083, 0), (0, 0), (18_288, 2_201), (0, 0), (0, 4_312)];
+        let rows = world.rows(calls, vec![long(34_388, MODEL, 54_045, &values)]);
+        let expected = [("b", "model", Some(18_288)), ("a", "model", Some(18_083))];
+        assert_eq!(shown(&rows), expected);
     }
 
     #[test]
