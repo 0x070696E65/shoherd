@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use shoherd_adapters::HarnessHomes;
-use shoherd_core::{Harness, MarkColor, Millis, Origin, Thresholds};
+use shoherd_core::{Harness, MarkColor, Millis, Origin, SoundPreset, Thresholds};
 
 use crate::provider::Maker;
 
@@ -29,6 +29,9 @@ const fn hours(hours: u32) -> Millis {
 pub enum TrayIcon {
     #[default]
     Sheep,
+    Dog,
+    Penguin,
+    Rocket,
     Wave,
     /// AI に作ってもらったもの
     Custom,
@@ -75,7 +78,9 @@ pub struct Settings {
     /// 許可か答えを待って止まったとき
     pub notify_waiting: bool,
     pub completion_sound: bool,
-    /// 標準の音の代わりに、作った音を鳴らす
+    /// はじめから選べる音。標準の音なら `None`
+    pub sound_preset: Option<SoundPreset>,
+    /// 上の音の代わりに、作った音を鳴らす
     pub use_custom_sound: bool,
     /// 作った音の名前。まだなければ `None`
     pub custom_sound: Option<String>,
@@ -130,6 +135,7 @@ impl Default for Settings {
             notify_completion: true,
             notify_waiting: true,
             completion_sound: true,
+            sound_preset: None,
             use_custom_sound: false,
             custom_sound: None,
             sound_maker: None,

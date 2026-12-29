@@ -731,8 +731,15 @@ test("アイコンを言葉で頼んで描いてもらい、直してから使�
   // 一覧にも、それぞれの絵を出す。
   await choice.click();
   const icons = page.getByRole("dialog", { name: "表示するアイコン" });
-  await expect(icons.getByRole("button")).toHaveText(["羊", "波", "大きなボール"]);
-  await expect(icons.locator("img")).toHaveCount(2);
+  await expect(icons.getByRole("button")).toHaveText([
+    "羊",
+    "犬",
+    "ペンギン",
+    "ロケット",
+    "波",
+    "大きなボール",
+  ]);
+  await expect(icons.locator("img")).toHaveCount(5);
   await expect(icons.locator("svg.icon-picture")).toHaveCount(1);
   await expectMotion(icons, process.platform === "darwin");
   if (process.platform === "darwin") {
@@ -748,6 +755,33 @@ test("アイコンを言葉で頼んで描いてもらい、直してから使�
   await saveSettings(page, () => button(icons, "羊").click());
   await expect(page.getByLabel("表示するアイコン: 羊")).toBeVisible();
   expect((await app.control("state")).trayIcon).toBe("羊");
+});
+
+test("はじめから入っているアイコンと効果音を選べる", async ({ page, app }) => {
+  await openSettings(page, "アイコン");
+  await page.getByLabel("表示するアイコン: 羊").click();
+  const icons = page.getByRole("dialog", { name: "表示するアイコン" });
+  await saveSettings(page, () => button(icons, "ペンギン").click());
+  expect((await app.control("state")).trayIcon).toBe("ペンギン");
+
+  await openSettings(page, "効果音");
+  const sound = page.getByLabel("鳴らす音");
+  await expect(sound.locator("option")).toHaveText(["標準", "木琴", "鈴", "ゲームクリア"]);
+  await saveSettings(page, () => sound.selectOption("木琴"));
+  await button(page, "試聴").click();
+  await expect.poll(async () => (await app.control("state")).soundFile).toBe("xylophone.wav");
+
+  await app.control("restart");
+  await page.reload();
+  await openSettings(page, "アイコン");
+  await expect(page.getByLabel("表示するアイコン: ペンギン")).toBeVisible();
+  await openSettings(page, "効果音");
+  await expect(sound).toHaveValue("xylophone");
+  expect((await app.control("complete", { session: "run" })).soundFile).toBe("xylophone.wav");
+
+  await saveSettings(page, () => sound.selectOption("標準"));
+  await button(page, "試聴").click();
+  await expect.poll(async () => (await app.control("state")).soundFile).toBe(null);
 });
 
 test("設定の左のメニューで項目を切り替え、頼みかけの文は残る", async ({ page }) => {

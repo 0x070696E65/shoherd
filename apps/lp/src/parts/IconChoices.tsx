@@ -2,7 +2,7 @@ import type { Copy } from "../copy";
 import { MenuBarEnd } from "./icons";
 import { Sheep } from "./Sheep";
 
-/** 羊のほかは、samples/icons.json の設計図を canvas に描く。並びは文言の順と同じ。 */
+/** 羊のほかは、アプリと同じ presets/icons.json の設計図を canvas に描く。並びは文言の順と同じ。 */
 const DESIGNS = [null, "dog", "penguin", "rocket"];
 const PACE = 0.75;
 

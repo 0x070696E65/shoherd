@@ -584,8 +584,14 @@ fn an_icon_is_shown_only_after_it_is_adopted() {
     scene.service.adopt_icon().unwrap();
     choose(TrayIcon::Custom);
     assert_eq!(shown(&scene).as_deref(), Some("猫"));
-    let IconPreviews { sheep, custom } = scene.service.icon_previews();
-    for preview in [sheep, custom] {
+    let IconPreviews {
+        sheep,
+        dog,
+        penguin,
+        rocket,
+        custom,
+    } = scene.service.icon_previews();
+    for preview in [sheep, dog, penguin, rocket, custom] {
         let moving = preview.unwrap().moving;
         assert!(moving.starts_with("data:image/png;base64,"));
     }
@@ -597,6 +603,14 @@ fn an_icon_is_shown_only_after_it_is_adopted() {
     assert_eq!(shown(&scene).as_deref(), Some("猫"));
     choose(TrayIcon::Sheep);
     assert_eq!(shown(&scene).as_deref(), Some("羊"));
+    for (preset, name) in [
+        (TrayIcon::Dog, "犬"),
+        (TrayIcon::Penguin, "ペンギン"),
+        (TrayIcon::Rocket, "ロケット"),
+    ] {
+        choose(preset);
+        assert_eq!(shown(&scene).as_deref(), Some(name));
+    }
     choose(TrayIcon::Wave);
     assert_eq!(shown(&scene), None);
 }

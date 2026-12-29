@@ -41,13 +41,17 @@ export function IconCard({ settings, info, isShown, change }: Props) {
   const isMoving = canMove && trayAnimation;
   const picture = (preview: IconPreview | null | undefined) =>
     preview && <Picture preview={preview} isMoving={isMoving} />;
-  const sheep: Choice = {
-    kind: "sheep",
-    name: t("icon.sheep"),
-    picture: picture(previews?.sheep),
-  };
+  const builtIn = (kind: "sheep" | "dog" | "penguin" | "rocket"): Choice => ({
+    kind,
+    name: t(`icon.${kind}`),
+    picture: picture(previews?.[kind]),
+  });
+  const sheep = builtIn("sheep");
   const icons: Choice[] = [
     sheep,
+    builtIn("dog"),
+    builtIn("penguin"),
+    builtIn("rocket"),
     { kind: "wave", name: t("icon.wave"), picture: <Wave isMoving={isMoving} /> },
   ];
   if (customIcon !== null) {
@@ -103,7 +107,12 @@ export function IconCard({ settings, info, isShown, change }: Props) {
         onSelect={(iconMaker) => change({ iconMaker })}
         create={api.createIcon}
         canRefine
-        adopt={() => api.adoptIcon().then(() => client.invalidateQueries({ queryKey: PREVIEWS }))}
+        adopt={async () => {
+          await api.adoptIcon();
+          // 最初の見本を待っている途中だと、取り直しの頼みが無視される。
+          await client.cancelQueries({ queryKey: PREVIEWS });
+          await client.invalidateQueries({ queryKey: PREVIEWS });
+        }}
         onAdopt={(name) => change({ customIcon: name, trayIcon: "custom" })}
         fail={fail}
       >
@@ -135,7 +144,7 @@ interface PictureProps {
   label?: string;
 }
 
-/** 羊や、作ったアイコンの見本。 */
+/** はじめからある絵や、作ったアイコンの見本。 */
 function Picture({ preview, isMoving, label = "" }: PictureProps) {
   return (
     <picture>

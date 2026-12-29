@@ -1,10 +1,10 @@
-//! 完了の効果音。標準の音か、AI に設計してもらった音を鳴らす。
+//! 完了の効果音。標準の音、はじめから選べる音、AI に設計してもらった音のどれかを鳴らす。
 
 use std::fs;
 use std::path::PathBuf;
 
 use serde::Serialize;
-use shoherd_core::{Recipe, recipe_schema};
+use shoherd_core::{Recipe, SoundPreset, recipe_schema};
 
 use crate::design::{DesignError, begin};
 use crate::provider::Maker;
@@ -62,8 +62,25 @@ impl Service {
     /// 設定で選んでいる音を鳴らす。作った音のファイルがなければ、標準の音にする。
     pub fn play_completion_sound(&self) -> Result<(), Error> {
         let custom = self.custom_sound();
-        let chosen = (self.settings().use_custom_sound && custom.exists()).then_some(custom);
+        let settings = self.settings();
+        let chosen = if settings.use_custom_sound && custom.exists() {
+            Some(custom)
+        } else {
+            let preset = settings.sound_preset;
+            preset.map(|preset| self.preset_sound(preset)).transpose()?
+        };
         Ok(self.ports.desktop.play_sound(chosen.as_deref())?)
+    }
+
+    /// OS に渡せるよう、ファイルにする。版が上がって音が変わったら、書き直す。
+    fn preset_sound(&self, preset: SoundPreset) -> Result<PathBuf, Error> {
+        let path = self.config.join("sounds").join(preset.file_name());
+        let wav = preset.to_wav().ok_or(Error::Sound(DesignError::Unusable))?;
+        if fs::read(&path).ok().as_ref() != Some(&wav) {
+            fs::create_dir_all(self.config.join("sounds"))?;
+            fs::write(&path, wav)?;
+        }
+        Ok(path)
     }
 
     fn candidate_sound(&self) -> PathBuf {

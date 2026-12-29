@@ -1,4 +1,4 @@
-import designs from "../shared/samples/sounds.json";
+import presets from "../../../../presets/sounds.json";
 import { all, isStill, one, onPress, playInView, press } from "./dom";
 
 /** 音の設計図。アプリの tone.rs と同じ形と計算 */
@@ -11,7 +11,8 @@ type Note = {
   attack: number;
   volume: number;
 };
-const DESIGNS: Note[][] = designs;
+/** 並びは文言の順と同じ */
+const DESIGNS: Note[][] = [presets.xylophone, presets.bell, presets.fanfare];
 
 const RATE = 44_100;
 /** 音の大きさの上限。1 が最大 */

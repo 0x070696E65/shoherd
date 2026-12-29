@@ -290,6 +290,8 @@ export interface Settings {
   notifyCompletion: boolean;
   notifyWaiting: boolean;
   completionSound: boolean;
+  /** はじめから選べる音。標準の音なら `null` */
+  soundPreset: SoundPreset | null;
   useCustomSound: boolean;
   /** 作った効果音の名前 */
   customSound: string | null;
@@ -470,7 +472,8 @@ type TerminateResult =
   | { kind: "remaining"; targets: Target[]; denied: number };
 
 /** メニューバーに出すアイコン。`custom` は、AI に作ってもらったもの */
-export type TrayIcon = "sheep" | "wave" | "custom";
+export type TrayIcon = "sheep" | "dog" | "penguin" | "rocket" | "wave" | "custom";
+export type SoundPreset = "xylophone" | "bell" | "fanfare";
 
 /** アイコンの見本（`data:` の URL）。黒い線で、背景は透明 */
 export interface IconPreview {
@@ -480,6 +483,9 @@ export interface IconPreview {
 
 interface IconPreviews {
   sheep: IconPreview | null;
+  dog: IconPreview | null;
+  penguin: IconPreview | null;
+  rocket: IconPreview | null;
   custom: IconPreview | null;
 }
 

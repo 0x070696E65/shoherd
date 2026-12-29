@@ -13,6 +13,7 @@ mod judge;
 mod load;
 mod mask;
 mod network;
+mod preset;
 mod session;
 mod sheep;
 mod text;
@@ -35,6 +36,7 @@ pub use network::{
     Action, ActionKind, Call, Exchange, Failure, Material, Measured, ModelCall, exchanges, host_of,
     model_hosts,
 };
+pub use preset::{IconPreset, SoundPreset};
 pub use session::*;
 pub use sheep::sheep;
 pub use text::{display_line, first_line, plain_text};

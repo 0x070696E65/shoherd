@@ -1,4 +1,4 @@
-import designs from "../shared/samples/icons.json";
+import designs from "../../../../presets/icons.json";
 import { curve, type Point } from "../shared/curve";
 import { wave } from "../shared/sheep";
 import { all, isStill, one, onPress, playInView, press, watchVisible } from "./dom";

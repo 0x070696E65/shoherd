@@ -1,4 +1,4 @@
-//! メニューバーのアイコン。標準の羊、波、AI に設計してもらった絵のどれかを出す。
+//! メニューバーのアイコン。標準の羊、はじめから選べる絵、波、AI に設計してもらった絵のどれかを出す。
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -6,7 +6,7 @@ use std::sync::{Arc, LazyLock};
 
 use base64::{Engine, prelude::BASE64_STANDARD};
 use serde::Serialize;
-use shoherd_core::{IconArt, IconDesign, icon_png, icon_schema, sheep};
+use shoherd_core::{IconArt, IconDesign, IconPreset, icon_png, icon_schema, sheep};
 
 use crate::design::{DesignError, begin};
 use crate::provider::Maker;
@@ -14,6 +14,10 @@ use crate::service::{Error, Service, lock};
 use crate::settings::TrayIcon;
 
 static SHEEP: LazyLock<Arc<IconDesign>> = LazyLock::new(|| Arc::new(sheep()));
+static DOG: Preset = LazyLock::new(|| IconPreset::Dog.design().map(Arc::new));
+static PENGUIN: Preset = LazyLock::new(|| IconPreset::Penguin.design().map(Arc::new));
+static ROCKET: Preset = LazyLock::new(|| IconPreset::Rocket.design().map(Arc::new));
+type Preset = LazyLock<Option<Arc<IconDesign>>>;
 
 const GUIDE: &str = include_str!("icon_guide.md");
 
@@ -33,6 +37,9 @@ pub struct IconPreview {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct IconPreviews {
     pub sheep: Option<IconPreview>,
+    pub dog: Option<IconPreview>,
+    pub penguin: Option<IconPreview>,
+    pub rocket: Option<IconPreview>,
     /// 作って使うと決めたもの。まだなければ `None`
     pub custom: Option<IconPreview>,
 }
@@ -93,20 +100,27 @@ impl Service {
 
     pub fn icon_previews(&self) -> IconPreviews {
         let custom = lock(&self.icon).clone();
+        let preset = |preset: IconPreset| preview(&preset.design()?);
         IconPreviews {
             sheep: preview(&SHEEP),
+            dog: preset(IconPreset::Dog),
+            penguin: preset(IconPreset::Penguin),
+            rocket: preset(IconPreset::Rocket),
             custom: custom.and_then(|design| preview(&design)),
         }
     }
 
     /// 設定で選んでいるアイコン。波なら `None`
     pub(crate) fn tray_icon(&self) -> Option<Arc<IconDesign>> {
-        let custom = match self.settings().tray_icon {
+        let chosen = match self.settings().tray_icon {
             TrayIcon::Wave => return None,
             TrayIcon::Custom => lock(&self.icon).clone(),
             TrayIcon::Sheep => None,
+            TrayIcon::Dog => DOG.clone(),
+            TrayIcon::Penguin => PENGUIN.clone(),
+            TrayIcon::Rocket => ROCKET.clone(),
         };
-        Some(custom.unwrap_or_else(|| Arc::clone(&SHEEP)))
+        Some(chosen.unwrap_or_else(|| Arc::clone(&SHEEP)))
     }
 
     fn candidate_icon(&self) -> PathBuf {

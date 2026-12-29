@@ -1,5 +1,5 @@
-[
-  [
+{
+  "xylophone": [
     {
       "wave": "triangle",
       "frequency": 784,
@@ -37,7 +37,7 @@
       "volume": 0.3
     }
   ],
-  [
+  "bell": [
     {
       "wave": "sine",
       "frequency": 1568,
@@ -84,7 +84,7 @@
       "volume": 0.18
     }
   ],
-  [
+  "fanfare": [
     {
       "wave": "square",
       "frequency": 523.25,
@@ -131,4 +131,4 @@
       "volume": 0.5
     }
   ]
-]
+}
