@@ -39,6 +39,11 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 cognitive_complexity = "warn"
 too_many_lines = "warn"
 
+# macOS では、デバッグ情報を付けると中間ファイル（.o）がビルドのたびに target へ残る。
+# 20万個を超えると、macOS が実行ファイルを検査するたびに時間がかかり、テストが何分も止まった。
+[profile.dev]
+debug = false
+
 [profile.release]
 codegen-units = 1
 lto = true

@@ -292,7 +292,7 @@ mod tests {
 
     use super::*;
 
-    const MINUTE: Millis = 60_000;
+    const HOUR: Millis = 3_600_000;
 
     struct Scene {
         home: PathBuf,
@@ -320,7 +320,7 @@ mod tests {
             scene.put("src/old.ts");
             scene.put("logs/old");
             fs::write(scene.app.join(".gitignore"), "logs\n").unwrap();
-            let past = time(scene.now - 60 * MINUTE);
+            let past = time(scene.now - 60 * HOUR);
             let commit = ["-c", "user.name=a", "-c", "user.email=a@example.com"];
             let commit = [&commit[..], &["commit", "-qm", "a"]].concat();
             for args in [&["init", "-q"][..], &["add", "."], &commit] {
@@ -347,7 +347,7 @@ mod tests {
             let lines: Vec<_> = lines.iter().map(Value::to_string).collect();
             fs::write(&log, lines.join("\n") + "\n").unwrap();
             let mut reader = MadeReader::new(harness, log);
-            let made = reader.read(Some(&self.app), &self.home, self.now + MINUTE);
+            let made = reader.read(Some(&self.app), &self.home, self.now + HOUR);
             let names = made.unwrap().into_iter().map(|one| {
                 let name = one.path.strip_prefix(&self.home).unwrap();
                 name.display().to_string() + if one.is_folder { "/" } else { "" }
@@ -388,12 +388,12 @@ mod tests {
         ];
         // まだ終わっていないコマンドが作ったものも出す。
         assert_eq!(scene.claude(std::slice::from_ref(&running)), made);
-        let ended = scene.end("a", MINUTE, &json!({}));
+        let ended = scene.end("a", HOUR, &json!({}));
         assert_eq!(scene.claude(&[running.clone(), ended]), made);
 
         // ほかの時間に動いていたコマンドは、関係がない。
-        let earlier = scene.use_tool("a", -2 * MINUTE, "Bash", &run);
-        let ended = scene.end("a", -MINUTE, &json!({}));
+        let earlier = scene.use_tool("a", -2 * HOUR, "Bash", &run);
+        let ended = scene.end("a", -HOUR, &json!({}));
         assert_eq!(scene.claude(&[earlier, ended]), Vec::<String>::new());
     }
 
@@ -406,7 +406,7 @@ mod tests {
             let input = json!({"file_path": scene.app.join(name), "content": ""});
             scene.use_tool(id, 0, "Write", &input)
         };
-        let done = |id: &str, kind: &str| scene.end(id, MINUTE, &json!({"type": kind}));
+        let done = |id: &str, kind: &str| scene.end(id, HOUR, &json!({"type": kind}));
         let lines = [
             write("a", "docs/plan.md"),
             done("a", "create"),
