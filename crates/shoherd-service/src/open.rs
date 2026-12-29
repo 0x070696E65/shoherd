@@ -6,8 +6,9 @@ use std::process::Command;
 
 use serde::Deserialize;
 use shoherd_adapters::{ProcessInfo, ProcessTable};
-use shoherd_core::{Origin, Session};
+use shoherd_core::{Harness, Origin, Session};
 
+use crate::processes::viewer_of;
 use crate::{herdr, resume};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,6 +60,8 @@ pub enum Link {
     Codex,
     Agy,
     Grok,
+    #[serde(rename = "opencode")]
+    OpenCode,
     ChatGpt,
     Antigravity,
     T3Code,
@@ -84,6 +87,7 @@ impl Link {
             Self::Codex => "https://learn.chatgpt.com/docs/codex/cli",
             Self::Agy | Self::Antigravity => "https://antigravity.google/download",
             Self::Grok => "https://docs.grok.com/build/overview",
+            Self::OpenCode => "https://opencode.ai/docs",
             Self::ChatGpt => "https://learn.chatgpt.com/docs/app",
             Self::T3Code => "https://t3.codes/download",
             Self::Orca => "https://orca.dev/download",
@@ -149,6 +153,7 @@ pub const fn bundle_id(origin: Origin) -> Option<&'static str> {
         | Origin::CodexCli
         | Origin::AgyCli
         | Origin::GrokCli
+        | Origin::OpenCodeCli
         | Origin::Herdr
         | Origin::Unknown => None,
     }
@@ -159,7 +164,11 @@ pub fn origin_app(session: &Session, table: Option<&ProcessTable>) -> Option<Des
     // 動いていれば、実際に起動しているアプリを使う。ベータ版などはバンドル ID が違う。
     let running = table.and_then(|table| {
         // 続きから開いただけの Codex は、次に書くまで会話と結び付かない。
-        let pid = (session.process.pid).or_else(|| opened_with(&session.session_id, table));
+        let opened = || opened_with(&session.session_id, table);
+        let pid = match session.harness {
+            Harness::OpenCode => opened().or_else(|| viewer(session, table)),
+            _ => session.process.pid.or_else(opened),
+        };
         pid.and_then(|pid| table.ancestors(pid).into_iter().find_map(app_of))
             .or_else(|| {
                 let is_herdr = session.origin == Origin::Herdr;
@@ -169,6 +178,13 @@ pub fn origin_app(session: &Session, table: Option<&ProcessTable>) -> Option<Des
     running
         .map(Destination::AppAt)
         .or(bundle_id(session.origin).map(Destination::App))
+}
+
+/// OpenCode の会話を見ている画面。
+pub fn viewer(session: &Session, table: &ProcessTable) -> Option<u32> {
+    let cwd = session.cwd.as_deref();
+    let viewer = viewer_of(session.harness, cwd, session.last_io, table);
+    viewer.map(|process| process.pid)
 }
 
 /// 引数で会話を指定して起動したプロセス。

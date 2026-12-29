@@ -57,11 +57,12 @@ pub struct Provider {
     pub models: Vec<Model>,
 }
 
-const ALL: [Harness; 4] = [
+const ALL: [Harness; 5] = [
     Harness::ClaudeCode,
     Harness::Codex,
     Harness::Agy,
     Harness::Grok,
+    Harness::OpenCode,
 ];
 
 /// `path` に、そのツールが作るものがあるか。
@@ -70,9 +71,14 @@ fn is_used(harness: Harness, path: &Path) -> bool {
         Harness::ClaudeCode => &[".claude.json", "projects"],
         // ログインの情報をキーチェーンに置く設定では、`auth.json` ができない。
         Harness::Codex => &["auth.json", "auth.json.lock", "config.toml", "sessions"],
-        Harness::Agy | Harness::Grok => return true,
+        Harness::Agy | Harness::Grok | Harness::OpenCode => return true,
     };
     made.iter().any(|name| path.join(name).exists())
+}
+
+/// 効果音やアイコンを頼めるか。Grok と OpenCode には、道具を使わせず履歴も残さない呼び方がない。
+fn can_create(harness: Harness) -> bool {
+    !matches!(harness, Harness::Grok | Harness::OpenCode)
 }
 
 impl Service {
@@ -108,8 +114,7 @@ impl Service {
             installed: found.is_some(),
             version: found.as_ref().and_then(|found| found.version.clone()),
             signed_in: found.as_ref().and_then(|found| found.signed_in),
-            // Grok には、道具を使わせず履歴も残さない呼び方がない。
-            can_create: harness != Harness::Grok,
+            can_create: can_create(harness),
             models: found.map(|found| found.models).unwrap_or_default(),
         }
     }
@@ -129,7 +134,7 @@ impl Service {
             .model
             .as_deref()
             .is_none_or(|model| model.starts_with(|first: char| first.is_ascii_alphanumeric()));
-        (maker.harness != Harness::Grok && is_plain)
+        (can_create(maker.harness) && is_plain)
             .then(|| self.account(maker.harness, maker.home.as_deref()))?
     }
 

@@ -7,6 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::agy::{self, is_agy};
 use crate::codex;
 use crate::grok::{self, is_grok};
+use crate::opencode::{self, OPENCODE, is_opencode};
 #[cfg(target_os = "macos")]
 use shoherd_core::Kin;
 use shoherd_core::{Machine, Millis};
@@ -23,11 +24,12 @@ pub struct ProcessInfo {
     pub started_at: Millis,
     pub name: String,
     pub args: Vec<String>,
-    /// Codex のプロセスでだけ調べる。ほかでは使わず、すべて覚えるとプロセスの数だけメモリを使う
+    /// Codex と OpenCode のプロセスでだけ調べる。ほかでは使わず、すべて覚えるとプロセスの数だけメモリを使う
     pub cwd: Option<PathBuf>,
     pub cpu: f32,
     pub memory: u64,
-    /// 開いている会話の ID。agy、Antigravity、Grok、Codex のプロセスでだけ調べる
+    /// 開いている会話の ID。agy、Antigravity、Grok、Codex のプロセスでだけ調べる。
+    /// OpenCode では、開いている DB の場所
     pub conversations: Vec<String>,
 }
 
@@ -199,7 +201,9 @@ impl ProcessSource for SystemProcesses {
         }
         self.reread_young();
         let place = ProcessRefreshKind::nothing().with_cwd(UpdateKind::OnlyIfNotSet);
-        self.read_more(place, |process| process.name() == CODEX);
+        self.read_more(place, |process| {
+            process.name() == CODEX || process.name() == OPENCODE
+        });
 
         // 終わった後も、親が確認するまで一覧に残るプロセスは数えない。
         let alive = self.system.processes().values().filter(|process| {
@@ -235,6 +239,8 @@ impl ProcessSource for SystemProcesses {
                 info.conversations = grok::conversations_of(pid);
             } else if is_codex(&info) {
                 info.conversations = codex::conversations_of(pid);
+            } else if is_opencode(&info) {
+                info.conversations = opencode::databases_of(pid);
             }
             info
         });

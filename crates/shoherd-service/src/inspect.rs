@@ -50,6 +50,8 @@ pub fn inspect(tool: &Tool, is_used: bool) -> Option<Inspection> {
             Harness::Codex => codex(tool),
             Harness::Agy => acp::inspect(tool, LIMIT),
             Harness::Grok => (grok(tool), Vec::new()),
+            // 聞くと、会話を動かすサーバーが立ち上がって残る。どの会社にもログインせずに使えるモデルもある。
+            Harness::OpenCode => (None, Vec::new()),
         };
         (version.join().ok().flatten(), found)
     });

@@ -70,6 +70,8 @@ pub fn mcp_hosts(
                 found.extend(in_toml(&String::from_utf8_lossy(&text)));
             }
         }
+        // どのサーバーのツールを呼んだかが、会話に残らない。
+        Harness::OpenCode => {}
         Harness::Agy => {
             for (folder, _) in entries(&homes.gemini, true) {
                 let config: Config = json(&folder.join("mcp_config.json"));
@@ -174,6 +176,7 @@ mod tests {
             cmux: place(".cmux"),
             gemini: place(".gemini"),
             grok: place(".grok"),
+            opencode: place(".local/share/opencode"),
             others: Vec::new(),
         }
     }

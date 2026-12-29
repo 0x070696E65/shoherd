@@ -7,7 +7,7 @@ use std::path::Path;
 
 use shoherd_core::{Action, Call, Contents, Harness, Millis, Piece, PieceKind};
 
-use super::{CallParser, CallReader, parser, start_of};
+use super::{CallParser, CallReader, opencode, parser, start_of};
 use crate::context::{Call as ToolUse, Said};
 use crate::discover::modified_at;
 use crate::lines::{next_line_start, read_lines};
@@ -51,6 +51,11 @@ impl Notes {
             self.last = std::mem::take(&mut self.next);
         }
         self.of(id).sent = self.last.clone();
+    }
+
+    /// `id` のやりとりについて集めたもの。
+    pub fn into_kept(mut self, id: &str) -> Contents {
+        self.kept.remove(id).unwrap_or_default()
     }
 
     /// `id` の依頼で、会話を始めから送ったか。
@@ -188,6 +193,9 @@ fn input_of(tool: &ToolUse) -> &str {
 ///
 /// 記録に残っていなければ、空になる。
 pub fn read_contents(harness: Harness, log: &Path, id: &str, at: Millis) -> io::Result<Contents> {
+    if harness == Harness::OpenCode {
+        return opencode::contents(log, id);
+    }
     let mut parsers = Vec::new();
     for path in CallReader::new(harness, log.to_owned()).logs() {
         // サブエージェントの記録は、何百もあることがある。

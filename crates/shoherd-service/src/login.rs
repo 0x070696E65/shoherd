@@ -192,6 +192,8 @@ pub(crate) fn start(tool: &Tool) -> Option<Box<dyn LoginRun>> {
         Harness::ClaudeCode => &["auth", "login"][..],
         Harness::Codex | Harness::Agy => &["login"],
         Harness::Grok => &["login", "--oauth"],
+        // つなぐ会社を選ぶ画面が、ターミナルに出る。
+        Harness::OpenCode => return None,
     });
     Some(Box::new(Cli::start(command)?))
 }
@@ -204,6 +206,7 @@ pub(crate) fn end(tool: &Tool) -> bool {
     command.args(match tool.harness {
         Harness::ClaudeCode => &["auth", "logout"][..],
         Harness::Codex | Harness::Agy | Harness::Grok => &["logout"],
+        Harness::OpenCode => return false,
     });
     run(command, "", LOGOUT_LIMIT).is_ok()
 }

@@ -19,6 +19,7 @@
   <a href="#支持的工具"><img src="https://img.shields.io/badge/Codex-supported-blueviolet" alt="Codex: supported"></a>
   <a href="#支持的工具"><img src="https://img.shields.io/badge/Antigravity-supported-blueviolet" alt="Antigravity: supported"></a>
   <a href="#支持的工具"><img src="https://img.shields.io/badge/Grok_Build-supported-blueviolet" alt="Grok Build: supported"></a>
+  <a href="#支持的工具"><img src="https://img.shields.io/badge/OpenCode-supported-blueviolet" alt="OpenCode: supported"></a>
 </p>
 
 <p align="center">
@@ -49,7 +50,7 @@ ShoHerd 让你交给代理、却看不见的工作重新清晰可见。
 - **对话与记忆：** 记录了什么，记住了什么
 - **文件：** 创建了什么，占用了多少空间
 
-支持 Claude Code、Codex、Antigravity 和 Grok。你无需改变平时的用法，ShoHerd 也绝不会把对话内容发送到外部。
+支持 Claude Code、Codex、Antigravity、Grok 和 OpenCode。你无需改变平时的用法，ShoHerd 也绝不会把对话内容发送到外部。
 
 <p align="center"><img src="docs/images/sessions.zh-Hans.webp" alt="ShoHerd 的会话列表，显示状态、已用时间和冲突警告"></p>
 
@@ -98,6 +99,7 @@ ShoHerd 让你交给代理、却看不见的工作重新清晰可见。
 | Codex（CLI 和 ChatGPT 应用） | 支持 | 支持 | 支持 |
 | Antigravity（`agy` CLI 和应用） | 支持 | 支持 | 不支持 |
 | Grok Build（CLI） | 支持（不含工具定义） | 支持 | 不支持 |
+| OpenCode 2（CLI） | 支持（不含系统提示词和工具定义） | 不支持 | 不支持 |
 
 从 T3 Code、cmux、Orca 或 Herdr 启动的会话会显示为该应用的会话，点击标题即可跳转过去。从 Claude 桌面应用启动的会话不会显示，因为其中一些在云端运行，不会在你的电脑上留下记录。
 
@@ -158,6 +160,8 @@ ShoHerd 自己的设置在 macOS 上保存在 `~/Library/Application Support/app
 ## 已知限制
 
 - 各工具没有公开其数据的存储方式。工具更新后，ShoHerd 的部分功能可能会失效，直到 ShoHerd 完成适配。
+- OpenCode 不会记录它何时请求许可。如果命令或文件修改在几秒后仍未开始，ShoHerd 会显示为等待许可。网页和 MCP 服务器的许可请求无法识别。
+- OpenCode 在同一个后台进程中运行所有会话，因此 ShoHerd 无法单独结束某个会话。
 - 收发字节数只在 macOS 上测量，而且只在 ShoHerd 运行期间测量。
 - 在 Linux 上，所有自动化测试都在 Ubuntu 24.04 上通过，但托盘、通知、提示音和打开其他应用尚未在真实桌面上试用。
 
@@ -169,6 +173,6 @@ ShoHerd 自己的设置在 macOS 上保存在 `~/Library/Application Support/app
 
 [MIT](LICENSE)。所用开源库的许可证可在应用的“设置”>“关于”中查看。
 
-ShoHerd 是非官方项目，与 Anthropic、OpenAI、Google、xAI、T3 Tools、cmux、Herdr 或 Orca 没有关联，也未获得其认可。产品名称和标志归各自所有者所有，不在 MIT 许可证的范围内。在 macOS 上，应用会显示你电脑上已安装工具的图标。
+ShoHerd 是非官方项目，与 Anthropic、OpenAI、Google、xAI、OpenCode、T3 Tools、cmux、Herdr 或 Orca 没有关联，也未获得其认可。产品名称和标志归各自所有者所有，不在 MIT 许可证的范围内。在 macOS 上，应用会显示你电脑上已安装工具的图标。
 
 名称来自英文 herd（畜群）：让你的一群代理始终在视线之内。

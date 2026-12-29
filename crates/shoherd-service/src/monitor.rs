@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 
 use shoherd_adapters::{
     AgyReader, ClaudeProcess, CmuxReader, CmuxSurface, CodexServers, GrokReader, HarnessHomes,
-    LogFile, LogTail, ProcessPlace, ProcessSource, ProcessTable, T3Reader, claude_processes,
-    codex_thread_names, recent_logs,
+    LogFile, LogTail, OpenCodeReader, ProcessPlace, ProcessSource, ProcessTable, T3Reader,
+    claude_processes, codex_thread_names, opencode_database, recent_logs,
 };
 use shoherd_core::{
     Alert, AlertKind, AlertTracker, Footprint, Harness, Millis, Origin, Recent, Session, Snapshot,
@@ -50,6 +50,7 @@ pub struct Monitor {
     cmux: CmuxReader,
     agy: AgyReader,
     grok: GrokReader,
+    opencode: OpenCodeReader,
     terminals: Terminals,
     terminating: HashSet<String>,
     last_tick: Option<Millis>,
@@ -109,6 +110,7 @@ impl Monitor {
             cmux: CmuxReader::default(),
             agy: AgyReader::default(),
             grok: GrokReader::default(),
+            opencode: OpenCodeReader::default(),
             terminals: HashMap::new(),
             terminating: HashSet::new(),
             last_tick: None,
@@ -280,6 +282,7 @@ impl Monitor {
             table: self.source.list(),
             codex_cli: HashMap::new(),
             codex_asking: HashMap::new(),
+            opencode: opened(opencode_database(&homes.opencode)),
             own_pid: self.own_pid,
             now,
         }
@@ -366,8 +369,24 @@ impl Monitor {
             found.retain(|log| seen.insert((log.harness, log.stem().to_owned())));
         }
 
-        let paths: HashSet<_> = found.iter().map(|log| log.path.clone()).collect();
+        let conversations = if settings.opencode {
+            let database = opencode_database(&homes.opencode);
+            self.opencode.refresh(&database, now - listed_for, now)
+        } else {
+            Vec::new()
+        };
+
+        let paths: HashSet<_> = (found.iter().map(|log| &log.path))
+            .chain(conversations.iter().map(|(place, _)| place))
+            .collect();
         self.logs.retain(|path, _| paths.contains(path));
+        for (place, facts) in conversations {
+            let watched = self.logs.entry(place.clone()).or_insert_with(|| Watched {
+                tail: LogTail::new(Harness::OpenCode, place),
+                subagent_at: None,
+            });
+            watched.tail.replace(facts);
+        }
         for log in found {
             let watched = self
                 .logs
@@ -382,6 +401,11 @@ impl Monitor {
             let _ = watched.tail.update();
         }
     }
+}
+
+/// プロセスが開いているファイルと比べられる場所。途中にリンクがあると、別の場所に見える。
+fn opened(path: PathBuf) -> PathBuf {
+    path.canonicalize().unwrap_or(path)
 }
 
 /// 同じ作業ツリーを変更した、処理中のセッションどうしを結び付ける。

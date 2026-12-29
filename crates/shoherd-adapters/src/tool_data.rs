@@ -67,12 +67,15 @@ pub fn tool_data(
         (DiskSource::Agy, homes.gemini.join("antigravity")),
         (DiskSource::Agy, data("Antigravity")),
         (DiskSource::Grok, homes.grok.clone()),
+        (DiskSource::OpenCode, homes.opencode.clone()),
+        (DiskSource::OpenCode, home.join(".config/opencode")),
+        (DiskSource::OpenCode, home.join(".local/state/opencode")),
     ];
     let others = homes.others.iter().filter_map(|(harness, path)| {
         let source = match harness {
             Harness::ClaudeCode => DiskSource::ClaudeCode,
             Harness::Codex => DiskSource::Codex,
-            Harness::Agy | Harness::Grok => return None,
+            Harness::Agy | Harness::Grok | Harness::OpenCode => return None,
         };
         Some((source, path.clone()))
     });
@@ -187,6 +190,17 @@ fn whole_places(home: &Path) -> Vec<(DiskSource, DiskKind, PathBuf)> {
             DiskKind::Log,
             home.join("Library/Logs/Antigravity"),
         ),
+        // macOS でも、ここに置く。
+        (
+            DiskSource::OpenCode,
+            DiskKind::Cache,
+            home.join(".cache/opencode"),
+        ),
+        (
+            DiskSource::OpenCode,
+            DiskKind::Program,
+            home.join(".opencode"),
+        ),
     ]
 }
 
@@ -208,7 +222,8 @@ fn is_counted_elsewhere(source: DiskSource, name: &str) -> bool {
         | DiskSource::Cmux
         | DiskSource::Orca
         | DiskSource::Agy
-        | DiskSource::Grok => false,
+        | DiskSource::Grok
+        | DiskSource::OpenCode => false,
     }
 }
 
@@ -253,6 +268,7 @@ mod tests {
             cmux: home.join(".cmuxterm"),
             gemini: home.join(".gemini"),
             grok: home.join(".grok"),
+            opencode: home.join(".local/share/opencode"),
             others: Vec::new(),
         };
         let write = |path: PathBuf, size: usize| {

@@ -43,6 +43,7 @@ pub struct Settings {
     /// agy と Antigravity
     pub agy: bool,
     pub grok: bool,
+    pub opencode: bool,
     /// セッションを始めたアプリごとの、監視するか
     pub chat_gpt: bool,
     pub antigravity: bool,
@@ -63,6 +64,7 @@ pub struct Settings {
     pub codex_command: Option<PathBuf>,
     pub agy_command: Option<PathBuf>,
     pub grok_command: Option<PathBuf>,
+    pub opencode_command: Option<PathBuf>,
     pub stalled_minutes: u32,
     pub orphan_seconds: u32,
     pub repeat_minutes: u32,
@@ -102,6 +104,7 @@ impl Default for Settings {
             codex: true,
             agy: true,
             grok: true,
+            opencode: true,
             chat_gpt: true,
             antigravity: true,
             t3_code: true,
@@ -117,6 +120,7 @@ impl Default for Settings {
             codex_command: None,
             agy_command: None,
             grok_command: None,
+            opencode_command: None,
             stalled_minutes: 10,
             orphan_seconds: 30,
             repeat_minutes: 15,
@@ -163,7 +167,7 @@ impl Settings {
         self
     }
 
-    fn single_paths(&mut self) -> [&mut Option<PathBuf>; 6] {
+    fn single_paths(&mut self) -> [&mut Option<PathBuf>; 7] {
         [
             &mut self.claude_home,
             &mut self.codex_home,
@@ -171,6 +175,7 @@ impl Settings {
             &mut self.codex_command,
             &mut self.agy_command,
             &mut self.grok_command,
+            &mut self.opencode_command,
         ]
     }
 
@@ -193,6 +198,7 @@ impl Settings {
             Harness::Codex => &self.codex_command,
             Harness::Agy => &self.agy_command,
             Harness::Grok => &self.grok_command,
+            Harness::OpenCode => &self.opencode_command,
         };
         command.as_deref()
     }
@@ -211,6 +217,7 @@ impl Settings {
             | Origin::CodexCli
             | Origin::AgyCli
             | Origin::GrokCli
+            | Origin::OpenCodeCli
             | Origin::Unknown => true,
         }
     }

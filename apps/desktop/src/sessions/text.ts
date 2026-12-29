@@ -97,6 +97,7 @@ const ORIGIN_NAMES: Record<Exclude<Origin, "unknown">, string> = {
   "agy-cli": "agy",
   antigravity: "Antigravity",
   "grok-cli": "Grok CLI",
+  "opencode-cli": "OpenCode",
   "vs-code": "VS Code",
 };
 
@@ -105,6 +106,7 @@ const HARNESS_NAMES: Record<Harness, string> = {
   codex: "Codex",
   agy: "agy",
   grok: "Grok",
+  opencode: "OpenCode",
 };
 
 const harnessName = (session: Session) => HARNESS_NAMES[session.harness];
@@ -113,7 +115,14 @@ export const sourceName = (session: Session) =>
   session.origin === "unknown" ? harnessName(session) : ORIGIN_NAMES[session.origin];
 
 /** ハーネスのアイコンだけで、どこから使っているかが分かるもの */
-const PLAIN: Origin[] = ["claude-cli", "codex-cli", "agy-cli", "grok-cli", "unknown"];
+const PLAIN: Origin[] = [
+  "claude-cli",
+  "codex-cli",
+  "agy-cli",
+  "grok-cli",
+  "opencode-cli",
+  "unknown",
+];
 
 /** 行の左端に出すアイコンと、名前も書かないと使っているツールが分からないか。 */
 export function sourceIcon(

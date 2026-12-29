@@ -101,7 +101,7 @@ impl CommandStore {
             let names = match harness {
                 Harness::ClaudeCode => &["projects"][..],
                 Harness::Codex => &["sessions", "archived_sessions"],
-                Harness::Agy | Harness::Grok => &[],
+                Harness::Agy | Harness::Grok | Harness::OpenCode => &[],
             };
             for folder in names.iter().flat_map(|name| homes.folders(*harness, name)) {
                 find_logs(&folder, *harness, &mut logs);
@@ -453,7 +453,9 @@ impl Finders {
     fn new(harness: Harness) -> Self {
         let command = match harness {
             Harness::ClaudeCode => "\"name\":\"Bash\"",
-            Harness::Codex | Harness::Agy | Harness::Grok => "\"CommandExecution\"",
+            Harness::Codex | Harness::Agy | Harness::Grok | Harness::OpenCode => {
+                "\"CommandExecution\""
+            }
         };
         Self {
             harness,
@@ -575,6 +577,7 @@ mod tests {
                 cmux: home.join(".cmuxterm"),
                 gemini: home.join(".gemini"),
                 grok: home.join(".grok"),
+                opencode: home.join(".local/share/opencode"),
                 others: Vec::new(),
             };
             for name in ["work/app/.git", "work/app/src", "work/other"] {

@@ -56,16 +56,29 @@ pub fn model_hosts(harness: Harness) -> &'static [&'static str] {
             "generativelanguage.googleapis.com",
         ],
         Harness::Grok => &["cli-chat-proxy.grok.com", "api.x.ai"],
+        // 利用者が選んだ会社のモデルに、直接依頼する。
+        Harness::OpenCode => &[
+            "opencode.ai",
+            "api.anthropic.com",
+            "chatgpt.com",
+            "api.openai.com",
+            "openrouter.ai",
+            "generativelanguage.googleapis.com",
+            "api.x.ai",
+            "api.githubcopilot.com",
+        ],
     }
 }
 
 /// そのハーネスの会社のモデルか。ほかのモデルは、別の相手に依頼する。
 fn is_own_model(harness: Harness, model: Option<&str>) -> bool {
-    model.is_none_or(|model| match harness {
-        Harness::ClaudeCode => model.starts_with("claude"),
-        Harness::Codex => !model.contains("oss") && !model.contains([':', '/']),
-        Harness::Agy | Harness::Grok => true,
-    })
+    // OpenCode は、どの会社のモデルにも依頼する。
+    harness != Harness::OpenCode
+        && model.is_none_or(|model| match harness {
+            Harness::ClaudeCode => model.starts_with("claude"),
+            Harness::Codex => !model.contains("oss") && !model.contains([':', '/']),
+            Harness::Agy | Harness::Grok | Harness::OpenCode => true,
+        })
 }
 
 /// 会話ログに残っている、外とのやりとり。
@@ -370,7 +383,7 @@ impl Talking {
                 searches: false,
                 replies_more: true,
             }),
-            Harness::ClaudeCode => None,
+            Harness::ClaudeCode | Harness::OpenCode => None,
         }
     }
 
@@ -667,6 +680,8 @@ impl<'a> Matcher<'a> {
             // Codex の検索は、見る間に終わる接続で行うので、どれのことか分からない。
             // Grok の検索は、どの接続でするかを確かめられていない。
             Action::Web { search: true, .. } if self.talking.is_some() => None,
+            // 検索は、モデルとは別の会社に頼む。
+            Action::Web { search: true, .. } if self.harness == Harness::OpenCode => None,
             Action::Web { search: true, .. } => self.model_hosts.first().copied(),
             Action::Web { target, .. } => host_of(target),
             _ => None,

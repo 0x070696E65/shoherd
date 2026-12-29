@@ -54,6 +54,8 @@ pub enum Harness {
     Agy,
     /// Grok Build の CLI
     Grok,
+    #[serde(rename = "opencode")]
+    OpenCode,
 }
 
 impl Harness {
@@ -64,6 +66,7 @@ impl Harness {
             Self::Codex => "codex",
             Self::Agy => "agy",
             Self::Grok => "grok",
+            Self::OpenCode => "opencode",
         }
     }
 
@@ -73,6 +76,7 @@ impl Harness {
             Self::Codex => "Codex",
             Self::Agy => "agy",
             Self::Grok => "Grok",
+            Self::OpenCode => "OpenCode",
         }
     }
 }

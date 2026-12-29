@@ -230,12 +230,13 @@ impl Agent for Fake {
             Harness::Codex => "codex",
             Harness::Agy => "agy",
             Harness::Grok if self.state().has_all => "grok",
-            Harness::Grok => return None,
+            Harness::OpenCode if self.state().has_all => "opencode",
+            Harness::Grok | Harness::OpenCode => return None,
         };
         Some(self.root.join("work/bin").join(name))
     }
 
-    /// Claude Code と agy は使え、Codex はログインするまで使えず、Grok は入っていない。
+    /// Claude Code と agy は使え、Codex はログインするまで使えず、Grok と OpenCode は入っていない。
     fn inspect(&self, tool: &Tool, is_used: bool) -> Option<Inspection> {
         let model = |id: &str, name: &str, efforts: &[Effort], older| Model {
             id: id.into(),
@@ -251,7 +252,13 @@ impl Agent for Fake {
         };
         let (version, signed_in, models) = match tool.harness {
             Harness::Grok if self.state().has_all => ("0.2.93", false, Vec::new()),
-            Harness::Grok => return None,
+            Harness::OpenCode if self.state().has_all => {
+                return Some(Inspection {
+                    version: Some("2.6.7".into()),
+                    ..Inspection::default()
+                });
+            }
+            Harness::Grok | Harness::OpenCode => return None,
             _ if !is_used => ("1.0.0", false, Vec::new()),
             Harness::ClaudeCode => {
                 let all = [

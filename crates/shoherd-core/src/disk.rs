@@ -41,6 +41,8 @@ pub enum DiskSource {
     Orca,
     Agy,
     Grok,
+    #[serde(rename = "opencode")]
+    OpenCode,
 }
 
 impl From<Harness> for DiskSource {
@@ -50,6 +52,7 @@ impl From<Harness> for DiskSource {
             Harness::Codex => Self::Codex,
             Harness::Agy => Self::Agy,
             Harness::Grok => Self::Grok,
+            Harness::OpenCode => Self::OpenCode,
         }
     }
 }

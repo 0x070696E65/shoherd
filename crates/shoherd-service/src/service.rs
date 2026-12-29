@@ -24,7 +24,9 @@ use crate::login::Logins;
 use crate::monitor::Monitor;
 use crate::network::Network;
 use crate::notify::Tray;
-use crate::open::{Destination, DiskPlace, Link, OpenWith, Opener, link, opened_with, origin_app};
+use crate::open::{
+    Destination, DiskPlace, Link, OpenWith, Opener, link, opened_with, origin_app, viewer,
+};
 use crate::resume::{self, Resumed};
 use crate::settings::{Settings, Store};
 use crate::terminate::{Sent, Signals};
@@ -246,7 +248,7 @@ impl Service {
         let (current, tool, logs) = match harness {
             Harness::ClaudeCode => (homes.claude, "Claude Code", "projects"),
             Harness::Codex => (homes.codex, "Codex", "sessions"),
-            Harness::Agy | Harness::Grok => return Err(Error::NotFound),
+            Harness::Agy | Harness::Grok | Harness::OpenCode => return Err(Error::NotFound),
         };
         let start = [Some(current), self.ports.home.clone()];
         let prompt = PathPrompt {
@@ -281,7 +283,8 @@ impl Service {
         // セッションを指せなければ、せめてアプリを前に出す。
         let table = self.lock_monitor().list_processes();
         if session.origin == Origin::Herdr
-            && let Some((pid, table)) = session.process.pid.zip(table.as_ref())
+            && let Some(table) = &table
+            && let Some(pid) = viewer(session, table).or(session.process.pid)
         {
             // 切り替えられなくても、ターミナルは前に出す。
             let shells = table.ancestors(pid).iter().map(|one| one.pid).collect();

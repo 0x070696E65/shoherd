@@ -4,6 +4,7 @@ pub(crate) mod agy;
 pub(crate) mod claude;
 pub(crate) mod codex;
 mod grok;
+mod opencode;
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -19,6 +20,7 @@ pub fn read_context(harness: Harness, log: &Path) -> io::Result<Context> {
         Harness::Codex => codex::read(open_log(log)?),
         Harness::Agy => agy::read(log),
         Harness::Grok => grok::read(log),
+        Harness::OpenCode => opencode::read(log),
     }
 }
 
@@ -28,6 +30,7 @@ pub fn context_files(harness: Harness, log: &Path) -> Vec<PathBuf> {
         Harness::ClaudeCode | Harness::Codex => vec![log.to_owned()],
         Harness::Agy => agy::files(log),
         Harness::Grok => grok::files(log),
+        Harness::OpenCode => opencode::files(log),
     }
 }
 

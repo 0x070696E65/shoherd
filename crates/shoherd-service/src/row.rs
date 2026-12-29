@@ -15,7 +15,7 @@ use shoherd_core::{
 
 use crate::herdr::is_herdr;
 use crate::open::app_of;
-use crate::processes::{ProcessTracker, REUSED, Scan, is_from_claude_app, origin_of};
+use crate::processes::{ProcessTracker, REUSED, Scan, is_from_claude_app, origin_of, viewer_of};
 use crate::settings::Store;
 
 /// 画面に渡す文の長さの上限（文字数）
@@ -104,13 +104,17 @@ impl Round<'_> {
         } else if let Some(conversation) = grok {
             attached.facts.activity = conversation.settle(&mut log, attached.started_at, activity);
         }
+        if harness == Harness::OpenCode {
+            reopen(&mut log, &attached.facts);
+        }
         // Claude Code の記録は T3 Code より早く変わるので、答えた後の古い求めを拾わない。
         if harness != Harness::ClaudeCode
             && let Some(at) = thread.and_then(|(id, _)| self.t3.asking.get(id))
         {
             attached.facts.activity = Some(Activity::Asking { since: Some(*at) });
         }
-        let origin = self.terminal(&id, &log, origin, attached.view.pid, terminals);
+        let pid = self.screen(harness, &log, attached.view.pid);
+        let origin = self.terminal(&id, &log, origin, pid, terminals);
         let (status, summary, asked_at) = self.status(&id, &log, &attached.facts, agy)?;
         let mut process = attached.view;
         if self.terminating.contains(&id) {
@@ -165,6 +169,16 @@ impl Round<'_> {
         })
     }
 
+    /// 端末の中で動いているプロセス。OpenCode では、会話を動かすサーバーとは別にある。
+    fn screen(&self, harness: Harness, log: &LogFacts, pid: Option<u32>) -> Option<u32> {
+        if harness != Harness::OpenCode {
+            return pid;
+        }
+        let table = self.scan.table.as_ref()?;
+        let screen = viewer_of(harness, log.cwd.as_deref(), log.last_io, table);
+        screen.map(|process| process.pid)
+    }
+
     /// CLI を動かしている端末が分かれば、それを起動元にする。
     fn terminal(
         &self,
@@ -180,7 +194,11 @@ impl Round<'_> {
         }
         let is_cli = matches!(
             origin,
-            Origin::ClaudeCli | Origin::CodexCli | Origin::AgyCli | Origin::GrokCli
+            Origin::ClaudeCli
+                | Origin::CodexCli
+                | Origin::AgyCli
+                | Origin::GrokCli
+                | Origin::OpenCodeCli
         );
         let recorded = surface.map(|_| Origin::Cmux);
         match terminals.get(id).copied().unwrap_or(recorded) {
@@ -237,6 +255,14 @@ impl Round<'_> {
     }
 }
 
+/// サブエージェントが許可か答えを求めていれば、親の応答が終わっていても、求めている内容を出す。
+fn reopen(log: &mut LogFacts, facts: &ProcessFacts) {
+    let is_asking = matches!(facts.activity, Some(Activity::Asking { .. }));
+    if let Some(turn) = log.turn.as_mut().filter(|_| is_asking) {
+        turn.ended = None;
+    }
+}
+
 fn has_exited(facts: &ProcessFacts) -> bool {
     matches!(facts.liveness, Liveness::Ended { .. })
 }
@@ -286,7 +312,9 @@ pub fn session_key(harness: Harness, log: &LogFacts) -> String {
 
 fn title(harness: Harness, log: &LogFacts, names: &HashMap<String, String>) -> Option<String> {
     let named = match harness {
-        Harness::ClaudeCode | Harness::Agy | Harness::Grok => log.title.as_deref(),
+        Harness::ClaudeCode | Harness::Agy | Harness::Grok | Harness::OpenCode => {
+            log.title.as_deref()
+        }
         Harness::Codex => names.get(&log.session_id).map(String::as_str),
     };
     named

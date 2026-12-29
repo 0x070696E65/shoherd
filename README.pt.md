@@ -19,6 +19,7 @@
   <a href="#ferramentas-compatíveis"><img src="https://img.shields.io/badge/Codex-supported-blueviolet" alt="Codex: supported"></a>
   <a href="#ferramentas-compatíveis"><img src="https://img.shields.io/badge/Antigravity-supported-blueviolet" alt="Antigravity: supported"></a>
   <a href="#ferramentas-compatíveis"><img src="https://img.shields.io/badge/Grok_Build-supported-blueviolet" alt="Grok Build: supported"></a>
+  <a href="#ferramentas-compatíveis"><img src="https://img.shields.io/badge/OpenCode-supported-blueviolet" alt="OpenCode: supported"></a>
 </p>
 
 <p align="center">
@@ -49,7 +50,7 @@ O ShoHerd torna visível de novo o trabalho que você delega aos agentes.
 - **Conversas e memória:** o que ele registra e do que se lembra
 - **Arquivos:** o que ele cria e quanto espaço ocupa
 
-Funciona com Claude Code, Codex, Antigravity e Grok. Você não precisa mudar a forma como os usa, e o ShoHerd nunca envia suas conversas para lugar nenhum.
+Funciona com Claude Code, Codex, Antigravity, Grok e OpenCode. Você não precisa mudar a forma como os usa, e o ShoHerd nunca envia suas conversas para lugar nenhum.
 
 <p align="center"><img src="docs/images/sessions.pt.webp" alt="Lista de sessões do ShoHerd com estado, tempo decorrido e um aviso de conflito"></p>
 
@@ -98,6 +99,7 @@ O app e o comando `shoherd` estão disponíveis em português, inglês, francês
 | Codex (CLI e app ChatGPT) | Sim | Sim | Sim |
 | Antigravity (CLI `agy` e app) | Sim | Sim | Não |
 | Grok Build (CLI) | Sim, sem as definições das ferramentas | Sim | Não |
+| OpenCode 2 (CLI) | Sim, sem o prompt do sistema e as definições das ferramentas | Não | Não |
 
 As sessões iniciadas pelo T3 Code, cmux, Orca ou Herdr aparecem como sendo desse app, e clicar no título leva você até lá. As sessões iniciadas no app de desktop do Claude não aparecem, porque algumas rodam na nuvem e não deixam registro no seu computador.
 
@@ -158,6 +160,8 @@ O ShoHerd guarda os próprios ajustes em `~/Library/Application Support/app.prod
 ## Limitações conhecidas
 
 - As ferramentas não documentam como armazenam os dados, então uma atualização pode fazer parte do ShoHerd parar de funcionar até que ele seja adaptado.
+- O OpenCode não registra quando pede a sua permissão. O ShoHerd mostra uma sessão como em espera quando um comando ou uma alteração de arquivo não começa após alguns segundos. Ele não consegue saber quando uma página web ou um servidor MCP precisa de permissão.
+- O OpenCode executa todas as sessões em um único processo em segundo plano, então o ShoHerd não consegue encerrá-las uma a uma.
 - Os bytes enviados e recebidos são medidos apenas no macOS e somente enquanto o ShoHerd está aberto.
 - No Linux, todos os testes automatizados passam no Ubuntu 24.04, mas a bandeja, as notificações, os sons e a abertura de outros apps não foram testados em um desktop real.
 
@@ -169,6 +173,6 @@ Execute `pnpm install` e `pnpm dev` para iniciar o app a partir do código-fonte
 
 [MIT](LICENSE). As licenças das bibliotecas usadas estão listadas no app, em Ajustes > Sobre.
 
-O ShoHerd é um projeto não oficial e não é afiliado à Anthropic, OpenAI, Google, xAI, T3 Tools, cmux, Herdr ou Orca, nem endossado por elas. Os nomes e logotipos dos produtos pertencem aos seus donos e não são cobertos pela licença MIT. No macOS, o app mostra os ícones das ferramentas instaladas no seu computador.
+O ShoHerd é um projeto não oficial e não é afiliado à Anthropic, OpenAI, Google, xAI, OpenCode, T3 Tools, cmux, Herdr ou Orca, nem endossado por elas. Os nomes e logotipos dos produtos pertencem aos seus donos e não são cobertos pela licença MIT. No macOS, o app mostra os ícones das ferramentas instaladas no seu computador.
 
 O nome vem de “herd”, “rebanho” em inglês: ele mantém o seu rebanho de agentes à vista.

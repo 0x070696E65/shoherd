@@ -26,6 +26,7 @@ impl LogFile {
         let stem = match self.harness {
             Harness::Agy => conversation_of(&self.path).map(|(_, id)| id),
             Harness::Grok => conversation_id(&self.path),
+            Harness::OpenCode => self.path.file_name().and_then(|name| name.to_str()),
             Harness::ClaudeCode | Harness::Codex => {
                 self.path.file_stem().and_then(|stem| stem.to_str())
             }
@@ -87,6 +88,8 @@ pub fn recent_logs(
         }
         Harness::Agy => transcripts(homes).for_each(|(path, at)| push(path, at)),
         Harness::Grok => event_logs(homes).for_each(|(path, at)| push(path, at)),
+        // 会話ごとのファイルがない。
+        Harness::OpenCode => {}
     }
     logs
 }
@@ -149,6 +152,7 @@ mod tests {
             cmux: dir.path().join("cmux"),
             gemini: dir.path().join("gemini"),
             grok: dir.path().join("grok"),
+            opencode: dir.path().join("opencode"),
             others: Vec::new(),
         };
         let project = homes.claude.join("projects/-w-app");

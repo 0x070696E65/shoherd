@@ -241,6 +241,7 @@ fn providers_show_every_account_and_do_not_make_missing_folders() {
             (Harness::Codex, true),
             (Harness::Agy, false),
             (Harness::Grok, false),
+            (Harness::OpenCode, false),
         ]
     );
     // まだない場所では、ツールを動かさない。
@@ -248,7 +249,8 @@ fn providers_show_every_account_and_do_not_make_missing_folders() {
     assert_eq!(all[3].signed_in, Some(false));
     assert!(!scene.codex.exists());
     assert_eq!(all[2].signed_in, Some(false));
-    assert!(!all[5].installed);
+    assert!(!all[5].installed && !all[6].installed);
+    assert!(!all[6].can_create);
 }
 
 #[test]

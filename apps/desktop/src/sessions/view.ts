@@ -21,6 +21,7 @@ const HARNESSES = [
   { harness: "codex", setting: "codex", name: "Codex" },
   { harness: "agy", setting: "agy", name: "agy" },
   { harness: "grok", setting: "grok", name: "Grok" },
+  { harness: "opencode", setting: "opencode", name: "OpenCode" },
 ] as const;
 
 interface WatchedApp {

@@ -59,6 +59,24 @@ fn parser(harness: Harness) -> fn() -> Box<dyn Parser> {
         Harness::Codex => || Box::<CodexParser>::default(),
         Harness::Agy => || Box::<AgyParser>::default(),
         Harness::Grok => || Box::<GrokParser>::default(),
+        // 1つの DB にまとまっているので、`OpenCodeReader` が読む。
+        Harness::OpenCode => || Box::<Known>::default(),
+    }
+}
+
+/// ほかで読んで、分かっていること。
+#[derive(Default)]
+struct Known(LogFacts);
+
+impl Parser for Known {
+    fn push(&mut self, _: &[u8]) {}
+
+    fn facts(&self) -> &LogFacts {
+        &self.0
+    }
+
+    fn facts_mut(&mut self) -> &mut LogFacts {
+        &mut self.0
     }
 }
 
@@ -86,6 +104,11 @@ impl LogTail {
 
     pub fn update(&mut self) -> io::Result<()> {
         self.tail.update()
+    }
+
+    /// ファイルから読む代わりに、分かっていることを渡す。
+    pub fn replace(&mut self, facts: LogFacts) {
+        *self.tail.parser.facts_mut() = facts;
     }
 }
 

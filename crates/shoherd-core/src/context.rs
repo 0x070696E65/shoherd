@@ -49,7 +49,7 @@ impl PartKind {
                 [Self::Instructions, Self::Summary, Self::Skills]
             }
             Harness::Codex => [Self::Skills, Self::Instructions, Self::Summary],
-            Harness::Agy => [Self::Instructions, Self::Skills, Self::Summary],
+            Harness::Agy | Harness::OpenCode => [Self::Instructions, Self::Skills, Self::Summary],
         };
         [
             Self::Tools,

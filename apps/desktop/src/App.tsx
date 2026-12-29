@@ -36,6 +36,7 @@ const PLACES: (keyof Settings)[] = [
   "codexCommand",
   "agyCommand",
   "grokCommand",
+  "opencodeCommand",
 ];
 
 export default function App() {

@@ -19,6 +19,7 @@
   <a href="#支援的工具"><img src="https://img.shields.io/badge/Codex-supported-blueviolet" alt="Codex: supported"></a>
   <a href="#支援的工具"><img src="https://img.shields.io/badge/Antigravity-supported-blueviolet" alt="Antigravity: supported"></a>
   <a href="#支援的工具"><img src="https://img.shields.io/badge/Grok_Build-supported-blueviolet" alt="Grok Build: supported"></a>
+  <a href="#支援的工具"><img src="https://img.shields.io/badge/OpenCode-supported-blueviolet" alt="OpenCode: supported"></a>
 </p>
 
 <p align="center">
@@ -49,7 +50,7 @@ ShoHerd 讓你交給代理、卻看不見的工作重新清晰可見。
 - **對話與記憶：** 記錄了什麼，記住了什麼
 - **檔案：** 建立了什麼，佔用了多少空間
 
-支援 Claude Code、Codex、Antigravity 和 Grok。你不需要改變平時的用法，ShoHerd 也絕不會把對話內容傳送到外部。
+支援 Claude Code、Codex、Antigravity、Grok 和 OpenCode。你不需要改變平時的用法，ShoHerd 也絕不會把對話內容傳送到外部。
 
 <p align="center"><img src="docs/images/sessions.zh-Hant.webp" alt="ShoHerd 的工作階段清單，顯示狀態、經過時間和衝突警告"></p>
 
@@ -98,6 +99,7 @@ ShoHerd 讓你交給代理、卻看不見的工作重新清晰可見。
 | Codex（CLI 和 ChatGPT 應用程式） | 支援 | 支援 | 支援 |
 | Antigravity（`agy` CLI 和應用程式） | 支援 | 支援 | 不支援 |
 | Grok Build（CLI） | 支援（不含工具定義） | 支援 | 不支援 |
+| OpenCode 2（CLI） | 支援（不含系統提示詞和工具定義） | 不支援 | 不支援 |
 
 從 T3 Code、cmux、Orca 或 Herdr 啟動的工作階段會顯示為該應用程式的工作階段，點一下標題即可跳過去。從 Claude 桌面應用程式啟動的工作階段不會顯示，因為其中一些在雲端執行，不會在你的電腦上留下紀錄。
 
@@ -158,6 +160,8 @@ ShoHerd 自己的設定在 macOS 上存放於 `~/Library/Application Support/app
 ## 已知限制
 
 - 各工具沒有公開其資料的儲存方式。工具更新後，ShoHerd 的部分功能可能會失效，直到 ShoHerd 完成因應。
+- OpenCode 不會記錄它何時要求許可。如果指令或檔案修改在幾秒後仍未開始，ShoHerd 會顯示為等待許可。網頁和 MCP 伺服器的許可要求無法辨識。
+- OpenCode 在同一個背景程序中執行所有工作階段，因此 ShoHerd 無法單獨結束某個工作階段。
 - 收發位元組數只在 macOS 上測量，而且只在 ShoHerd 執行期間測量。
 - 在 Linux 上，所有自動化測試都在 Ubuntu 24.04 上通過，但系統匣、通知、音效和打開其他應用程式尚未在真實桌面上試用。
 
@@ -169,6 +173,6 @@ ShoHerd 自己的設定在 macOS 上存放於 `~/Library/Application Support/app
 
 [MIT](LICENSE)。所用開放原始碼函式庫的授權條款可在應用程式的「設定」>「關於」中查看。
 
-ShoHerd 是非官方專案，與 Anthropic、OpenAI、Google、xAI、T3 Tools、cmux、Herdr 或 Orca 沒有關聯，也未獲得其認可。產品名稱和標誌歸各自擁有者所有，不在 MIT 授權條款的範圍內。在 macOS 上，應用程式會顯示你電腦上已安裝工具的圖像。
+ShoHerd 是非官方專案，與 Anthropic、OpenAI、Google、xAI、OpenCode、T3 Tools、cmux、Herdr 或 Orca 沒有關聯，也未獲得其認可。產品名稱和標誌歸各自擁有者所有，不在 MIT 授權條款的範圍內。在 macOS 上，應用程式會顯示你電腦上已安裝工具的圖像。
 
 名稱來自英文 herd（牧群）：讓你的一群代理始終在視線之內。

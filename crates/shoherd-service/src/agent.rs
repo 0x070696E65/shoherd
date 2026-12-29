@@ -122,7 +122,7 @@ impl Agent for SystemAgent {
             Harness::ClaudeCode => ask_claude(tool, choice, prompt, schema, limit),
             Harness::Codex => ask_codex(tool, choice, prompt, schema, limit),
             Harness::Agy => acp::ask(tool, choice, prompt, schema, limit),
-            Harness::Grok => Err(AskError::Failed),
+            Harness::Grok | Harness::OpenCode => Err(AskError::Failed),
         }
     }
 

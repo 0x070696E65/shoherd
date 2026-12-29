@@ -3,7 +3,9 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use shoherd_adapters::{MadeFolder, ProcessInfo, ProcessTable, is_agy, is_codex, is_grok};
+use shoherd_adapters::{
+    MadeFolder, ProcessInfo, ProcessTable, is_agy, is_codex, is_grok, is_opencode,
+};
 
 use crate::monitor::Running;
 use crate::processes::recorded_process;
@@ -67,7 +69,12 @@ fn idle_processes(running: &Running, table: &ProcessTable) -> HashSet<u32> {
         // スクリプトを渡されたものは、入力を待っているのではない。
         let is_shell = SHELLS.contains(&process.name.trim_start_matches('-'))
             && process.args.iter().skip(1).all(|arg| arg.starts_with('-'));
-        if is_shell || is_codex(process) || is_agy(process) || is_grok(process) {
+        if is_shell
+            || is_codex(process)
+            || is_agy(process)
+            || is_grok(process)
+            || is_opencode(process)
+        {
             idle.insert(process.pid);
         }
         if process.args.iter().any(|arg| arg.contains("mcp")) {

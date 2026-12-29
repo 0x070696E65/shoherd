@@ -1160,3 +1160,66 @@ fn a_conversation_outside_projects_is_told_from_an_unknown_place() {
     titles.sort();
     assert_eq!(titles, ["完了 | プロジェクトなし", "完了 | （場所不明）"]);
 }
+
+/// OpenCode の画面を閉じても、会話を動かすサーバーは残る。
+#[test]
+fn an_opencode_session_is_opened_again_unless_its_screen_is_open() {
+    let scene = scene();
+    let folder = scene.world.homes().opencode;
+    fs::create_dir_all(&folder).unwrap();
+    let at = now() - 20 * MINUTE;
+    let db = Connection::open(folder.join("opencode.db")).unwrap();
+    db.execute_batch(&format!(
+        "PRAGMA journal_mode = WAL;
+         CREATE TABLE session_v2 (id TEXT, parent_id TEXT, directory TEXT, title TEXT,
+           time_updated INTEGER, time_busy INTEGER, time_idle INTEGER, idle_outcome TEXT,
+           time_compacting INTEGER, time_archived INTEGER);
+         CREATE TABLE session_message (id TEXT, session_id TEXT, type TEXT, seq INTEGER,
+           time_created INTEGER, time_updated INTEGER, data TEXT);
+         CREATE TABLE session_part (message_id TEXT, session_id TEXT, ordinal INTEGER, type TEXT,
+           time_created INTEGER, time_updated INTEGER, data TEXT);
+         INSERT INTO session_v2 VALUES ('ses_1', NULL, '{}', '調査', {at}, {}, {at}, 'succeeded',
+           NULL, NULL);",
+        scene.repo.display(),
+        at - MINUTE,
+    ))
+    .unwrap();
+    let start = |pid, minutes, args: &[&str]| {
+        scene
+            .world
+            .fake
+            .start(pid, 1, now() - minutes * MINUTE, args);
+    };
+    start(30, 40, &["opencode", "serve", "--service"]);
+    let mut state = scene.world.fake.state();
+    let database = folder.join("opencode.db").display().to_string();
+    state.processes.get_mut(&30).unwrap().conversations = vec![database];
+    drop(state);
+    scene.service.step();
+    let id = "opencode:ses_1";
+    let resumed = Destination::Run {
+        folder: scene.repo.clone(),
+        command: ["opencode", "--session", "ses_1"].map(str::to_owned).into(),
+    };
+    scene.service.open_session(id).unwrap();
+    assert_eq!(scene.world.fake.state().opened, [resumed]);
+
+    // 同じフォルダで画面を開いていれば、その端末を前に出す。
+    let app = "/Applications/Ghostty.app";
+    start(40, 60, &[&format!("{app}/Contents/MacOS/ghostty")]);
+    scene
+        .world
+        .fake
+        .start(41, 40, now() - 50 * MINUTE, &["opencode"]);
+    let mut state = scene.world.fake.state();
+    state.processes.get_mut(&41).unwrap().cwd = Some(scene.repo.clone());
+    drop(state);
+    scene.service.step();
+    scene.service.open_session(id).unwrap();
+    let opened = scene.world.fake.state().opened[1..].to_vec();
+    assert_eq!(opened, [Destination::AppAt(app.into())]);
+
+    // ほかの会話も入った DB なので、1つだけは移せない。
+    assert!(scene.service.plan_conversation(id).is_err());
+    assert!(folder.join("opencode.db").exists());
+}

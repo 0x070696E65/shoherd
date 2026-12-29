@@ -442,6 +442,7 @@ test("入っていないツールとアプリの公式ページを開け、入�
   const isMac = process.platform === "darwin";
   const names = [
     "Grok Build",
+    "OpenCode",
     "Antigravity",
     "T3 Code",
     "Orca",
@@ -459,6 +460,7 @@ test("入っていないツールとアプリの公式ページを開け、入�
     .toEqual(
       [
         "https://docs.grok.com/build/overview",
+        "https://opencode.ai/docs",
         "https://antigravity.google/download",
         "https://t3.codes/download",
         "https://orca.dev/download",
@@ -478,6 +480,9 @@ test("入っていないツールとアプリの公式ページを開け、入�
   await page.evaluate(() => dispatchEvent(new Event("focus")));
   await expect(download).toHaveCount(0);
   await expect(provider(page, "Grok Build")).toContainText("未ログイン");
+  // OpenCode は、ログインしなくても使える。
+  await expect(provider(page, "OpenCode")).toContainText("v2.6.7");
+  await expect(provider(page, "OpenCode")).not.toContainText("ログイン");
   // コマンドで動く Herdr だけは、アイコンがない。
   await expect(apps.locator("span.tool-icon")).toHaveText(["H"]);
 });

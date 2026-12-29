@@ -159,14 +159,15 @@ test("チェックを外したハーネスとアプリのものを除く", () =>
   const agy = session("agy", { harness: "agy", origin: "agy-cli" });
   const antigravity = session("antigravity", { harness: "agy", origin: "antigravity" });
   const grok = session("grok", { harness: "grok", origin: "grok-cli" });
-  const all = [app, cli, herdr, agy, antigravity, grok];
+  const opencode = session("opencode", { harness: "opencode", origin: "opencode-cli" });
+  const all = [app, cli, herdr, agy, antigravity, grok, opencode];
   const shown = (...off: string[]) =>
     all.filter((one) => matchesTools(one, off)).map((one) => one.id);
-  expect(shown()).toEqual(["app", "cli", "herdr", "agy", "antigravity", "grok"]);
-  expect(shown("codex")).toEqual(["herdr", "agy", "antigravity", "grok"]);
-  expect(shown("chat-gpt")).toEqual(["cli", "herdr", "agy", "antigravity", "grok"]);
+  expect(shown()).toEqual(["app", "cli", "herdr", "agy", "antigravity", "grok", "opencode"]);
+  expect(shown("codex")).toEqual(["herdr", "agy", "antigravity", "grok", "opencode"]);
+  expect(shown("chat-gpt")).toEqual(["cli", "herdr", "agy", "antigravity", "grok", "opencode"]);
   expect(shown("terminal")).toEqual(["app", "herdr", "antigravity"]);
-  expect(shown("agy", "herdr")).toEqual(["app", "cli", "grok"]);
+  expect(shown("agy", "herdr")).toEqual(["app", "cli", "grok", "opencode"]);
 });
 
 test("すべて外してから1つ選ぶと、もう一方の欄はすべて選び直す", () => {

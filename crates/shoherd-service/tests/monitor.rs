@@ -54,6 +54,7 @@ impl World {
             cmux: dir.path().join("cmux"),
             gemini: dir.path().join("gemini"),
             grok: dir.path().join("grok"),
+            opencode: dir.path().join("opencode"),
             others: Vec::new(),
         };
         fs::create_dir_all(homes.claude.join("sessions")).unwrap();
@@ -932,4 +933,176 @@ fn a_grok_session_is_not_over_while_its_background_agent_works() {
     drop(processes);
     let (session, _) = check_one(&mut world, 20, Status::Completed);
     assert_eq!(session.process.state, ProcessState::Shared);
+}
+
+/// OpenCode の DB。会話ごとのファイルはなく、同じ行が書き換わる。
+struct OpenCode(rusqlite::Connection);
+
+impl OpenCode {
+    fn new(world: &World) -> Self {
+        let folder = world.dir.path().join("opencode");
+        fs::create_dir_all(&folder).unwrap();
+        let db = rusqlite::Connection::open(folder.join("opencode.db")).unwrap();
+        db.execute_batch(
+            "PRAGMA journal_mode = WAL;
+             CREATE TABLE session_v2 (id TEXT PRIMARY KEY, parent_id TEXT, directory TEXT, title TEXT,
+               time_updated INTEGER, time_busy INTEGER, time_idle INTEGER, idle_outcome TEXT,
+               time_compacting INTEGER, time_archived INTEGER);
+             CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT, type TEXT,
+               seq INTEGER, time_created INTEGER, time_updated INTEGER, data TEXT);
+             CREATE TABLE session_part (message_id TEXT, session_id TEXT, ordinal INTEGER, type TEXT,
+               time_created INTEGER, time_updated INTEGER, data TEXT,
+               PRIMARY KEY (message_id, ordinal));",
+        )
+        .unwrap();
+        Self(db)
+    }
+
+    fn run(&self, sql: &str, values: impl rusqlite::Params) {
+        self.0.execute(sql, values).unwrap();
+    }
+
+    /// 指示を受けて、処理を始める。
+    fn start(&self, id: &str, parent: Option<&str>, cwd: &Path, minute: Millis) {
+        let at = START + minute * MINUTE;
+        self.run(
+            "INSERT INTO session_v2 VALUES (?1, ?2, ?3, '一覧の修正', ?4, ?4, NULL, NULL, NULL, NULL) \
+             ON CONFLICT DO UPDATE SET time_updated = ?4, time_busy = ?4",
+            (id, parent, cwd.to_str(), at),
+        );
+        self.run(
+            "INSERT INTO session_message VALUES (?1, ?2, 'assistant', ?3, ?3, ?3, '{}')",
+            (format!("{id}-{minute}"), id, at),
+        );
+    }
+
+    /// 応答の中の1つを、書くか書き換える。
+    fn part(&self, id: &str, start: Millis, minute: Millis, data: &Value) {
+        self.run(
+            "INSERT OR REPLACE INTO session_part VALUES (?1, ?2, 0, ?3, ?4, ?4, ?5)",
+            (
+                format!("{id}-{start}"),
+                id,
+                data["type"].as_str(),
+                START + minute * MINUTE,
+                data.to_string(),
+            ),
+        );
+    }
+
+    fn shell(&self, id: &str, start: Millis, minute: Millis, status: &str) {
+        let at = START + minute * MINUTE;
+        let state = json!({"status": status, "input": {"command": "pnpm test"}});
+        let data = json!({"type": "tool", "id": "c", "name": "shell", "state": state,
+                          "time": {"created": at, "ran": at}});
+        self.part(id, start, minute, &data);
+    }
+
+    fn end(&self, id: &str, minute: Millis, outcome: &str) {
+        self.run(
+            "UPDATE session_v2 SET time_updated = ?2, time_idle = ?2, idle_outcome = ?3 WHERE id = ?1",
+            (id, START + minute * MINUTE, outcome),
+        );
+    }
+}
+
+/// すべての会話を動かすサーバーと、`command` を動かすシェル。
+fn run_opencode(world: &World, started_at: Millis, command: Option<&str>) {
+    let database = world.dir.path().canonicalize().unwrap();
+    let server = ProcessInfo {
+        pid: 10,
+        parent: Some(1),
+        started_at,
+        name: "opencode".into(),
+        args: ["opencode", "serve", "--service"].map(str::to_owned).into(),
+        conversations: vec![database.join("opencode/opencode.db").display().to_string()],
+        ..ProcessInfo::default()
+    };
+    let shell = command.map(|command| ProcessInfo {
+        pid: 11,
+        parent: Some(10),
+        started_at: START + 60 * MINUTE,
+        name: "sh".into(),
+        args: ["/bin/sh", "-c", command].map(str::to_owned).into(),
+        ..ProcessInfo::default()
+    });
+    *world.processes.0.lock().unwrap() = [server].into_iter().chain(shell).collect();
+}
+
+#[test]
+fn an_opencode_session_is_followed_from_the_request_to_the_end() {
+    let mut world = World::new();
+    let repo = world.repo("app");
+    let opencode = OpenCode::new(&world);
+    run_opencode(&world, START, None);
+    opencode.start("s1", None, &repo, 1);
+    let (session, _) = check_one(&mut world, 1, Status::Running);
+    assert_eq!(session.id, "opencode:s1");
+    let place = (session.origin, session.project, session.process.state);
+    let expected = (Origin::OpenCodeCli, "app".to_owned(), ProcessState::Shared);
+    assert_eq!(place, expected);
+    assert_eq!(session.title.as_deref(), Some("一覧の修正"));
+
+    // 許可を求めたことは書かれないので、コマンドが動き出さないことから決める。
+    opencode.shell("s1", 1, 2, "running");
+    check_one(&mut world, 2, Status::Running);
+    let (session, _) = check_one(&mut world, 3, Status::Waiting);
+    assert_eq!(command_of(&session), Some("pnpm test"));
+    assert_eq!(session.asked_at, Some(START + 2 * MINUTE));
+    run_opencode(&world, START, Some("pnpm test"));
+    check_one(&mut world, 4, Status::Running);
+
+    opencode.shell("s1", 1, 5, "completed");
+    let text = json!({"type": "text", "text": "直しました。"});
+    opencode.part("s1", 1, 5, &text);
+    opencode.end("s1", 5, "succeeded");
+    let (session, completed) = check_one(&mut world, 5, Status::Completed);
+    let text = "直しました。".to_owned();
+    assert_eq!(session.summary, Summary::Text { text });
+    assert!(completed && !check_one(&mut world, 6, Status::Completed).1);
+
+    opencode.start("s1", None, &repo, 7);
+    check_one(&mut world, 7, Status::Running);
+    opencode.end("s1", 8, "interrupted");
+    check_one(&mut world, 8, Status::Stopped);
+
+    // 処理の途中でサーバーが終わると、終わったことは書かれない。
+    opencode.start("s1", None, &repo, 9);
+    check_one(&mut world, 9, Status::Running);
+    run_opencode(&world, START + 10 * MINUTE, None);
+    check_one(&mut world, 10, Status::Interrupted);
+    world.processes.0.lock().unwrap().clear();
+    check_one(&mut world, 11, Status::Interrupted);
+
+    let mut settings = world.store.settings().clone();
+    settings.opencode = false;
+    world.store.update_settings(settings).unwrap();
+    assert!(world.sessions(12).is_empty());
+}
+
+/// サブエージェントは裏で動き、終わると、親が自分で次の処理を始める。
+#[test]
+fn an_opencode_session_is_not_over_while_its_subagent_works() {
+    let mut world = World::new();
+    let repo = world.repo("app");
+    let opencode = OpenCode::new(&world);
+    run_opencode(&world, START, None);
+    opencode.start("s1", None, &repo, 1);
+    opencode.start("s2", Some("s1"), &repo, 1);
+    opencode.end("s1", 2, "succeeded");
+    let (session, completed) = check_one(&mut world, 2, Status::Running);
+    assert_eq!(session.summary, Summary::BackgroundAgents { count: 1 });
+    assert!(!completed);
+
+    // サブエージェントの許可も、親の画面で求められる。
+    opencode.shell("s2", 1, 3, "running");
+    let (session, completed) = check_one(&mut world, 4, Status::Waiting);
+    assert_eq!(command_of(&session), Some("pnpm test"));
+    assert!(!completed);
+    opencode.shell("s2", 1, 5, "completed");
+    opencode.end("s2", 5, "succeeded");
+    assert!(!check_one(&mut world, 5, Status::Running).1);
+    opencode.start("s1", None, &repo, 5);
+    opencode.end("s1", 6, "succeeded");
+    assert!(check_one(&mut world, 6, Status::Completed).1);
 }

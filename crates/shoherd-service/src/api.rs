@@ -201,11 +201,12 @@ const WITH_ICON: [Origin; 5] = [
 ];
 
 /// 各ツールの、アイコンを借りるアプリ。
-const TOOL_APPS: [(Harness, Option<&str>); 4] = [
+const TOOL_APPS: [(Harness, Option<&str>); 5] = [
     (Harness::ClaudeCode, Some("com.anthropic.claudefordesktop")),
     (Harness::Codex, bundle_id(Origin::ChatGpt)),
     (Harness::Agy, bundle_id(Origin::Antigravity)),
     (Harness::Grok, Some(GROK_BUILD)),
+    (Harness::OpenCode, None),
 ];
 
 impl Service {

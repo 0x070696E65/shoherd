@@ -187,6 +187,9 @@ impl Service {
         if settings.grok {
             sources.push(DiskSource::Grok);
         }
+        if settings.opencode {
+            sources.push(DiskSource::OpenCode);
+        }
         if settings.t3_code {
             sources.push(DiskSource::T3Code);
         }
@@ -219,6 +222,7 @@ impl Service {
             Harness::Codex,
             Harness::Agy,
             Harness::Grok,
+            Harness::OpenCode,
         ];
         let skip = tools.iter().flat_map(|harness| homes.of(*harness));
         let skip: Vec<_> = skip.chain([&*homes.t3]).map(Path::to_owned).collect();
@@ -597,6 +601,8 @@ impl Usage {
                     return Some(InUse::Unknown);
                 }
             }
+            // 会話ごとに移せないので、対象にならない。
+            Harness::OpenCode => return Some(InUse::Unknown),
             Harness::Agy | Harness::Grok => {
                 let is_own = |id: &String| {
                     *id == conversation.session_id || conversation.children.contains(id)

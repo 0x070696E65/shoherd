@@ -1,11 +1,14 @@
 //! セッションとプロセスの対応、使用量、残った子プロセス。
 
 use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 
-use shoherd_adapters::{ClaudeProcess, ProcessInfo, ProcessTable, is_agy, is_codex, is_grok};
+use shoherd_adapters::{
+    ClaudeProcess, ProcessInfo, ProcessTable, is_agy, is_codex, is_grok, is_opencode,
+};
 use shoherd_core::{
-    Activity, Harness, Leftover, Liveness, LogFacts, Millis, Origin, ProcessFacts, ProcessState,
-    ProcessView, TerminateBlock, TurnEnd,
+    Activity, Harness, Leftover, Liveness, LogFacts, Millis, Origin, PendingTool, ProcessFacts,
+    ProcessState, ProcessView, TerminateBlock, TurnEnd,
 };
 
 /// 記録の時刻と起動時刻がこれ以上違えば、PID が使い回されたとみなす。
@@ -14,6 +17,8 @@ pub const REUSED: Millis = 30_000;
 const RECORD_GRACE: Millis = 10_000;
 /// 起動時刻は秒単位なので、ツール呼び出しとの照合に幅を持たせる。
 const LAUNCH_SKEW: Millis = 3_000;
+/// OpenCode の、コマンドのほかのツールが、許可を求めずに動いていれば終わるまでの時間
+const QUICK: Millis = 5_000;
 
 /// PID は使い回されるため、起動時刻と組にして覚える。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -48,6 +53,8 @@ pub struct Scan {
     pub codex_cli: HashMap<String, u32>,
     /// Codex のサーバーが答えた、会話ごとの、許可か答えを待っているか
     pub codex_asking: HashMap<String, bool>,
+    /// OpenCode の会話を入れた DB
+    pub opencode: PathBuf,
     pub own_pid: u32,
     pub now: Millis,
 }
@@ -180,6 +187,37 @@ impl ProcessTracker {
                 }
                 let roots = holders.into_iter().map(ProcessId::of).collect();
                 self.own_process(id, roots, None, log, table, scan)
+            }
+            Harness::OpenCode => {
+                let database = scan.opencode.to_string_lossy();
+                let has = |process: &&ProcessInfo| {
+                    is_opencode(process) && process.conversations.iter().any(|one| *one == database)
+                };
+                let holders: Vec<_> = table.iter().filter(has).collect();
+                if holders.is_empty() {
+                    return self.own_process(id, Vec::new(), None, log, table, scan);
+                }
+                // また終わったときに、前に終わった時刻を使わない。
+                self.sessions.remove(id);
+                let is_t3 = |process: &ProcessInfo| belongs_to(process, Origin::T3Code, table);
+                let mut servers = holders
+                    .iter()
+                    .filter(|process| is_t3(process) == (origin == Origin::T3Code));
+                // 画面ごとにサーバーを動かす設定では、どれが動かしているか分からない。
+                let (Some(server), None) = (servers.next(), servers.next()) else {
+                    let mut attached = unknown();
+                    attached.facts.activity = opencode_activity(log, scan, table);
+                    return attached;
+                };
+                let mut attached = shared(server, Liveness::Alive, table);
+                attached.started_at = Some(server.started_at);
+                // 処理の途中でサーバーが動き直した。再開すれば、また書かれる。
+                attached.facts.activity = if server.started_at > log.last_io {
+                    Some(Activity::Idle)
+                } else {
+                    opencode_activity(log, scan, table)
+                };
+                attached
             }
         }
     }
@@ -379,6 +417,73 @@ fn codex_activity(log: &LogFacts, scan: &Scan) -> Option<Activity> {
     (is_late && !table.iter().any(has_started)).then_some(ASKING)
 }
 
+/// OpenCode は、許可を求めたことを DB に書かない。質問のほかは、すぐに終わるか、プロセスを動かすはずの
+/// ツールを呼んだのに、まだ何も起きていないことから決める。規則は specs/OpenCodeTurn.tla
+fn opencode_activity(log: &LogFacts, scan: &Scan, table: &ProcessTable) -> Option<Activity> {
+    let is_waiting = |tool: &&PendingTool| {
+        if tool.question.is_some() {
+            return true;
+        }
+        let is_command = tool.call.name == "shell";
+        let limit = if is_command { LAUNCH_SKEW } else { QUICK };
+        tool.needs_approval
+            && scan.now - tool.started_at >= limit
+            && !table
+                .iter()
+                .any(|process| has_started(tool, process, table))
+    };
+    let tool = log.pending.iter().find(is_waiting)?;
+    Some(Activity::Asking {
+        since: Some(tool.started_at),
+    })
+}
+
+/// `tool` のために動かしたかもしれない、OpenCode の子孫のプロセスか。
+fn has_started(tool: &PendingTool, process: &ProcessInfo, table: &ProcessTable) -> bool {
+    if process.started_at + LAUNCH_SKEW < tool.started_at || is_opencode(process) {
+        return false;
+    }
+    let ancestors = table.ancestors(process.pid);
+    let Some(server) = ancestors.iter().position(|one| is_opencode(one)) else {
+        return false;
+    };
+    // 同じサーバーで動く、ほかの会話のコマンドは除く。コマンドは、シェルの引数にそのまま入っている。
+    let top = server
+        .checked_sub(1)
+        .map_or(process, |index| ancestors[index]);
+    let is_shell = top
+        .args
+        .get(1)
+        .is_some_and(|arg| arg.starts_with('-') && arg.ends_with('c'));
+    let own = tool
+        .call
+        .detail
+        .as_deref()
+        .filter(|_| tool.call.name == "shell");
+    !is_shell || own.is_some_and(|command| top.args.iter().any(|arg| arg.contains(command)))
+}
+
+/// OpenCode の会話を見ている画面。会話を動かすプロセスとは別にあり、どの会話を開いているかは分からない。
+/// 会話が最後に動く前からあった、同じフォルダの1つだけを選ぶ。
+pub fn viewer_of<'a>(
+    harness: Harness,
+    cwd: Option<&Path>,
+    last_io: Millis,
+    table: &'a ProcessTable,
+) -> Option<&'a ProcessInfo> {
+    let is_viewer = |process: &&ProcessInfo| {
+        process.name == "opencode"
+            && !process.args.iter().any(|arg| arg == "serve")
+            && process.cwd.as_deref() == cwd
+            && process.started_at <= last_io
+    };
+    if harness != Harness::OpenCode || cwd.is_none() {
+        return None;
+    }
+    let mut viewers = table.iter().filter(is_viewer);
+    viewers.next().filter(|_| viewers.next().is_none())
+}
+
 /// 多数のスレッドが共有する Codex のサーバー。
 pub fn is_server(process: &ProcessInfo) -> bool {
     process.args.iter().any(|arg| arg == "app-server")
@@ -413,6 +518,7 @@ pub fn origin_of(log: &LogFacts) -> Origin {
         "antigravity-cli" => Origin::AgyCli,
         "antigravity" => Origin::Antigravity,
         "grok" => Origin::GrokCli,
+        "opencode" => Origin::OpenCodeCli,
         "codex-tui" | "codex_exec" | "codex_cli_rs" => Origin::CodexCli,
         "Codex Desktop" => Origin::ChatGpt,
         "t3-code" | "T3 Code" | "antigravity-acp" => Origin::T3Code,
@@ -574,6 +680,7 @@ mod tests {
             claude: Some(records.to_vec()),
             codex_cli: HashMap::new(),
             codex_asking: HashMap::new(),
+            opencode: PathBuf::new(),
             own_pid,
             now: NOW,
         };
@@ -621,6 +728,7 @@ mod tests {
                     .map(|one| ("s".to_owned(), one))
                     .into_iter()
                     .collect(),
+                opencode: PathBuf::new(),
                 own_pid: 1,
                 now: NOW,
             };
@@ -636,6 +744,153 @@ mod tests {
 
         log.pending[0].needs_approval = false;
         assert_eq!(activity(&log, &[&server], None), None);
+    }
+
+    /// OpenCode のサーバーと、そこで動かすもの。
+    fn opencode(processes: &[ProcessInfo], log: &LogFacts, origin: Origin) -> Attached {
+        let scan = Scan {
+            table: Some(ProcessTable::new(processes.iter().cloned())),
+            claude: None,
+            codex_cli: HashMap::new(),
+            codex_asking: HashMap::new(),
+            opencode: "/data/opencode.db".into(),
+            own_pid: 1,
+            now: NOW,
+        };
+        let mut tracker = ProcessTracker::default();
+        tracker.attach("opencode:s", Harness::OpenCode, origin, log, &scan)
+    }
+
+    fn server(pid: u32, parent: u32, started_at: Millis) -> ProcessInfo {
+        ProcessInfo {
+            name: "opencode".into(),
+            conversations: vec!["/data/opencode.db".into()],
+            ..process(
+                pid,
+                parent,
+                pid,
+                started_at,
+                "/bin/opencode serve --service",
+            )
+        }
+    }
+
+    fn called(name: &str, detail: &str, before: Millis) -> PendingTool {
+        PendingTool {
+            id: "c1".into(),
+            call: ToolCall {
+                name: name.into(),
+                detail: Some(detail.into()),
+            },
+            started_at: NOW - before,
+            timeout: None,
+            question: None,
+            needs_approval: true,
+        }
+    }
+
+    #[test]
+    fn opencode_waits_for_permission_until_something_starts() {
+        let daemon = ProcessInfo {
+            name: "opencode-pty".into(),
+            ..process(18, 17, 18, 50_000, "opencode-pty daemon")
+        };
+        let run = |command: &str| {
+            let args = ["/bin/sh", "-c", command].map(str::to_owned);
+            ProcessInfo {
+                args: args.into(),
+                ..process(19, 18, 19, NOW - 60_000, "sh")
+            }
+        };
+        let activity = |tool: PendingTool, more: &[ProcessInfo]| {
+            let mut log = log(None);
+            log.pending = vec![tool];
+            let mut processes = vec![server(17, 1, 50_000), daemon.clone()];
+            processes.extend_from_slice(more);
+            opencode(&processes, &log, Origin::OpenCodeCli)
+                .facts
+                .activity
+        };
+        let asked = |before: Millis| {
+            let since = Some(NOW - before);
+            Some(Activity::Asking { since })
+        };
+        let shell = |before| called("shell", "pnpm test", before);
+        assert_eq!(activity(shell(60_000), &[]), asked(60_000));
+        assert_eq!(activity(shell(LAUNCH_SKEW - 1), &[]), None);
+        assert_eq!(activity(shell(60_000), &[run("cd a && pnpm test")]), None);
+        // ほかの会話が動かしているコマンドは、許可した証拠にならない。
+        let other = [run("cargo build"), process(20, 19, 19, NOW, "cargo build")];
+        assert_eq!(activity(shell(60_000), &other), asked(60_000));
+        // 前から動いているもの。
+        let old = process(21, 17, 17, 50_000, "node mcp.js");
+        assert_eq!(activity(shell(60_000), &[old]), asked(60_000));
+
+        let write = |before| called("write", "a.rs", before);
+        assert_eq!(activity(write(QUICK - 1), &[]), None);
+        assert_eq!(activity(write(QUICK), &[run("cargo build")]), asked(QUICK));
+        let formatter = process(22, 17, 17, NOW, "prettier a.ts");
+        assert_eq!(activity(write(QUICK), &[formatter]), None);
+
+        let mut fetch = called("webfetch", "https://example.com", 60_000);
+        fetch.needs_approval = false;
+        assert_eq!(activity(fetch, &[]), None);
+        let mut question = called("question", "", 0);
+        question.question = Some("どちら？".into());
+        assert_eq!(activity(question, &[]), asked(0));
+    }
+
+    #[test]
+    fn an_opencode_server_is_shared_and_its_end_is_noticed() {
+        let cli = |processes: &[ProcessInfo]| {
+            let attached = opencode(processes, &log(None), Origin::OpenCodeCli);
+            (attached.view.state, attached.facts.activity)
+        };
+        let own = opencode(&[server(17, 1, 50_000)], &log(None), Origin::OpenCodeCli);
+        assert_eq!(own.view.blocked, Some(TerminateBlock::Shared));
+        assert_eq!(own.facts.liveness, Liveness::Alive);
+        assert_eq!(own.started_at, Some(50_000));
+        // 画面だけでは、会話は動かない。別の DB を開いているものも数えない。
+        let mut screen = server(18, 1, 50_000);
+        screen.conversations.clear();
+        assert_eq!(cli(&[screen]).0, ProcessState::Ended);
+        let mut other = server(19, 1, 50_000);
+        other.conversations = vec!["/other/opencode.db".into()];
+        assert_eq!(cli(&[other]).0, ProcessState::Ended);
+        // 処理の途中で、サーバーが動き直した。
+        let idle = (ProcessState::Shared, Some(Activity::Idle));
+        assert_eq!(cli(&[server(17, 1, 70_000)]), idle);
+        // どちらが動かしているか分からない。
+        let two = [server(17, 1, 50_000), server(20, 1, 50_000)];
+        assert_eq!(cli(&two), (ProcessState::Unknown, None));
+
+        let app = process(30, 1, 30, 1_000, "/Applications/T3_Code.app/t3code");
+        let both = [app, server(17, 1, 50_000), server(31, 30, 50_000)];
+        let pid = |origin| opencode(&both, &log(None), origin).view.pid;
+        assert_eq!(pid(Origin::T3Code), Some(31));
+        assert_eq!(pid(Origin::OpenCodeCli), Some(17));
+    }
+
+    #[test]
+    fn only_a_screen_that_can_show_the_conversation_is_chosen() {
+        let screen = |pid, started_at, cwd: &str| ProcessInfo {
+            name: "opencode".into(),
+            cwd: Some(cwd.into()),
+            ..process(pid, 1, pid, started_at, "opencode")
+        };
+        let found = |processes: &[ProcessInfo]| {
+            let table = ProcessTable::new(processes.iter().cloned());
+            let cwd = Some(Path::new("/w"));
+            viewer_of(Harness::OpenCode, cwd, 60_000, &table).map(|one| one.pid)
+        };
+        let own = screen(10, 50_000, "/w");
+        let mut background = server(17, 1, 50_000);
+        background.cwd = Some("/w".into());
+        let elsewhere = screen(11, 50_000, "/x");
+        assert_eq!(found(&[own.clone(), elsewhere, background]), Some(10));
+        // 会話が最後に動いた後に開いた画面は、別の会話を開いている。
+        assert_eq!(found(&[screen(12, 70_000, "/w")]), None);
+        assert_eq!(found(&[own, screen(13, 50_000, "/w")]), None);
     }
 
     #[test]
@@ -689,6 +944,7 @@ mod tests {
                 claude: None,
                 codex_cli: HashMap::new(),
                 codex_asking: HashMap::new(),
+                opencode: PathBuf::new(),
                 own_pid: 0,
                 now: NOW,
             };
@@ -740,6 +996,7 @@ mod tests {
                 claude,
                 codex_cli: HashMap::new(),
                 codex_asking: HashMap::new(),
+                opencode: PathBuf::new(),
                 own_pid: 0,
                 now: NOW,
             };

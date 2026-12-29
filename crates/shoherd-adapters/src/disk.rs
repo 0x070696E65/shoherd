@@ -574,6 +574,8 @@ pub fn conversation_at(homes: &HarnessHomes, harness: Harness, log: &Path) -> Op
             let folder = log.ancestors().nth(2)?;
             (folder, grok::conversation_id(log)?, grok::stored(folder))
         }
+        // ほかの会話と同じ DB にあり、1つだけを移せない。
+        Harness::OpenCode => return None,
     };
     let mut found = with_children(harness, folder, stored).into_iter();
     let found = found.find(|one| one.conversation.session_id == id)?;
@@ -696,6 +698,7 @@ pub(crate) mod tests {
             cmux: dir.join("cmux"),
             gemini: dir.join("gemini"),
             grok: dir.join("grok"),
+            opencode: dir.join("opencode"),
             others: Vec::new(),
         }
     }

@@ -7,6 +7,7 @@ mod claude;
 mod codex;
 mod contents;
 mod grok;
+mod opencode;
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -19,6 +20,8 @@ use shoherd_core::{Action, Call, Harness, Millis, ModelCall};
 
 use self::contents::Notes;
 pub use self::contents::read_contents;
+pub(crate) use self::opencode::output as opencode_output;
+use crate::context::context_files;
 use crate::discover::entries;
 use crate::lines::{next_line_start, read_lines};
 use crate::log::parse_time;
@@ -49,6 +52,9 @@ impl CallReader {
 
     /// `since` より後のやりとり。終わっていないものも含む。
     pub fn read(&mut self, since: Millis) -> io::Result<Vec<Call>> {
+        if self.harness == Harness::OpenCode {
+            return opencode::calls(&self.log, since);
+        }
         let logs = self.logs();
         self.files.retain(|path, _| logs.contains(path));
         let mut calls = Vec::new();
@@ -70,6 +76,9 @@ impl CallReader {
 
     /// 読むファイル。どれかが変われば、やりとりも変わる。
     pub fn files(&self) -> Vec<PathBuf> {
+        if self.harness == Harness::OpenCode {
+            return context_files(self.harness, &self.log);
+        }
         let mut files = self.logs();
         if self.harness == Harness::Agy {
             files.extend(agy::files(&self.log));
@@ -87,7 +96,7 @@ impl CallReader {
                 logs.extend(entries(&folder, false).map(|(path, _)| path).filter(is_log));
             }
             Harness::Grok => logs.push(self.log.with_file_name(crate::grok::UPDATES)),
-            Harness::Codex | Harness::Agy => {}
+            Harness::Codex | Harness::Agy | Harness::OpenCode => {}
         }
         logs
     }
@@ -109,6 +118,21 @@ fn parser(harness: Harness) -> Box<dyn CallParser> {
         Harness::Codex => Box::<codex::Parser>::default(),
         Harness::Agy => Box::<agy::Parser>::default(),
         Harness::Grok => Box::<grok::Parser>::default(),
+        Harness::OpenCode => Box::<Nothing>::default(),
+    }
+}
+
+/// 行に分かれたファイルがないもの。
+#[derive(Default)]
+struct Nothing(Book);
+
+impl CallParser for Nothing {
+    fn push(&mut self, _: &[u8]) {}
+
+    fn collect(&self, _: &mut Vec<Call>) {}
+
+    fn book(&mut self) -> &mut Book {
+        &mut self.0
     }
 }
 

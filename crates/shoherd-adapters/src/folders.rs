@@ -380,6 +380,7 @@ mod tests {
             cmux: home.join(".cmuxterm"),
             gemini: home.join(".gemini"),
             grok: home.join(".grok"),
+            opencode: home.join(".local/share/opencode"),
             others: Vec::new(),
         };
         let now = to_millis(Ok(std::time::SystemTime::now())).unwrap();

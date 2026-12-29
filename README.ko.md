@@ -19,6 +19,7 @@
   <a href="#지원하는-도구"><img src="https://img.shields.io/badge/Codex-supported-blueviolet" alt="Codex: supported"></a>
   <a href="#지원하는-도구"><img src="https://img.shields.io/badge/Antigravity-supported-blueviolet" alt="Antigravity: supported"></a>
   <a href="#지원하는-도구"><img src="https://img.shields.io/badge/Grok_Build-supported-blueviolet" alt="Grok Build: supported"></a>
+  <a href="#지원하는-도구"><img src="https://img.shields.io/badge/OpenCode-supported-blueviolet" alt="OpenCode: supported"></a>
 </p>
 
 <p align="center">
@@ -49,7 +50,7 @@ ShoHerd는 맡겨 두고 보이지 않게 된 에이전트의 작업을 다시 �
 - **대화와 메모리:** 무엇을 기록하고, 무엇을 기억하는지
 - **파일:** 무엇을 만들고, 공간을 얼마나 차지하는지
 
-Claude Code, Codex, Antigravity, Grok을 지원합니다. 평소 사용 방식을 바꿀 필요가 없고, ShoHerd가 대화 내용을 외부로 보내는 일도 없습니다.
+Claude Code, Codex, Antigravity, Grok, OpenCode를 지원합니다. 평소 사용 방식을 바꿀 필요가 없고, ShoHerd가 대화 내용을 외부로 보내는 일도 없습니다.
 
 <p align="center"><img src="docs/images/sessions.ko.webp" alt="ShoHerd의 세션 목록. 상태, 경과 시간, 충돌 경고가 표시됨"></p>
 
@@ -98,6 +99,7 @@ Claude Code, Codex, Antigravity, Grok을 지원합니다. 평소 사용 방식�
 | Codex(CLI와 ChatGPT 앱) | 지원 | 지원 | 지원 |
 | Antigravity(`agy` CLI와 앱) | 지원 | 지원 | 미지원 |
 | Grok Build(CLI) | 지원(도구 정의 제외) | 지원 | 미지원 |
+| OpenCode 2(CLI) | 지원(시스템 프롬프트와 도구 정의 제외) | 미지원 | 미지원 |
 
 T3 Code, cmux, Orca, Herdr에서 시작한 세션은 해당 앱의 세션으로 표시되며, 제목을 클릭하면 그 앱으로 이동합니다. Claude 데스크톱 앱에서 시작한 세션은 표시하지 않습니다. 일부는 클라우드에서 실행되어 컴퓨터에 기록이 남지 않기 때문입니다.
 
@@ -158,6 +160,8 @@ ShoHerd의 설정은 macOS에서는 `~/Library/Application Support/app.product.s
 ## 알려진 제한 사항
 
 - 각 도구는 데이터 저장 방식을 공개하지 않습니다. 도구가 업데이트되면 ShoHerd가 대응할 때까지 일부 기능이 동작하지 않을 수 있습니다.
+- OpenCode는 권한을 요청한 사실을 기록하지 않습니다. 명령이나 파일 변경이 몇 초가 지나도 시작되지 않으면 권한 대기로 표시합니다. 웹 페이지와 MCP 서버의 권한 대기는 알 수 없습니다.
+- OpenCode는 모든 세션을 하나의 백그라운드 프로세스에서 실행하므로, 세션을 하나씩 종료할 수 없습니다.
 - 송수신량은 macOS에서만, 그리고 ShoHerd가 실행 중일 때만 측정됩니다.
 - Linux에서는 Ubuntu 24.04에서 자동 테스트가 모두 통과하지만, 트레이, 알림, 효과음, 다른 앱 열기는 실제 데스크톱에서 시험하지 않았습니다.
 
@@ -169,6 +173,6 @@ ShoHerd의 설정은 macOS에서는 `~/Library/Application Support/app.product.s
 
 [MIT](LICENSE) 라이선스입니다. 사용한 라이브러리의 라이선스는 앱의 설정 > 앱 정보에서 볼 수 있습니다.
 
-ShoHerd는 비공식 프로젝트이며 Anthropic, OpenAI, Google, xAI, T3 Tools, cmux, Herdr, Orca와 제휴 관계가 없고 승인을 받지도 않았습니다. 제품 이름과 로고는 각 소유자의 것이며 MIT 라이선스가 적용되지 않습니다. macOS에서는 컴퓨터에 설치된 도구의 아이콘을 표시합니다.
+ShoHerd는 비공식 프로젝트이며 Anthropic, OpenAI, Google, xAI, OpenCode, T3 Tools, cmux, Herdr, Orca와 제휴 관계가 없고 승인을 받지도 않았습니다. 제품 이름과 로고는 각 소유자의 것이며 MIT 라이선스가 적용되지 않습니다. macOS에서는 컴퓨터에 설치된 도구의 아이콘을 표시합니다.
 
 이름은 ‘무리’를 뜻하는 영어 herd에서 따왔습니다. 에이전트 무리를 늘 눈앞에 두자는 뜻입니다.

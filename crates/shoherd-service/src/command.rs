@@ -42,13 +42,14 @@ pub fn prepare(tool: &Tool) -> Option<Command> {
     Some(command)
 }
 
-/// データの場所を伝える環境変数。agy にはない。
+/// データの場所を伝える環境変数。agy と OpenCode にはない。
 pub fn variable(harness: Harness) -> Option<&'static str> {
     match harness {
         Harness::ClaudeCode => Some("CLAUDE_CONFIG_DIR"),
         Harness::Codex => Some("CODEX_HOME"),
         Harness::Grok => Some("GROK_HOME"),
-        Harness::Agy => None,
+        // データだけを分けることはできない。
+        Harness::Agy | Harness::OpenCode => None,
     }
 }
 
@@ -58,12 +59,14 @@ pub fn name_of(harness: Harness) -> &'static str {
         Harness::Codex => "codex",
         Harness::Agy => "agy",
         Harness::Grok => "grok",
+        Harness::OpenCode => "opencode",
     }
 }
 
 /// エージェントを動かすプロセスの名前か。配布されている Grok の名前には、OS の名前が付く。
 pub fn is_agent(process: &str) -> bool {
-    matches!(process, "claude" | "codex" | "agy" | "grok") || process.starts_with("grok-")
+    let names = ["claude", "codex", "agy", "grok", "opencode"];
+    names.contains(&process) || process.starts_with("grok-")
 }
 
 /// 設定で決めていないときに使うコマンド。
@@ -96,7 +99,8 @@ fn search_path() -> &'static str {
         let output = String::from_utf8_lossy(&output);
         let found = output.lines().find_map(|line| line.strip_prefix(MARK));
         let home = env::home_dir().unwrap_or_default();
-        let usual = [".local/bin", ".local/share/mise/shims"].map(|dir| home.join(dir));
+        let usual =
+            [".local/bin", ".local/share/mise/shims", ".opencode/bin"].map(|dir| home.join(dir));
         let usual = usual.iter().filter_map(|dir| dir.to_str());
         let system = ["/opt/homebrew/bin", "/usr/local/bin"];
         let all = found.into_iter().chain([own.as_str()]);
@@ -168,6 +172,7 @@ pub fn unusual(harness: Harness, path: &Path, home: Option<&Path>) -> Option<Pat
         Harness::Codex => ".codex",
         Harness::Agy => ".gemini",
         Harness::Grok => ".grok",
+        Harness::OpenCode => ".local/share/opencode",
     };
     let is_usual = home.is_some_and(|home| home.join(usual) == path);
     (!is_usual).then(|| path.to_owned())

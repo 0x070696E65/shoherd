@@ -45,7 +45,12 @@ pub fn command(
 ) -> Option<Vec<String>> {
     let is_cli = matches!(
         session.origin,
-        Origin::ClaudeCli | Origin::CodexCli | Origin::AgyCli | Origin::GrokCli | Origin::Herdr
+        Origin::ClaudeCli
+            | Origin::CodexCli
+            | Origin::AgyCli
+            | Origin::GrokCli
+            | Origin::OpenCodeCli
+            | Origin::Herdr
     );
     let id = &session.session_id;
     if !is_cli || !is_plain(id) || !has_ended(session, table) {
@@ -55,6 +60,7 @@ pub fn command(
         Harness::ClaudeCode | Harness::Grok => "--resume",
         Harness::Codex => "resume",
         Harness::Agy => "--conversation",
+        Harness::OpenCode => "--session",
     };
     let mut command = Vec::new();
     // ふだんと違う場所のログは、CLI にも場所を伝えないと見つからない。
@@ -80,6 +86,8 @@ fn is_plain(id: &str) -> bool {
 fn has_ended(session: &Session, table: &ProcessTable) -> bool {
     match session.process.state {
         ProcessState::Ended => true,
+        // 画面を閉じても、サーバーは残る。動いている会話を2つの画面で開いても、同じものが見えるだけ。
+        _ if session.harness == Harness::OpenCode => true,
         // Codex のサーバーが常駐していると、CLI が終わっていても「不明」になる。
         ProcessState::Unknown if session.harness == Harness::Codex => !table
             .iter()

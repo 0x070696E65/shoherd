@@ -222,6 +222,8 @@ pub enum Origin {
     /// Antigravity のデスクトップアプリ
     Antigravity,
     GrokCli,
+    #[serde(rename = "opencode-cli")]
+    OpenCodeCli,
     VsCode,
     Unknown,
 }

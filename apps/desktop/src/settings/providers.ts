@@ -18,6 +18,7 @@ export const PROVIDER_NAMES: Record<Harness, string> = {
   codex: "Codex",
   agy: "Antigravity",
   grok: "Grok Build",
+  opencode: "OpenCode",
 };
 
 /** 入っていないか。設定で決めた場所にコマンドがないだけなら、入っている。 */

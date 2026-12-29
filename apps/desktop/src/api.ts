@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 // crates/shoherd-service の api.rs と、crates/shoherd-core の型に合わせる。
 
-export type Harness = "claude-code" | "codex" | "agy" | "grok";
+export type Harness = "claude-code" | "codex" | "agy" | "grok" | "opencode";
 export type Origin =
   | "claude-cli"
   | "codex-cli"
@@ -14,6 +14,7 @@ export type Origin =
   | "agy-cli"
   | "antigravity"
   | "grok-cli"
+  | "opencode-cli"
   | "vs-code"
   | "unknown";
 export type Status =
@@ -259,6 +260,7 @@ export interface Settings {
   codex: boolean;
   agy: boolean;
   grok: boolean;
+  opencode: boolean;
   /** セッションを始めたアプリごとの、監視するか */
   chatGpt: boolean;
   antigravity: boolean;
@@ -278,6 +280,7 @@ export interface Settings {
   codexCommand: string | null;
   agyCommand: string | null;
   grokCommand: string | null;
+  opencodeCommand: string | null;
   stalledMinutes: number;
   orphanSeconds: number;
   repeatMinutes: number;
@@ -383,7 +386,8 @@ export type DiskSource =
   | "cmux"
   | "orca"
   | "agy"
-  | "grok";
+  | "grok"
+  | "opencode";
 /** ツールが自分で管理しているデータの種類 */
 export type ToolDataKind =
   | "virtual-machine"

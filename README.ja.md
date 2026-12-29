@@ -19,6 +19,7 @@
   <a href="#対応しているツール"><img src="https://img.shields.io/badge/Codex-supported-blueviolet" alt="Codex: supported"></a>
   <a href="#対応しているツール"><img src="https://img.shields.io/badge/Antigravity-supported-blueviolet" alt="Antigravity: supported"></a>
   <a href="#対応しているツール"><img src="https://img.shields.io/badge/Grok_Build-supported-blueviolet" alt="Grok Build: supported"></a>
+  <a href="#対応しているツール"><img src="https://img.shields.io/badge/OpenCode-supported-blueviolet" alt="OpenCode: supported"></a>
 </p>
 
 <p align="center">
@@ -49,7 +50,7 @@ ShoHerd は、任せきりで見えなくなったエージェントの仕事を
 - **会話とメモリ:** 何を記録し、何を覚えているか
 - **ファイル:** 何を作り、どれだけ容量を使っているか
 
-Claude Code、Codex、Antigravity、Grok に対応しています。いつもの使い方を変える必要はなく、ShoHerd が会話の内容を外に送ることもありません。
+Claude Code、Codex、Antigravity、Grok、OpenCode に対応しています。いつもの使い方を変える必要はなく、ShoHerd が会話の内容を外に送ることもありません。
 
 <p align="center"><img src="docs/images/sessions.ja.webp" alt="ShoHerd のセッション一覧。状態、経過時間、衝突の警告が並ぶ"></p>
 
@@ -98,6 +99,7 @@ macOS と Linux のデスクトップアプリで、メニューバーに常駐�
 | Codex（CLI と ChatGPT アプリ） | 対応 | 対応 | 対応 |
 | Antigravity（CLI の `agy` とアプリ） | 対応 | 対応 | なし |
 | Grok Build（CLI） | 対応（ツールの定義を除く） | 対応 | なし |
+| OpenCode 2（CLI） | 対応（システムプロンプトとツールの定義を除く） | なし | なし |
 
 T3 Code、cmux、Orca、Herdr から始めたセッションは、そのアプリのものとして並び、作業名を押すとそのアプリが開きます。Claude のデスクトップアプリから始めたセッションは出しません。クラウドで動いて、この PC に記録が残らないものがあるためです。
 
@@ -158,6 +160,8 @@ ShoHerd の設定は、macOS では `~/Library/Application Support/app.product.s
 ## 知っておいてほしいこと
 
 - 各ツールは、データの保存のしかたを公開していません。ツールが更新されると、ShoHerd が対応するまで一部が動かなくなることがあります。
+- OpenCode は、許可を求めたことを記録しません。コマンドやファイルの変更が数秒たっても始まらないときに、許可待ちと表示します。Web ページと MCP サーバーの許可待ちは分かりません。
+- OpenCode はすべてのセッションを1つのプロセスで動かすため、セッションごとに終了させることはできません。
 - 送受信の量は macOS だけで測り、測れるのは ShoHerd が動いている間だけです。
 - Linux では、Ubuntu 24.04 で自動テストがすべて通っています。トレイ、通知、効果音、ほかのアプリを開く動作は、実際のデスクトップで試していません。
 
@@ -169,6 +173,6 @@ ShoHerd の設定は、macOS では `~/Library/Application Support/app.product.s
 
 [MIT](LICENSE) です。使用しているライブラリのライセンスは、アプリの「設定」の「アプリについて」で読めます。
 
-ShoHerd は非公式のプロジェクトで、Anthropic、OpenAI、Google、xAI、T3 Tools、cmux、Herdr、Orca とは提携しておらず、承認も受けていません。製品名とロゴは各社のもので、MIT ライセンスの対象ではありません。macOS では、PC に入っているアプリのアイコンを表示します。
+ShoHerd は非公式のプロジェクトで、Anthropic、OpenAI、Google、xAI、OpenCode、T3 Tools、cmux、Herdr、Orca とは提携しておらず、承認も受けていません。製品名とロゴは各社のもので、MIT ライセンスの対象ではありません。macOS では、PC に入っているアプリのアイコンを表示します。
 
 名前は「群れ」を意味する英語の herd から付けました。

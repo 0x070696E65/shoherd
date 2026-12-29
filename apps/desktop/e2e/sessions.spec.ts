@@ -97,7 +97,7 @@ test("ツールは最初からすべて選んであり、チェックを外し�
   await expect(filter).toHaveText("全ツール");
   const menu = await openTools(page);
   const boxes = menu.getByRole("checkbox");
-  await expect(boxes).toHaveCount(process.platform === "darwin" ? 12 : 11);
+  await expect(boxes).toHaveCount(process.platform === "darwin" ? 13 : 12);
   expect(
     await boxes.evaluateAll((all: HTMLInputElement[]) => all.every((box) => box.checked)),
   ).toBe(true);
@@ -114,7 +114,7 @@ test("ツールは最初からすべて選んであり、チェックを外し�
   // 選んだ内容は、開き直しても残る。
   await page.reload();
   await expect(count).toHaveText(String(total - 2));
-  await expect(filter).toHaveText(process.platform === "darwin" ? "ツール 9/11" : "ツール 8/10");
+  await expect(filter).toHaveText(process.platform === "darwin" ? "ツール 10/12" : "ツール 9/11");
   await openTools(page);
   await menu.getByLabel("全ツール").check();
   await expect(count).toHaveText(String(total));

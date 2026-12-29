@@ -19,6 +19,7 @@ export const SOURCE_NAMES: Record<DiskSource, string> = {
   orca: "Orca",
   agy: "Antigravity (agy)",
   grok: "Grok",
+  opencode: "OpenCode",
 };
 
 type Icons = Pick<Info, "appIcons" | "toolIcons">;

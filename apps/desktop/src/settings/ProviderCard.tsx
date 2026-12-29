@@ -51,6 +51,12 @@ const TOOLS: Tool[] = [
   },
   { harness: "agy", program: "agy", watched: "agy", command: "agyCommand" },
   { harness: "grok", program: "grok", watched: "grok", command: "grokCommand" },
+  {
+    harness: "opencode",
+    program: "opencode",
+    watched: "opencode",
+    command: "opencodeCommand",
+  },
 ];
 
 interface Props {
@@ -157,16 +163,18 @@ function State({ account, showsVersion = false }: StateProps) {
   const version = showsVersion && account?.version;
   return (
     <span className={`setting-note provider-state ${state}`}>
-      <Divided items={present([t(text), version && `v${version}`])} oneLine />
+      <Divided items={present([text && t(text), version && `v${version}`])} oneLine />
     </span>
   );
 }
 
-function describe(account: Provider | null): [string, Key] {
+function describe(account: Provider | null): [string, Key | null] {
   if (!account) return ["off", "providers.unknown"];
   if (isMissing(account)) return ["off", "providers.notInstalled"];
   if (!account.installed) return ["off", "providers.missing"];
   if (account.home && !account.exists) return ["out", "providers.noFolder"];
+  // どの会社にもログインせずに使えるので、版だけを出す。
+  if (account.harness === "opencode" && account.version) return ["off", null];
   if (account.signedIn === null) return ["off", "providers.unknown"];
   return account.signedIn ? ["in", "providers.signedIn"] : ["out", "providers.signedOut"];
 }
