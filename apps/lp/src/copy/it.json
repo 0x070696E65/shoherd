@@ -42,6 +42,10 @@
       "title": "Sostituisci la pecora con l’icona che vuoi",
       "body": "La pecora nella barra dei menu può diventare altro. Descrivi ciò che vuoi e un agente disegna un’icona animata."
     },
+    "light": {
+      "title": "Sempre di guardia, leggero in memoria",
+      "body": "ShoHerd usa circa {closed} MB di memoria quando sorveglia a finestra chiusa, e circa {open} MB quando la finestra è aperta."
+    },
     "privacy": {
       "title": "Le tue conversazioni restano sul tuo computer",
       "body": "Nessun account, nessuna telemetria."
@@ -89,5 +93,11 @@
       "prompt": "Un razzo in volo"
     }
   ],
+  "weight": {
+    "about": "Circa",
+    "unit": "MB",
+    "whole": "Tutta la memoria di un Mac da 8 GB",
+    "note": "Misurato con la versione 0.1.4 su un Mac con M5 Pro. Varia in base al numero di sessioni e ad altri fattori."
+  },
   "end": ["Lascia che la pecora", "sorvegli i tuoi agenti"]
 }

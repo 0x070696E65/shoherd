@@ -42,6 +42,10 @@
       "title": "Troque a ovelha pelo ícone que quiser",
       "body": "A ovelha na barra de menus pode virar outra coisa. Descreva o que você quer e um agente desenha um ícone que se move."
     },
+    "light": {
+      "title": "Sempre de olho, leve na memória",
+      "body": "O ShoHerd usa cerca de {closed} MB de memória enquanto vigia com a janela fechada, e cerca de {open} MB com a janela aberta."
+    },
     "privacy": {
       "title": "Suas conversas ficam no seu computador",
       "body": "Sem conta, sem telemetria."
@@ -85,5 +89,11 @@
       "prompt": "Um foguete em voo"
     }
   ],
+  "weight": {
+    "about": "Cerca de",
+    "unit": "MB",
+    "whole": "Toda a memória de um Mac de 8 GB",
+    "note": "Medido com a versão 0.1.4 em um Mac com M5 Pro. Varia conforme o número de sessões e outros fatores."
+  },
   "end": ["Deixe a ovelha", "vigiar seus agentes"]
 }

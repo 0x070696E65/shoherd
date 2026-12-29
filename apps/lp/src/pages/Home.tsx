@@ -12,6 +12,8 @@ import { Phrases, Sentences } from "../parts/Phrases";
 import { Sheep } from "../parts/Sheep";
 import { Sounds } from "../parts/Sounds";
 import { ToolIcon, toolName, TOOLS } from "../parts/Tool";
+import { Weight } from "../parts/Weight";
+import { MEMORY } from "../shared/memory";
 import { LINKS, ORIGIN, type Click } from "../site";
 import { Page } from "./Page";
 
@@ -127,6 +129,21 @@ export function Home({ locale }: { locale: Locale }) {
             <Words {...sections.icons} />
           </section>
         </div>
+
+        <section className="wrap light">
+          <div className="words">
+            <h2>
+              <Phrases>{sections.light.title}</Phrases>
+            </h2>
+            <p>
+              {sections.light.body
+                .replace("{closed}", String(MEMORY.closed))
+                .replace("{open}", String(MEMORY.open))}
+            </p>
+            <small>{copy.weight.note}</small>
+          </div>
+          <Weight weight={copy.weight} />
+        </section>
 
         <section className="wrap private">
           <Words {...sections.privacy} />

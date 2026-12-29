@@ -42,6 +42,10 @@
       "title": "Remplacez le mouton par l’icône de votre choix",
       "body": "Le mouton de la barre des menus peut devenir autre chose. Décrivez ce que vous voulez, et un agent dessine une icône animée."
     },
+    "light": {
+      "title": "Toujours aux aguets, léger en mémoire",
+      "body": "ShoHerd utilise environ {closed} Mo de mémoire quand il veille fenêtre fermée, et environ {open} Mo quand la fenêtre est ouverte."
+    },
     "privacy": {
       "title": "Vos conversations restent sur votre machine",
       "body": "Pas de compte, pas de télémétrie."
@@ -89,5 +93,11 @@
       "prompt": "Une fusée en vol"
     }
   ],
+  "weight": {
+    "about": "Environ",
+    "unit": "Mo",
+    "whole": "Toute la mémoire d’un Mac de 8 Go",
+    "note": "Mesuré avec la version 0.1.4 sur un Mac M5 Pro. Varie selon le nombre de sessions, entre autres."
+  },
   "end": ["Laissez le mouton", "surveiller vos agents"]
 }

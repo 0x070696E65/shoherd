@@ -3,6 +3,7 @@ const NAMES = {
   codex: "Codex",
   antigravity: "Antigravity",
   "grok-build": "Grok Build",
+  opencode: "OpenCode",
   "t3-code": "T3 Code",
   cmux: "cmux",
   orca: "Orca",

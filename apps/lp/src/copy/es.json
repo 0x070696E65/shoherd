@@ -42,6 +42,10 @@
       "title": "Cambia la oveja por el icono que quieras",
       "body": "La oveja de la barra de menús puede ser otra cosa. Describe lo que quieres y un agente dibuja un icono que se mueve."
     },
+    "light": {
+      "title": "Siempre atento, con poca memoria",
+      "body": "ShoHerd usa unos {closed} MB de memoria mientras vigila con la ventana cerrada, y unos {open} MB con la ventana abierta."
+    },
     "privacy": {
       "title": "Tus conversaciones no salen de tu equipo",
       "body": "Sin cuenta y sin telemetría."
@@ -89,5 +93,11 @@
       "prompt": "Un cohete en vuelo"
     }
   ],
+  "weight": {
+    "about": "Unos",
+    "unit": "MB",
+    "whole": "Toda la memoria de un Mac de 8 GB",
+    "note": "Medido con la versión 0.1.4 en un Mac con M5 Pro. Varía según el número de sesiones y otros factores."
+  },
   "end": ["Deja que la oveja", "vigile tus agentes"]
 }
