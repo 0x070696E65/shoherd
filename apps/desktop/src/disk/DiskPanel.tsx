@@ -28,6 +28,7 @@ import {
   cleanupTarget,
   entryName,
   entryNote,
+  isPermanent,
   isToolData,
   sourceIcon,
   SOURCE_NAMES,
@@ -203,8 +204,9 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
         <CleanupDialog
           prepare={() => api.planCleanup(view, open.entry.id, open.part?.name)}
           target={(plan) => cleanupTarget(open, plan?.count, shorten, t)}
-          mono
+          mono={!open.part?.title}
           note={cleanupNote(open, t)}
+          permanent={isPermanent(open.entry)}
           onClose={() => setOpen(undefined)}
           onDone={() => reload().catch(showError)}
         />

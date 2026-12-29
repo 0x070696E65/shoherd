@@ -400,7 +400,7 @@ export type ToolDataKind =
   | "sqlite"
   | "other";
 export type DiskKind = ToolDataKind | "created-folder" | "memory" | "history";
-type DiskLock = "database" | "managed";
+type DiskLock = "database" | "managed" | "one-by-one";
 /** エージェントが作ったフォルダの種類。移すと何を失うかが違う */
 type FolderKind = "rebuildable" | "worktree" | "unknown";
 

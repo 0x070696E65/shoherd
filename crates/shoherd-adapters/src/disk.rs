@@ -163,6 +163,30 @@ pub fn stamps_of(paths: &[PathBuf]) -> io::Result<Stamps> {
     Ok(stamps)
 }
 
+/// 会話の特徴。OpenCode の会話にはファイルがないので、DB の中の量と更新時刻にする。
+pub fn conversation_stamps(conversation: &Conversation) -> io::Result<Stamps> {
+    if conversation.harness != Harness::OpenCode {
+        return stamps_of(&conversation.paths);
+    }
+    let db = opencode::database(&conversation.root);
+    let mut stored = opencode::stored(&db)?;
+    let found = with_children(Harness::OpenCode, &conversation.root, stored.clone());
+    let mut found = found.into_iter().map(|one| one.conversation);
+    let found = found.find(|one| one.session_id == conversation.session_id);
+    let found = found.ok_or(io::ErrorKind::NotFound)?;
+    stored.retain(|one| one.id == found.session_id || found.children.contains(&one.id));
+    let stamps = stored.into_iter().map(|one| {
+        let changed = Duration::from_millis(u64::try_from(one.size.modified_at).unwrap_or(0));
+        let stamp = FileStamp {
+            len: one.size.bytes,
+            modified: Some(UNIX_EPOCH + changed),
+            inode: 0,
+        };
+        (db.join(one.id), stamp)
+    });
+    Ok(stamps.collect())
+}
+
 /// フォルダ全体を1つにまとめた特徴。中のファイルが数十万になるものは、1つずつ覚えない。
 pub fn folder_stamp(path: &Path) -> io::Result<Stamps> {
     let metadata = fs::symlink_metadata(path)?;
@@ -632,8 +656,10 @@ pub fn conversation_at(homes: &HarnessHomes, harness: Harness, log: &Path) -> Op
             let folder = log.ancestors().nth(2)?;
             (folder, grok::conversation_id(log)?, grok::stored(folder))
         }
-        // ほかの会話と同じ DB にあり、1つだけを移せない。
-        Harness::OpenCode => return None,
+        Harness::OpenCode => {
+            let (db, id) = opencode::split(log)?;
+            (db.parent()?, id, opencode::stored(db).ok()?)
+        }
     };
     let mut found = with_children(harness, folder, stored).into_iter();
     let found = found.find(|one| one.conversation.session_id == id)?;

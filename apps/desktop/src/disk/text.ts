@@ -100,7 +100,7 @@ export function cleanupTarget(
   shorten: (path: string) => string,
   t: Translator,
 ): string {
-  if (part) return shorten(part.name);
+  if (part) return part.title ?? shorten(part.name);
   const path = shorten(entry.location);
   if (entry.kind !== "history") return path;
   return t("cleanup.historyTarget", { path, count: count ?? entry.count });
@@ -112,8 +112,13 @@ const FOLDER_NOTES = {
   unknown: "cleanup.unknownNote",
 } as const;
 
+/** ゴミ箱に移せず、完全に消える会話か。会話ごとのファイルがない。 */
+export const isPermanent = ({ kind, lock }: DiskEntry) =>
+  kind === "history" && lock === "one-by-one";
+
 /** 確認画面に出す、移すとどうなるか。 */
 export function cleanupNote({ entry, part }: Cleanup, t: Translator): string {
+  if (isPermanent(entry)) return t("cleanup.permanentNote");
   if (entry.kind === "history") {
     const note = t(part ? "cleanup.sessionNote" : "cleanup.historyNote");
     if (entry.source !== "agy") return note;

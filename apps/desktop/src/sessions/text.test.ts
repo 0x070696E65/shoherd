@@ -12,6 +12,8 @@ test("会話をゴミ箱に移すとき、一覧に残るアプリの名前を�
   // 端末から動かしたものには、残る一覧がない。
   expect(note("claude-cli")).not.toContain("一覧");
   expect(note("cmux")).not.toContain("一覧");
+  const opencode = { origin: "opencode-cli", harness: "opencode" } as Session;
+  expect(conversationNote(opencode, translator("ja"))).toContain("元に戻せません");
 });
 
 test("アイコンだけではどのツールか分からないときは、名前も書く", () => {

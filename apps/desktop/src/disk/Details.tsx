@@ -13,7 +13,7 @@ import { Bone } from "../common/Bone";
 import { describeError } from "../common/errors";
 import { formatSize, formatTime } from "../common/format";
 import { useT, type Key, type Translator } from "../common/i18n";
-import { isToolData, SOURCE_NAMES } from "./text";
+import { isPermanent, isToolData, SOURCE_NAMES } from "./text";
 
 interface DetailsProps {
   id: string;
@@ -50,14 +50,16 @@ export function Details(props: DetailsProps) {
               part={part}
               name={part.title ?? shorten(part.name)}
               now={now}
-              // データベースの中の会話には、開くファイルがない。
-              onOpen={entry.kind === "history" && entry.lock ? undefined : onOpen}
+              // OpenCode の会話には、開くファイルがない。
+              onOpen={isPermanent(entry) ? undefined : onOpen}
             />
-            {entry.kind === "history" && !entry.lock && (
+            {entry.kind === "history" && (
               <button
                 type="button"
                 className="disk-icon cleanup"
-                aria-label={t("disk.cleanupLabel", { path: shorten(part.name) })}
+                aria-label={t(isPermanent(entry) ? "disk.deleteLabel" : "disk.cleanupLabel", {
+                  path: part.title ?? shorten(part.name),
+                })}
                 title={t(readOnly ? "app.readOnlyNote" : "cleanup.confirm")}
                 aria-disabled={readOnly}
                 onClick={() => onCleanup(part)}

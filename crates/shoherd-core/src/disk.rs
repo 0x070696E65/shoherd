@@ -57,7 +57,7 @@ impl From<Harness> for DiskSource {
     }
 }
 
-/// ゴミ箱に移せない理由。
+/// 行をまとめてゴミ箱に移せない理由。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum DiskLock {
@@ -65,6 +65,8 @@ pub enum DiskLock {
     Database,
     /// ツールが自分で管理しているデータ
     Managed,
+    /// 元に戻せないので、内訳から1件ずつ消す会話
+    OneByOne,
 }
 
 /// エージェントが作ったフォルダの種類。移すと何を失うかが違う。

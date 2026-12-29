@@ -139,7 +139,8 @@ const KEEPS_THREADS: Origin[] = ["t3-code", "chat-gpt", "orca", "agy-cli", "anti
 
 /** 会話をゴミ箱に移すと、どうなるか。 */
 export function conversationNote(session: Session, t: Translator): string {
-  const note = t("cleanup.sessionNote");
+  const isPermanent = session.harness === "opencode";
+  const note = t(isPermanent ? "cleanup.permanentNote" : "cleanup.sessionNote");
   if (!KEEPS_THREADS.includes(session.origin)) return note;
   return `${note} ${t("cleanup.appNote", { app: sourceName(session) })}`;
 }

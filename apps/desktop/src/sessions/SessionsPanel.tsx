@@ -439,6 +439,7 @@ export function SessionsPanel(props: Props) {
           prepare={() => api.planConversation(open.session.id)}
           target={() => `${placeName(open.session, t)} / ${titleOf(open.session)}`}
           note={conversationNote(open.session, t)}
+          permanent={open.session.harness === "opencode"}
           onClose={() => setOpen(undefined)}
           onDone={refresh}
         />

@@ -83,7 +83,7 @@ A aba Rede lista as requisições a modelos, servidores MCP, sites e hosts acess
 
 ![O armazenamento usado pelos agentes, com as pastas que eles criaram da maior para a menor](../images/storage.pt.webp)
 
-Os agentes deixam para trás `node_modules`, arquivos de build, worktrees e conversas antigas. O ShoHerd os encontra, mostra o tamanho e move para a Lixeira os que você escolher. Ele nunca exclui nada de forma permanente.
+Os agentes deixam para trás `node_modules`, arquivos de build, worktrees e conversas antigas. O ShoHerd os encontra, mostra o tamanho e move para a Lixeira os que você escolher. Só as conversas do OpenCode, que não podem ir para a Lixeira, são excluídas permanentemente, uma por vez e após a sua confirmação.
 
 ### Saber sem olhar
 
@@ -99,7 +99,7 @@ O app e o comando `shoherd` estão disponíveis em português, inglês, francês
 | Codex (CLI e app ChatGPT) | Sim | Sim | Sim |
 | Antigravity (CLI `agy` e app) | Sim | Sim | Ainda não |
 | Grok Build (CLI) | Sim, sem as definições das ferramentas | Sim | Sim |
-| OpenCode 2 (CLI) | Sim, sem o prompt do sistema e as definições das ferramentas | Sim, somente leitura | Sim |
+| OpenCode 2 (CLI) | Sim, sem o prompt do sistema e as definições das ferramentas | Sim | Sim |
 
 As sessões iniciadas pelo T3 Code, cmux, Orca ou Herdr aparecem como sendo desse app, e clicar no título leva você até lá. As sessões iniciadas no app de desktop do Claude não aparecem, porque algumas rodam na nuvem e não deixam registro no seu computador.
 
@@ -144,7 +144,7 @@ shoherd status          # Mostra onde os dados de cada ferramenta foram encontra
 
 ## Privacidade
 
-O ShoHerd apenas lê os dados das suas ferramentas. Ele só os altera quando você pede: ao mover algo para a Lixeira, ou ao entrar ou sair pela CLI da própria ferramenta. As chaves de API e os tokens ficam ocultos na tela.
+O ShoHerd apenas lê os dados das suas ferramentas. Ele só os altera quando você pede: ao mover algo para a Lixeira, ou ao excluir uma conversa do OpenCode, entrar ou sair pela CLI da própria ferramenta. As chaves de API e os tokens ficam ocultos na tela.
 
 Suas conversas e seus ajustes não são enviados a nenhum servidor do ShoHerd, porque ele não existe. O ShoHerd se conecta à internet apenas nestes casos:
 

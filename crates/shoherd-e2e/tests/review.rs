@@ -1233,7 +1233,14 @@ fn an_opencode_session_is_opened_again_unless_its_screen_is_open() {
     let opened = scene.world.fake.state().opened[1..].to_vec();
     assert_eq!(opened, [Destination::AppAt(app.into())]);
 
-    // ほかの会話も入った DB なので、1つだけは移せない。
-    assert!(scene.service.plan_conversation(id).is_err());
+    // 画面が開いている間は、一覧からも削除できない。
+    let plan = || scene.service.plan_conversation(id).unwrap();
+    assert_eq!(plan().in_use, [(InUse::Unknown, 1)]);
+    scene.world.fake.state().exit(41);
+    let done = scene.service.cleanup(plan().plan_id).unwrap();
+    assert_eq!((done.moved, done.failed), (1, 0));
+    assert_eq!(scene.world.fake.state().forgotten, ["ses_1"]);
+    let sessions = &scene.service.snapshot().sessions;
+    assert!(sessions.iter().all(|session| session.id != id));
     assert!(folder.join("opencode.db").exists());
 }

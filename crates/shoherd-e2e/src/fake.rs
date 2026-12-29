@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::Duration;
 
+use rusqlite::Connection;
 use serde_json::Value;
 use shoherd_adapters::{
     Moment, ProcessInfo, ProcessPlace, ProcessSource, ProcessTable, Resolver, TrafficSource,
@@ -37,6 +38,9 @@ pub struct State {
     /// ゴミ箱に移せないもの
     pub untrashable: HashSet<PathBuf>,
     pub after_trash: Option<Hook>,
+    /// 完全に消した OpenCode の会話
+    pub forgotten: Vec<String>,
+    pub cannot_forget: bool,
     pub opened: Vec<Destination>,
     /// アプリを開けない環境（Linux など）か
     pub cannot_open: bool,
@@ -333,6 +337,19 @@ impl Agent for Fake {
         };
         let name = login_file(tool.harness);
         fs::remove_file(home.join(name)).is_ok()
+    }
+
+    /// 偽の DB から、会話の行だけを消す。
+    fn forget(&self, _: &Tool, session_id: &str) -> bool {
+        let mut state = self.state();
+        if state.cannot_forget {
+            return false;
+        }
+        let db = Connection::open(self.root.join("opencode/opencode.db")).unwrap();
+        let sql = "DELETE FROM session_v2 WHERE id = ?1 OR parent_id = ?1";
+        db.execute(sql, [session_id]).unwrap();
+        state.forgotten.push(session_id.to_owned());
+        true
     }
 }
 

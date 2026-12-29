@@ -351,7 +351,7 @@ test("会話履歴は、agy と Grok の会話も出し、まだ会話がない�
   await expect(page.locator(".disk-row")).toContainText("Grok 会話 1 件");
 });
 
-test("OpenCode の会話は、題名で見せる。データベースの中にあるので、移せない", async ({
+test("OpenCode の会話は、題名で見せる。元に戻せないので、1件ずつ確かめて消す", async ({
   page,
   app,
 }) => {
@@ -362,10 +362,16 @@ test("OpenCode の会話は、題名で見せる。データベースの中に�
   await expect(line).toContainText("OpenCode 会話 1 件");
   await button(line, "会話ファイル").click();
   await expect(line.locator("li")).toContainText("変更をレビューして");
-  await expect(line.locator("li button")).toHaveCount(0);
-  await expect(line.locator(".cleanup")).toHaveCount(0);
+  await expect(line.locator("> .cleanup")).toHaveCount(0);
   await line.locator(".disk-lock").click();
-  await expect(page.getByRole("status").last()).toContainText("データベースのため");
+  await expect(page.getByRole("status").last()).toContainText("1件ずつ削除してください");
+  await button(line, "変更をレビューして を完全に削除").click();
+  const dialog = page.getByRole("dialog", { name: "削除しますか？" });
+  await expect(dialog.locator("dd").first()).toHaveText("変更をレビューして");
+  await expect(dialog).toContainText("ゴミ箱には入らず、元に戻せません");
+  await expect(button(dialog, "削除")).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect(line).toContainText("OpenCode 会話 1 件");
   // 保存先を開くと、データベースのファイルを示す。
   await line.locator(".disk-folder").click();
   await button(page, "保存先を開く").click();

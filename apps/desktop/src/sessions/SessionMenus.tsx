@@ -46,8 +46,7 @@ export function SessionMenu(props: SessionMenuProps) {
           {t("menu.exclude")}
         </MenuItem>
       )}
-      {/* OpenCode は、すべての会話を1つの DB に入れるので、1つだけを移せない。 */}
-      {!props.readOnly && session.harness !== "opencode" && (
+      {!props.readOnly && (
         <MenuItem danger onSelect={props.onTrash}>
           {t("menu.trash")}
         </MenuItem>

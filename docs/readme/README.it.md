@@ -83,7 +83,7 @@ La scheda Rete elenca le richieste a modelli, server MCP, siti web e host raggiu
 
 ![Lo spazio usato dagli agenti, con le cartelle che hanno creato dalla più grande alla più piccola](../images/storage.it.webp)
 
-Gli agenti lasciano dietro di sé `node_modules`, file di build, worktree e vecchie conversazioni. ShoHerd li trova, ne mostra la dimensione e sposta nel Cestino quelli che scegli. Non elimina mai nulla in modo definitivo.
+Gli agenti lasciano dietro di sé `node_modules`, file di build, worktree e vecchie conversazioni. ShoHerd li trova, ne mostra la dimensione e sposta nel Cestino quelli che scegli. Solo le conversazioni di OpenCode, che non possono finire nel Cestino, vengono eliminate definitivamente, una alla volta e dopo la tua conferma.
 
 ### Saperlo senza guardare
 
@@ -99,7 +99,7 @@ L’app e il comando `shoherd` sono disponibili in italiano, inglese, francese, 
 | Codex (CLI e app ChatGPT) | Sì | Sì | Sì |
 | Antigravity (CLI `agy` e app) | Sì | Sì | Non ancora |
 | Grok Build (CLI) | Sì, senza definizioni degli strumenti | Sì | Sì |
-| OpenCode 2 (CLI) | Sì, senza il prompt di sistema e le definizioni degli strumenti | Sì, in sola lettura | Sì |
+| OpenCode 2 (CLI) | Sì, senza il prompt di sistema e le definizioni degli strumenti | Sì | Sì |
 
 Le sessioni avviate da T3 Code, cmux, Orca o Herdr sono elencate sotto quell’app, e un clic sul titolo ti porta lì. Le sessioni avviate nell’app desktop di Claude non sono elencate, perché alcune vengono eseguite nel cloud e non lasciano traccia sul tuo computer.
 
@@ -144,7 +144,7 @@ shoherd status          # Mostra dove sono stati trovati i dati di ogni strument
 
 ## Privacy
 
-ShoHerd si limita a leggere i dati dei tuoi strumenti. Li modifica solo quando lo chiedi tu: spostando qualcosa nel Cestino, oppure accedendo o uscendo tramite la CLI dello strumento. Le chiavi API e i token sono nascosti sullo schermo.
+ShoHerd si limita a leggere i dati dei tuoi strumenti. Li modifica solo quando lo chiedi tu: spostando qualcosa nel Cestino, oppure eliminando una conversazione di OpenCode, accedendo o uscendo tramite la CLI dello strumento. Le chiavi API e i token sono nascosti sullo schermo.
 
 Le tue conversazioni e le tue impostazioni non vengono inviate a nessun server di ShoHerd, perché non ne esistono. ShoHerd si connette all’esterno solo in questi casi:
 

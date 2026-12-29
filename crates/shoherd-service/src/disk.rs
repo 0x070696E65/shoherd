@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 
 use shoherd_adapters::{
     CommandStore, Conversation, ConversationGroup, DiskScanner, HarnessHomes, MadeFolder, Memory,
-    Stamps, Tally, ToolData, children_of, conversation_at, folder_stamp, free_space, is_agy,
-    is_codex, size_of, stamps_of, tool_data,
+    Stamps, Tally, ToolData, children_of, conversation_at, conversation_stamps, folder_stamp,
+    free_space, is_agy, is_codex, size_of, stamps_of, tool_data,
 };
 use shoherd_core::{
     CleanupPlan, CleanupResult, DiskEntry, DiskFolder, DiskKind, DiskLock, DiskPart, DiskReport,
@@ -20,8 +20,8 @@ use shoherd_core::{
 
 use crate::folders::uses_folder;
 use crate::monitor::Running;
-use crate::open::DiskPlace;
-use crate::processes::recorded_process;
+use crate::open::{DiskPlace, opened_with};
+use crate::processes::{is_opencode_screen, recorded_process};
 use crate::service::{Error, Service, lock};
 
 /// 画面に渡す内訳の件数。会話は1件ずつ移せるので、ほとんどの場合に全部を渡せる数にする。
@@ -51,16 +51,23 @@ enum Target {
 
 impl Target {
     /// 内訳の1つだけにする。会話のほかは、分けて移せない。
+    ///
+    /// 元に戻せない OpenCode の会話は、逆に、まとめて消せない。
     fn only(&self, part: Option<&str>) -> Option<Self> {
-        let Some(name) = part else {
-            return Some(self.clone());
-        };
-        let Self::Conversations(conversations) = self else {
-            return None;
+        let (conversations, name) = match (self, part) {
+            (Self::Conversations(conversations), Some(name)) => (conversations, name),
+            (Self::Conversations(all), None) if all.iter().any(is_permanent) => return None,
+            (_, None) => return Some(self.clone()),
+            (_, Some(_)) => return None,
         };
         let one = conversations.iter().find(|one| one.name == name)?;
         Some(Self::Conversations(vec![one.clone()]))
     }
+}
+
+/// ゴミ箱に移せず、完全に消える会話か。会話ごとのファイルがない。
+fn is_permanent(conversation: &Conversation) -> bool {
+    conversation.harness == Harness::OpenCode
 }
 
 /// まとめて移す1件。会話なら、ログと同じ名前のフォルダも含む。
@@ -264,8 +271,6 @@ impl Service {
                 one.paths.first().cloned()
             }
             Some(Target::Made(folder)) => inside(&folder.path, name),
-            // OpenCode の会話には、ファイルがない。
-            None if entry.kind == DiskKind::History => None,
             _ => {
                 let part = entry.parts.iter().find(|part| part.name == *name)?;
                 Some(entry.location.join(&part.name))
@@ -432,12 +437,7 @@ impl Service {
                     .paths
                     .iter()
                     .all(|path| is_inside(path, unit.root.as_deref()));
-            let moved = is_same
-                && unit
-                    .paths
-                    .iter()
-                    .all(|path| self.ports.trash.trash(path).is_ok());
-            if moved {
+            if is_same && self.remove(unit) {
                 result.moved += 1;
             } else {
                 result.failed += 1;
@@ -467,6 +467,19 @@ impl Service {
             }
         }
         Ok(result)
+    }
+
+    fn remove(&self, unit: &Unit) -> bool {
+        match &unit.content {
+            Content::Conversation(conversation) if is_permanent(conversation) => {
+                let tool = self.account(conversation.harness, None);
+                tool.is_some_and(|tool| self.ports.agent.forget(&tool, &conversation.session_id))
+            }
+            _ => {
+                let mut paths = unit.paths.iter();
+                paths.all(|path| self.ports.trash.trash(path).is_ok())
+            }
+        }
     }
 
     fn usage(&self, homes: &HarnessHomes) -> Usage {
@@ -504,7 +517,8 @@ impl Drop for ClearScanning<'_> {
 fn stamps(content: &Content, paths: &[PathBuf]) -> io::Result<Stamps> {
     match content {
         Content::Made(folder) => folder_stamp(&folder.path),
-        Content::Conversation(_) | Content::Memory => stamps_of(paths),
+        Content::Conversation(conversation) => conversation_stamps(conversation),
+        Content::Memory => stamps_of(paths),
     }
 }
 
@@ -599,8 +613,15 @@ impl Usage {
                     return Some(InUse::Unknown);
                 }
             }
-            // 会話ごとに移せないので、対象にならない。
-            Harness::OpenCode => return Some(InUse::Unknown),
+            Harness::OpenCode => {
+                if opened_with(&conversation.session_id, table).is_some() {
+                    return Some(InUse::Running);
+                }
+                // 画面は会話を切り替えられるので、どれを開いているかは分からない。
+                if table.iter().any(is_opencode_screen) {
+                    return Some(InUse::Unknown);
+                }
+            }
             Harness::Agy | Harness::Grok => {
                 let is_own = |id: &String| {
                     *id == conversation.session_id || conversation.children.contains(id)
@@ -712,8 +733,7 @@ fn memory_entry(memory: Memory) -> (DiskEntry, Option<Target>) {
 }
 
 fn history_entry(group: ConversationGroup) -> (DiskEntry, Option<Target>) {
-    // 会話ごとのファイルがなく、1つの DB に入っている。
-    let is_locked = group.harness == Harness::OpenCode;
+    let is_locked = group.conversations.iter().any(is_permanent);
     let sizes = group.conversations.iter().map(|one| one.size);
     let list = group.conversations.iter().map(|one| DiskPart {
         name: one.name.clone(),
@@ -744,11 +764,11 @@ fn history_entry(group: ConversationGroup) -> (DiskEntry, Option<Target>) {
         modified_at,
         parts,
         count,
-        lock: is_locked.then_some(DiskLock::Database),
+        lock: is_locked.then_some(DiskLock::OneByOne),
         folder: None,
     };
     let target = Target::Conversations(group.conversations);
-    (entry, (!is_locked).then_some(target))
+    (entry, Some(target))
 }
 
 fn made_entry(folder: MadeFolder) -> (DiskEntry, Option<Target>) {

@@ -97,6 +97,8 @@ pub trait Agent: Send + Sync {
     fn login(&self, tool: &Tool) -> Option<Box<dyn LoginRun>>;
     /// ログアウトし、できたかを返す。
     fn logout(&self, tool: &Tool) -> bool;
+    /// OpenCode の会話を、サブエージェントの会話ごと完全に消し、できたかを返す。元には戻せない。
+    fn forget(&self, tool: &Tool, session_id: &str) -> bool;
 }
 
 pub struct SystemAgent;
@@ -133,6 +135,32 @@ impl Agent for SystemAgent {
     fn logout(&self, tool: &Tool) -> bool {
         login::end(tool)
     }
+
+    fn forget(&self, tool: &Tool, session_id: &str) -> bool {
+        forget_opencode(tool, session_id).is_ok()
+    }
+}
+
+/// 公式のコマンドで消す。DB はほかの表ともつながっているので、直接は書き換えない。
+fn forget_opencode(tool: &Tool, session_id: &str) -> Result<(), AskError> {
+    const LIMIT: Duration = Duration::from_secs(60);
+    // DB から読んだ値を引数にするので、オプションに見えるものを通さない。
+    let is_plain = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    if tool.harness != Harness::OpenCode || !session_id.chars().all(is_plain) {
+        return Err(AskError::Failed);
+    }
+    let mut command = prepare(tool).ok_or(AskError::Failed)?;
+    if let Some(data) = &tool.home {
+        let is_usual_name = data.ends_with("opencode");
+        let parent = data.parent().filter(|_| is_usual_name);
+        command.env("XDG_DATA_HOME", parent.ok_or(AskError::Failed)?);
+    }
+    let folder = Folder::new().map_err(|_| AskError::Failed)?;
+    command
+        .current_dir(&folder.0)
+        // 付けないと、裏で動き続けるサーバーを起動することがある。
+        .args(["session", "delete", "--standalone", session_id]);
+    run(command, "", LIMIT).map(|_| ())
 }
 
 fn ask_claude(
@@ -265,6 +293,29 @@ mod tests {
         fs::write(path.join("schema.json"), "{}").unwrap();
         drop(folder);
         assert!(!path.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_conversation_is_deleted_by_the_command_of_the_tool() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let command = dir.path().join("tool");
+        let want = "session delete --standalone ses_1:/data";
+        let script = format!("#!/bin/sh\n[ \"$*:$XDG_DATA_HOME\" = '{want}' ]\n");
+        fs::write(&command, script).unwrap();
+        fs::set_permissions(&command, fs::Permissions::from_mode(0o755)).unwrap();
+        let tool = |home: &str| Tool {
+            harness: Harness::OpenCode,
+            command: Some(command.clone()),
+            home: Some(home.into()),
+        };
+        assert!(SystemAgent.forget(&tool("/data/opencode"), "ses_1"));
+        for (home, id) in [("/data/opencode", "ses_2"), ("/data/other", "ses_1")] {
+            assert!(!SystemAgent.forget(&tool(home), id), "{home} {id}");
+        }
+        // オプションに見える ID では、何も動かさない。
+        assert!(!SystemAgent.forget(&tool("/data/opencode"), "--help"));
     }
 
     #[test]

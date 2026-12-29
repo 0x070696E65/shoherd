@@ -472,8 +472,7 @@ pub fn viewer_of<'a>(
     table: &'a ProcessTable,
 ) -> Option<&'a ProcessInfo> {
     let is_viewer = |process: &&ProcessInfo| {
-        process.name == "opencode"
-            && !process.args.iter().any(|arg| arg == "serve")
+        is_opencode_screen(process)
             && process.cwd.as_deref() == cwd
             && process.started_at <= last_io
     };
@@ -482,6 +481,11 @@ pub fn viewer_of<'a>(
     }
     let mut viewers = table.iter().filter(is_viewer);
     viewers.next().filter(|_| viewers.next().is_none())
+}
+
+/// OpenCode の、会話を見せる画面。会話を動かすのは、これとは別のサーバー。
+pub fn is_opencode_screen(process: &ProcessInfo) -> bool {
+    process.name == "opencode" && !process.args.iter().any(|arg| arg == "serve")
 }
 
 /// 多数のスレッドが共有する Codex のサーバー。

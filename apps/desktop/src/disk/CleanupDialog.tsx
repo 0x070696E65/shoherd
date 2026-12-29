@@ -15,11 +15,13 @@ interface Props {
   mono?: boolean;
   /** 移すとどうなるか */
   note: string;
+  /** ゴミ箱に入らず、元に戻せない */
+  permanent?: boolean;
   onClose: () => void;
   onDone: () => void;
 }
 
-export function CleanupDialog({ prepare, target, mono, note, onClose, onDone }: Props) {
+export function CleanupDialog({ prepare, target, mono, note, permanent, onClose, onDone }: Props) {
   const t = useT();
   const toast = useToast();
   const [working, setWorking] = useState(false);
@@ -36,8 +38,9 @@ export function CleanupDialog({ prepare, target, mono, note, onClose, onDone }: 
     try {
       const { aborted, moved, failed, skipped } = await api.cleanup(planId);
       if (aborted) toast(t("cleanup.aborted"));
+      else if (permanent && failed) toast(t("cleanup.deleteFailed"));
       else if (failed || skipped) toast(t("cleanup.partial", { moved, failed, skipped }));
-      else toast(t("cleanup.done", { count: moved }));
+      else toast(t(permanent ? "cleanup.deleted" : "cleanup.done", { count: moved }));
     } catch (error) {
       fail(error);
     }

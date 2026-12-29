@@ -83,7 +83,7 @@ The Network tab lists requests to models, MCP servers, websites, and hosts reach
 
 ![Storage used by agents, listing the folders they created from largest to smallest](docs/images/storage.en.webp)
 
-Agents leave behind `node_modules`, build output, worktrees, and old conversations. ShoHerd finds them, shows their size, and moves the ones you choose to the Trash. It never deletes anything permanently.
+Agents leave behind `node_modules`, build output, worktrees, and old conversations. ShoHerd finds them, shows their size, and moves the ones you choose to the Trash. Only OpenCode conversations, which cannot go to the Trash, are deleted permanently, one at a time and after you confirm.
 
 ### Know without looking
 
@@ -99,7 +99,7 @@ The app and the `shoherd` command are available in English, French, Italian, Jap
 | Codex (CLI and the ChatGPT app) | Yes | Yes | Yes |
 | Antigravity (`agy` CLI and app) | Yes | Yes | Not yet |
 | Grok Build (CLI) | Yes, without tool definitions | Yes | Yes |
-| OpenCode 2 (CLI) | Yes, without the system prompt and tool definitions | Yes, view only | Yes |
+| OpenCode 2 (CLI) | Yes, without the system prompt and tool definitions | Yes | Yes |
 
 Sessions started from T3 Code, cmux, Orca, or Herdr are listed under that app, and clicking the title takes you there. Sessions started in the Claude desktop app are not listed, because some of them run in the cloud and leave no record on your machine.
 
@@ -144,7 +144,7 @@ shoherd status          # Show where each tool's data was found
 
 ## Privacy
 
-ShoHerd only reads your tools' data. It changes that data only when you ask it to, by moving something to the Trash or by logging in or out through the tool's own CLI. API keys and tokens are masked on screen.
+ShoHerd only reads your tools' data. It changes that data only when you ask it to, by moving something to the Trash, or by deleting an OpenCode conversation, logging in, or logging out through the tool's own CLI. API keys and tokens are masked on screen.
 
 Your conversations and settings are not sent to any ShoHerd server, because there isn't one. ShoHerd connects to the outside only in these cases:
 

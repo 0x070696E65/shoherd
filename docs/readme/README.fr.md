@@ -83,7 +83,7 @@ L’onglet Réseau liste les requêtes vers les modèles, les serveurs MCP, les 
 
 ![Le stockage utilisé par les agents, avec les dossiers qu’ils ont créés du plus grand au plus petit](../images/storage.fr.webp)
 
-Les agents laissent derrière eux des `node_modules`, des fichiers de build, des worktrees et d’anciennes conversations. ShoHerd les trouve, affiche leur taille et place dans la corbeille ceux que vous choisissez. Il ne supprime jamais rien définitivement.
+Les agents laissent derrière eux des `node_modules`, des fichiers de build, des worktrees et d’anciennes conversations. ShoHerd les trouve, affiche leur taille et place dans la corbeille ceux que vous choisissez. Seules les conversations OpenCode, qui ne peuvent pas aller dans la corbeille, sont supprimées définitivement, une par une et après votre confirmation.
 
 ### Savoir sans regarder
 
@@ -99,7 +99,7 @@ L’app et la commande `shoherd` sont disponibles en français, anglais, italien
 | Codex (CLI et app ChatGPT) | Oui | Oui | Oui |
 | Antigravity (CLI `agy` et app) | Oui | Oui | Pas encore |
 | Grok Build (CLI) | Oui, sans les définitions des outils | Oui | Oui |
-| OpenCode 2 (CLI) | Oui, sans le prompt système ni les définitions des outils | Oui, en lecture seule | Oui |
+| OpenCode 2 (CLI) | Oui, sans le prompt système ni les définitions des outils | Oui | Oui |
 
 Les sessions lancées depuis T3 Code, cmux, Orca ou Herdr sont affichées sous le nom de cette app, et un clic sur le titre vous y amène. Les sessions lancées dans l’app de bureau Claude ne sont pas affichées, car certaines s’exécutent dans le cloud et ne laissent aucune trace sur votre machine.
 
@@ -144,7 +144,7 @@ shoherd status          # Affiche où les données de chaque outil ont été tro
 
 ## Confidentialité
 
-ShoHerd se contente de lire les données de vos outils. Il ne les modifie que si vous le demandez : quand vous placez un élément dans la corbeille, ou quand vous vous connectez ou vous déconnectez avec la CLI de l’outil. Les clés d’API et les tokens sont masqués à l’écran.
+ShoHerd se contente de lire les données de vos outils. Il ne les modifie que si vous le demandez : quand vous placez un élément dans la corbeille, ou quand vous supprimez une conversation OpenCode, vous connectez ou vous déconnectez avec la CLI de l’outil. Les clés d’API et les tokens sont masqués à l’écran.
 
 Vos conversations et vos réglages ne sont envoyés à aucun serveur de ShoHerd, car il n’en existe pas. ShoHerd se connecte à l’extérieur uniquement dans les cas suivants :
 

@@ -283,27 +283,91 @@ fn a_grok_memory_is_moved_with_everything_in_its_scope() {
     assert_eq!(scene.world.fake.state().trashed, [memory]);
 }
 
-/// 1つの DB に入っていて、1つだけを移せない。
-#[test]
-fn opencode_conversations_are_shown_but_never_moved() {
+/// OpenCode の会話が2つあり、1つ目にはサブエージェントの会話がある。
+fn opencode_scene() -> (Scene, DiskEntry) {
     let scene = scene(false);
-    scene.world.opencode_history(&scene.repo, "見直して");
+    let add = |id, parent, title| scene.world.opencode_history(&scene.repo, id, parent, title);
+    add("ses_1", None, "見直して");
+    add("ses_1c", Some("ses_1"), "調べる");
+    add("ses_2", None, "残す");
     let entry = scene.entry(DiskView::History, "opencode");
-    assert_eq!(entry.lock, Some(DiskLock::Database));
-    let titles: Vec<_> = entry.parts.iter().map(|part| part.title.clone()).collect();
-    assert_eq!(titles, [Some("見直して".to_owned())]);
+    (scene, entry)
+}
+
+/// ゴミ箱に移せず元に戻せないので、まとめては消せない。
+#[test]
+fn opencode_conversations_are_deleted_one_by_one() {
+    let (scene, entry) = opencode_scene();
+    assert_eq!(entry.lock, Some(DiskLock::OneByOne));
+    let mut parts: Vec<_> = entry
+        .parts
+        .iter()
+        .map(|one| (&*one.name, one.title.as_deref()))
+        .collect();
+    parts.sort_unstable();
+    assert_eq!(
+        parts,
+        [("ses_1", Some("見直して")), ("ses_2", Some("残す"))]
+    );
 
     let view = DiskView::History;
-    let name = entry.parts[0].name.as_str();
-    for part in [None, Some(name)] {
-        let plan = scene.service.plan_cleanup(view, &entry.id, part);
-        assert_eq!(plan.unwrap_err(), Error::NotFound);
-    }
-    let place = DiskPlace::Part(name.to_owned());
+    let whole = scene.service.plan_cleanup(view, &entry.id, None);
+    assert_eq!(whole.unwrap_err(), Error::NotFound);
+    let place = DiskPlace::Part("ses_1".to_owned());
     let opened = scene
         .service
         .open_disk(view, &entry.id, OpenWith::Files, &place);
     assert_eq!(opened, Err(Error::NotFound));
+
+    let plan = scene.service.plan_cleanup(view, &entry.id, Some("ses_1"));
+    let plan = plan.unwrap();
+    assert_eq!((plan.count, plan.bytes), (1, 6000));
+    assert_eq!(scene.world.fake.state().forgotten, [""; 0]);
+    assert_eq!(scene.service.cleanup(plan.plan_id), Ok(result(1, 0, 0)));
+    assert_eq!(scene.world.fake.state().forgotten, ["ses_1"]);
+    assert_eq!(scene.trashed(), 0);
+    let left = scene.service.disk_report(view).entries;
+    let left = left.iter().find(|left| left.id == entry.id).unwrap();
+    assert_eq!((left.count, &*left.parts[0].name), (1, "ses_2"));
+}
+
+#[test]
+fn an_opencode_conversation_is_kept_when_it_changed_or_may_be_open() {
+    let (scene, entry) = opencode_scene();
+    let plan = || {
+        let view = DiskView::History;
+        let plan = scene.service.plan_cleanup(view, &entry.id, Some("ses_1"));
+        plan.unwrap()
+    };
+
+    // 確認した後に、本人かサブエージェントの会話が続いた。
+    for id in ["ses_1", "ses_1c"] {
+        let ready = plan();
+        scene.world.opencode_touch(id);
+        assert!(scene.service.cleanup(ready.plan_id).unwrap().aborted);
+    }
+
+    // どの会話を見ているか分からない画面が開いている。会話を動かすサーバーは、開いたままでよい。
+    let bin = Path::new("/usr/bin/opencode");
+    scene.start((20, 1), &["opencode", "serve"], &scene.repo, bin);
+    let ready = plan();
+    assert_eq!(ready.count, 1);
+    scene.start((21, 1), &["opencode"], &scene.repo, bin);
+    assert_eq!(scene.service.cleanup(ready.plan_id), Ok(result(0, 0, 1)));
+    assert_eq!(plan().in_use, vec![(InUse::Unknown, 1)]);
+    scene.stop(21);
+    scene.start(
+        (21, 1),
+        &["opencode", "--session", "ses_1"],
+        &scene.repo,
+        bin,
+    );
+    assert_eq!(plan().in_use, vec![(InUse::Running, 1)]);
+    scene.stop(21);
+
+    scene.world.fake.state().cannot_forget = true;
+    assert_eq!(scene.service.cleanup(plan().plan_id), Ok(result(0, 1, 0)));
+    assert_eq!(scene.world.fake.state().forgotten, [""; 0]);
 }
 
 /// `node_modules` と `dist` を作ったコマンドの記録がある、リポジトリ。

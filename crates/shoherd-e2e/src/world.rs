@@ -124,28 +124,35 @@ impl World {
         touch(path, ago);
     }
 
-    /// OpenCode の会話を1つ保存した DB。アーカイブ済みなので、一覧には出ない。
-    pub fn opencode_history(&self, cwd: &Path, title: &str) {
+    /// DB に保存した、OpenCode の会話。アーカイブ済みなので、一覧には出ない。
+    pub fn opencode_history(&self, cwd: &Path, id: &str, parent: Option<&str>, title: &str) {
         let folder = self.homes().opencode;
         fs::create_dir_all(&folder).unwrap();
         let db = Connection::open(folder.join("opencode.db")).unwrap();
         db.execute_batch(
-            "CREATE TABLE session_v2 (id TEXT PRIMARY KEY, parent_id TEXT, directory TEXT, title TEXT,
+            "CREATE TABLE IF NOT EXISTS session_v2 (id TEXT PRIMARY KEY, parent_id TEXT, directory TEXT, title TEXT,
                time_updated INTEGER, time_busy INTEGER, time_idle INTEGER, idle_outcome TEXT,
                time_compacting INTEGER, time_archived INTEGER);
-             CREATE TABLE session_message (id TEXT, session_id TEXT, type TEXT, seq INTEGER,
+             CREATE TABLE IF NOT EXISTS session_message (id TEXT, session_id TEXT, type TEXT, seq INTEGER,
                time_created INTEGER, time_updated INTEGER, data TEXT);
-             CREATE TABLE session_part (message_id TEXT, session_id TEXT, ordinal INTEGER, type TEXT,
+             CREATE TABLE IF NOT EXISTS session_part (message_id TEXT, session_id TEXT, ordinal INTEGER, type TEXT,
                time_created INTEGER, time_updated INTEGER, data TEXT);
-             CREATE TABLE credential (id TEXT);",
+             CREATE TABLE IF NOT EXISTS credential (id TEXT);",
         )
         .unwrap();
         let (cwd, at) = (cwd.display().to_string(), now() - 90 * MINUTE);
-        let sql = "INSERT INTO session_v2 VALUES ('ses_1', NULL, ?1, ?2, ?3, ?3, ?3, 'succeeded', \
+        let sql = "INSERT INTO session_v2 VALUES (?4, ?5, ?1, ?2, ?3, ?3, ?3, 'succeeded', \
             NULL, ?3)";
-        db.execute(sql, (cwd, title, at)).unwrap();
-        let sql = "INSERT INTO session_part VALUES ('m', 'ses_1', 0, 'text', ?1, ?1, ?2)";
-        db.execute(sql, (at, "x".repeat(3000))).unwrap();
+        db.execute(sql, (cwd, title, at, id, parent)).unwrap();
+        let sql = "INSERT INTO session_part VALUES ('m', ?3, 0, 'text', ?1, ?1, ?2)";
+        db.execute(sql, (at, "x".repeat(3000), id)).unwrap();
+    }
+
+    /// OpenCode の会話が続いたことにする。
+    pub fn opencode_touch(&self, id: &str) {
+        let db = Connection::open(self.homes().opencode.join("opencode.db")).unwrap();
+        let sql = "UPDATE session_v2 SET time_updated = time_updated + 1 WHERE id = ?1";
+        assert_eq!(db.execute(sql, [id]).unwrap(), 1);
     }
 
     pub fn append(&self, path: &Path, lines: &[Value], ago: Millis) {
