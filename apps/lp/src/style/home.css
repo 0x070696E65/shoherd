@@ -220,14 +220,6 @@ h2 {
   align-items: center;
   gap: 80px;
   margin-top: 180px;
-
-  small {
-    display: block;
-    margin-top: 14px;
-    color: var(--dim);
-    font-size: 13px;
-    line-height: 1.7;
-  }
 }
 .weight {
   .amount {

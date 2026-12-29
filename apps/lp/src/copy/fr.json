@@ -96,8 +96,7 @@
   "weight": {
     "about": "Environ",
     "unit": "Mo",
-    "whole": "Toute la mémoire d’un Mac de 8 Go",
-    "note": "Varie selon le modèle de Mac."
+    "whole": "Toute la mémoire d’un Mac de 8 Go"
   },
   "end": ["Laissez le mouton", "surveiller vos agents"]
 }

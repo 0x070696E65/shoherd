@@ -92,8 +92,7 @@
   "weight": {
     "about": "约",
     "unit": "MB",
-    "whole": "8 GB Mac 的全部内存",
-    "note": "因 Mac 机型而异。"
+    "whole": "8 GB Mac 的全部内存"
   },
   "end": ["看着代理的事，", "交给小羊"]
 }

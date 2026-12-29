@@ -140,7 +140,6 @@ export function Home({ locale }: { locale: Locale }) {
                 .replace("{closed}", String(MEMORY.closed))
                 .replace("{open}", String(MEMORY.open))}
             </p>
-            <small>{copy.weight.note}</small>
           </div>
           <Weight weight={copy.weight} />
         </section>

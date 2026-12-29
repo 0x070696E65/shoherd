@@ -96,8 +96,7 @@
   "weight": {
     "about": "Circa",
     "unit": "MB",
-    "whole": "Tutta la memoria di un Mac da 8 GB",
-    "note": "Varia in base al modello di Mac."
+    "whole": "Tutta la memoria di un Mac da 8 GB"
   },
   "end": ["Lascia che la pecora", "sorvegli i tuoi agenti"]
 }

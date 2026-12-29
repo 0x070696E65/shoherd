@@ -96,8 +96,7 @@
   "weight": {
     "about": "About",
     "unit": "MB",
-    "whole": "All the memory in an 8 GB Mac",
-    "note": "Varies by Mac model."
+    "whole": "All the memory in an 8 GB Mac"
   },
   "end": ["Let the sheep", "watch your agents"]
 }

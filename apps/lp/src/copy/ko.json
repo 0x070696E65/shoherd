@@ -96,8 +96,7 @@
   "weight": {
     "about": "약",
     "unit": "MB",
-    "whole": "8 GB Mac의 전체 메모리",
-    "note": "Mac 기종에 따라 달라집니다."
+    "whole": "8 GB Mac의 전체 메모리"
   },
   "end": ["에이전트 지켜보기는", "양에게 맡기세요"]
 }
