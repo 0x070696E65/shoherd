@@ -198,6 +198,13 @@ fn every_supported_tool_is_found_by_id() {
 fn a_missing_or_ambiguous_session_and_an_unknown_tool_are_reported() {
     let home = tempfile::tempdir().unwrap();
     assert_eq!(code_of(&home, ID), "session-not-found");
+    // agy と Grok のサブエージェントは探すので、除くツールを名指しする。
+    let (_, _, error) = run(home.path(), ID);
+    assert_eq!(
+        error["error"]["message"],
+        "no session with this ID (Claude Code, Codex, and OpenCode subagents, compressed logs, \
+         and tools turned off in the settings are not searched)"
+    );
 
     claude(home.path(), ID);
     codex(home.path(), ID, json!({}));

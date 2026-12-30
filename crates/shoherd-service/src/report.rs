@@ -62,7 +62,7 @@ impl fmt::Display for ReportError {
             ),
             Self::NotFound => write!(
                 out,
-                "no session with this ID (subagents, compressed logs, and tools turned off in the settings are not searched)"
+                "no session with this ID (Claude Code, Codex, and OpenCode subagents, compressed logs, and tools turned off in the settings are not searched)"
             ),
             Self::Ambiguous(candidates) => write!(
                 out,
