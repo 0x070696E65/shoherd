@@ -140,6 +140,7 @@ cargo install --locked --path crates/shoherd-cli       # shoherd 命令
 ```sh
 shoherd watch           # 持续显示会话（--once 只显示一次，--json 输出 JSON）
 shoherd status          # 显示各工具数据所在的位置
+shoherd context --session-id <ID> --json  # 单个会话发送的用量（不含内容）
 ```
 
 ## 隐私

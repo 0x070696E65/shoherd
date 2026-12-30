@@ -140,6 +140,7 @@ cargo install --locked --path crates/shoherd-cli       # shoherd 명령
 ```sh
 shoherd watch           # 세션을 계속 표시 (--once: 한 번만, --json: JSON)
 shoherd status          # 각 도구의 데이터를 찾은 위치 표시
+shoherd context --session-id <ID> --json  # 한 세션에서 보내는 양 (내용은 제외)
 ```
 
 ## 개인정보 보호

@@ -140,6 +140,7 @@ cargo install --locked --path crates/shoherd-cli       # shoherd コマンド
 ```sh
 shoherd watch           # セッションを表示し続ける（--once で1回だけ、--json で JSON）
 shoherd status          # 各ツールのデータが見つかった場所を表示
+shoherd context --session-id <ID> --json  # 1つのセッションで送っている量（中身は出さない）
 ```
 
 ## プライバシー

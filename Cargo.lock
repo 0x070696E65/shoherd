@@ -3529,11 +3529,13 @@ version = "0.1.9"
 dependencies = [
  "clap",
  "jiff",
+ "rusqlite",
  "serde_json",
  "shoherd-adapters",
  "shoherd-core",
  "shoherd-service",
  "sys-locale",
+ "tempfile",
 ]
 
 [[package]]

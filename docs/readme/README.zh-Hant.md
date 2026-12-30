@@ -140,6 +140,7 @@ cargo install --locked --path crates/shoherd-cli       # shoherd 指令
 ```sh
 shoherd watch           # 持續顯示工作階段（--once 只顯示一次，--json 輸出 JSON）
 shoherd status          # 顯示各工具資料所在的位置
+shoherd context --session-id <ID> --json  # 單一工作階段傳送的用量（不含內容）
 ```
 
 ## 隱私
