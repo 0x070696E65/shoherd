@@ -79,6 +79,12 @@ pub(crate) fn count(db: &Path) -> std::io::Result<u64> {
     Ok(u64::try_from(found).unwrap_or_default())
 }
 
+/// `id` の会話があれば、その最後の更新時刻。サブエージェントの会話は除く。
+pub(crate) fn updated_at(db: &Path, id: &str) -> std::io::Result<Option<Millis>> {
+    let sql = "SELECT max(time_updated) FROM session_v2 WHERE id = ?1 AND parent_id IS NULL";
+    read(db, |db| db.query_row(sql, [id], |row| row.get(0)))
+}
+
 /// 保存しているすべての会話。アーカイブしたものも含む。
 pub(crate) fn stored(db: &Path) -> std::io::Result<Vec<Stored>> {
     let sql = "SELECT id, directory, parent_id, title, time_updated, \

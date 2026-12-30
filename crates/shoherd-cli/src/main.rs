@@ -1,8 +1,10 @@
+mod context;
 mod text;
 mod watch;
 
 use std::error::Error;
 use std::io::{self, Write};
+use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use shoherd_adapters::{HarnessHomes, detect_log_sources};
@@ -36,13 +38,24 @@ enum Command {
         #[arg(long)]
         once: bool,
     },
+    /// Summarize what is being sent in one session, without its contents
+    Context {
+        /// Session ID, or <tool>:<ID> (claude-code, codex, agy, grok, opencode)
+        #[arg(long)]
+        session_id: String,
+        /// Print JSON (currently the only format)
+        #[arg(long, required = true)]
+        json: bool,
+    },
 }
 
-fn main() -> Result<(), Box<dyn Error>> {
+fn main() -> Result<ExitCode, Box<dyn Error>> {
     match Cli::parse().command {
-        Command::Status { json } => status(json),
-        Command::Watch { json, once } => watch::run(json, once),
+        Command::Status { json } => status(json)?,
+        Command::Watch { json, once } => watch::run(json, once)?,
+        Command::Context { session_id, .. } => return context::run(&session_id),
     }
+    Ok(ExitCode::SUCCESS)
 }
 
 fn status(json: bool) -> Result<(), Box<dyn Error>> {

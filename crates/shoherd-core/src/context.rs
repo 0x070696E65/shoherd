@@ -119,6 +119,9 @@ pub struct ContextEntry {
     pub text: Option<String>,
     /// 長いので、続きを省いた
     pub cut: bool,
+    /// この1件の目安。割り振り方は、項目の `tokens` と同じ。要約の出力だけが使い、画面には送らない
+    #[serde(skip)]
+    pub tokens: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -231,6 +234,7 @@ impl ContextDraft {
             at,
             text,
             cut: false,
+            tokens: weight,
         });
     }
 
@@ -248,11 +252,19 @@ impl ContextDraft {
         };
         let mut take = |kind| {
             let part = self.parts.remove(&kind).unwrap_or_default();
+            let mut entries = part.entries;
+            for entry in &mut entries {
+                // もう送られていないものは 0。
+                entry.tokens = match kind {
+                    PartKind::PastSummaries => 0,
+                    _ => share(entry.tokens),
+                };
+            }
             ContextPart {
                 kind,
                 tokens: share(part.weight),
                 count: part.count,
-                entries: part.entries,
+                entries,
                 parts: Vec::new(),
             }
         };
