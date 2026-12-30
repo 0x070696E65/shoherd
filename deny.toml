@@ -15,11 +15,6 @@ unsound = "all"
 # 間接的な依存の保守が終わっても、こちらでは替えられない。
 unmaintained = "workspace"
 yanked = "deny"
-ignore = [
-  # Linux の通知と二重起動の検出が使う zbus 5 には、直した版がない。6 は直した版にしてある。
-  # 同じ PC の利用者に、通知などを止められるおそれがあるだけなので、Tauri のプラグインが対応するまで待つ。
-  { id = "RUSTSEC-2026-0724", reason = "zbus 5 に直した版がない（2026-12-28）" },
-]
 
 [licenses]
 allow = [
