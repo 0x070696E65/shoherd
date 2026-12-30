@@ -3,12 +3,4 @@
   "name": "shoherd",
   "pages_build_output_dir": "./dist",
   "compatibility_date": "2026-12-01",
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "shoherd-lp",
-      "database_id": "d7a1537a-edcb-4211-8ac3-2f2d1f973454",
-      "migrations_dir": "migrations",
-    },
-  ],
 }

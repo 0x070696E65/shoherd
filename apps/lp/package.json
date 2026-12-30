@@ -10,8 +10,7 @@
     "test": "vitest run",
     "og": "node scripts/og.ts",
     "screens": "node scripts/screens.ts",
-    "deploy": "scripts/deploy.sh",
-    "clicks": "scripts/clicks.sh"
+    "deploy": "scripts/deploy.sh"
   },
   "devDependencies": {
     "@fontsource/line-seed-jp": "^6.0.0",

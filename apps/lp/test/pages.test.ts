@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import { homeOf, LOCALES } from "../src/locales";
 import { render, sitemap } from "../src/pages";
-import { CLICKS, LINKS } from "../src/site";
 
 const root = join(import.meta.dirname, "../src");
 const FILES = globSync("**/*.html", { cwd: root }).map((file) => `/${file}`);
@@ -45,14 +44,6 @@ test.each(HOMES)("%s のトップページから、ほかの言語に切り替�
     expect(html).toContain(`hrefLang="${other}" href="https://shoherd.pages.dev${homeOf(other)}"`);
     expect(html).toContain(`<a href="${homeOf(other)}" lang="${other}"`);
   }
-});
-
-test.each(HOMES)("%s のダウンロードと GitHub のリンクを、すべて数える", (_, html) => {
-  expect(values(html, "data-click").toSorted()).toEqual([...CLICKS].toSorted());
-  const uncounted = [...html.matchAll(/<a [^>]*>/g)]
-    .map(([tag]) => tag)
-    .filter((tag) => tag.includes(LINKS.download) && !tag.includes("data-click"));
-  expect(uncounted).toEqual([]);
 });
 
 test.each(HOMES)("%s の SNS 用の画像がある", (locale) => {

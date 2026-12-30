@@ -24,7 +24,6 @@ pnpm --filter lp test
 | `src/client`、`src/style` | ブラウザーで動くものと CSS |
 | `src/assets/logos`、`src/assets/screens` | ロゴ（`apps/desktop/logos`）とアプリの画面（`docs/images`）へのリンク。コピーはしない |
 | `src/assets/app` | 先頭の窓と見本に出すアプリの画面と、その上で動かす所の位置（`live.json`） |
-| `functions/api/click.ts`、`migrations` | ボタンが押された回数を数える API と、その表 |
 | `public` | そのままの名前で配るファイル |
 
 - プライバシーポリシーの文面は `src/pages/privacy.*.md` です。変えたら `Privacy.tsx` の日付も直します。
@@ -47,13 +46,7 @@ pnpm --filter lp test
 
 ## 計測
 
-- 訪問は、Cloudflare Web Analytics で数えます。公開した場所のほかでは数えません。
-- ダウンロードと GitHub のボタンは、日、ボタン、ページの言語ごとに、押された回数だけを D1 に足します。押した人の情報は残しません。
-
-```sh
-pnpm --filter lp clicks           # 今日、7日間、合計
-pnpm --filter lp clicks --local   # 手元で試した分
-```
+訪問は、Cloudflare Web Analytics で数えます。公開した場所のほかでは数えません。ボタンが押された回数は数えません。
 
 ## 公開
 
@@ -63,6 +56,4 @@ pnpm --filter lp clicks --local   # 手元で試した分
 pnpm --filter lp run deploy
 ```
 
-公開先、データベース、計測のサイトは作ってあります。設定は `wrangler.jsonc` と `src/site.ts` にあり、載せている番号は秘密ではありません。
-
-手元で試すときは、初めに `npx -y wrangler@4 d1 migrations apply shoherd-lp --local` で表を作ります。
+公開先と計測のサイトは作ってあります。設定は `wrangler.jsonc` と `src/site.ts` にあり、載せている番号は秘密ではありません。

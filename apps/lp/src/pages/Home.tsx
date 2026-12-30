@@ -14,20 +14,20 @@ import { Sounds } from "../parts/Sounds";
 import { ToolIcon, toolName, TOOLS } from "../parts/Tool";
 import { Weight } from "../parts/Weight";
 import { MEMORY } from "../shared/memory";
-import { LINKS, ORIGIN, type Click } from "../site";
+import { LINKS, ORIGIN } from "../site";
 import { Page } from "./Page";
 
 const VERSIONS = Object.fromEntries(LOCALES.map((locale) => [locale, homeOf(locale)]));
 
-const DownloadButton = ({ label, click }: { label: string; click: Click }) => (
-  <a className="button" href={LINKS.download} data-click={click}>
+const DownloadButton = ({ label }: { label: string }) => (
+  <a className="button" href={LINKS.download}>
     <Apple />
     {label}
   </a>
 );
 
-const GitHubButton = ({ label, click }: { label: string; click: Click }) => (
-  <a className="button line" href={LINKS.repository} data-click={click}>
+const GitHubButton = ({ label }: { label: string }) => (
+  <a className="button line" href={LINKS.repository}>
     <GitHub />
     {label}
   </a>
@@ -81,14 +81,11 @@ export function Home({ locale }: { locale: Locale }) {
             <Sentences>{copy.lead}</Sentences>
           </p>
           <div className="actions">
-            <DownloadButton label={copy.downloadForMac} click="download-hero" />
-            <GitHubButton label={copy.viewOnGitHub} click="github-hero" />
+            <DownloadButton label={copy.downloadForMac} />
+            <GitHubButton label={copy.viewOnGitHub} />
           </div>
           <p className="note">
-            {copy.note}{" "}
-            <a href={LINKS.install} data-click="linux">
-              {copy.linux}
-            </a>
+            {copy.note} <a href={LINKS.install}>{copy.linux}</a>
           </p>
           <AppWindow locale={locale} app={app} title={sections.running.title} />
         </section>
@@ -158,8 +155,8 @@ export function Home({ locale }: { locale: Locale }) {
             ))}
           </h2>
           <div className="actions">
-            <DownloadButton label={copy.downloadForMac} click="download-end" />
-            <GitHubButton label={copy.viewOnGitHub} click="github-end" />
+            <DownloadButton label={copy.downloadForMac} />
+            <GitHubButton label={copy.viewOnGitHub} />
           </div>
         </section>
       </main>

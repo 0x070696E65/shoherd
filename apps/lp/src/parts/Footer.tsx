@@ -8,9 +8,7 @@ export const Footer = ({ locale, copy }: Props) => (
   <footer className="wrap site-footer">
     <ul>
       <li>
-        <a href={LINKS.repository} data-click="github-footer">
-          GitHub
-        </a>
+        <a href={LINKS.repository}>GitHub</a>
       </li>
       <li>
         <a href={policyOf(locale)}>{copy.app["about.privacy"]}</a>

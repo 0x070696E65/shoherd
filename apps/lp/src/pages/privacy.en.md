@@ -2,7 +2,7 @@ This policy covers the ShoHerd app, the shoherd command, and this website.
 
 - ShoHerd has no accounts and no server. Your conversations, and everything else it reads from your agents, are not sent to the developer.
 - The app does not collect usage data.
-- This website counts visits and button clicks. It does this without cookies and without identifying you.
+- This website counts visits. It does this without cookies and without identifying you.
 
 ## The app
 
@@ -35,10 +35,6 @@ These files are in `~/Library/Application Support/app.product.shoherd` on macOS 
 ### Visits
 
 This website runs on Cloudflare, which receives your IP address in order to send you the pages. To learn how many people visit and from where, it uses Cloudflare Web Analytics. This records the page, the site you came from, your country, browser, operating system, and type of device, and how fast the page loaded. According to [Cloudflare](https://www.cloudflare.com/web-analytics/), it does not use cookies or local storage, and does not identify visitors by their IP address or browser information.
-
-### Button clicks
-
-When you press a download or GitHub button, the site adds one to that day’s count for the button and the language of the page. It does not record your IP address, your browser, or anything else that identifies you with the count.
 
 ### Cookies and ads
 

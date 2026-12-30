@@ -7,16 +7,16 @@ import { Page } from "./Page";
 import english from "./privacy.en.md?raw";
 import japanese from "./privacy.ja.md?raw";
 
-const DATE = "2026-12-28";
+const DATE = "2026-12-31";
 const VERSIONS = { en: policyOf("en"), ja: policyOf("ja") };
 const TEXT = {
   en: {
-    date: "Last updated December 28, 2026",
+    date: "Last updated December 31, 2026",
     description: "What the ShoHerd app and website read, store, and send.",
     body: english,
   },
   ja: {
-    date: "最終更新日 2026年12月28日",
+    date: "最終更新日 2026年12月31日",
     description:
       "ShoHerd のアプリとウェブサイトが読み取るもの、保存するもの、外部に送るものの説明です。",
     body: japanese,
