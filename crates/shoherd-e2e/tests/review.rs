@@ -263,12 +263,14 @@ fn the_app_menu_follows_the_language_setting() {
     let shown = || scene.world.fake.state().language.clone();
     scene.service.show_language();
     assert_eq!(shown(), "ja");
+    assert_eq!(scene.service.tray().quit, "ShoHerdを終了");
     let french = Settings {
         language: "fr".into(),
         ..scene.service.settings()
     };
     scene.service.update_settings(french).unwrap();
     assert_eq!(shown(), "fr");
+    assert_eq!(scene.service.tray().quit, "Quitter ShoHerd");
 }
 
 #[test]

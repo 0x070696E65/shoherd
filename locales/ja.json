@@ -546,7 +546,6 @@
   "about.license": "ライセンス",
   "about.libraries": "使用しているライブラリ",
   "tray.open": "開く",
-  "tray.quit": "終了",
   "appMenu.about": "{app}について",
   "appMenu.checkUpdate": "アップデートを確認…",
   "appMenu.settings": "設定…",

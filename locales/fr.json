@@ -546,7 +546,6 @@
   "about.license": "Licence",
   "about.libraries": "Bibliothèques open source",
   "tray.open": "Ouvrir",
-  "tray.quit": "Quitter",
   "appMenu.about": "À propos de {app}",
   "appMenu.checkUpdate": "Rechercher les mises à jour…",
   "appMenu.settings": "Réglages…",

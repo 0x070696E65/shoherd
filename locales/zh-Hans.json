@@ -546,7 +546,6 @@
   "about.license": "许可证",
   "about.libraries": "开源库",
   "tray.open": "打开",
-  "tray.quit": "退出",
   "appMenu.about": "关于{app}",
   "appMenu.checkUpdate": "检查更新…",
   "appMenu.settings": "设置…",

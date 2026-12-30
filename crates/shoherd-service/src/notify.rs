@@ -213,7 +213,7 @@ impl Service {
             update: self.tray_update(),
             open: self.message("tray.open"),
             settings: self.message("nav.settings"),
-            quit: self.message("tray.quit"),
+            quit: self.message("appMenu.quit").replace("{app}", "ShoHerd"),
         }
     }
 
@@ -361,7 +361,6 @@ mod tests {
                 "tray.summary",
                 "tray.open",
                 "nav.settings",
-                "tray.quit",
                 "monitor.paused",
                 "providers.homeOf",
                 "providers.commandOf",
