@@ -32,7 +32,7 @@ pnpm --filter lp test
 - 検索に出る題名と説明は `src/copy` の `title` と `description` です。`sitemap.xml` は、書き出すときに作ります。
 - 文言の `|` は、折り返してよい所です。日本語と中国語の見出しで使います。
 - 日本語のフォント（LINE Seed JP）は、使う文字だけにして `src/assets/fonts` に作ります。コミットはしません。
-- 先頭の窓と見本に出すアプリの画面は、匿名の見本データから9言語で撮ります。アプリの画面や言葉を変えたら、アプリをビルドしてから撮り直します。
+- 先頭の窓と見本に出すアプリの画面と、リポジトリの README に出す画像（`docs/images` のうち `sessions`、`context`、`network`）は、匿名の見本データから9言語で撮ります。アプリの画面や言葉を変えたら、アプリをビルドしてから撮り直します。
 
   ```sh
   pnpm --filter desktop build && cargo build -p shoherd-e2e

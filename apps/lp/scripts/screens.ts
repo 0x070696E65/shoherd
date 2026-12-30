@@ -1,9 +1,9 @@
-/** 先頭の窓と、通信の見本に出すアプリの画面を、匿名の見本データから9言語で撮る。何も消さず、本物のデータも読まない。 */
+/** 先頭の窓と見本、README（`docs/images`）に出すアプリの画面を、匿名の見本データから9言語で撮る。何も消さず、本物のデータも読まない。 */
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { chromium, type Page } from "@playwright/test";
+import { chromium, webkit, type Browser, type Page } from "@playwright/test";
 import { runnerImport } from "vite";
 import type {
   DiskEntry,
@@ -12,6 +12,7 @@ import type {
   NetworkReading,
   NetworkRow,
   Origin,
+  Session,
   Snapshot,
 } from "../../desktop/src/api";
 import type * as Copy from "../src/copy";
@@ -21,6 +22,10 @@ import { NETWORK, RUNNING, WINDOW, type Box, type Lives } from "../src/parts/win
 const root = join(import.meta.dirname, "..");
 const workspace = join(root, "../..");
 const out = join(root, "src/assets/app");
+const readme = join(workspace, "docs/images");
+/** README に出す窓の大きさと、影のための余白 */
+const README = { width: 1100, height: 740 };
+const SHADE = { width: README.width + 80, height: README.height + 90 };
 const { COPY } = (await runnerImport<typeof Copy>(join(root, "src/copy/index.ts"))).module;
 
 const LANGUAGES: Record<Locale, string> = {
@@ -128,32 +133,59 @@ const ENDINGS = [
   { id: "claude-code:run", lastDuration: 364_000, ja: "修正しました。", en: "Fixed the order." },
 ];
 
+/** 直近5分の動き。今の合計に、この割合を掛ける。 */
+const RECENT = [0.74, 0.86, 0.8, 0.92, 0.7, 0.83, 0.95, 0.88, 0.76, 0.9, 0.97, 0.84, 0.79, 0.93, 1];
+
+function tidyRecent({ sessions, recent }: Snapshot) {
+  const sum = (kind: "cpu" | "gpu" | "memory") =>
+    sessions.reduce((total, { process }) => total + (process?.[kind] ?? 0), 0);
+  const [cpu, gpu, memory] = [sum("cpu"), sum("gpu"), sum("memory")];
+  recent.splice(
+    0,
+    recent.length,
+    ...RECENT.map((rate, index) => ({
+      cpu: cpu * rate,
+      gpu: gpu * RECENT[(index * 4 + 4) % RECENT.length],
+      memory: memory * (0.9 + index / 140),
+    })),
+  );
+}
+
+/** 進行中の見本に合わせ、`scene` までの会話を終わらせる。 */
+function tidyRunning(session: Session, takenAt: number, scene: number, locale: Locale) {
+  Object.assign(session, { status: "running", conflicts: [], delegation: null });
+  const order = LISTED.indexOf(session.id);
+  session.lastIo = takenAt - (order === -1 ? 9 : 4 + order) * 1000;
+  if (order === -1) session.summary = { kind: "thinking" };
+  const ended = ENDINGS.slice(0, scene).findIndex(({ id }) => id === session.id);
+  if (ended === -1) return;
+  const { lastDuration, ja, en } = ENDINGS[ended];
+  // あとに終わったものほど、上に並ぶ。
+  const finishedAt = takenAt - (scene - 1 - ended) * 1000;
+  Object.assign(session, {
+    status: "completed",
+    summary: { kind: "text", text: locale === "ja" ? ja : en },
+    lastIo: finishedAt,
+    finishedAt,
+    lastDuration,
+  });
+  if (session.process) session.process.gpu = 0;
+}
+
 function tidySessions(snapshot: Snapshot, scene: Scene, locale: Locale) {
   for (const session of snapshot.sessions) {
     session.origin = ORIGINS[session.id] ?? session.origin;
     if (session.origin === "grok-cli") session.harness = "grok";
   }
-  if (scene === "all") return;
+  if (scene === "all") {
+    tidyRecent(snapshot);
+    return;
+  }
   snapshot.sessions = snapshot.sessions.filter(
     ({ id, harness }) => LISTED.includes(id) || harness === "agy",
   );
   for (const session of snapshot.sessions) {
-    Object.assign(session, { status: "running", conflicts: [], delegation: null });
-    const order = LISTED.indexOf(session.id);
-    session.lastIo = snapshot.takenAt - (order === -1 ? 9 : 4 + order) * 1000;
-    if (order === -1) session.summary = { kind: "thinking" };
-    const ended = ENDINGS.slice(0, scene).findIndex(({ id }) => id === session.id);
-    if (ended === -1) continue;
-    const { lastDuration, ja, en } = ENDINGS[ended];
-    // あとに終わったものほど、上に並ぶ。
-    const finishedAt = snapshot.takenAt - (scene - 1 - ended) * 1000;
-    Object.assign(session, {
-      status: "completed",
-      summary: { kind: "text", text: locale === "ja" ? ja : en },
-      lastIo: finishedAt,
-      finishedAt,
-      lastDuration,
-    });
+    tidyRunning(session, snapshot.takenAt, scene, locale);
   }
 }
 
@@ -200,7 +232,7 @@ function tidy(type: string, answer: unknown, scene: Scene, locale: Locale) {
 }
 
 /** 見本データのサーバーにつないだアプリの画面を開く。 */
-async function open(locale: Locale) {
+async function open(locale: Locale, engine: Browser) {
   const server = spawn(
     join(workspace, "target/debug/shoherd-e2e"),
     [
@@ -217,7 +249,7 @@ async function open(locale: Locale) {
   });
   const { url, token } = JSON.parse(line) as { url: string; token: string };
   let scene: Scene = "all";
-  const page = await browser.newPage({
+  const page = await engine.newPage({
     viewport: WINDOW,
     deviceScaleFactor: 2,
     locale: LANGUAGES[locale],
@@ -278,12 +310,9 @@ body::after {
   box-shadow: 20.5px 0 #febc2e, 41px 0 #28c840;
 }`;
 
-async function save(page: Page, name: string, locale: Locale) {
-  const [path] = /\/(?:private|Users|var)\/\S+/.exec(await page.locator("body").innerText()) ?? [];
-  if (path) throw new Error(`${name} の画面に、この Mac の場所が出ている: ${path}`);
-  await page.mouse.move(2, 300);
-  await page.waitForTimeout(400);
-  const picture64 = (await page.screenshot()).toString("base64");
+/** 画面を撮り、WebP で書く。 */
+async function shoot(page: Page, path: string) {
+  const shot = await page.screenshot({ omitBackground: true });
   const webp = await page.evaluate(async (data) => {
     const image = new Image();
     image.src = `data:image/png;base64,${data}`;
@@ -293,8 +322,38 @@ async function save(page: Page, name: string, locale: Locale) {
     canvas.height = image.height;
     canvas.getContext("2d")?.drawImage(image, 0, 0);
     return canvas.toDataURL("image/webp", 0.86).split(",")[1];
-  }, picture64);
-  writeFileSync(join(out, `${name}.${locale}.webp`), webp, "base64");
+  }, shot.toString("base64"));
+  writeFileSync(path, webp, "base64");
+}
+
+/** この Mac の場所が出ていないことを確かめ、画面が落ち着くのを待つ。 */
+async function settle(page: Page, name: string) {
+  const [path] = /\/(?:private|Users|var)\/\S+/.exec(await page.locator("body").innerText()) ?? [];
+  if (path) throw new Error(`${name} の画面に、この Mac の場所が出ている: ${path}`);
+  await page.mouse.move(2, 300);
+  await page.waitForTimeout(400);
+}
+
+async function save(page: Page, name: string, locale: Locale) {
+  await settle(page, name);
+  await shoot(page, join(out, `${name}.${locale}.webp`));
+}
+
+/** 窓の角を丸め、影を付けて、README の画像にする。 */
+async function saveFramed(page: Page, name: string, locale: Locale) {
+  await settle(page, name);
+  const shot = (await page.screenshot()).toString("base64");
+  const frame = await browser.newPage({ viewport: SHADE, deviceScaleFactor: 2 });
+  await frame.setContent(`<style>
+    body { margin: 0; }
+    img {
+      display: block; width: ${README.width}px; margin: 30px 40px; border-radius: 12px;
+      box-shadow: 0 0 0 1px #ffffff40, 0 0 0 1.5px #0006, 0 14px 30px #00000059;
+    }
+  </style><img src="data:image/png;base64,${shot}">`);
+  await frame.locator("img").evaluate((image: HTMLImageElement) => image.decode());
+  await shoot(frame, join(readme, `${name}.${locale}.webp`));
+  await frame.close();
 }
 
 /** ページの上で動かす所を隠し、その位置を返す。 */
@@ -334,6 +393,18 @@ const listBox = (page: Page) =>
       return [x, y, width, Math.floor(area.getBoundingClientRect().bottom - y)];
     });
 
+/** 進行中の会話のコンテキストを一番上に出し、「メッセージ」を開く。 */
+async function openContext(page: Page, app: Copy.AppText) {
+  const session = page.locator('[data-id="claude-code:run"]');
+  await session.locator(".metrics").click();
+  await page.getByRole("button", { name: app["detail.context"], exact: true }).click();
+  await page
+    .getByRole("button", { name: new RegExp(`^${app["context.part.messages"]}`) })
+    .first()
+    .click();
+  await session.evaluate((item) => item.scrollIntoView({ block: "start" }));
+}
+
 /** 通信をした会話のネットワークの一覧を一番上に出し、1つ目の行の上端の高さを返す。 */
 async function openNetwork(page: Page, app: Copy.AppText) {
   const session = page.locator('[data-id="claude-code:net"]');
@@ -347,11 +418,31 @@ async function openNetwork(page: Page, app: Copy.AppText) {
   return Math.round(box.y);
 }
 
+/** README の画像を撮る。 */
+async function shootReadme(locale: Locale) {
+  const { page, control, reopen, close } = await open(locale, safari);
+  const { app } = COPY[locale];
+  await reopen(README, "all");
+  await saveFramed(page, "sessions", locale);
+  await openContext(page, app);
+  await saveFramed(page, "context", locale);
+  await control("traffic");
+  await reopen(README, "all");
+  await openNetwork(page, app);
+  // 続いている通信ではなく、グラフの出る、終わったやりとりを開く。
+  await page.locator("button.network-line:not(.live)", { hasText: "→" }).first().click();
+  await saveFramed(page, "network", locale);
+  await page.close();
+  close();
+}
+
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: "chrome" });
+// 選択欄の矢印や文字の幅を、アプリの窓と同じにする。
+const safari = await webkit.launch();
 const lives: Partial<Lives> = {};
 for (const locale of LOCALES) {
-  const { page, control, reopen, close } = await open(locale);
+  const { page, control, reopen, close } = await open(locale, browser);
   const { app } = COPY[locale];
   const tabs: Box[] = [];
   let live: Awaited<ReturnType<typeof hideLive>> | undefined;
@@ -384,6 +475,7 @@ for (const locale of LOCALES) {
   await save(page, "network", locale);
   await page.close();
   close();
+  await shootReadme(locale);
 }
 writeFileSync(join(out, "live.json"), `${JSON.stringify(lives, null, 2)}\n`);
-await browser.close();
+await Promise.all([browser.close(), safari.close()]);

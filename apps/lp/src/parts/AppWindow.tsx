@@ -11,7 +11,7 @@ import { at, WINDOW, type Lives } from "./window";
 const LIVES = lives as Lives;
 const SCREENS = ["sessions", "history", "memory", "storage"] as const;
 /** 使用量のグラフの棒の数。アプリと同じ */
-const BARS = Array.from({ length: 35 }, (_, index) => index);
+const BARS = Array.from({ length: 15 }, (_, index) => index);
 /** 窓の上を歩く羊。速さと、動き始めの位置を変える */
 const FLOCK = [
   { x: 96, pace: 0.5, turn: 0.5 },

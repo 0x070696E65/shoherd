@@ -2,9 +2,10 @@ import { all, isStill, one, onPress, playInView, press } from "./dom";
 
 /** 画面を切り替える間隔 */
 const INTERVAL = 3600;
-/** CPU とメモリのグラフの、真ん中の高さと揺れの幅（%） */
+/** CPU、GPU、メモリのグラフの、真ん中の高さと揺れの幅（%） */
 const USAGES = [
   { middle: 52, swing: 34 },
+  { middle: 58, swing: 26 },
   { middle: 62, swing: 12 },
 ];
 
