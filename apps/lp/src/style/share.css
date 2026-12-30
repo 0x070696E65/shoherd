@@ -119,7 +119,7 @@ h2 {
   span:first-of-type {
     margin-left: auto;
   }
-  span:last-of-type {
+  b + span {
     margin-left: 16px;
   }
 }

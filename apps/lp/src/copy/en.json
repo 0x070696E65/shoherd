@@ -28,7 +28,7 @@
     },
     "load": {
       "title": "The busier your agents, the faster the sheep in your menu bar runs",
-      "body": "The more CPU and memory your agents use, the faster the sheep in your menu bar runs. When they’re all done, it stops."
+      "body": "The more CPU, GPU, and memory your agents use, the faster the sheep in your menu bar runs. When they’re all done, it stops."
     },
     "files": {
       "title": "See the files your agents made, and delete what you don’t need",

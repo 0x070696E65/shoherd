@@ -28,7 +28,7 @@
     },
     "load": {
       "title": "Più i tuoi agenti lavorano, più veloce corre la pecora nella barra dei menu",
-      "body": "Più CPU e memoria usano i tuoi agenti, più veloce corre la pecora nella barra dei menu. Quando hanno finito tutti, si ferma."
+      "body": "Più CPU, GPU e memoria usano i tuoi agenti, più veloce corre la pecora nella barra dei menu. Quando hanno finito tutti, si ferma."
     },
     "files": {
       "title": "Controlla i file creati dai tuoi agenti ed elimina quelli che non servono",

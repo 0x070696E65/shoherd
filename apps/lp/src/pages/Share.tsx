@@ -8,14 +8,10 @@ import { titlesOf } from "../parts/titles";
 import { ToolIcon, type ToolId } from "../parts/Tool";
 import { clock } from "../shared/format";
 
-const CPU = [
-  14, 20, 24, 22, 26, 24, 18, 16, 20, 18, 26, 28, 24, 22, 20, 16, 20, 26, 24, 24, 26, 18, 18, 24,
-  22, 26, 28, 24, 20, 28,
-];
-const MEMORY = [
-  24, 24, 25, 26, 24, 25, 26, 26, 24, 24, 26, 27, 25, 25, 26, 24, 26, 25, 26, 26, 27, 26, 26, 25,
-  27, 26, 26, 27, 26, 28,
-];
+const CPU = [14, 24, 26, 18, 20, 26, 24, 20, 20, 24, 26, 18, 22, 28, 28];
+const GPU = [18, 16, 22, 25, 23, 17, 14, 19, 24, 26, 21, 18, 22, 27, 24];
+const MEMORY = [24, 25, 24, 26, 24, 26, 25, 26, 26, 25, 27, 26, 27, 26, 28];
+
 /** 細い棒を並べたグラフ。最後の1本が今の値 */
 function Bars({ heights }: { heights: number[] }) {
   const bars = heights.map((height, index) => `M${index * 6 + 1.5} 28v-${height}`);
@@ -104,6 +100,9 @@ function Share({ locale }: { locale: Locale }) {
             <span>{app["usage.cpu"]}</span>
             <Bars heights={CPU} />
             <b>56%</b>
+            <span>{app["usage.gpu"]}</span>
+            <Bars heights={GPU} />
+            <b>34%</b>
             <span>{app["usage.memory"]}</span>
             <Bars heights={MEMORY} />
             <b>2.7 GB</b>

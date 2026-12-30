@@ -28,7 +28,7 @@
     },
     "load": {
       "title": "Plus vos agents travaillent, plus le mouton de la barre des menus court vite",
-      "body": "Plus vos agents utilisent de CPU et de mémoire, plus le mouton de la barre des menus court vite. Quand tout est terminé, il s’arrête."
+      "body": "Plus vos agents utilisent de CPU, de GPU et de mémoire, plus le mouton de la barre des menus court vite. Quand tout est terminé, il s’arrête."
     },
     "files": {
       "title": "Voyez les fichiers créés par vos agents et supprimez ceux qui sont inutiles",

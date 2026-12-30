@@ -6,14 +6,16 @@ import { setPace } from "./flock";
 const INTERVAL = 2100;
 /** 黄色で強調する使用量。アプリの初めの設定と同じ */
 const HIGH_CPU = 80;
+const HIGH_GPU = 50;
 const HIGH_MEMORY = 2;
 
 function showJob(row: Element, job: Job) {
   const isDone = job === "done";
-  const { cpu, memory } = isDone ? { cpu: "", memory: "" } : job;
+  const { cpu, gpu, memory } = isDone ? { cpu: "", gpu: "", memory: "" } : job;
   row.classList.toggle("is-done", isDone);
   const cells = [
     { cell: one(".cpu", row), text: cpu, isHigh: parseFloat(cpu) >= HIGH_CPU },
+    { cell: one(".gpu", row), text: gpu, isHigh: parseFloat(gpu) >= HIGH_GPU },
     {
       cell: one(".memory", row),
       text: memory,

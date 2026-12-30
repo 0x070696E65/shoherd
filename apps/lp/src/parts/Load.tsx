@@ -29,6 +29,7 @@ export function Load({ locale, app, stages }: Props) {
       <ul className="jobs">
         <li className="labels">
           <span>{app["usage.cpu"]}</span>
+          <span>{app["usage.gpu"]}</span>
           <span>{app["usage.memory"]}</span>
         </li>
         {jobs.map(([tool, name]) => (
@@ -46,6 +47,7 @@ export function Load({ locale, app, stages }: Props) {
               </span>
             </span>
             <span className="cpu" />
+            <span className="gpu" />
             <span className="memory" />
           </li>
         ))}

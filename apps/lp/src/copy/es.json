@@ -28,7 +28,7 @@
     },
     "load": {
       "title": "Cuanto más trabajan tus agentes, más rápido corre la oveja de la barra de menús",
-      "body": "Cuanta más CPU y memoria usan tus agentes, más rápido corre la oveja de la barra de menús. Cuando todos terminan, se detiene."
+      "body": "Cuanta más CPU, GPU y memoria usan tus agentes, más rápido corre la oveja de la barra de menús. Cuando todos terminan, se detiene."
     },
     "files": {
       "title": "Revisa los archivos que crearon tus agentes y elimina los que no necesites",
