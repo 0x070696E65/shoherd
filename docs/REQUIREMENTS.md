@@ -30,6 +30,8 @@
 | **v0.2** | **+ B. Evidence Gate** | PR・チェックリスト基準版・モデル/推論設定/環境/コミット SHA の証拠束縛と一致率レポート・CI ゲートを追加する |
 | **v0.3** | **+ C. Retrospective → Hook** | 同じ JSONL/SQLite 台帳を使い、過去ログ横断集計・繰り返しパターン抽出・フック提案/適用/ロールバックを追加する |
 
+版の番号 0.3.0 は、Linux のアプリの仕上げと、CLI と MCP への対応に使う（2026-12-31 に利用者が決定。[対応方針](V0.3.0.md)）。B と C の番号は未定。
+
 - **共通前提**（全フェーズ共通）
   - **対象 OS**: macOS（Apple Silicon / Intel）と Linux（x86_64 / arm64）
   - **対象ハーネス（CLI＋純正アプリ）**: **Claude（Claude Code CLI）**、**Codex（CLI / 純正アプリ）**、**Antigravity（CLI / 純正アプリ）**、**Grok Build（CLI / 純正アプリ）**、**OpenCode（CLI。版2）**
