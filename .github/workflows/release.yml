@@ -76,6 +76,12 @@ jobs:
           shoherd status
           # 落ちずに動き続ければ、時間切れの 124 になる。
           timeout 20 dbus-run-session -- xvfb-run -a shoherd-desktop || [ $? = 124 ]
+      - name: 更新を入れるスクリプトが、確かめたものだけを入れるか
+        run: |
+          package="target/dist/upload/ShoHerd-$NAME.deb"
+          digest=$(sha256sum <"$package" | cut -d ' ' -f 1)
+          sudo /usr/lib/shoherd/install-update "$digest" <"$package"
+          if (cat "$package"; echo) | sudo /usr/lib/shoherd/install-update "$digest"; then exit 1; fi
       - uses: actions/upload-artifact@v7
         with:
           name: deb-${{ matrix.name }}

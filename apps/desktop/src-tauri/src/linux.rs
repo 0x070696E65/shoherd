@@ -2,9 +2,13 @@
 
 use std::env;
 use std::io::Write;
-use std::process::Command;
+use std::process::{Command, Stdio};
 
+use gtk::glib::{ChecksumType, compute_checksum_for_data};
 use shoherd_service::Error;
+
+/// パッケージに入れた、更新を入れるスクリプト。`linux/app.product.shoherd.policy` が、このパスを指す。
+const INSTALLER: &str = "/usr/lib/shoherd/install-update";
 
 /// `main` の最初に呼ぶ。GTK と WebKit は、使い始めるときにだけ読む。
 pub fn prepare() {
@@ -34,11 +38,16 @@ fn set_own(name: &'static str) {
 ///
 /// Tauri に任せると、断ったときに別の窓を出し、このアプリがパスワードを受け取ってしまう。
 pub fn install(package: &[u8]) -> Result<(), Error> {
-    let mut file = tempfile::Builder::new().suffix(".deb").tempfile()?;
-    file.write_all(package)?;
+    // 渡した後に中身を差し替えられても、root の側で気づけるようにする。
+    let digest = compute_checksum_for_data(ChecksumType::Sha256, package).unwrap_or_default();
     let mut command = Command::new("pkexec");
-    let status = command.args(["dpkg", "--install"]).arg(file.path());
-    let status = status.status()?;
+    let command = command.arg(INSTALLER).arg(digest).stdin(Stdio::piped());
+    let mut child = command.spawn()?;
+    if let Some(mut input) = child.stdin.take() {
+        // 断られると、受け取る側がいなくなって失敗する。理由は終了コードで分かる。
+        let _ = input.write_all(package);
+    }
+    let status = child.wait()?;
     match status.code() {
         Some(0) => Ok(()),
         // `pkexec` が、頼んだものを動かさずに終わった。

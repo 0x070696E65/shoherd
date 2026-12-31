@@ -12,6 +12,8 @@
         "section": "devel",
         "desktopTemplate": "linux/hidden.desktop",
         "files": {
+          "/usr/lib/shoherd/install-update": "linux/install-update",
+          "/usr/share/polkit-1/actions/app.product.shoherd.policy": "linux/app.product.shoherd.policy",
           "/usr/share/applications/app.product.shoherd.desktop": "linux/app.product.shoherd.desktop"
         },
         "postInstallScript": "linux/postinst",

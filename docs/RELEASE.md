@@ -143,7 +143,7 @@ Linux の分は GitHub Actions で作り、[`gather.sh`](../scripts/gather.sh) �
 - macOS 版は、手元と同じ世代の Xcode が入った `xcode-27` で作る。古い SDK で作ると、メニューなどの見た目が変わる。
 - Linux の CLI は musl で1つのファイルにまとめ、ディストリビューションを選ばずに動くようにする（[`dist-linux.sh`](../scripts/dist-linux.sh)）。x64 と arm64 を作る。
 - Linux のアプリは、対応する中でいちばん古い Ubuntu 24.04 で `.deb` にする（[`dist-deb.sh`](../scripts/dist-deb.sh)）。作った後に入れ、コマンドと画面が動くことまで確かめる。`/usr/bin/shoherd` は、入れたときに作るアプリへのリンク（`linux/postinst`）。
-- Linux での更新は、受け取った `.deb` の署名を確かめてから、`pkexec dpkg --install` で入れる。パスワードはデスクトップの確認の窓が尋ね、ShoHerd は受け取らない。Tauri の標準の方法は使わない。確認を断ると、アプリがパスワードを受け取る別の窓を出すため。
+- Linux での更新は、受け取った `.deb` の署名を確かめてから、`pkexec` で `/usr/lib/shoherd/install-update` を動かして入れる。`.deb` は標準入力で渡し、root だけが書ける場所でハッシュを照らし合わせる。`/tmp` に置いたパスを渡すと、パスワードを待っている間に、同じ利用者のほかのプログラムが差し替えられるため。パスワードはデスクトップの確認の窓が尋ね、ShoHerd は受け取らない。Tauri の標準の方法は使わない。確認を断ると、アプリがパスワードを受け取る別の窓を出すため。
 - `dpkg` は、足りないライブラリを自分で取ってこない。`.deb` の依存を増やす版では、更新に失敗しない方法を先に決める。
 - `install.sh` は `main` のものが使われるので、公開中の版でも動くようにする。0.1 の版では、Linux はコマンドだけ、macOS はアプリと別のコマンドを入れる。
 - 証明書は、その回だけのキーチェーンに入れる（[`ci-signing.sh`](../scripts/ci-signing.sh)）。Actions の記録は公開されるので、証明書の名義とチーム ID を伏せる。

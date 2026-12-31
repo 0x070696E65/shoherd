@@ -1,0 +1,14 @@
+#!/bin/sh
+# アプリの更新を入れる。アプリが pkexec で、root として動かす。
+#
+# 使い方: install-update <SHA-256> <パッケージ.deb
+#
+# パッケージはパスで受け取らない。アプリが署名を確かめてから、利用者がパスワードを入れ終わるまでの間に、
+# 同じ利用者で動くほかのプログラムが中身を差し替えられるため。
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+folder=$(mktemp -d)
+trap 'rm -rf "$folder"' EXIT
+cat >"$folder/update.deb"
+echo "$1  $folder/update.deb" | sha256sum --check --quiet
+dpkg --install "$folder/update.deb"

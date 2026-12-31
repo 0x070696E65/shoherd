@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <action id="app.product.shoherd.update">
+    <description>Update ShoHerd</description>
+    <message>Authentication is required to update ShoHerd</message>
+    <message xml:lang="es">Se necesita autenticación para actualizar ShoHerd</message>
+    <message xml:lang="fr">Une authentification est requise pour mettre à jour ShoHerd</message>
+    <message xml:lang="it">È richiesta l’autenticazione per aggiornare ShoHerd</message>
+    <message xml:lang="ja">ShoHerd を更新するには認証が必要です</message>
+    <message xml:lang="ko">ShoHerd를 업데이트하려면 인증이 필요합니다</message>
+    <message xml:lang="pt">É necessária autenticação para atualizar o ShoHerd</message>
+    <message xml:lang="zh_CN">更新 ShoHerd 需要认证</message>
+    <message xml:lang="zh_TW">更新 ShoHerd 需要驗證</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/shoherd/install-update</annotate>
+  </action>
+</policyconfig>
