@@ -720,6 +720,7 @@ mod tests {
                 gemini: home.join(".gemini"),
                 grok: home.join(".grok"),
                 opencode: home.join(".local/share/opencode"),
+                opencode_config: home.join(".config/opencode"),
                 others: Vec::new(),
             };
             for name in ["work/app/.git", "work/app/src", "work/other"] {

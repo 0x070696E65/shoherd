@@ -818,6 +818,7 @@ pub(crate) mod tests {
             gemini: dir.join("gemini"),
             grok: dir.join("grok"),
             opencode: dir.join("opencode"),
+            opencode_config: dir.join("opencode-config"),
             others: Vec::new(),
         }
     }

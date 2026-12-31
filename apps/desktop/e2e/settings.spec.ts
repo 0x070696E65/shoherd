@@ -805,6 +805,7 @@ test("設定の左のメニューで項目を切り替え、頼みかけの文�
   const menu = page.getByRole("navigation", { name: "設定の項目" });
   const names = [
     "監視",
+    "MCP",
     "通知",
     "言語",
     "起動",

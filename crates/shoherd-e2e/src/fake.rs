@@ -10,7 +10,7 @@ use std::thread;
 use std::time::Duration;
 
 use rusqlite::Connection;
-use serde_json::Value;
+use serde_json::{Value, json};
 use shoherd_adapters::{
     Moment, ProcessInfo, ProcessPlace, ProcessSource, ProcessTable, Resolver, TrafficSource,
 };
@@ -60,6 +60,9 @@ pub struct State {
     pub login_codes: Vec<String>,
     /// ブラウザでのログインが終わったか。`Some(false)` は失敗
     pub login_result: Option<bool>,
+    /// MCP に登録したツールと、登録したか（外したなら `false`）
+    pub registered: Vec<(Harness, bool)>,
+    pub cannot_register: bool,
     pub autostart: bool,
     /// ログイン時の自動起動を登録できない
     pub cannot_autostart: bool,
@@ -105,6 +108,9 @@ pub struct Updates {
     /// 開き直して、動いている版
     pub running: Option<String>,
 }
+
+/// アプリの実行ファイル。
+pub const PROGRAM: &str = "shoherd-desktop";
 
 type Event = Box<dyn FnOnce() + Send>;
 
@@ -341,6 +347,47 @@ impl Agent for Fake {
         fs::remove_file(home.join(name)).is_ok()
     }
 
+    /// 本物と同じ場所に、同じ形で書く。Claude Code は、同じ名前があると断る。
+    fn register(&self, tool: &Tool, program: Option<&Path>) -> bool {
+        let mut state = self.state();
+        let home = tool
+            .home
+            .clone()
+            .filter(|home| home.starts_with(&self.root));
+        let Some(home) = home.filter(|_| !state.cannot_register) else {
+            return false;
+        };
+        let file = match tool.harness {
+            Harness::ClaudeCode => home.join(".claude.json"),
+            Harness::Codex | Harness::Grok => home.join("config.toml"),
+            Harness::Agy => home.join("config/mcp_config.json"),
+            Harness::OpenCode => self.root.join("opencode-config/opencode.json"),
+        };
+        let old = fs::read_to_string(&file).unwrap_or_default();
+        if tool.harness == Harness::ClaudeCode && program.is_some() && old.contains("\"shoherd\"") {
+            return false;
+        }
+        let text = match (tool.harness, program) {
+            (Harness::Codex | Harness::Grok, Some(program)) => {
+                format!("[mcp_servers.shoherd]\ncommand = {program:?}\nargs = [\"mcp\"]\n")
+            }
+            (Harness::Codex | Harness::Grok, None) => String::new(),
+            (Harness::OpenCode, Some(program)) => {
+                json!({"mcp": {"servers": {"shoherd": {"command": [program, "mcp"]}}}}).to_string()
+            }
+            (Harness::OpenCode, None) => return false,
+            (_, Some(program)) => {
+                json!({"mcpServers": {"shoherd": {"command": program, "args": ["mcp"]}}})
+                    .to_string()
+            }
+            (_, None) => "{}".into(),
+        };
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, text).unwrap();
+        state.registered.push((tool.harness, program.is_some()));
+        true
+    }
+
     /// 偽の DB から、会話の行だけを消す。
     fn forget(&self, _: &Tool, session_id: &str) -> bool {
         let mut state = self.state();
@@ -515,6 +562,10 @@ impl Desktop for Fake {
 
     fn is_placed(&self) -> bool {
         !self.state().is_misplaced
+    }
+
+    fn program(&self) -> Option<PathBuf> {
+        (!self.state().is_misplaced).then(|| self.root.join(PROGRAM))
     }
 
     fn play_sound(&self, file: Option<&Path>) -> io::Result<()> {

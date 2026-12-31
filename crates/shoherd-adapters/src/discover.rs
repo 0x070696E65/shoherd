@@ -154,6 +154,7 @@ mod tests {
             gemini: dir.path().join("gemini"),
             grok: dir.path().join("grok"),
             opencode: dir.path().join("opencode"),
+            opencode_config: dir.path().join("opencode-config"),
             others: Vec::new(),
         };
         let project = homes.claude.join("projects/-w-app");

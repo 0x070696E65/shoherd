@@ -458,6 +458,7 @@ mod tests {
             gemini: home.join(".gemini"),
             grok: home.join(".grok"),
             opencode: home.join(".local/share/opencode"),
+            opencode_config: home.join(".config/opencode"),
             others: Vec::new(),
         };
         let now = to_millis(Ok(std::time::SystemTime::now())).unwrap();

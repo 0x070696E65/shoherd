@@ -57,6 +57,7 @@
 | SQLite の読み取り | `rusqlite` | T3 Code、agy、OpenCode の記録を読み取り専用で読む。ShoHerd は自分の DB を持たず、設定だけを JSON に保存する |
 | ファイル監視 | `notify` | セッションログ（JSONL）の追記検知。取りこぼし防止に低頻度ポーリング併用も検討 |
 | シリアライズ | `serde` / `serde_json` | JSONL パース、Tauri IPC |
+| TOML の読み取り | `toml` | Codex と Grok Build の設定から、MCP の行だけを読む。書き込みには使わない |
 | 通信の量 | macOS の `nettop`（標準で入っている） | 接続ごとの送信と受信の量。管理者の権限が要らない。Linux は未対応 |
 | OS プロセス監視 | `sysinfo` または OS 固有 API | キャンセル後の残留プロセス検知（PID / 起動時刻 / 親子関係） |
 | Git worktree 調査 | `git` CLI 呼び出し または `gix` | 同一チェックアウト／別ブランチ衝突の検知 |

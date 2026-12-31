@@ -157,6 +157,16 @@ pub enum Request {
         harness: Harness,
         home: Option<PathBuf>,
     },
+    /// ShoHerd を MCP のサーバーとして登録してあるツール
+    McpTools,
+    /// そのとおりになったかを返す
+    RegisterMcp {
+        harness: Harness,
+        registered: bool,
+    },
+    OpenMcpConfig {
+        harness: Harness,
+    },
     PickLogFolder {
         harness: Harness,
     },
@@ -292,6 +302,12 @@ impl Service {
             } => json(&self.enter_login_code(harness, home.as_deref(), &code)?),
             Request::CancelLogin { harness } => json(&self.cancel_login(harness)),
             Request::Logout { harness, home } => json(&self.logout(harness, home.as_deref())?),
+            Request::McpTools => json(&self.mcp_tools()),
+            Request::RegisterMcp {
+                harness,
+                registered,
+            } => json(&self.register_mcp(harness, registered)?),
+            Request::OpenMcpConfig { harness } => json(&self.open_mcp_config(harness)?),
             Request::PickLogFolder { harness } => json(&self.pick_log_folder(harness)?),
             Request::PickCommand { harness } => json(&self.pick_command(harness)?),
             Request::Autostart => json(&self.ports.desktop.autostart()?),

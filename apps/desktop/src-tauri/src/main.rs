@@ -30,6 +30,9 @@ mod webview;
 mod window;
 
 use std::error::Error as StdError;
+use std::ffi::OsString;
+use std::path::Path;
+use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread;
@@ -92,7 +95,27 @@ fn pooled<T>(work: impl FnOnce() -> T) -> T {
     work()
 }
 
-fn main() {
+fn main() -> Result<ExitCode, Box<dyn StdError>> {
+    if is_command(std::env::args_os()) {
+        return shoherd_cli::start();
+    }
+    open_app();
+    Ok(ExitCode::SUCCESS)
+}
+
+/// `shoherd` という名前のリンクから呼ばれたか、コマンドの引数が付いているか。
+///
+/// コマンドをアプリと別のファイルにすると、アプリだけが新しくなり、結果が食い違う。
+fn is_command(mut args: impl Iterator<Item = OsString>) -> bool {
+    let program = args.next().unwrap_or_default();
+    // Finder は、アプリを開くときに `-psn_` で始まる番号を付けることがある。
+    let is_app =
+        |first: &OsString| first == HIDDEN_ARG || first.as_encoded_bytes().starts_with(b"-psn_");
+    Path::new(&program).file_name() == Some("shoherd".as_ref())
+        || args.next().is_some_and(|first| !is_app(&first))
+}
+
+fn open_app() {
     #[cfg(target_os = "linux")]
     linux::prepare();
     let app = tauri::Builder::default()
@@ -313,4 +336,22 @@ fn open_session(app: &AppHandle, id: String) {
 fn show_in_dock(app: &AppHandle, visible: bool) {
     #[cfg(target_os = "macos")]
     let _ = app.set_dock_visibility(visible);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn arguments_and_the_name_decide_whether_it_is_the_command() {
+        let is_command = |args: &[&str]| is_command(args.iter().map(OsString::from));
+        let app = "/Applications/ShoHerd.app/Contents/MacOS/shoherd-desktop";
+        assert!(!is_command(&[app]));
+        assert!(!is_command(&[app, HIDDEN_ARG]));
+        assert!(!is_command(&[app, "-psn_0_12345"]));
+        assert!(is_command(&[app, "mcp"]));
+        assert!(is_command(&[app, "--version"]));
+        assert!(is_command(&["/home/me/.local/bin/shoherd"]));
+        assert!(!is_command(&[]));
+    }
 }

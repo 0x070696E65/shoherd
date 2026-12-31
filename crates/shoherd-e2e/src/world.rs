@@ -13,7 +13,7 @@ use shoherd_adapters::HarnessHomes;
 use shoherd_core::Millis;
 use shoherd_service::{Ports, PublicApi, PublicPorts, Service};
 
-use crate::fake::Fake;
+use crate::fake::{Fake, PROGRAM};
 
 pub const MINUTE: Millis = 60_000;
 
@@ -45,6 +45,7 @@ impl World {
         ] {
             fs::create_dir_all(root.join(dir))?;
         }
+        fs::write(root.join(PROGRAM), "")?;
         Ok(Self { root, fake })
     }
 
@@ -58,6 +59,7 @@ impl World {
             gemini: self.root.join("gemini"),
             grok: self.root.join("grok"),
             opencode: self.root.join("opencode"),
+            opencode_config: self.root.join("opencode-config"),
             others: Vec::new(),
         }
     }

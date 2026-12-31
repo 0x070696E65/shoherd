@@ -65,7 +65,7 @@ pub fn tool_data(
         (DiskSource::Agy, data("Antigravity")),
         (DiskSource::Grok, homes.grok.clone()),
         (DiskSource::OpenCode, homes.opencode.clone()),
-        (DiskSource::OpenCode, home.join(".config/opencode")),
+        (DiskSource::OpenCode, homes.opencode_config.clone()),
         (DiskSource::OpenCode, home.join(".local/state/opencode")),
     ];
     let others = homes.others.iter().filter_map(|(harness, path)| {
@@ -274,6 +274,7 @@ mod tests {
             gemini: home.join(".gemini"),
             grok: home.join(".grok"),
             opencode: home.join(".local/share/opencode"),
+            opencode_config: home.join(".config/opencode"),
             others: Vec::new(),
         }
     }

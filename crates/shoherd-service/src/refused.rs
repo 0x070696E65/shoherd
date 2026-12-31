@@ -57,6 +57,10 @@ impl Agent for Refused {
         false
     }
 
+    fn register(&self, _: &Tool, _: Option<&Path>) -> bool {
+        false
+    }
+
     fn forget(&self, _: &Tool, _: &str) -> bool {
         false
     }
@@ -112,6 +116,10 @@ impl Desktop for Refused {
 
     fn is_placed(&self) -> bool {
         false
+    }
+
+    fn program(&self) -> Option<PathBuf> {
+        None
     }
 
     fn play_sound(&self, _: Option<&Path>) -> io::Result<()> {

@@ -75,7 +75,7 @@ pub use orca::{OrcaData, OrcaReader, is_orca, orca_home};
 pub use process::{
     ProcessInfo, ProcessPlace, ProcessSource, ProcessTable, SystemProcesses, is_codex,
 };
-pub use servers::mcp_hosts;
+pub use servers::{McpEntry, mcp_entry, mcp_hosts};
 pub use t3::{T3Child, T3Data, T3Pending, T3Reader, T3Thread, environment_id, is_t3, t3_home};
 pub use tally::Tally;
 #[cfg(unix)]
@@ -97,6 +97,7 @@ pub struct HarnessHomes {
     pub grok: PathBuf,
     /// OpenCode のデータ。設定やキャッシュは、別の場所にある
     pub opencode: PathBuf,
+    pub opencode_config: PathBuf,
     /// 別のアカウントで使う、Claude Code と Codex の場所
     pub others: Vec<(Harness, PathBuf)>,
 }
@@ -130,6 +131,7 @@ impl HarnessHomes {
             gemini: home.join(".gemini"),
             grok: pick("GROK_HOME", ".grok"),
             opencode: pick("XDG_DATA_HOME", ".local/share").join("opencode"),
+            opencode_config: pick("XDG_CONFIG_HOME", ".config").join("opencode"),
             others: Vec::new(),
         }
     }

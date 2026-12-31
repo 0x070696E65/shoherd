@@ -50,6 +50,8 @@ pub trait Desktop: Send + Sync {
     fn set_autostart(&self, enabled: bool) -> io::Result<()>;
     /// ログイン時に起動してよい場所にあるか。ディスクイメージや開発用のフォルダのものは、後でなくなる
     fn is_placed(&self) -> bool;
+    /// `shoherd` コマンドとしても動く、アプリの実行ファイル。後でなくなる場所にあれば `None`
+    fn program(&self) -> Option<PathBuf>;
     /// 音のファイル。`None` なら標準の音
     fn play_sound(&self, file: Option<&Path>) -> io::Result<()>;
     fn notify(&self, title: &str, body: &str) -> io::Result<()>;
@@ -98,7 +100,7 @@ pub enum Error {
     Blocked(TerminateBlock),
     Sound(DesignError),
     Icon(DesignError),
-    /// ディスクイメージの中など、アプリを入れ替えられない場所で動いている
+    /// ディスクイメージの中など、後でなくなるか、アプリを入れ替えられない場所で動いている
     Misplaced,
     Failed(String),
 }
@@ -127,6 +129,7 @@ pub struct Service {
     pub(crate) drawing_tray: Mutex<()>,
     resumed: Mutex<Resumed>,
     pub(crate) logins: Logins,
+    pub(crate) registering: Mutex<()>,
     pub(crate) network: Network,
     pub(crate) made: MadeReadings,
     pub(crate) updates: Updates,
@@ -162,6 +165,7 @@ impl Service {
             drawing_tray: Mutex::default(),
             resumed: Mutex::default(),
             logins: Logins::default(),
+            registering: Mutex::default(),
             made: MadeReadings::default(),
             network: Network::new(config, Arc::clone(&ports.resolver)),
             updates: Updates::default(),

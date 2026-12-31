@@ -252,6 +252,7 @@ impl App {
             }
             // 入っていなかったツールとアプリを、すべて入れる。
             "install" => world.fake.state().has_all = true,
+            "cannot-register" => world.fake.state().cannot_register = true,
             "cannot-open" => world.fake.state().cannot_open = true,
             "traffic" => scenario::traffic(world, body["past"].as_i64().unwrap_or(0)),
             "request" => scenario::request(world),
@@ -292,6 +293,7 @@ impl App {
             "logins": state.logins.iter().map(|tool| json!([tool.harness, tool.home])).collect::<Vec<_>>(),
             "waitingLogins": state.waiting_logins,
             "loginCodes": state.login_codes,
+            "registered": state.registered,
             "root": world.root,
             "trayIcon": state.tray.as_ref().and_then(|tray| tray.icon.as_ref().map(|icon| icon.title())),
             "tray": state.tray.as_ref().map(|tray| &tray.summary),

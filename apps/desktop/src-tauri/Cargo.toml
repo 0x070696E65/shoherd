@@ -15,6 +15,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 shoherd-adapters.workspace = true
+shoherd-cli.workspace = true
 shoherd-core.workspace = true
 shoherd-service.workspace = true
 jiff.workspace = true

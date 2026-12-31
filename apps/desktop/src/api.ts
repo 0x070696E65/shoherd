@@ -362,6 +362,13 @@ export interface Provider {
   models: Model[];
 }
 
+/** ツールに、ShoHerd を MCP のサーバーとして登録してあるか */
+export interface McpTool {
+  harness: Harness;
+  installed: boolean;
+  registered: boolean;
+}
+
 export type LoginResult = "signed-in" | "failed" | "timed-out" | "cancelled";
 
 export interface LogSource {
@@ -605,6 +612,11 @@ export const api = {
   cancelLogin: (harness: Harness) => call<null>("cancel-login", { harness }),
   /** できなければ `false` */
   logout: (harness: Harness, home: string | null) => call<boolean>("logout", { harness, home }),
+  mcpTools: () => call<McpTool[]>("mcp-tools"),
+  /** そのとおりにならなければ `false` */
+  registerMcp: (harness: Harness, registered: boolean) =>
+    call<boolean>("register-mcp", { harness, registered }),
+  openMcpConfig: (harness: Harness) => call<null>("open-mcp-config", { harness }),
   pickLogFolder: (harness: Harness) => call<string | null>("pick-log-folder", { harness }),
   pickCommand: (harness: Harness) => call<string | null>("pick-command", { harness }),
   autostart: () => call<boolean>("autostart"),

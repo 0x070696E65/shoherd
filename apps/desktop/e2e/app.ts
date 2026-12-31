@@ -24,6 +24,8 @@ interface Happened {
   logins: [string, string | null][];
   /** ブラウザで終わるのを待っているログインの数 */
   waitingLogins: number;
+  /** MCP に登録したツールと、登録したか（外したなら `false`） */
+  registered: [string, boolean][];
   /** 貼り付けて渡したコード */
   loginCodes: string[];
   tray: string;

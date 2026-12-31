@@ -6,6 +6,7 @@ import {
   Image,
   Info as InfoIcon,
   Languages,
+  Plug,
   Power,
   Volume2,
 } from "lucide-react";
@@ -18,11 +19,13 @@ import { UpdateCard } from "../update/UpdateCard";
 import { AboutCard } from "./AboutCard";
 import { Card, Row, Toggle } from "./fields";
 import { IconCard } from "./IconCard";
+import { McpCards } from "./McpCards";
 import { MonitoringCards } from "./MonitoringCards";
 import { SoundCard } from "./SoundCard";
 
 const SECTIONS = [
   ["monitoring", Eye],
+  ["mcp", Plug],
   ["notifications", Bell],
   ["language", Languages],
   ["startup", Power],
@@ -52,6 +55,7 @@ export function SettingsPanel({ settings, info, change, section: current, setSec
     monitoring: (
       <MonitoringCards {...{ settings, info, change }} isShown={current === "monitoring"} />
     ),
+    mcp: <McpCards {...{ settings, info, change }} isShown={current === "mcp"} />,
     notifications: <NotificationCard {...{ settings, change }} />,
     language: <LanguageCard {...{ settings, change }} />,
     startup: <StartupCard {...{ settings, change }} platform={info.platform} />,

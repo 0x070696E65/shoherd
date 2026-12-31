@@ -357,6 +357,17 @@ impl Desktop for SystemDesktop {
             })
     }
 
+    fn program(&self) -> Option<PathBuf> {
+        let program = std::env::current_exe().ok()?;
+        // ディスクイメージ、隔離されたアプリの仮の置き場所、AppImage の中身は、終わるとなくなる。
+        let text = program.to_string_lossy();
+        let is_temporary = text.starts_with("/Volumes/")
+            || text.starts_with("/tmp/.mount_")
+            || text.contains("/AppTranslocation/");
+        // Linux では、動いている間に入れ替えられると、もうない場所が返る。
+        (!is_temporary && program.is_file()).then_some(program)
+    }
+
     fn play_sound(&self, file: Option<&Path>) -> io::Result<()> {
         let mut command = if cfg!(target_os = "macos") {
             let mut command = Command::new("/usr/bin/afplay");

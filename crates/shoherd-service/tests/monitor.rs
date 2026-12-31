@@ -58,6 +58,7 @@ impl World {
             gemini: dir.path().join("gemini"),
             grok: dir.path().join("grok"),
             opencode: dir.path().join("opencode"),
+            opencode_config: dir.path().join("opencode-config"),
             others: Vec::new(),
         };
         fs::create_dir_all(homes.claude.join("sessions")).unwrap();

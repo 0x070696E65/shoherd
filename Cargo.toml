@@ -14,6 +14,7 @@ license = "MIT"
 [workspace.dependencies]
 shoherd-core = { path = "crates/shoherd-core" }
 shoherd-adapters = { path = "crates/shoherd-adapters" }
+shoherd-cli = { path = "crates/shoherd-cli" }
 shoherd-e2e = { path = "crates/shoherd-e2e" }
 shoherd-service = { path = "crates/shoherd-service" }
 base64 = "0.23"
@@ -37,6 +38,7 @@ sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 tempfile = "3"
 tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
 tokio = { version = "1", features = ["macros", "rt", "signal", "sync"] }
+toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 
 [workspace.lints.clippy]

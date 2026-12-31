@@ -3642,6 +3642,7 @@ dependencies = [
  "shoherd-core",
  "sysinfo",
  "tempfile",
+ "toml",
 ]
 
 [[package]]
@@ -3690,6 +3691,7 @@ dependencies = [
  "serde",
  "serde_json",
  "shoherd-adapters",
+ "shoherd-cli",
  "shoherd-core",
  "shoherd-service",
  "sys-locale",

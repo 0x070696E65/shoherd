@@ -58,7 +58,7 @@ pub struct Provider {
     pub models: Vec<Model>,
 }
 
-const ALL: [Harness; 5] = [
+pub(crate) const ALL: [Harness; 5] = [
     Harness::ClaudeCode,
     Harness::Codex,
     Harness::Agy,
@@ -67,7 +67,7 @@ const ALL: [Harness; 5] = [
 ];
 
 /// `path` に、そのツールが作るものがあるか。
-fn is_used(harness: Harness, path: &Path) -> bool {
+pub(crate) fn is_used(harness: Harness, path: &Path) -> bool {
     let made: &[&str] = match harness {
         Harness::ClaudeCode => &[".claude.json", "projects"],
         // ログインの情報をキーチェーンに置く設定では、`auth.json` ができない。
@@ -123,7 +123,7 @@ impl Service {
         }
     }
 
-    fn tool(&self, harness: Harness, path: &Path) -> Tool {
+    pub(crate) fn tool(&self, harness: Harness, path: &Path) -> Tool {
         Tool {
             harness,
             command: self.settings().command(harness).map(Path::to_owned),

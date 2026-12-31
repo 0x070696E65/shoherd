@@ -5,7 +5,7 @@
 use std::env;
 use std::fs;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
@@ -17,6 +17,7 @@ use crate::acp;
 use crate::command::{find, prepare, run};
 use crate::inspect::{Inspection, inspect};
 use crate::login::{self, LoginRun};
+use crate::mcp;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AskError {
@@ -97,6 +98,8 @@ pub trait Agent: Send + Sync {
     fn login(&self, tool: &Tool) -> Option<Box<dyn LoginRun>>;
     /// ログアウトし、できたかを返す。
     fn logout(&self, tool: &Tool) -> bool;
+    /// `program` を MCP のサーバーとして登録し、`None` なら外す。できたかを返す。
+    fn register(&self, tool: &Tool, program: Option<&Path>) -> bool;
     /// OpenCode の会話を、サブエージェントの会話ごと完全に消し、できたかを返す。元には戻せない。
     fn forget(&self, tool: &Tool, session_id: &str) -> bool;
 }
@@ -134,6 +137,10 @@ impl Agent for SystemAgent {
 
     fn logout(&self, tool: &Tool) -> bool {
         login::end(tool)
+    }
+
+    fn register(&self, tool: &Tool, program: Option<&Path>) -> bool {
+        mcp::register(tool, program)
     }
 
     fn forget(&self, tool: &Tool, session_id: &str) -> bool {
