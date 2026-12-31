@@ -62,7 +62,11 @@ impl Offer for SystemOffer {
                 progress(percent.min(100) as u8);
             }
         };
+        // 作者の署名も、ここで確かめる。
         let archive = block_on(self.0.download(on_chunk, || ())).map_err(describe)?;
+        #[cfg(target_os = "linux")]
+        return crate::linux::install(&archive);
+        #[cfg(not(target_os = "linux"))]
         self.0.install(archive).map_err(describe)
     }
 }

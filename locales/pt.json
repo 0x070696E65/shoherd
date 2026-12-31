@@ -556,6 +556,7 @@
   "update.checkFailed": "Não foi possível verificar se há uma nova versão",
   "update.failed": "Não foi possível atualizar: {reason}",
   "update.misplaced": "Mova o app para a pasta Aplicativos e tente novamente",
+  "update.unauthorized": "É necessária a permissão de um administrador",
   "update.auto": "Verificar novas versões automaticamente",
   "update.autoNote": "Consulta o GitHub ao abrir e a cada hora. Conversas e ajustes nunca são enviados.",
   "about.site": "Site oficial",

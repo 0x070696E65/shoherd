@@ -13,6 +13,8 @@ export function describeError(error: unknown, t: Translator): string {
       return t("open.noEditor");
     case "misplaced":
       return t("update.misplaced");
+    case "unauthorized":
+      return t("update.unauthorized");
     case "blocked":
       return t(`block.${error.detail}`);
     case "sound":

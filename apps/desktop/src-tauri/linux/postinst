@@ -1,0 +1,4 @@
+#!/bin/sh
+# ターミナルからも使えるようにする。アプリと同じファイルなので、版が食い違わない。
+set -e
+if [ "$1" = configure ]; then ln -sf shoherd-desktop /usr/bin/shoherd; fi

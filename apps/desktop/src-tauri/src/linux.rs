@@ -1,6 +1,10 @@
 //! Linux の窓と描画の決まり。
 
 use std::env;
+use std::io::Write;
+use std::process::Command;
+
+use shoherd_service::Error;
 
 /// `main` の最初に呼ぶ。GTK と WebKit は、使い始めるときにだけ読む。
 pub fn prepare() {
@@ -23,6 +27,23 @@ fn set_own(name: &'static str) {
         // SAFETY: `main` の最初なので、まだほかのスレッドはない。
         unsafe { env::set_var(name, "1") };
         shoherd_service::open::keep_own(name);
+    }
+}
+
+/// .deb を入れる。管理者のパスワードは、デスクトップの確認の窓が尋ねる。答えるまで待つ。
+///
+/// Tauri に任せると、断ったときに別の窓を出し、このアプリがパスワードを受け取ってしまう。
+pub fn install(package: &[u8]) -> Result<(), Error> {
+    let mut file = tempfile::Builder::new().suffix(".deb").tempfile()?;
+    file.write_all(package)?;
+    let mut command = Command::new("pkexec");
+    let status = command.args(["dpkg", "--install"]).arg(file.path());
+    let status = status.status()?;
+    match status.code() {
+        Some(0) => Ok(()),
+        // `pkexec` が、頼んだものを動かさずに終わった。
+        Some(126 | 127) => Err(Error::Unauthorized),
+        _ => Err(Error::Failed(format!("dpkg: {status}"))),
     }
 }
 

@@ -556,6 +556,7 @@
   "update.checkFailed": "Impossibile cercare una nuova versione",
   "update.failed": "Impossibile aggiornare: {reason}",
   "update.misplaced": "Sposta l’app nella cartella Applicazioni e riprova",
+  "update.unauthorized": "È necessaria l’autorizzazione di un amministratore",
   "update.auto": "Cerca automaticamente le nuove versioni",
   "update.autoNote": "Interroga GitHub all’avvio e ogni ora. Conversazioni e impostazioni non vengono mai inviate.",
   "about.site": "Sito web",

@@ -42,6 +42,9 @@ codesign --verify --strict --check-notarization -R=notarized "$cli"
 spctl -a -vv -t exec "$app"
 spctl -a -vv -t open --context context:primary-signature "$dmg"
 
+# install.sh は、このファイルを `shoherd` コマンドとして使う。
+"$app/Contents/MacOS/shoherd-desktop" --version
+
 # 更新のときに受け取るアプリにも、公証の結果が付いているか。
 opened=$(mktemp -d)
 tar -xzf "$app.tar.gz" -C "$opened"

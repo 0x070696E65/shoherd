@@ -81,6 +81,8 @@ test("更新した後と、メニューから頼んで失敗したときに知�
   await expect(toast(page)).toHaveText("0.2.0 に更新しました");
   await tell(page, "update-failed", { kind: "misplaced" });
   await expect(toast(page)).toContainText("「アプリケーション」フォルダに移してから");
+  await tell(page, "update-failed", { kind: "unauthorized" });
+  await expect(toast(page)).toHaveText("更新できませんでした: 管理者の確認が取れませんでした");
 });
 
 test("狭い画面でも、更新のボタンが切り替えや設定と重ならない", async ({ page, app }) => {

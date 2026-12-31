@@ -556,6 +556,7 @@
   "update.checkFailed": "無法檢查新版本",
   "update.failed": "無法更新：{reason}",
   "update.misplaced": "請將 App 移到「應用程式」檔案夾後再試一次",
+  "update.unauthorized": "需要管理員授權",
   "update.auto": "自動檢查新版本",
   "update.autoNote": "啟動時和每小時向 GitHub 查詢，不會傳送對話或設定。",
   "about.site": "官方網站",

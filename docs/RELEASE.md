@@ -12,7 +12,8 @@
 - 製品名は ShoHerd、バンドル ID は `app.product.shoherd`（2026-12-27）。署名、自動アップデート、リリースの順に進める。
 - Mac は Apple Silicon だけに配る。Intel の Mac には配らない（2026-12-27）。
 - 更新ファイルも、公開したリポジトリの Releases に置く（2026-12-27）。
-- コマンド1行でも入れられるようにする。macOS ではアプリと CLI の両方を入れる（2026-12-27）。CLI には自動アップデートがないので、同じコマンドをもう一度実行して新しくする。
+- コマンド1行でも入れられるようにする。macOS と、デスクトップのある Ubuntu ではアプリを入れ、`shoherd` コマンドはその中のものを使う（0.2.0 から）。アプリを更新すると、コマンドも新しくなる。画面のない Linux では CLI だけを入れ、同じコマンドをもう一度実行して新しくする。
+- Linux のアプリは `.deb` で配る。Ubuntu 24.04 で作り、26.04 で確かめる（2026-12-31）。
 - 新しい版は知らせるだけにし、「更新して再起動」を押したときに入れ替える（2026-12-27）。
 
 ## 今の状態
@@ -86,8 +87,15 @@ Tauri の公式の `tauri-plugin-updater` を使う。2026-12-27 に入れた。
 | `ShoHerd.dmg` | ダウンロードして入れるアプリ |
 | `ShoHerd.app.tar.gz` | 自動アップデートと `install.sh` が受け取る、公証済みのアプリ |
 | `latest.json` | 最新の版、上のファイルの URL、その署名。アプリが新しい版を調べるときに読む |
-| `shoherd-macos-arm64.tar.gz` | CLI |
+| `shoherd-macos-arm64.tar.gz` | CLI。`install.sh --cli-only` で入れる |
 | `SHA256SUMS` | `install.sh` が、壊れていないかを確かめるのに使う |
+
+Linux の分は GitHub Actions で作り、[`gather.sh`](../scripts/gather.sh) が上のものとまとめる。
+
+| ファイル | 内容 |
+| --- | --- |
+| `ShoHerd-linux-x64.deb`、`ShoHerd-linux-arm64.deb` | ダウンロードして入れるアプリ。`install.sh` と自動アップデートも、これを受け取る |
+| `shoherd-linux-x64.tar.gz`、`shoherd-linux-arm64.tar.gz` | CLI だけを musl で1つにまとめたもの。画面のない所で使う |
 
 アプリと CLI の版は、`Cargo.toml` の `[workspace.package]` の `version` で決まる。リリースには、このフォルダの中身をすべて添える（次の「4. リリースを自動にする」が行う）。`latest.json` がないと、その版は見つけてもらえない。ファイルの名前には版を入れないので、最新の版はいつも `https://github.com/hukusuke1007/shoherd/releases/latest/download/ShoHerd.dmg` で受け取れる。
 
@@ -107,7 +115,7 @@ Tauri の公式の `tauri-plugin-updater` を使う。2026-12-27 に入れた。
 #### 新しい版を出す
 
 1. `main` で `pnpm release 0.2.0` を実行する。検査を通してから、`Cargo.toml` の版を書き換え、コミットとタグを GitHub に送る。
-2. [Releases](https://github.com/hukusuke1007/shoherd/releases) に下書きができる。変更点の文を整え、`.dmg` を開いて動くことを確かめる。
+2. [Releases](https://github.com/hukusuke1007/shoherd/releases) に下書きができる。変更点の文を整え、`.dmg` と `.deb` を入れて動くことを確かめる。
 3. 「Publish release」を押す。使っている人のアプリに、起動したときか1時間以内に「更新して再起動」が出る（0.1.1 までの版は、起動したときか1日以内）。
 
 下書きのうちは、誰にも届かない。`0.2.0-beta.1` のように `-` を含む版は、プレリリースになる。公開しても、アプリの更新、`install.sh`、最新の版の URL には出てこない。
@@ -134,6 +142,10 @@ Tauri の公式の `tauri-plugin-updater` を使う。2026-12-27 に入れた。
 
 - macOS 版は、手元と同じ世代の Xcode が入った `xcode-27` で作る。古い SDK で作ると、メニューなどの見た目が変わる。
 - Linux の CLI は musl で1つのファイルにまとめ、ディストリビューションを選ばずに動くようにする（[`dist-linux.sh`](../scripts/dist-linux.sh)）。x64 と arm64 を作る。
+- Linux のアプリは、対応する中でいちばん古い Ubuntu 24.04 で `.deb` にする（[`dist-deb.sh`](../scripts/dist-deb.sh)）。作った後に入れ、コマンドと画面が動くことまで確かめる。`/usr/bin/shoherd` は、入れたときに作るアプリへのリンク（`linux/postinst`）。
+- Linux での更新は、受け取った `.deb` の署名を確かめてから、`pkexec dpkg --install` で入れる。パスワードはデスクトップの確認の窓が尋ね、ShoHerd は受け取らない。Tauri の標準の方法は使わない。確認を断ると、アプリがパスワードを受け取る別の窓を出すため。
+- `dpkg` は、足りないライブラリを自分で取ってこない。`.deb` の依存を増やす版では、更新に失敗しない方法を先に決める。
+- `install.sh` は `main` のものが使われるので、公開中の版でも動くようにする。0.1 の版では、Linux はコマンドだけ、macOS はアプリと別のコマンドを入れる。
 - 証明書は、その回だけのキーチェーンに入れる（[`ci-signing.sh`](../scripts/ci-signing.sh)）。Actions の記録は公開されるので、証明書の名義とチーム ID を伏せる。
 - 鍵を扱うので、GitHub 公式以外の Action とキャッシュは使わない。
 
@@ -170,7 +182,6 @@ Developer ID Application 証明書（G2）の期限は約1年で、毎年作り�
 ## まだ確かめていないこと
 
 - 動かせる macOS の下限。今の `Info.plist` は Tauri の既定の 10.13 のままで、実際に動く版を調べて直す。
-- Linux の自動アップデート。プラグインは AppImage と `.deb` に対応しているが、`.deb` で管理者の権限を求められるかなど、動きは試していない。
 - 更新した後も、macOS の通知やフォルダの許可が残るか。検証用のアプリは仮の署名だったので、Developer ID で署名した版どうしで確かめる。
 - 仮の署名から Developer ID に変えたときに、macOS が通知やフォルダの許可をもう一度求めるか。
 

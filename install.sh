@@ -3,9 +3,14 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/hukusuke1007/shoherd/main/install.sh | sh
 #
-# macOS (Apple silicon): ShoHerd.app goes to /Applications, or to ~/Applications if that is not
-# writable, and the shoherd command goes to ~/.local/bin. Linux: only the command, for now.
-# It never asks for a password and does not edit your shell's startup files.
+# On a Mac, it needs Apple silicon. ShoHerd.app goes to /Applications, or to ~/Applications if that is
+# not writable, and ~/.local/bin/shoherd becomes a link to the command inside it.
+#
+# On an Ubuntu desktop (24.04 or later), it installs a .deb with apt, so sudo asks for your password.
+# On servers, over SSH and on other Linux systems, it puts only the command in ~/.local/bin, and does
+# not ask for a password.
+#
+# It does not edit your shell's startup files.
 #
 # To pass options, put them after `sh -s --`:
 #   --cli-only         Install only the shoherd command
@@ -14,6 +19,10 @@ set -eu
 
 RELEASES=https://github.com/hukusuke1007/shoherd/releases
 BIN="$HOME/.local/bin"
+# Where the command is inside the app.
+INSIDE=ShoHerd.app/Contents/MacOS/shoherd-desktop
+# Where Linux says which distribution it is.
+RELEASE_FILE=/etc/os-release
 
 say() { printf '%s\n' "$*"; }
 fail() {
@@ -38,10 +47,30 @@ platform() {
   esac
 }
 
+# Checks that the app has a desktop to run on. If not, says why.
+has_desktop() {
+  if [ -z "${WAYLAND_DISPLAY-}${DISPLAY-}" ] || [ -n "${SSH_CONNECTION-}" ]; then
+    say 'This is not a desktop session, so only the command will be installed.'
+    return 1
+  fi
+  # shellcheck source=/dev/null
+  if [ -r "$RELEASE_FILE" ]; then . "$RELEASE_FILE"; fi
+  major=${VERSION_ID-}
+  major=${major%%.*}
+  if [ "${ID-}" != ubuntu ] || [ "${major:-0}" -lt 24 ]; then
+    say "The app needs Ubuntu 24.04 or later, and this is ${PRETTY_NAME:-another system}."
+    say 'Only the command will be installed.'
+    return 1
+  fi
+}
+
 fetch() {
   curl -fsSL --proto '=https' --retry 3 -o "$work/$1" "$from/$1" ||
     fail "could not download $from/$1"
 }
+
+# Before 0.2.0, there was no app for Linux, and the Mac app could not act as the command.
+has_command_in_app() { grep -q ' ShoHerd-linux-' "$work/SHA256SUMS"; }
 
 # Downloads a file and compares it with the release's SHA256SUMS.
 download() {
@@ -77,10 +106,8 @@ prepare_app() {
   check_signature "$work/ShoHerd.app" app.product.shoherd
 }
 
-install_command() {
-  mkdir -p "$BIN"
-  # Rename over the old one, so that the command is never missing.
-  cp "$work/shoherd" "$BIN/.shoherd.new"
+# Puts a new file or link in place of the old command, so that the command is never missing.
+place_command() {
   mv -f "$BIN/.shoherd.new" "$BIN/shoherd"
   say "Installed $BIN/shoherd (${version#shoherd })"
   case ":$PATH:" in
@@ -90,6 +117,19 @@ install_command() {
       say "  export PATH=\"\$HOME/.local/bin:\$PATH\""
       ;;
   esac
+}
+
+install_command() {
+  mkdir -p "$BIN"
+  rm -f "$BIN/.shoherd.new"
+  cp "$work/shoherd" "$BIN/.shoherd.new"
+  place_command
+}
+
+link_command() {
+  mkdir -p "$BIN"
+  ln -sf "$1" "$BIN/.shoherd.new"
+  place_command
 }
 
 install_app() {
@@ -112,9 +152,44 @@ install_app() {
   mv "$folder/.ShoHerd.app.new" "$app"
   rm -rf "$folder/.ShoHerd.app.old" || say "Could not remove $folder/.ShoHerd.app.old"
   say "Installed $app"
-  if pgrep -f "^$app/Contents/MacOS/" >/dev/null; then
+}
+
+# Agents may be running the same program as an MCP server, so look for the app only.
+say_if_running() {
+  if pgrep -f "^$1( --hidden)?\$" >/dev/null; then
     say 'ShoHerd is running. Quit it and open it again to use this version.'
   fi
+}
+
+install_on_mac() {
+  prepare_app
+  if has_command_in_app; then
+    version=$("$work/$INSIDE" --version) || fail 'it does not run on this Mac.'
+    install_app
+    link_command "$folder/$INSIDE"
+  else
+    prepare_command
+    install_app
+    install_command
+  fi
+  say_if_running "$folder/$INSIDE"
+}
+
+install_package() {
+  download "ShoHerd-$target.deb"
+  # apt reads the package as another user.
+  chmod 755 "$work"
+  say 'Installing it with apt, so that Ubuntu can remove it later. sudo may ask for your password.'
+  if [ "$(id -u)" = 0 ]; then set --; else set -- sudo; fi
+  "$@" apt-get install -y --allow-downgrades "$work/ShoHerd-$target.deb" ||
+    fail 'apt could not install it. With --cli-only, only the command is installed.'
+  # A command from before would hide the one in the package.
+  if [ -e "$BIN/shoherd" ] || [ -L "$BIN/shoherd" ]; then
+    version=$(shoherd-desktop --version)
+    link_command "$(command -v shoherd-desktop)"
+  fi
+  say 'Open ShoHerd from your apps.'
+  say_if_running '(/usr/bin/)?shoherd-desktop'
 }
 
 main() {
@@ -124,7 +199,7 @@ main() {
     case "$1" in
       --cli-only) cli_only=1 ;;
       --version)
-        [ $# -gt 1 ] || fail '--version needs a number, such as 0.1.0.'
+        [ $# -gt 1 ] || fail '--version needs a number, such as 0.2.0.'
         shift
         from="$RELEASES/download/v${1#v}"
         ;;
@@ -137,19 +212,21 @@ main() {
   trap 'rm -rf "$work"' EXIT
   trap 'exit 1' HUP INT TERM
 
-  case "$target" in
-    macos-*) ;;
-    *)
-      [ -n "$cli_only" ] || say 'The desktop app is not packaged for Linux yet. Installing the command only.'
-      cli_only=1
-      ;;
-  esac
-
-  # Download and check everything before changing anything.
+  # Everything is downloaded and checked before anything is changed.
   fetch SHA256SUMS
+  if [ -z "$cli_only" ]; then
+    case "$target" in
+      macos-*)
+        install_on_mac
+        return
+        ;;
+    esac
+    if has_command_in_app && has_desktop; then
+      install_package
+      return
+    fi
+  fi
   prepare_command
-  [ -n "$cli_only" ] || prepare_app
-  [ -n "$cli_only" ] || install_app
   install_command
 }
 

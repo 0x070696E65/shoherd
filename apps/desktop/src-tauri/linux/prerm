@@ -1,0 +1,4 @@
+#!/bin/sh
+# 新しい版に入れ替えるときは残す。
+set -e
+if [ "$1" = remove ]; then rm -f /usr/bin/shoherd; fi

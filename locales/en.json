@@ -556,6 +556,7 @@
   "update.checkFailed": "Couldn’t check for a new version",
   "update.failed": "Couldn’t update: {reason}",
   "update.misplaced": "Move the app to the Applications folder and try again",
+  "update.unauthorized": "Permission from an administrator is needed",
   "update.auto": "Check for new versions automatically",
   "update.autoNote": "Asks GitHub at launch and every hour. Conversations and settings are never sent.",
   "about.site": "Website",

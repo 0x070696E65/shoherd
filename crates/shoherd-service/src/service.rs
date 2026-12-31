@@ -102,6 +102,8 @@ pub enum Error {
     Icon(DesignError),
     /// ディスクイメージの中など、後でなくなるか、アプリを入れ替えられない場所で動いている
     Misplaced,
+    /// 管理者の確認が取れない。確認の窓を閉じたか、パスワードが違った
+    Unauthorized,
     Failed(String),
 }
 

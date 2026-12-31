@@ -556,6 +556,7 @@
   "update.checkFailed": "新しいバージョンを確認できませんでした",
   "update.failed": "更新できませんでした: {reason}",
   "update.misplaced": "「アプリケーション」フォルダに移してから、もう一度試してください",
+  "update.unauthorized": "管理者の確認が取れませんでした",
   "update.auto": "新しいバージョンを自動で確認",
   "update.autoNote": "起動したときと1時間ごとに、GitHub に問い合わせます。会話や設定は送りません。",
   "about.site": "公式サイト",

@@ -14,6 +14,8 @@
         "files": {
           "/usr/share/applications/app.product.shoherd.desktop": "linux/app.product.shoherd.desktop"
         },
+        "postInstallScript": "linux/postinst",
+        "preRemoveScript": "linux/prerm",
         "recommends": ["gnome-session-canberra"]
       }
     }
