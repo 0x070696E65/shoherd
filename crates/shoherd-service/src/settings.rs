@@ -362,11 +362,16 @@ impl Store {
                 self.stored = stored;
                 self.stamp = Some(stamp);
             }
-            // 渡さないと選んでいたかもしれない。選んだ内容を一度も読めていないなら、渡さない側にする。
-            Err(error) if self.stamp.is_none() && error.kind() != io::ErrorKind::NotFound => {
-                self.stored.settings.share_contents = false;
-            }
-            Err(_) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(_) => self.doubt(),
+        }
+    }
+
+    /// 設定を読めない。会話の中身を渡さないと選んでいたかもしれないので、
+    /// 選んだ内容を一度も読めていないなら、渡さない側にする。
+    fn doubt(&mut self) {
+        if self.stamp.is_none() {
+            self.stored.settings.share_contents = false;
         }
     }
 
@@ -470,6 +475,7 @@ impl Store {
             return Err(io::Error::from(io::ErrorKind::PermissionDenied));
         }
         let _lock = hold(&self.path.with_extension("json.lock"), LOCK_WAIT)?;
+        let mut is_lost = false;
         // 覚えている内容を変えて書くと、別のプロセスが保存したものを消してしまう。
         match read(&self.path) {
             Ok((stored, stamp)) => {
@@ -477,15 +483,18 @@ impl Store {
                 self.stamp = Some(stamp);
             }
             Err(error) if is_broken(&error) => {
-                // 壊れた内容は、残しておく。
-                fs::rename(&self.path, self.path.with_extension("json.broken"))?;
+                // 壊れた内容は、残しておく。動かすと、書き直す前に止まったときに、
+                // 設定がまだないように見えて、始めの設定に戻ってしまう。
+                fs::copy(&self.path, self.path.with_extension("json.broken"))?;
+                self.doubt();
+                is_lost = true;
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => return Err(error),
         }
         let mut next = self.stored.clone();
         change(&mut next);
-        if next != self.stored {
+        if is_lost || next != self.stored {
             write_json(&self.path, &next)?;
             self.stored = next;
             self.stamp = fs::metadata(&self.path).ok().as_ref().map(Stamp::of);
@@ -635,8 +644,11 @@ mod tests {
         assert_eq!(store.settings(), &defaults);
         assert!(path.exists());
 
+        // 何も変えない保存でも書き直す。次に開いたときに、渡す側へ戻らない。
         let mut store = Store::open(dir.path());
         assert_eq!(store.settings(), &defaults);
+        store.set_excluded(&["a".into()], false).unwrap();
+        assert_eq!(Store::open(dir.path()).settings(), &defaults);
         store.set_excluded(&["a".into()], true).unwrap();
         let next = Store::open(dir.path());
         assert!(next.excluded().contains("a"));
@@ -691,6 +703,32 @@ mod tests {
         assert!(store.excluded().contains("a"));
         store.set_excluded(&["b".into()], true).unwrap();
         assert_eq!(Store::open(dir.path()).excluded().len(), 2);
+    }
+
+    #[test]
+    fn a_file_broken_while_open_does_not_lose_or_loosen_the_choice() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(FILE_NAME);
+        // ファイルができる前に開いたので、本人の選択をまだ知らない。
+        let mut early = Store::open(dir.path());
+        let mut app = Store::open(dir.path());
+        app.update_settings(Settings {
+            codex: false,
+            ..Settings::default()
+        })
+        .unwrap();
+        fs::write(&path, "{broken").unwrap();
+        early.set_excluded(&["a".into()], false).unwrap();
+        assert!(!Store::open(dir.path()).settings().share_contents);
+
+        // 一度読めていれば、その内容で書き直す。
+        app.refresh();
+        assert!(!app.settings().share_contents);
+        fs::write(&path, "{broken").unwrap();
+        app.set_excluded(&["a".into()], true).unwrap();
+        let next = Store::open(dir.path());
+        assert!(!next.settings().share_contents);
+        assert!(next.excluded().contains("a"));
     }
 
     #[test]
