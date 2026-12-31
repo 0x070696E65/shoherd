@@ -24,6 +24,7 @@ mod names;
 #[cfg(any(target_os = "macos", test))]
 mod nettop;
 mod opencode;
+mod orca;
 mod process;
 mod proto;
 mod servers;
@@ -66,6 +67,7 @@ pub use opencode::{
     OpenCodeReader, database as opencode_database, is_opencode,
     is_signed_in as is_signed_in_to_opencode,
 };
+pub use orca::{OrcaData, OrcaReader, is_orca, orca_home};
 pub use process::{
     ProcessInfo, ProcessPlace, ProcessSource, ProcessTable, SystemProcesses, is_codex,
 };
@@ -84,6 +86,8 @@ pub struct HarnessHomes {
     pub codex: PathBuf,
     /// T3 Code。最初が、ふだん使うもの。サーバーごとに分けられる
     pub t3: Vec<PathBuf>,
+    /// Orca。`t3` と同じく、サーバーごとに分けられる
+    pub orca: Vec<PathBuf>,
     pub cmux: PathBuf,
     pub gemini: PathBuf,
     pub grok: PathBuf,
@@ -94,44 +98,34 @@ pub struct HarnessHomes {
 }
 
 impl HarnessHomes {
-    /// 環境変数 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`GROK_HOME`、`T3CODE_HOME`、`XDG_DATA_HOME` を優先し、なければホームの中の決まった場所を使う。
+    /// 環境変数 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`GROK_HOME`、`T3CODE_HOME`、`ORCA_USER_DATA_PATH` などを優先し、なければホームの中の決まった場所を使う。
     pub fn from_env() -> io::Result<Self> {
         let home = env::home_dir().ok_or_else(|| {
             io::Error::new(io::ErrorKind::NotFound, "cannot find the home directory")
         })?;
 
-        Ok(Self::resolve(
-            &home,
-            env::var_os("CLAUDE_CONFIG_DIR"),
-            env::var_os("CODEX_HOME"),
-            env::var_os("GROK_HOME"),
-            env::var_os("T3CODE_HOME"),
-            env::var_os("XDG_DATA_HOME"),
-        ))
+        Ok(Self::resolve(&home, |name| env::var_os(name)))
     }
 
-    fn resolve(
-        home: &Path,
-        claude: Option<OsString>,
-        codex: Option<OsString>,
-        grok: Option<OsString>,
-        t3: Option<OsString>,
-        data: Option<OsString>,
-    ) -> Self {
-        let pick = |value: Option<OsString>, default: &str| {
-            value
-                .filter(|value| !value.is_empty())
-                .map_or_else(|| home.join(default), PathBuf::from)
+    fn resolve(home: &Path, variable: impl Fn(&str) -> Option<OsString>) -> Self {
+        let set = |name: &str| variable(name).filter(|value| !value.is_empty());
+        let pick =
+            |name: &str, default: &str| set(name).map_or_else(|| home.join(default), PathBuf::from);
+        let orca = if cfg!(target_os = "macos") {
+            home.join("Library/Application Support/orca")
+        } else {
+            pick("XDG_CONFIG_HOME", ".config").join("orca")
         };
 
         Self {
-            claude: pick(claude, ".claude"),
-            codex: pick(codex, ".codex"),
-            t3: vec![pick(t3, ".t3")],
+            claude: pick("CLAUDE_CONFIG_DIR", ".claude"),
+            codex: pick("CODEX_HOME", ".codex"),
+            t3: vec![pick("T3CODE_HOME", ".t3")],
+            orca: vec![set("ORCA_USER_DATA_PATH").map_or(orca, PathBuf::from)],
             cmux: home.join(".cmuxterm"),
             gemini: home.join(".gemini"),
-            grok: pick(grok, ".grok"),
-            opencode: pick(data, ".local/share").join("opencode"),
+            grok: pick("GROK_HOME", ".grok"),
+            opencode: pick("XDG_DATA_HOME", ".local/share").join("opencode"),
             others: Vec::new(),
         }
     }
@@ -283,7 +277,7 @@ mod tests {
     #[test]
     fn counts_only_log_files_under_each_harness() {
         let home = tempfile::tempdir().unwrap();
-        let homes = HarnessHomes::resolve(home.path(), None, None, None, None, None);
+        let homes = HarnessHomes::resolve(home.path(), |_| None);
         write(homes.claude.join("projects/-projects-my-app/a.jsonl"));
         write(
             homes
@@ -326,7 +320,7 @@ mod tests {
     #[test]
     fn missing_directory_is_reported_as_missing() {
         let home = tempfile::tempdir().unwrap();
-        let homes = HarnessHomes::resolve(home.path(), None, None, None, None, None);
+        let homes = HarnessHomes::resolve(home.path(), |_| None);
 
         assert!(
             detect_log_sources(&homes)
@@ -339,7 +333,7 @@ mod tests {
     #[test]
     fn symbolic_links_are_not_followed() {
         let home = tempfile::tempdir().unwrap();
-        let homes = HarnessHomes::resolve(home.path(), None, None, None, None, None);
+        let homes = HarnessHomes::resolve(home.path(), |_| None);
         write(homes.claude.join("projects/app/a.jsonl"));
         std::os::unix::fs::symlink(
             homes.claude.join("projects"),
@@ -358,18 +352,22 @@ mod tests {
 
     #[test]
     fn environment_overrides_default_unless_empty() {
-        let homes = HarnessHomes::resolve(
-            Path::new("/home/me"),
-            Some("/data/claude".into()),
-            Some("".into()),
-            None,
-            Some("/data/t3".into()),
-            Some("/data/share".into()),
-        );
+        let homes = HarnessHomes::resolve(Path::new("/home/me"), |name| {
+            let value = match name {
+                "CLAUDE_CONFIG_DIR" => "/data/claude",
+                "CODEX_HOME" => "",
+                "T3CODE_HOME" => "/data/t3",
+                "ORCA_USER_DATA_PATH" => "/data/orca",
+                "XDG_DATA_HOME" => "/data/share",
+                _ => return None,
+            };
+            Some(value.into())
+        });
 
         assert_eq!(homes.claude, Path::new("/data/claude"));
         assert_eq!(homes.codex, Path::new("/home/me/.codex"));
         assert_eq!(homes.t3, [Path::new("/data/t3")]);
+        assert_eq!(homes.orca, [Path::new("/data/orca")]);
         assert_eq!(homes.opencode, Path::new("/data/share/opencode"));
     }
 }

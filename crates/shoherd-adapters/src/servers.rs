@@ -173,6 +173,7 @@ mod tests {
             claude: place(".claude"),
             codex: place(".codex"),
             t3: vec![place(".t3")],
+            orca: Vec::new(),
             cmux: place(".cmux"),
             gemini: place(".gemini"),
             grok: place(".grok"),

@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 
 use shoherd_adapters::{
     CommandStore, Conversation, ConversationGroup, DiskScanner, HarnessHomes, MadeFolder, Memory,
-    Stamps, Tally, ToolData, children_of, conversation_at, conversation_stamps, folder_stamp,
-    free_space, is_agy, is_codex, size_of, stamps_of, tool_data,
+    ProcessInfo, Stamps, Tally, ToolData, children_of, conversation_at, conversation_stamps,
+    folder_stamp, free_space, is_agy, is_codex, size_of, stamps_of, tool_data,
 };
 use shoherd_core::{
     CleanupPlan, CleanupResult, DiskEntry, DiskFolder, DiskKind, DiskLock, DiskPart, DiskReport,
@@ -233,7 +233,7 @@ impl Service {
         ];
         let skip = tools.iter().flat_map(|harness| homes.of(*harness));
         let skip: Vec<_> = skip
-            .chain(homes.t3.iter().map(PathBuf::as_path))
+            .chain(homes.t3.iter().chain(&homes.orca).map(PathBuf::as_path))
             .map(Path::to_owned)
             .collect();
         let (tools, folders) = thread::scope(|scope| {
@@ -573,6 +573,11 @@ impl Usage {
         let Some(table) = &self.running.table else {
             return Some(InUse::Unknown);
         };
+        // 会話ログか、会話の DB を開いたままにしているプロセス。
+        let is_holder = |process: &ProcessInfo| {
+            let mut open = process.conversations.iter();
+            open.any(|id| *id == conversation.session_id || conversation.children.contains(id))
+        };
         match conversation.harness {
             Harness::ClaudeCode => match &self.running.claude {
                 Some(records) => {
@@ -587,6 +592,9 @@ impl Usage {
                 None => {}
             },
             Harness::Codex => {
+                if table.iter().any(is_holder) {
+                    return Some(InUse::Running);
+                }
                 let resumed: Vec<_> = table
                     .iter()
                     .filter(|process| is_codex(process))
@@ -626,11 +634,7 @@ impl Usage {
                 }
             }
             Harness::Agy | Harness::Grok => {
-                let is_own = |id: &String| {
-                    *id == conversation.session_id || conversation.children.contains(id)
-                };
-                let mut processes = table.iter();
-                if processes.any(|process| process.conversations.iter().any(is_own)) {
+                if table.iter().any(is_holder) {
                     return Some(InUse::Running);
                 }
                 // T3 Code のサーバーは、開いた会話をずっと開いたままにするとは限らない。

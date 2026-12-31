@@ -88,7 +88,8 @@ fn has_ended(session: &Session, table: &ProcessTable) -> bool {
         ProcessState::Ended => true,
         // 画面を閉じても、サーバーは残る。動いている会話を2つの画面で開いても、同じものが見えるだけ。
         _ if session.harness == Harness::OpenCode => true,
-        // Codex のサーバーが常駐していると、CLI が終わっていても「不明」になる。
+        ProcessState::Shared if session.harness == Harness::Codex => true,
+        // Codex のサーバーが会話を閉じた後は、CLI が終わっていても「不明」になる。
         ProcessState::Unknown if session.harness == Harness::Codex => !table
             .iter()
             .any(|process| is_cli(process) && process.started_at <= session.last_io),

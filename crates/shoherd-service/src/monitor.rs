@@ -5,8 +5,9 @@ use std::path::{Path, PathBuf};
 
 use shoherd_adapters::{
     AgyReader, ClaudeProcess, CmuxReader, CmuxSurface, CodexServers, GrokReader, HarnessHomes,
-    LogFile, LogTail, OpenCodeReader, ProcessPlace, ProcessSource, ProcessTable, T3Reader,
-    T3Thread, claude_processes, codex_thread_names, is_t3, opencode_database, recent_logs, t3_home,
+    LogFile, LogTail, OpenCodeReader, OrcaReader, ProcessPlace, ProcessSource, ProcessTable,
+    T3Reader, T3Thread, claude_processes, codex_thread_names, opencode_database, orca_home,
+    recent_logs, t3_home,
 };
 use shoherd_core::{
     Alert, AlertKind, AlertTracker, Footprint, Harness, Millis, Origin, Recent, Session, Snapshot,
@@ -47,6 +48,7 @@ pub struct Monitor {
     alerts: AlertTracker,
     recent: Recent,
     t3: T3Reader,
+    orca: OrcaReader,
     cmux: CmuxReader,
     agy: AgyReader,
     grok: GrokReader,
@@ -107,6 +109,7 @@ impl Monitor {
             alerts: AlertTracker::default(),
             recent: Recent::default(),
             t3: T3Reader::default(),
+            orca: OrcaReader::default(),
             cmux: CmuxReader::default(),
             agy: AgyReader::default(),
             grok: GrokReader::default(),
@@ -127,7 +130,7 @@ impl Monitor {
         self.last_tick = Some(now);
 
         let scan = self.scan(store, now);
-        self.follow_t3(scan.table.as_ref());
+        self.follow_servers(scan.table.as_ref());
         let homes = settings.homes(&self.detected);
         self.read_logs(&homes, settings, &scan, now);
         // 会話ログの後に読む。先に読むと、その間に始まった処理の途中の発言を、完了と間違える。
@@ -160,6 +163,7 @@ impl Monitor {
             // 監視しない設定でも、どのセッションがそのアプリのものかを知るために読む。
             t3: self.t3.refresh(&homes.t3),
             surfaces: self.cmux.refresh(&homes.cmux),
+            orca: self.orca.refresh(&homes.orca),
             agy: &self.agy,
             grok: &self.grok,
             names: &self.names.names,
@@ -321,6 +325,20 @@ impl Monitor {
         self.t3.refresh(&homes.t3).thread_of(session_id)
     }
 
+    /// T3 Code か Orca で、ハーネスのセッションに付いている名前。
+    pub fn name_in_app(&mut self, homes: &HarnessHomes, session_id: &str) -> Option<String> {
+        let thread = self.t3_thread(homes, session_id);
+        thread
+            .and_then(|(_, thread)| thread.title.clone())
+            .or_else(|| {
+                self.orca
+                    .refresh(&homes.orca)
+                    .names
+                    .get(session_id)
+                    .cloned()
+            })
+    }
+
     /// T3 Code が作り、今も残っている作業ツリーと、そのスレッド名。
     ///
     /// 容量の画面からゴミ箱へ移せるので、DB に書かれた場所をそのまま信じない。`..` やリンクをたどった先が、
@@ -345,18 +363,23 @@ impl Monitor {
         &self.detected
     }
 
-    /// `t3` コマンドのサーバーは、保存先を変えられる。開いている DB から見つけ、止まった後も覚えておく。
-    fn follow_t3(&mut self, table: Option<&ProcessTable>) {
-        let servers = table.into_iter().flat_map(ProcessTable::iter);
-        let servers = servers.filter(|process| is_t3(process));
-        let databases = servers.flat_map(|process| &process.conversations);
-        for home in databases.filter_map(|database| t3_home(database)) {
-            // 開いているファイルの場所は、リンクをたどった先になる。
-            let is_same = |known: &PathBuf| {
-                known == home || known.canonicalize().is_ok_and(|known| known == home)
-            };
-            if !self.detected.t3.iter().any(is_same) {
-                self.detected.t3.push(home.to_owned());
+    /// T3 Code と Orca のサーバーは、保存先を変えられる。開いている DB から見つけ、止まった後も覚えておく。
+    fn follow_servers(&mut self, table: Option<&ProcessTable>) {
+        let processes = table.into_iter().flat_map(ProcessTable::iter);
+        for database in processes.flat_map(|process| &process.conversations) {
+            let found = [
+                (&mut self.detected.t3, t3_home(database)),
+                (&mut self.detected.orca, orca_home(database)),
+            ];
+            for (homes, home) in found {
+                let Some(home) = home else { continue };
+                // 開いているファイルの場所は、リンクをたどった先になる。
+                let is_same = |known: &PathBuf| {
+                    known == home || known.canonicalize().is_ok_and(|known| known == home)
+                };
+                if !homes.iter().any(is_same) {
+                    homes.push(home.to_owned());
+                }
             }
         }
     }

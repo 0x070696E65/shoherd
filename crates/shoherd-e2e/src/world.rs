@@ -53,6 +53,7 @@ impl World {
             claude: self.root.join("claude"),
             codex: self.root.join("codex"),
             t3: vec![self.root.join("t3")],
+            orca: vec![self.root.join("orca")],
             cmux: self.root.join("cmux"),
             gemini: self.root.join("gemini"),
             grok: self.root.join("grok"),

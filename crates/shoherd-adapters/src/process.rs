@@ -9,6 +9,7 @@ use crate::codex;
 use crate::gpu::{self, GpuMeter};
 use crate::grok::{self, is_grok};
 use crate::opencode::{self, OPENCODE, is_opencode};
+use crate::orca;
 use crate::t3::{self, is_t3};
 #[cfg(target_os = "macos")]
 use shoherd_core::Kin;
@@ -255,6 +256,8 @@ impl ProcessSource for SystemProcesses {
                 info.conversations = opencode::databases_of(pid);
             } else if is_t3(&info) {
                 info.conversations = t3::databases_of(pid);
+            } else if orca::is_server(&info) {
+                info.conversations = orca::databases_of(pid);
             }
             info
         });

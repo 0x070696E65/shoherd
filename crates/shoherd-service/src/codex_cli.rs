@@ -1,7 +1,11 @@
 //! Codex の CLI のプロセスと会話の対応。
 //!
-//! Codex は、どのプロセスがどの会話を動かしているかを記録しない。取り違えると別の会話を
-//! 終了させてしまうので、少しでも迷えば対応させない。規則と仮定は specs/CodexMatch.tla
+//! 会話ログを開いているプロセスがあれば、それが動かしている。古い版のように開いていなければ、時刻と
+//! 引数から決める。取り違えると別の会話を終了させてしまうので、少しでも迷えば対応させない。
+//! 規則と仮定は specs/CodexMatch.tla
+//!
+//! 新しい版では、画面とは別の共有サーバーが会話を動かす。その会話では、ここで決めるのは画面だけで、
+//! 終了の対象にはしない（processes.rs）。
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -21,6 +25,8 @@ struct Known {
     cwd: Option<PathBuf>,
     is_exec: bool,
     args: Vec<String>,
+    /// 会話ログを開いている会話
+    open: Vec<String>,
     /// 最後に動いているのを見た時刻
     seen_at: Millis,
     /// 終わったと気付いた時刻
@@ -66,6 +72,7 @@ impl CodexCli {
                 known.gone_at = Some(now);
                 // 使うのは動いている間だけ。`codex exec` では、頼んだ文がすべて入っている。
                 known.args = Vec::new();
+                known.open = Vec::new();
             }
         }
         for process in table.iter() {
@@ -74,6 +81,7 @@ impl CodexCli {
                     cwd: process.cwd.clone(),
                     is_exec,
                     args: process.args.clone(),
+                    open: process.conversations.clone(),
                     seen_at: now,
                     gone_at: None,
                 };
@@ -91,6 +99,13 @@ impl CodexCli {
         known: &Known,
         logs: &[&'a LogFacts],
     ) -> Option<&'a LogFacts> {
+        // 開いているログが1つだけなら、ほかの会話の持ち主が分からなくてもよい。
+        if let [open] = &known.open[..]
+            && let Some(log) = logs.iter().find(|log| log.session_id == *open)
+            && self.owners(log)[..] == [process]
+        {
+            return Some(log);
+        }
         let touched: Vec<_> = logs
             .iter()
             .filter(|log| is_exec(log) == known.is_exec && log.last_io >= process.started_at)
@@ -109,8 +124,13 @@ impl CodexCli {
         mine.max_by_key(|log| log.last_io).filter(|_| is_clear)
     }
 
-    /// その会話を作れたか、引数で開いたプロセス。
+    /// その会話のログを開いているプロセス。なければ、会話を作れたか、引数で開いたプロセス。
     fn owners(&self, log: &LogFacts) -> Vec<ProcessId> {
+        let holders = self.known.iter().filter(|(_, known)| known.has_open(log));
+        let holders: Vec<_> = holders.map(|(process, _)| *process).collect();
+        if !holders.is_empty() {
+            return holders;
+        }
         let same_kind = self
             .known
             .iter()
@@ -136,7 +156,9 @@ impl CodexCli {
 
     /// 監視が見落としたプロセスのものではないと言えるか。
     fn is_trusted(&self, process: ProcessId, log: &LogFacts) -> bool {
-        self.known[&process].has_id(log)
+        let known = &self.known[&process];
+        known.has_open(log)
+            || known.has_id(log)
             || log.created_at.is_some_and(|at| {
                 at - process.started_at <= STARTUP
                     || self.watching.is_some_and(|(since, _)| at > since)
@@ -155,6 +177,10 @@ impl CodexCli {
 impl Known {
     fn is_live(&self) -> bool {
         self.gone_at.is_none()
+    }
+
+    fn has_open(&self, log: &LogFacts) -> bool {
+        self.open.contains(&log.session_id)
     }
 
     fn has_id(&self, log: &LogFacts) -> bool {
@@ -287,6 +313,31 @@ mod tests {
         let logs = [log("a", START + 6_000, START + 8_000)];
         assert!(update(&mut cli, &two, &logs, START + 9_000).is_empty());
         assert!(update(&mut cli, &two[..1], &logs, START + 11_000).is_empty());
+    }
+
+    #[test]
+    fn the_process_that_has_the_log_open_owns_the_conversation() {
+        let holding = |pid, open: &[&str]| ProcessInfo {
+            conversations: open.iter().map(|&id| id.to_owned()).collect(),
+            ..process(pid, START, &["codex"])
+        };
+        let now = START + 60_000;
+        // 起動してしばらくしてから作られ、ほかに持ち主の分からない会話があっても、決められる。
+        let logs = [
+            log("a", START + 30_000, START + 50_000),
+            log("b", START + 31_000, START + 55_000),
+        ];
+        let find =
+            |processes: &[ProcessInfo]| update(&mut CodexCli::default(), processes, &logs, now);
+        assert_eq!(find(&[holding(30, &["a"])]), [("a".into(), 30)]);
+        let two = [holding(30, &["a"]), holding(31, &["b"])];
+        assert_eq!(find(&two), [("a".into(), 30), ("b".into(), 31)]);
+        // 前の会話のログをまだ閉じていないときは、後に書いたほうにする。
+        assert_eq!(find(&[holding(30, &["a", "b"])]), [("b".into(), 30)]);
+        // 同じ会話を2つの画面で開いていれば、どちらとも決めない。
+        assert!(find(&[holding(30, &["a"]), holding(31, &["a"])]).is_empty());
+        // 開いているログが一覧になければ、サブエージェントのものかもしれない。
+        assert!(find(&[holding(30, &["c"])]).is_empty());
     }
 
     #[test]

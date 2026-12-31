@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use shoherd_adapters::{HarnessHomes, ProcessInfo, ProcessPlace, ProcessSource, ProcessTable};
 use shoherd_core::{
     Alert, AlertKind, Machine, Millis, Origin, ProcessState, Session, Snapshot, Status, Summary,
+    TerminateBlock,
 };
 use shoherd_service::{Monitor, Settings, Store};
 
@@ -52,6 +53,7 @@ impl World {
             claude: dir.path().join("claude"),
             codex: dir.path().join("codex"),
             t3: vec![dir.path().join("t3")],
+            orca: vec![dir.path().join("orca")],
             cmux: dir.path().join("cmux"),
             gemini: dir.path().join("gemini"),
             grok: dir.path().join("grok"),
@@ -418,15 +420,6 @@ fn a_thread_of_the_t3_command_has_its_name_and_its_server() {
         INSERT INTO orchestration_v2_projection_threads VALUES ('t', 'サーバーの作業', '{}');"#,
     )
     .unwrap();
-    let process = |pid, parent, name: &str, args: &[&str]| ProcessInfo {
-        pid,
-        parent: Some(parent),
-        group: Some(pid),
-        name: name.into(),
-        args: args.iter().map(ToString::to_string).collect(),
-        memory: 1 << 20,
-        ..ProcessInfo::default()
-    };
     let t3 = "/home/me/.t3/runtime/versions/1/t3";
     let mut server = process(20, 1, "t3", &[t3, "serve"]);
     server.conversations = vec![database.display().to_string()];
@@ -652,6 +645,129 @@ fn sessions_in_herdr_are_told_from_the_terminal_around_it() {
         assert_eq!(sessions[0].session_id, "other");
         world.processes.0.lock().unwrap().clear();
     }
+}
+
+fn process(pid: u32, parent: u32, name: &str, args: &[&str]) -> ProcessInfo {
+    ProcessInfo {
+        pid,
+        parent: Some(parent),
+        group: Some(pid),
+        started_at: START,
+        name: name.into(),
+        args: args.iter().map(ToString::to_string).collect(),
+        memory: 1 << 20,
+        ..ProcessInfo::default()
+    }
+}
+
+/// 画面のない PC の Orca。保存先は、サーバーが開いている DB から見つける。
+#[test]
+fn sessions_of_the_orca_server_have_its_names_and_are_told_from_other_terminals() {
+    let mut world = World::new();
+    let repo = world.repo("web");
+    for (id, pid) in [("chat", 101), ("moved", 102), ("pane", 103), ("past", 104)] {
+        world.claude(id, pid, &repo, &[]);
+    }
+    let home = world.dir.path().join("srv/orca");
+    fs::create_dir_all(home.join("agent-hooks")).unwrap();
+    let chats = home.join("agent-session-domain.db");
+    let db = rusqlite::Connection::open(&chats).unwrap();
+    db.execute_batch(
+        r#"PRAGMA journal_mode = WAL;
+        CREATE TABLE agent_session_records (session_id, record_json);
+        INSERT INTO agent_session_records VALUES ('o1',
+          '{"conversationName":"一覧の修正","providerHandleChain":[{"handle":{"sessionId":"chat"}}]}');"#,
+    )
+    .unwrap();
+    let links = rusqlite::Connection::open(home.join("agent-hooks/agent-identities.db")).unwrap();
+    links
+        .execute_batch(
+            "CREATE TABLE provider_links (provider_session_id);
+             INSERT INTO provider_links VALUES ('moved'), ('past');",
+        )
+        .unwrap();
+    {
+        let mut processes = world.processes.0.lock().unwrap();
+        // `past` は終わっている。`moved` は、Orca で動かした後、ほかのターミナルで再開した。
+        processes.retain(|process| process.pid != 104);
+        for (pid, parent) in [(101, 21), (103, 23)] {
+            let own = processes.iter_mut().find(|process| process.pid == pid);
+            own.unwrap().parent = Some(parent);
+        }
+        let place = "/home/me/.local/share/orca-server/versions/1";
+        let program = |name: &str| format!("{place}/{name}");
+        let (node, script) = (program("runtimes/node/bin/node"), program("orcad/orcad.js"));
+        let mut server = process(20, 1, "MainThread", &[&node, &script]);
+        server.conversations = vec![chats.display().to_string()];
+        let runner = program("orcad/bin/orca-provider-exec");
+        let host = program("orcad/bin/orca-terminal-host");
+        processes.extend([
+            server,
+            process(21, 20, "orca-provider-e", &[&runner]),
+            process(22, 20, "orca-terminal-h", &[&host]),
+            process(23, 22, "bash", &["/bin/bash"]),
+        ]);
+    }
+
+    let found = |world: &mut World, minutes| {
+        let mut sessions = world.sessions(minutes);
+        sessions.sort_by(|a, b| a.session_id.cmp(&b.session_id));
+        let title = sessions[0].title.clone();
+        let origins: Vec<_> = sessions.iter().map(|session| session.origin).collect();
+        (title.unwrap(), origins)
+    };
+    let (orca, cli) = (Origin::Orca, Origin::ClaudeCli);
+    let expected = ("一覧の修正".to_owned(), vec![orca, cli, orca, orca]);
+    assert_eq!(found(&mut world, 0), expected);
+    // サーバーを止めた後も、同じように出す。
+    world.processes.0.lock().unwrap().clear();
+    assert_eq!(found(&mut world, 1), expected);
+
+    let off = Settings {
+        orca: false,
+        ..Settings::default()
+    };
+    world.store.update_settings(off).unwrap();
+    let left = world.sessions(1);
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].session_id, "moved");
+}
+
+/// 新しい Codex では、最初に開いた画面が起動した共有サーバーが、どの画面の会話も動かす。
+#[test]
+fn a_codex_session_belongs_to_the_terminal_of_its_screen_not_of_the_daemon() {
+    let mut world = World::new();
+    let repo = world.repo("api");
+    let log = (world.dir.path()).join("codex/sessions/2026/12/24/rollout-main.jsonl");
+    let line = |kind: &str, payload: Value| json!({"timestamp": time(0), "type": kind, "payload": payload});
+    let meta = json!({"id": "main", "timestamp": time(0), "cwd": repo, "originator": "codex-tui"});
+    let start = json!({"type": "task_started"});
+    let lines = [line("session_meta", meta), line("event_msg", start)];
+    world.append(&log, START, &lines);
+
+    let mut screen = process(50, 40, "codex", &["codex"]);
+    screen.cwd = Some(repo);
+    let daemon = ["codex", "app-server", "--managed-daemon"];
+    let mut daemon = process(61, 60, "codex", &daemon);
+    daemon.conversations = vec!["main".into()];
+    *world.processes.0.lock().unwrap() = vec![
+        process(40, 1, "herdr", &["herdr", "server"]),
+        screen,
+        process(
+            60,
+            1,
+            "cmux",
+            &["/Applications/cmux.app/Contents/MacOS/cmux"],
+        ),
+        daemon,
+    ];
+    let session = &world.sessions(0)[0];
+    assert_eq!(session.origin, Origin::Herdr);
+    assert_eq!(session.screen, Some(50));
+    // 画面を終了しても会話は止まらないので、終了の対象にしない。
+    let view = &session.process;
+    assert_eq!((view.state, view.pid), (ProcessState::Shared, Some(61)));
+    assert_eq!(view.blocked, Some(TerminateBlock::Shared));
 }
 
 #[test]

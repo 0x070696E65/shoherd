@@ -153,17 +153,13 @@ impl Service {
     fn history_row(&self, found: &Found, codex_names: &HashMap<String, String>) -> HistoryRow {
         let one = &found.conversation;
         let homes = self.homes();
-        let thread = {
-            let mut monitor = self.lock_monitor();
-            let thread = monitor.t3_thread(&homes, &one.session_id);
-            thread.and_then(|(_, thread)| thread.title.clone())
-        };
+        let in_app = self.lock_monitor().name_in_app(&homes, &one.session_id);
         let is_codex = one.harness == Harness::Codex;
         let named = || {
             let name = codex_names.get(&one.session_id);
             name.filter(|_| is_codex).cloned()
         };
-        let title = thread.or_else(named).or_else(|| one.heading());
+        let title = in_app.or_else(named).or_else(|| one.heading());
         HistoryRow {
             id: found.id.clone(),
             harness: one.harness,

@@ -4,7 +4,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use shoherd_adapters::{
-    ClaudeProcess, ProcessInfo, ProcessTable, is_agy, is_codex, is_grok, is_opencode, is_t3,
+    ClaudeProcess, ProcessInfo, ProcessTable, is_agy, is_codex, is_grok, is_opencode, is_orca,
+    is_t3,
 };
 use shoherd_core::{
     Activity, Harness, Leftover, Liveness, LogFacts, Millis, Origin, PendingTool, ProcessFacts,
@@ -141,31 +142,7 @@ impl ProcessTracker {
                 let roots = records.into_iter().map(|(_, root)| root).collect();
                 self.own_process(id, roots, activity, log, table, scan)
             }
-            Harness::Codex => {
-                let activity = codex_activity(log, scan);
-                if let Some(process) = scan
-                    .codex_cli
-                    .get(&log.session_id)
-                    .and_then(|pid| table.get(*pid))
-                {
-                    let roots = vec![ProcessId::of(process)];
-                    return self.own_process(id, roots, activity, log, table, scan);
-                }
-                if let Some(tracked) = self.sessions.get(id) {
-                    if tracked.roots.iter().any(|root| root.find(table).is_some()) {
-                        // `/new` などで、同じプロセスが別の会話に移ったかもしれない。
-                        return unknown();
-                    }
-                    if tracked.ended_at.is_none_or(|at| log.last_io <= at) {
-                        return self.own_process(id, Vec::new(), None, log, table, scan);
-                    }
-                    // 終わった後に書かれていれば、別のプロセスで再開している。
-                    self.sessions.remove(id);
-                }
-                let mut attached = shared_codex(origin, log, table);
-                attached.facts.activity = activity;
-                attached
-            }
+            Harness::Codex => self.codex_process(id, origin, log, table, scan),
             Harness::Agy | Harness::Grok => {
                 let has = |process: &&ProcessInfo| process.conversations.contains(&log.session_id);
                 let mut holders: Vec<_> = table.iter().filter(has).collect();
@@ -220,6 +197,45 @@ impl ProcessTracker {
                 attached
             }
         }
+    }
+
+    fn codex_process(
+        &mut self,
+        id: &str,
+        origin: Origin,
+        log: &LogFacts,
+        table: &ProcessTable,
+        scan: &Scan,
+    ) -> Attached {
+        let activity = codex_activity(log, scan);
+        // 画面とは別のサーバーが動かしていれば、画面を終了しても会話は止まらない。
+        if let Some(server) = codex_server_of(&log.session_id, table) {
+            let mut attached = shared(server, Liveness::Unknown, table);
+            attached.facts.activity = activity;
+            return attached;
+        }
+        if let Some(process) = scan
+            .codex_cli
+            .get(&log.session_id)
+            .and_then(|pid| table.get(*pid))
+        {
+            let roots = vec![ProcessId::of(process)];
+            return self.own_process(id, roots, activity, log, table, scan);
+        }
+        if let Some(tracked) = self.sessions.get(id) {
+            if tracked.roots.iter().any(|root| root.find(table).is_some()) {
+                // `/new` などで、同じプロセスが別の会話に移ったかもしれない。
+                return unknown();
+            }
+            if tracked.ended_at.is_none_or(|at| log.last_io <= at) {
+                return self.own_process(id, Vec::new(), None, log, table, scan);
+            }
+            // 終わった後に書かれていれば、別のプロセスで再開している。
+            self.sessions.remove(id);
+        }
+        let mut attached = shared_codex(origin, log, table);
+        attached.facts.activity = activity;
+        attached
     }
 
     fn own_process(
@@ -467,7 +483,6 @@ fn has_started(tool: &PendingTool, process: &ProcessInfo, table: &ProcessTable) 
 /// OpenCode の会話を見ている画面。会話を動かすプロセスとは別にあり、どの会話を開いているかは分からない。
 /// 会話が最後に動く前からあった、同じフォルダの1つだけを選ぶ。
 pub fn viewer_of<'a>(
-    harness: Harness,
     cwd: Option<&Path>,
     last_io: Millis,
     table: &'a ProcessTable,
@@ -477,9 +492,7 @@ pub fn viewer_of<'a>(
             && process.cwd.as_deref() == cwd
             && process.started_at <= last_io
     };
-    if harness != Harness::OpenCode || cwd.is_none() {
-        return None;
-    }
+    cwd?;
     let mut viewers = table.iter().filter(is_viewer);
     viewers.next().filter(|_| viewers.next().is_none())
 }
@@ -532,6 +545,16 @@ pub fn origin_of(log: &LogFacts) -> Origin {
     }
 }
 
+/// その会話のログを開いている、ただ1つの Codex のサーバー。
+fn codex_server_of<'a>(session_id: &str, table: &'a ProcessTable) -> Option<&'a ProcessInfo> {
+    let has = |process: &&ProcessInfo| {
+        let mut open = process.conversations.iter();
+        is_codex(process) && is_server(process) && open.any(|id| id == session_id)
+    };
+    let mut servers = table.iter().filter(has);
+    servers.next().filter(|_| servers.next().is_none())
+}
+
 fn shared_codex(origin: Origin, log: &LogFacts, table: &ProcessTable) -> Attached {
     let candidates: Vec<_> = table
         .iter()
@@ -545,15 +568,10 @@ fn shared_codex(origin: Origin, log: &LogFacts, table: &ProcessTable) -> Attache
         return attached;
     }
 
-    let mut servers: Vec<_> = candidates
-        .into_iter()
-        .filter(|process| is_server(process) && belongs_to(process, origin, table))
-        .collect();
-    // ChatGPT では、同梱の補助アプリも自分のサーバーを動かす。会話を開いているほうを選ぶ。
-    if servers.len() > 1 {
-        servers.retain(|server| server.conversations.contains(&log.session_id));
-    }
-    let [server] = servers[..] else {
+    let is_own = |process: &&ProcessInfo| is_server(process) && belongs_to(process, origin, table);
+    let mut servers = candidates.into_iter().filter(is_own);
+    // ChatGPT では、同梱の補助アプリも自分のサーバーを動かす。どちらのものか、決められない。
+    let (Some(server), None) = (servers.next(), servers.next()) else {
         return unknown();
     };
     // サーバーが動いていても、そのスレッドが動いているとは限らない。
@@ -594,14 +612,15 @@ fn belongs_to(process: &ProcessInfo, origin: Origin, table: &ProcessTable) -> bo
             ".vscode",
             "vscode-server",
         ],
-        Origin::Orca => &["Orca", "orca"],
+        Origin::Orca => &[],
         _ => return false,
     };
     let is_marked = |process: &ProcessInfo| {
         let program = process.args.first();
         program.is_some_and(|program| marks.iter().any(|mark| program.contains(mark)))
-            // 画面のない PC では、アプリの代わりに `t3` コマンドが動かす。
+            // 画面のない PC では、アプリの代わりにコマンドが動かす。
             || (origin == Origin::T3Code && is_t3(process))
+            || (origin == Origin::Orca && is_orca(process))
     };
     std::iter::once(process)
         .chain(table.ancestors(process.pid))
@@ -894,7 +913,7 @@ mod tests {
         let found = |processes: &[ProcessInfo]| {
             let table = ProcessTable::new(processes.iter().cloned());
             let cwd = Some(Path::new("/w"));
-            viewer_of(Harness::OpenCode, cwd, 60_000, &table).map(|one| one.pid)
+            viewer_of(cwd, 60_000, &table).map(|one| one.pid)
         };
         let own = screen(10, 50_000, "/w");
         let mut background = server(17, 1, 50_000);
@@ -1169,6 +1188,46 @@ mod tests {
         assert_eq!(ended.facts.liveness, Liveness::Ended { since: 60_000 });
     }
 
+    /// `screen` は、時刻や引数からこの会話のものと決めた画面。
+    fn codex(table: ProcessTable, origin: Origin, screen: Option<u32>) -> Attached {
+        let scan = Scan {
+            table: Some(table),
+            claude: None,
+            codex_cli: screen
+                .map(|pid| ("s".to_owned(), pid))
+                .into_iter()
+                .collect(),
+            codex_asking: HashMap::new(),
+            opencode: PathBuf::new(),
+            own_pid: 1,
+            now: NOW,
+        };
+        ProcessTracker::default().attach("codex:s", Harness::Codex, origin, &log(None), &scan)
+    }
+
+    #[test]
+    fn a_codex_screen_is_not_a_target_while_the_daemon_runs_its_conversation() {
+        let screen = process(30, 1, 30, 1_000, "codex");
+        let daemon = |conversations: &[&str]| ProcessInfo {
+            conversations: conversations.iter().map(|id| (*id).to_owned()).collect(),
+            ..process(41, 30, 41, 2_000, "codex app-server --managed-daemon")
+        };
+        let attached = |daemon: ProcessInfo| {
+            let table = ProcessTable::new([screen.clone(), daemon]);
+            let attached = codex(table, Origin::CodexCli, Some(30));
+            (
+                attached.view.state,
+                attached.view.pid,
+                attached.view.blocked,
+            )
+        };
+        let shared = (ProcessState::Shared, Some(41), Some(TerminateBlock::Shared));
+        assert_eq!(attached(daemon(&["s"])), shared);
+        // 古い版では、画面が会話を動かす。サーバーは、ほかの会話のためにある。
+        let own = (ProcessState::Alive, Some(30), None);
+        assert_eq!(attached(daemon(&["other"])), own);
+    }
+
     #[test]
     fn the_codex_server_that_opened_the_conversation_is_chosen_among_several() {
         let app = |pid, parent, path: &str| ProcessInfo {
@@ -1186,7 +1245,7 @@ mod tests {
                 server(41, 40, main),
                 server(51, 50, helper),
             ]);
-            let attached = shared_codex(Origin::ChatGpt, &log(None), &table);
+            let attached = codex(table, Origin::ChatGpt, None);
             (attached.view.state, attached.view.pid)
         };
         assert_eq!(

@@ -25,9 +25,7 @@ use crate::made::MadeReadings;
 use crate::monitor::Monitor;
 use crate::network::Network;
 use crate::notify::Tray;
-use crate::open::{
-    Destination, DiskPlace, Link, OpenWith, Opener, link, opened_with, origin_app, viewer,
-};
+use crate::open::{Destination, DiskPlace, Link, OpenWith, Opener, link, opened_with, origin_app};
 use crate::resume::{self, Resumed};
 use crate::settings::{Settings, Store};
 use crate::terminate::{Sent, Signals};
@@ -303,7 +301,7 @@ impl Service {
         let table = self.lock_monitor().list_processes();
         if session.origin == Origin::Herdr
             && let Some(table) = &table
-            && let Some(pid) = viewer(session, table).or(session.process.pid)
+            && let Some(pid) = session.screen
         {
             // 切り替えられなくても、ターミナルは前に出す。
             let shells = table.ancestors(pid).iter().map(|one| one.pid).collect();

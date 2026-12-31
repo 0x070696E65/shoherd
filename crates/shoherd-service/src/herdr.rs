@@ -16,8 +16,9 @@ use crate::open::app_of;
 const TIMEOUT: Duration = Duration::from_secs(1);
 const MAX_REPLY: u64 = 4 << 20;
 
+/// 端末を動かしているプロセスか。`herdr-core` は、画面とは別に入れる新しいサーバー。
 pub fn is_herdr(process: &ProcessInfo) -> bool {
-    process.name == "herdr"
+    matches!(process.name.as_str(), "herdr" | "herdr-core")
 }
 
 /// Herdr の画面を出しているターミナル。

@@ -336,6 +336,9 @@ pub struct Session {
     /// プロジェクトを選ばずに始めた。場所がないのは、読めなかったからではない
     pub has_no_project: bool,
     pub process: ProcessView,
+    /// 端末の中で動いているプロセス。会話を動かすサーバーが別にあれば、`process` とは違う
+    #[serde(skip)]
+    pub screen: Option<u32>,
     /// 同じ作業ツリーを変更しているセッションの ID
     pub conflicts: Vec<String>,
     pub delegation: Option<Delegation>,

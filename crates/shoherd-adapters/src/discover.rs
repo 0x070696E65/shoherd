@@ -149,6 +149,7 @@ mod tests {
             claude: dir.path().join("claude"),
             codex: dir.path().join("codex"),
             t3: vec![dir.path().join("t3")],
+            orca: Vec::new(),
             cmux: dir.path().join("cmux"),
             gemini: dir.path().join("gemini"),
             grok: dir.path().join("grok"),

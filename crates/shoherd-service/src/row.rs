@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 
 use shoherd_adapters::git::{name_of, worktree_of};
 use shoherd_adapters::{
-    AgyConversation, AgyReader, CmuxSurface, GrokReader, LogTail, ProcessInfo, ProcessTable,
-    T3Data, T3Pending,
+    AgyConversation, AgyReader, CmuxSurface, GrokReader, LogTail, OrcaData, ProcessInfo,
+    ProcessTable, T3Data, T3Pending, is_orca,
 };
 use shoherd_core::{
     Activity, Delegation, Harness, Liveness, LogFacts, Millis, Origin, ProcessFacts, Session,
@@ -21,7 +21,7 @@ use crate::settings::Store;
 /// 画面に渡す文の長さの上限（文字数）
 const MAX_TEXT: usize = 300;
 
-/// 最後に動いているのを見たときの端末。cmux でも Herdr でもなければ `None`
+/// 最後に動いているのを見たときの端末。cmux、Herdr、Orca のどれでもなければ `None`
 pub type Terminals = HashMap<String, Option<Origin>>;
 
 pub struct Watched {
@@ -35,6 +35,7 @@ pub struct Round<'a> {
     pub scan: &'a Scan,
     pub t3: &'a T3Data,
     pub surfaces: &'a HashMap<String, CmuxSurface>,
+    pub orca: &'a OrcaData,
     pub agy: &'a AgyReader,
     pub grok: &'a GrokReader,
     /// Codex の会話の名前
@@ -113,8 +114,8 @@ impl Round<'_> {
         {
             attached.facts.activity = Some(Activity::Asking { since: Some(*at) });
         }
-        let pid = self.screen(harness, &log, attached.view.pid);
-        let origin = self.terminal(&id, &log, origin, pid, terminals);
+        let screen = self.screen(harness, &log, attached.view.pid);
+        let origin = self.terminal(&id, &log, origin, screen, terminals);
         let (status, summary, asked_at) = self.status(&id, &log, &attached.facts, agy)?;
         let mut process = attached.view;
         if self.terminating.contains(&id) {
@@ -138,9 +139,9 @@ impl Round<'_> {
             harness,
             origin,
             title: thread
-                .and_then(|(_, thread)| thread.title.as_deref())
-                .and_then(|title| Some(shorten(&mask(first_line(title)?))))
-                .or_else(|| title(harness, &log, self.names)),
+                .and_then(|(_, thread)| thread.title.as_ref())
+                .and_then(|title| cleaned(title))
+                .or_else(|| self.title(harness, &log)),
             status,
             summary: clean(summary),
             last_io: log.last_io,
@@ -155,6 +156,7 @@ impl Round<'_> {
             project,
             has_no_project: agy.is_some_and(|conversation| conversation.has_no_project),
             process,
+            screen,
             conflicts: Vec::new(),
             delegation: thread.and_then(|(id, _)| delegation(self.t3, id, started_at)),
             excluded,
@@ -169,14 +171,34 @@ impl Round<'_> {
         })
     }
 
-    /// 端末の中で動いているプロセス。OpenCode では、会話を動かすサーバーとは別にある。
+    /// Orca のチャットでは、Orca に出ている名前にする。
+    fn title(&self, harness: Harness, log: &LogFacts) -> Option<String> {
+        let in_orca = self.orca.names.get(&log.session_id);
+        let named = match harness {
+            Harness::ClaudeCode | Harness::Agy | Harness::Grok | Harness::OpenCode => {
+                log.title.as_ref()
+            }
+            Harness::Codex => self.names.get(&log.session_id),
+        };
+        in_orca
+            .and_then(|title| cleaned(title))
+            .or_else(|| named.map(|title| shorten(&mask(title))))
+            .or_else(|| cleaned(log.first_prompt.as_deref()?))
+    }
+
+    /// 端末の中で動いているプロセス。`pid` は、会話を動かしているもの。
     fn screen(&self, harness: Harness, log: &LogFacts, pid: Option<u32>) -> Option<u32> {
-        if harness != Harness::OpenCode {
-            return pid;
+        match harness {
+            Harness::OpenCode => {
+                let table = self.scan.table.as_ref()?;
+                viewer_of(log.cwd.as_deref(), log.last_io, table).map(|process| process.pid)
+            }
+            // 共有サーバーの親は、最初に開いた画面のもの。この会話の画面とは限らない。
+            Harness::Codex if origin_of(log) == Origin::CodexCli => {
+                self.scan.codex_cli.get(&log.session_id).copied()
+            }
+            _ => pid,
         }
-        let table = self.scan.table.as_ref()?;
-        let screen = viewer_of(harness, log.cwd.as_deref(), log.last_io, table);
-        screen.map(|process| process.pid)
     }
 
     /// CLI を動かしている端末が分かれば、それを起動元にする。
@@ -200,7 +222,10 @@ impl Round<'_> {
                 | Origin::GrokCli
                 | Origin::OpenCodeCli
         );
-        let recorded = surface.map(|_| Origin::Cmux);
+        let is_in_orca = self.orca.sessions.contains(&log.session_id);
+        let recorded = surface
+            .map(|_| Origin::Cmux)
+            .or(is_in_orca.then_some(Origin::Orca));
         match terminals.get(id).copied().unwrap_or(recorded) {
             Some(terminal) if is_cli => terminal,
             _ => origin,
@@ -300,6 +325,9 @@ fn terminal_of(
         if is_herdr(one) {
             return Some(Origin::Herdr);
         }
+        if is_orca(one) {
+            return Some(Origin::Orca);
+        }
         is_cmux(one).then_some(Origin::Cmux)
     });
     Some(nearest.or(is_recorded.then_some(Origin::Cmux)))
@@ -310,16 +338,9 @@ pub fn session_key(harness: Harness, log: &LogFacts) -> String {
     format!("{}:{}", harness.key(), log.session_id)
 }
 
-fn title(harness: Harness, log: &LogFacts, names: &HashMap<String, String>) -> Option<String> {
-    let named = match harness {
-        Harness::ClaudeCode | Harness::Agy | Harness::Grok | Harness::OpenCode => {
-            log.title.as_deref()
-        }
-        Harness::Codex => names.get(&log.session_id).map(String::as_str),
-    };
-    named
-        .or_else(|| log.first_prompt.as_deref().and_then(first_line))
-        .map(|title| shorten(&mask(title)))
+/// 1行にまとめた文。空なら `None`
+fn cleaned(text: &str) -> Option<String> {
+    first_line(text).map(|line| shorten(&mask(line)))
 }
 
 /// 今の処理で委譲した作業の進み具合と、委譲した側の作業名。

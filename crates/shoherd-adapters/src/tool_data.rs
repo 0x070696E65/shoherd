@@ -59,7 +59,6 @@ pub fn tool_data(
         (DiskSource::Cmux, homes.cmux.clone()),
         (DiskSource::Cmux, data("cmux")),
         (DiskSource::Cmux, data("com.cmuxterm.app")),
-        (DiskSource::Orca, data("orca")),
         (DiskSource::Orca, home.join(".orca")),
         (DiskSource::Agy, homes.gemini.join("antigravity-cli")),
         (DiskSource::Agy, homes.gemini.join("antigravity")),
@@ -80,7 +79,9 @@ pub fn tool_data(
     let t3 = homes.t3.iter();
     let t3 = t3.flat_map(|home| [home.clone(), home.join("userdata")]);
     let t3 = t3.map(|path| (DiskSource::T3Code, path));
-    let opened: Vec<_> = t3.chain(opened).chain(others).collect();
+    let orca = homes.orca.iter();
+    let orca = orca.map(|path| (DiskSource::Orca, path.clone()));
+    let opened: Vec<_> = t3.chain(orca).chain(opened).chain(others).collect();
 
     let mut places = Vec::new();
     for (source, root) in &opened {
@@ -175,6 +176,11 @@ fn whole_places(home: &Path) -> Vec<(DiskSource, DiskKind, PathBuf)> {
         ),
         (DiskSource::Cmux, DiskKind::Cache, cache("cmux")),
         (DiskSource::Cmux, DiskKind::Cache, cache("com.cmuxterm.app")),
+        (
+            DiskSource::Orca,
+            DiskKind::Program,
+            home.join(".local/share/orca-server"),
+        ),
         (DiskSource::Orca, DiskKind::Cache, cache("orca-updater")),
         (
             DiskSource::Orca,
@@ -263,6 +269,7 @@ mod tests {
             claude: home.join(".claude"),
             codex: home.join(".codex"),
             t3: vec![home.join(".t3")],
+            orca: vec![home.join("orca")],
             cmux: home.join(".cmuxterm"),
             gemini: home.join(".gemini"),
             grok: home.join(".grok"),
@@ -294,6 +301,8 @@ mod tests {
         write(homes.cmux.join("events.jsonl"), 9000);
         write(homes.cmux.join("journal.sqlite3-wal"), 9000);
         write(home.join(".orca/agents.db"), 9000);
+        write(homes.orca[0].join("orchestration.db"), 9000);
+        write(home.join(".local/share/orca-server/versions/1"), 9000);
         write(home.join(".cache/codex-runtimes/a"), 9000);
         write(home.join(".local/share/claude/versions/1"), 9000);
         write(
@@ -343,7 +352,8 @@ mod tests {
                 (DiskSource::ClaudeDesktop, DiskKind::Cache, 2),
                 (DiskSource::Cmux, DiskKind::Sqlite, 1),
                 (DiskSource::Cmux, DiskKind::Other, 1),
-                (DiskSource::Orca, DiskKind::Sqlite, 1),
+                (DiskSource::Orca, DiskKind::Sqlite, 2),
+                (DiskSource::Orca, DiskKind::Program, 1),
                 (DiskSource::Agy, DiskKind::Log, 1),
                 (DiskSource::Agy, DiskKind::Other, 1),
                 (DiskSource::Grok, DiskKind::Program, 1),
@@ -356,7 +366,7 @@ mod tests {
         assert_eq!(found[2].location, home.join(".cache/codex-runtimes"));
         // 同じフォルダにあっても、会話だけを除く。
         assert!((9000..90_000).contains(&found[4].bytes));
-        assert!((9000..90_000).contains(&found[14].bytes));
+        assert!((9000..90_000).contains(&found[15].bytes));
         assert_eq!(found[6].location, claude_desktop_home(home));
         assert!(found[6].parts[0].0.ends_with("GPUCache"));
         assert!(found[6].bytes >= 99_000);

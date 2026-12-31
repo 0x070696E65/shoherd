@@ -813,6 +813,7 @@ pub(crate) mod tests {
             claude: dir.join("claude"),
             codex: dir.join("codex"),
             t3: vec![dir.join("t3")],
+            orca: Vec::new(),
             cmux: dir.join("cmux"),
             gemini: dir.join("gemini"),
             grok: dir.join("grok"),

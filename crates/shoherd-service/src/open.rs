@@ -11,7 +11,6 @@ use serde::Deserialize;
 use shoherd_adapters::{ProcessInfo, ProcessTable};
 use shoherd_core::{Harness, Origin, Session};
 
-use crate::processes::viewer_of;
 use crate::service::lock;
 use crate::{herdr, resume, which};
 
@@ -168,10 +167,11 @@ pub fn origin_app(session: &Session, table: Option<&ProcessTable>) -> Option<Des
     // 動いていれば、実際に起動しているアプリを使う。ベータ版などはバンドル ID が違う。
     let running = table.and_then(|table| {
         // 続きから開いただけの Codex は、次に書くまで会話と結び付かない。
-        let opened = || opened_with(&session.session_id, table);
+        let opened = opened_with(&session.session_id, table);
         let pid = match session.harness {
-            Harness::OpenCode => opened().or_else(|| viewer(session, table)),
-            _ => session.process.pid.or_else(opened),
+            // 画面は推測なので、引数で分かるほうを優先する。
+            Harness::OpenCode => opened.or(session.screen),
+            _ => session.screen.or(opened),
         };
         pid.and_then(|pid| table.ancestors(pid).into_iter().find_map(app_of))
             .or_else(|| {
@@ -182,13 +182,6 @@ pub fn origin_app(session: &Session, table: Option<&ProcessTable>) -> Option<Des
     running
         .map(Destination::AppAt)
         .or(bundle_id(session.origin).map(Destination::App))
-}
-
-/// OpenCode の会話を見ている画面。
-pub fn viewer(session: &Session, table: &ProcessTable) -> Option<u32> {
-    let cwd = session.cwd.as_deref();
-    let viewer = viewer_of(session.harness, cwd, session.last_io, table);
-    viewer.map(|process| process.pid)
 }
 
 /// 引数で会話を指定して起動したプロセス。

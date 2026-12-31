@@ -263,6 +263,7 @@ mod tests {
                 memory: None,
                 blocked: None,
             },
+            screen: None,
             conflicts: Vec::new(),
             delegation: None,
             excluded: false,
