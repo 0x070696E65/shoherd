@@ -203,7 +203,7 @@ Vos conversations et vos réglages ne sont envoyés à aucun serveur de ShoHerd,
 
 | Quand | Où | Ce qui est envoyé |
 |---|---|---|
-| Pour afficher avec qui une session communique | Votre serveur DNS | Des adresses IP et des noms d’hôte possibles |
+| Pour afficher avec qui une session communique | Le serveur DNS configuré sur votre ordinateur | Des adresses IP et des noms d’hôte possibles |
 | Pour chercher une nouvelle version au lancement et toutes les heures, et la télécharger quand vous choisissez de mettre à jour | GitHub | Seulement la demande du fichier, pas même votre version actuelle. La vérification automatique se désactive dans les Réglages |
 | Pour créer une icône ou un son | L’outil de votre choix : Claude Code, Codex ou Antigravity | La description que vous saisissez et, quand vous retouchez une icône, l’ébauche actuelle |
 | Pour se connecter ou se déconnecter depuis les Réglages | La CLI de l’outil se connecte à son service | Ce que cette CLI envoie |
