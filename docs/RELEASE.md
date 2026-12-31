@@ -8,7 +8,7 @@
 
 - 署名と公証は、個人名義の Apple Developer アカウントで行う。
 - アプリの中から新しい版に更新できるようにする。
-- 配布先は GitHub Releases（[要件定義書](REQUIREMENTS.md) 3.4）。
+- 配布先は GitHub Releases（[要件定義書](REQUIREMENTS.md) 3.2）。
 - 製品名は ShoHerd、バンドル ID は `app.product.shoherd`（2026-12-27）。署名、自動アップデート、リリースの順に進める。
 - Mac は Apple Silicon だけに配る。Intel の Mac には配らない（2026-12-27）。
 - 更新ファイルも、公開したリポジトリの Releases に置く（2026-12-27）。
@@ -21,7 +21,7 @@
 - 公証に必要な Hardened Runtime は有効になっている。
 - App Store の外で配るための Developer ID Application 証明書は、開発用の Mac のキーチェーンに入っている（2026-12-27）。発行元は G2 で、期限は2028年1月26日。アプリのコピーに署名し、`codesign --verify --deep --strict` が通ることを確かめた。
 - 公証用の API キーは、開発用の Mac にある。アプリ、`.dmg`、CLI の公証が、それぞれ数分以内に通った（2026-12-27、Apple Silicon 版 0.1.0）。ダウンロードの印を付けた `.dmg` から取り出したアプリが、`spctl`、`stapler validate`、`syspolicy_check distribution` に通ることを確かめた。Finder から開く確認はこれから。
-- 自動アップデートは入っている。動きは[要件定義書](REQUIREMENTS.md) 3.4、仕組みは[設計書](DESIGN.md)の9章。まだ何も配っていないので、GitHub からの更新は試していない。
+- 自動アップデートは入っている。動きは[要件定義書](REQUIREMENTS.md) 3.2、仕組みは[設計書](DESIGN.md)の9章。まだ何も配っていないので、GitHub からの更新は試していない。
 - リポジトリは公開している（2026-12-28）。まだ何も配っていない。
 
 ## 用語

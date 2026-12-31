@@ -9,7 +9,7 @@
 |---|---|---|
 | ハーネス | Claude Code、Codex、agy（CLI、デスクトップアプリ、T3 Code などからの起動）、Grok Build と OpenCode 2 の CLI | Claude のデスクトップアプリから始めたセッション（クラウドで動くものは記録がこの PC に残らないため）。Grok Build のデスクトップアプリ。Antigravity IDE。agy のエージェントメモリ（6章） |
 | オーケストレーター | T3 Code（スレッド名、親子関係、worktree）、cmux と Herdr（起動元の表示と、画面を開く操作） | Orca のデータの読み取り（手元に確認できる実データがない）。Orca から起動した Claude Code は起動元の名前だけ表示する |
-| 画面 | セッション、会話履歴、エージェントメモリ、ストレージ、設定、トレイ | Evidence Gate、Retrospective |
+| 画面 | セッション、会話履歴、エージェントメモリ、ストレージ、設定、トレイ | なし |
 | 配布 | ローカルビルド、CI、macOS の署名と公証、自動アップデート、`install.sh` | Intel の Mac 向けのビルド（利用者の決定） |
 
 設定画面は、左のメニューで選んだ項目だけを見せる。実際に効く項目だけを出し、対応していないツールのスイッチは置かない。
@@ -207,7 +207,7 @@ apps/lp                  公式サイト。HTML を書き出して配り、ア�
 
 ### SQLite の台帳は使わない
 
-技術構成では SQLite を候補にしていたが、v0.1 で永続化するのは設定、除外リスト、行の色、ShoHerd から終了したセッションの印（30日）だけなので、JSON ファイル1つにする。期間集計が要る v0.3 で改めて入れる。
+技術構成では SQLite を候補にしていたが、v0.1 で永続化するのは設定、除外リスト、行の色、ShoHerd から終了したセッションの印（30日）だけなので、JSON ファイル1つにする。
 
 保存先は macOS が `~/Library/Application Support/app.product.shoherd/`、Linux が `$XDG_CONFIG_HOME/shoherd/`。`XDG_CONFIG_HOME` がなければ `~/.config` を使う。書き込むのはアプリだけで、CLI は読むだけにする（除外は CLI にも効く）。一時ファイルに書いてから置き換える。壊れていた場合は `settings.json.broken` に退避し、初期値で起動する。
 
