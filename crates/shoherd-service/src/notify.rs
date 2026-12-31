@@ -50,6 +50,8 @@ pub struct TraySession {
     pub is_new: bool,
     /// 長ければ途中で省いた作業名
     pub title: String,
+    /// 状態の名前。絵を出せないメニューで、作業名の前に書く
+    pub label: String,
 }
 
 /// トレイのメニューに並べるセッションの数と、作業名の長さの上限（文字数）
@@ -246,12 +248,18 @@ impl Service {
                 if short.len() < title.len() {
                     short.push('…');
                 }
+                let is_conflict = !session.conflicts.is_empty();
                 TraySession {
                     id: session.id.clone(),
                     status: session.status,
-                    is_conflict: !session.conflicts.is_empty(),
+                    is_conflict,
                     is_new: attention.contains(&session.id),
                     title: short,
+                    label: self.message(if is_conflict {
+                        "status.conflict"
+                    } else {
+                        status_key(session.status)
+                    }),
                 }
             })
             .collect()
@@ -263,6 +271,20 @@ impl Service {
 
     pub(crate) fn language(&self) -> &'static str {
         resolve(&self.settings().language, &self.ports.system_language)
+    }
+}
+
+fn status_key(status: Status) -> &'static str {
+    match status {
+        Status::Running => "status.running",
+        Status::Compacting => "status.compacting",
+        Status::Waiting => "status.waiting",
+        Status::Stalled => "status.stalled",
+        Status::Limited => "status.limited",
+        Status::Orphan => "status.orphan",
+        Status::Interrupted => "status.interrupted",
+        Status::Stopped => "status.stopped",
+        Status::Completed => "status.completed",
     }
 }
 

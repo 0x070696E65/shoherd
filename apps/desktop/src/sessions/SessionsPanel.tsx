@@ -10,7 +10,7 @@ import {
   type Snapshot,
 } from "../api";
 import { describeError } from "../common/errors";
-import { formatRange } from "../common/format";
+import { filesLabel, formatRange } from "../common/format";
 import { useT } from "../common/i18n";
 import type { Anchor } from "../common/Menu";
 import { Group } from "../common/Group";
@@ -183,7 +183,7 @@ export function SessionsPanel(props: Props) {
     menuSession && {
       session: menuSession,
       anchor: open.anchor,
-      fileManager: info.platform === "macos" ? "Finder" : t("menu.fileManager"),
+      filesText: filesLabel(info.platform, t),
       onClose: () => setOpen((now) => (now && "id" in now ? undefined : now)),
       onOpen: () => openSource(menuSession),
       onOpenWith: (openWith: OpenWith) =>

@@ -12,9 +12,6 @@
   color: var(--fg);
   box-shadow: 0 8px 28px #0006;
 }
-dialog[data-quiet] :is(button, [type="checkbox"]):focus-visible {
-  outline: none;
-}
 .menu::backdrop {
   background: transparent;
 }

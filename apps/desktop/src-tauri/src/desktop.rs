@@ -7,6 +7,7 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::thread;
+use std::time::{Duration, Instant};
 
 use shoherd_core::{IconArt, IconDesign, Origin, Status, painted, sheep};
 use shoherd_service::{Desktop, PathPrompt, Tray, TraySession, TrayUpdate};
@@ -203,8 +204,6 @@ impl TrayMenu {
     }
 
     fn show_sessions(&self, sessions: &[TraySession]) -> tauri::Result<()> {
-        // 1つだけの `&` は、メニューでは記号として扱われて消える。
-        let text = |session: &TraySession| session.title.replace('&', "&&");
         let mut items = self
             .sessions
             .lock()
@@ -212,7 +211,7 @@ impl TrayMenu {
         let shown = items.iter().map(|shown| &shown.session.id);
         if shown.eq(sessions.iter().map(|session| &session.id)) {
             for (shown, session) in items.iter_mut().zip(sessions) {
-                shown.item.set_text(text(session))?;
+                shown.item.set_text(item_text(session))?;
                 if status_key(&shown.session) != status_key(session) {
                     shown.item.set_icon(Some(status_icon(session)))?;
                 }
@@ -226,8 +225,8 @@ impl TrayMenu {
         for (index, session) in sessions.iter().enumerate() {
             let id = format!("{SESSION_ITEM}{}", session.id);
             let icon = Some(status_icon(session));
-            let item =
-                IconMenuItem::with_id(&self.app, id, text(session), true, icon, None::<&str>)?;
+            let text = item_text(session);
+            let item = IconMenuItem::with_id(&self.app, id, text, true, icon, None::<&str>)?;
             self.menu.insert(&item, FIRST_SESSION + index)?;
             items.push(SessionItem {
                 session: session.clone(),
@@ -243,6 +242,19 @@ pub const SESSION_ITEM: &str = "session:";
 
 /// メニューでの、最初のセッションの位置。上には件数がある。
 const FIRST_SESSION: usize = 1;
+
+/// GNOME のメニューには絵が出ないので、Linux では状態を言葉で書く。
+fn item_text(session: &TraySession) -> String {
+    let title = &session.title;
+    let text = if cfg!(target_os = "macos") {
+        title.clone()
+    } else {
+        let mark = if session.is_new { "● " } else { "" };
+        format!("{mark}{} | {title}", session.label)
+    };
+    // 1つだけの `&` は、メニューでは記号として扱われて消える。
+    text.replace('&', "&&")
+}
 
 fn status_key(session: &TraySession) -> (Status, bool, bool) {
     (session.status, session.is_conflict, session.is_new)
@@ -269,11 +281,14 @@ fn status_icon(session: &TraySession) -> Image<'static> {
 
 /// 止まった絵。`design` がないか、描けなければ波にする。
 ///
-/// 色は付けず、メニューバーの明暗に合わせる。
+/// 色は1つだけで、上のバーの明暗に合わせる。
 fn still(design: Option<&IconDesign>, is_paused: bool) -> Image<'static> {
     const SIDE: u16 = 44;
-    /// 明るい背景でも暗い背景でも見える
-    const PLAIN: [u8; 3] = [160; 3];
+    // macOS では、メニューバーの明暗に合わせて OS が色を付ける。
+    #[cfg(not(target_os = "linux"))]
+    let color = [0; 3];
+    #[cfg(target_os = "linux")]
+    let color = crate::linux::bar_color();
     let art = design.and_then(IconArt::new);
     let mut alpha = art.map_or_else(wave, |art| art.alpha(0.0, SIDE));
     if is_paused {
@@ -282,7 +297,7 @@ fn still(design: Option<&IconDesign>, is_paused: bool) -> Image<'static> {
             *one = (u16::from(*one) * 115 / 255) as u8;
         }
     }
-    Image::new_owned(painted(&alpha, PLAIN), SIDE.into(), SIDE.into())
+    Image::new_owned(painted(&alpha, color), SIDE.into(), SIDE.into())
 }
 
 /// 波の、止まった絵の濃さ。
@@ -291,11 +306,21 @@ fn wave() -> Vec<u8> {
     image.rgba().iter().skip(3).step_by(4).copied().collect()
 }
 
-/// Linux では、トレイを表示する仕組みがデスクトップにないことがある。
-pub fn tray_available() -> bool {
-    if cfg!(target_os = "macos") {
-        return true;
+/// Linux では、トレイを表示する仕組みがデスクトップにないことがある。なければ、`limit` まで待つ。
+pub fn tray_available(limit: Duration) -> bool {
+    let since = Instant::now();
+    loop {
+        if cfg!(target_os = "macos") || has_tray_host() {
+            return true;
+        }
+        if since.elapsed() >= limit {
+            return false;
+        }
+        thread::sleep(Duration::from_millis(200));
     }
+}
+
+fn has_tray_host() -> bool {
     Command::new("gdbus")
         .args(["call", "--session", "--dest", "org.freedesktop.DBus"])
         .args(["--object-path", "/org/freedesktop/DBus"])

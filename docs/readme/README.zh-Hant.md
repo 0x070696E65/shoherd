@@ -166,7 +166,7 @@ ShoHerd 自己的設定在 macOS 上存放於 `~/Library/Application Support/app
 - OpenCode 不會記錄它何時要求許可。如果指令或檔案修改在幾秒後仍未開始，ShoHerd 會顯示為等待許可。網頁和 MCP 伺服器的許可要求無法辨識。
 - OpenCode 在同一個背景程序中執行所有工作階段，因此 ShoHerd 無法單獨結束某個工作階段。
 - 收發位元組數只在 macOS 上測量，而且只在 ShoHerd 執行期間測量。
-- 在 Linux 上，所有自動化測試都在 Ubuntu 24.04 上通過，但系統匣、通知、音效和打開其他應用程式尚未在真實桌面上試用。
+- 在 Linux 上，應用程式已在虛擬機器中的 Ubuntu 26.04（GNOME、arm64）上確認。尚未在 x64、有 GPU 的電腦和其他桌面環境上試用。
 
 ## 參與開發
 

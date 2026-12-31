@@ -13,7 +13,15 @@ import {
 } from "../api";
 import { Divided } from "../common/Divided";
 import { describeError } from "../common/errors";
-import { formatSize, formatTime, plain, present, shortenHome, type Text } from "../common/format";
+import {
+  filesLabel,
+  formatSize,
+  formatTime,
+  plain,
+  present,
+  shortenHome,
+  type Text,
+} from "../common/format";
 import { Group } from "../common/Group";
 import { useT, type Key } from "../common/i18n";
 import { Menu, MenuItem, type Anchor } from "../common/Menu";
@@ -196,7 +204,7 @@ export function DiskPanel({ view, info }: { view: DiskView; info: Info }) {
           entry={open.entry}
           name={entryName(open.entry, shorten, t)}
           anchor={open.anchor}
-          fileManager={info.platform === "macos" ? "Finder" : t("menu.fileManager")}
+          filesText={filesLabel(info.platform, t)}
           onOpen={(target, place) => openWith(open.entry, target, place)}
           onClose={() => setOpen(undefined)}
         />
@@ -227,18 +235,16 @@ interface OpenMenuProps {
   entry: DiskEntry;
   name: string;
   anchor: Anchor;
-  fileManager: string;
+  filesText: string;
   onOpen: (target: OpenWith, place: DiskPlace) => void;
   onClose: () => void;
 }
 
-function OpenMenu({ entry, name, anchor, fileManager, onOpen, onClose }: OpenMenuProps) {
+function OpenMenu({ entry, name, anchor, filesText, onOpen, onClose }: OpenMenuProps) {
   const t = useT();
   return (
     <Menu label={t("disk.openLabel", { path: name })} anchor={anchor} onClose={onClose}>
-      <MenuItem onSelect={() => onOpen("files", "shown")}>
-        {t("menu.files", { app: fileManager })}
-      </MenuItem>
+      <MenuItem onSelect={() => onOpen("files", "shown")}>{filesText}</MenuItem>
       <MenuItem onSelect={() => onOpen("terminal", "shown")}>{t("menu.terminal")}</MenuItem>
       {["memory", "history"].includes(entry.kind) && entry.path && (
         <>

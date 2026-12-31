@@ -5,6 +5,8 @@ mod app_icon;
 #[cfg(target_os = "macos")]
 mod app_menu;
 mod desktop;
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(target_os = "macos")]
 mod menu_icons;
 #[cfg(target_os = "macos")]
@@ -52,6 +54,8 @@ const HIDDEN: Duration = Duration::from_secs(5);
 const GRACE: Duration = Duration::from_secs(5);
 /// ログイン時の起動では、画面を出さない。
 const HIDDEN_ARG: &str = "--hidden";
+/// ログインした直後に、デスクトップのトレイができるのを待つ時間。
+const TRAY_WAIT: Duration = Duration::from_secs(15);
 
 struct App {
     service: Arc<Service>,
@@ -89,6 +93,8 @@ fn pooled<T>(work: impl FnOnce() -> T) -> T {
 }
 
 fn main() {
+    #[cfg(target_os = "linux")]
+    linux::prepare();
     let app = tauri::Builder::default()
         // 二重に起動したら、先に動いているほうの画面を出す。最初に登録する必要がある。
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
@@ -96,6 +102,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_autostart::Builder::new()
+                .app_name("ShoHerd")
                 .args([HIDDEN_ARG])
                 .build(),
         );
@@ -172,7 +179,8 @@ fn main() {
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn StdError>> {
     let read_only = std::env::var_os("SHOHERD_READ_ONLY").is_some_and(|value| !value.is_empty());
-    let has_tray = tray_available();
+    let at_login = std::env::args().any(|arg| arg == HIDDEN_ARG);
+    let has_tray = tray_available(if at_login { TRAY_WAIT } else { Duration::ZERO });
     let config_dir = config_dir()?;
     app.state::<Screen>().load_placement(&config_dir, read_only);
     window::watch_displays(app.handle());
@@ -215,7 +223,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn StdError>> {
 
     // トレイがないと画面を出す手段がないので、隠さない。更新した後も、済んだことを見せる。
     let updated = service.take_updated();
-    if !has_tray || updated.is_some() || !std::env::args().any(|arg| arg == HIDDEN_ARG) {
+    if !has_tray || updated.is_some() || !at_login {
         show(app.handle());
     }
     if let Some(version) = updated {

@@ -59,6 +59,14 @@ select {
   border: 0;
   padding: 0;
 }
+/* GTK の選択欄は、背景を消しても枠が残る。 */
+.linux select:not(.field) {
+  appearance: none;
+  padding-right: 18px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23a6a6af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m7 15 5 5 5-5M7 9l5-5 5 5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 2px center;
+}
 button:hover {
   color: var(--fg);
   background: var(--hover);
@@ -69,6 +77,10 @@ button:disabled {
 :focus-visible {
   outline: 2px solid var(--running);
   outline-offset: 1px;
+}
+/* マウスで操作しているとき（`modal.ts`） */
+[data-quiet] :is(button, select, [type="checkbox"]):focus-visible {
+  outline: none;
 }
 small {
   font-size: 12px;

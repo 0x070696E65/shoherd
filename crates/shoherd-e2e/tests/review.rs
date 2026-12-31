@@ -254,6 +254,7 @@ fn the_tray_lists_recent_sessions_that_are_watched() {
     );
     assert_eq!(sessions[0].title, format!("{}…", "長".repeat(30)));
     assert_eq!(sessions[0].status, Status::Completed);
+    assert_eq!(sessions[0].label, "完了");
 }
 
 /// メニューの文は、設定で言語を変えると、すぐに変わる。

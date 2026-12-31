@@ -199,6 +199,13 @@ fn create(app: &AppHandle, place: Option<&Place>) -> tauri::Result<WebviewWindow
             .position(area.x.into(), area.y.into())
             .maximized(place.maximized);
     }
+    #[cfg(target_os = "linux")]
+    {
+        // 画面は暗い配色だけなので、GTK が描くタイトルバーと選択欄の一覧も合わせる。
+        builder = builder
+            .theme(Some(tauri::Theme::Dark))
+            .initialization_script("document.documentElement.classList.add('linux')");
+    }
     #[cfg(target_os = "macos")]
     {
         // 閉じるなどのボタンは、このウィンドウの中身に重ねてある。
@@ -311,10 +318,9 @@ fn place(window: &Window) -> Option<Place> {
         return None;
     }
     let scale = window.scale_factor().ok()?;
-    let position = window.outer_position().ok()?;
     Some(Place {
         displays: displays(window.app_handle())?,
-        window: area(position, size(window)?, scale),
+        window: area(position(window)?, size(window)?, scale),
         maximized: cfg!(target_os = "linux") && window.is_maximized().unwrap_or(false),
     })
 }
@@ -342,18 +348,32 @@ fn area(position: PhysicalPosition<i32>, size: PhysicalSize<u32>, scale: f64) ->
 }
 
 #[cfg(not(target_os = "linux"))]
+fn position(window: &Window) -> Option<PhysicalPosition<i32>> {
+    window.outer_position().ok()
+}
+
+#[cfg(not(target_os = "linux"))]
 fn size(window: &Window) -> Option<PhysicalSize<u32>> {
     window.inner_size().ok()
 }
 
-/// tao の `inner_size` は、GTK がタイトルバーを描く環境では影と枠を含むことがある。その値で作り直すと、
-/// そのたびに大きくなる。
+// tao の `outer_position` と `inner_size` は、GTK がタイトルバーを描く環境では影と枠を含む。その値で
+// 作り直すと、そのたびに左上へずれたり、大きくなったりする。
+
+#[cfg(target_os = "linux")]
+fn position(window: &Window) -> Option<PhysicalPosition<i32>> {
+    use gtk::prelude::GtkWindowExt;
+    let (x, y) = window.gtk_window().ok()?.position();
+    let scale = window.scale_factor().ok()?;
+    Some(LogicalPosition::new(x, y).to_physical(scale))
+}
+
 #[cfg(target_os = "linux")]
 fn size(window: &Window) -> Option<PhysicalSize<u32>> {
     use gtk::prelude::GtkWindowExt;
     let (width, height) = window.gtk_window().ok()?.size();
     let scale = window.scale_factor().ok()?;
-    Some(tauri::LogicalSize::new(width, height).to_physical(scale))
+    Some(LogicalSize::new(width, height).to_physical(scale))
 }
 
 /// 全画面では閉じるなどのボタンが消えるので、ヘッダーの左の余白をなくす。

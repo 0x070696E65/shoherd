@@ -95,6 +95,8 @@ pub enum Error {
     ReadOnly,
     /// 対象が見つからない。一覧を開いた後に消えたか、変わっている
     NotFound,
+    /// 開発用のエディタが入っていない
+    NoEditor,
     Blocked(TerminateBlock),
     Sound(DesignError),
     Icon(DesignError),
@@ -379,7 +381,13 @@ impl Service {
         if !path.exists() {
             return Err(Error::NotFound);
         }
-        Ok(self.ports.opener.open(&with.destination(path))?)
+        let destination = with.destination(path);
+        let opened = self.ports.opener.open(&destination);
+        opened.map_err(|error| match destination {
+            // パスはあるので、開けないのはエディタがないとき。
+            Destination::Editor(_) => Error::NoEditor,
+            _ => error.into(),
+        })
     }
 
     pub(crate) fn session(&self, id: &str) -> Result<Session, Error> {

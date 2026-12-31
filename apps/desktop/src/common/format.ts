@@ -10,6 +10,10 @@ export const present = (items: (string | null | undefined | false | 0)[]) =>
 /** 吹き出しや読み上げのように、線を引けない所での並べ方。 */
 export const plain = (text: Text) => [text].flat().join(" | ");
 
+/** ファイルマネージャーで開く項目の文。 */
+export const filesLabel = (platform: string, t: Translator) =>
+  platform === "macos" ? t("menu.openIn", { app: "Finder" }) : t("menu.fileManager");
+
 const MB = 1024 * 1024;
 const pad = (value: number) => String(value).padStart(2, "0");
 

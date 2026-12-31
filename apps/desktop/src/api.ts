@@ -540,7 +540,7 @@ export type OpenWith = "files" | "terminal" | "editor";
 export type DiskPlace = "shown" | "storage" | { part: string };
 
 type ApiError =
-  | { kind: "read-only" | "not-found" | "misplaced" }
+  | { kind: "read-only" | "not-found" | "no-editor" | "misplaced" }
   | { kind: "blocked"; detail: TerminateBlock }
   | { kind: "sound" | "icon"; detail: "busy" | "timeout" | "refused" | "unusable" }
   | { kind: "failed"; detail: string };

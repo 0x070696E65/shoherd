@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "shoherd",
+  "bundle": {
+    "targets": ["deb"],
+    "publisher": "ShoHerd",
+    "homepage": "https://github.com/hukusuke1007/shoherd",
+    "shortDescription": "See what your AI coding agents are doing",
+    "longDescription": "Watches the AI coding agents running on this computer. Shows their status, CPU, memory and network use, what is in their context, and the files they keep.",
+    "linux": {
+      "deb": {
+        "section": "devel",
+        "desktopTemplate": "linux/hidden.desktop",
+        "files": {
+          "/usr/share/applications/app.product.shoherd.desktop": "linux/app.product.shoherd.desktop"
+        },
+        "recommends": ["gnome-session-canberra"]
+      }
+    }
+  }
+}

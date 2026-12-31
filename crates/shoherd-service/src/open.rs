@@ -3,13 +3,17 @@
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Mutex;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use shoherd_adapters::{ProcessInfo, ProcessTable};
 use shoherd_core::{Harness, Origin, Session};
 
 use crate::processes::viewer_of;
-use crate::{herdr, resume};
+use crate::service::lock;
+use crate::{herdr, resume, which};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Destination {
@@ -200,15 +204,19 @@ pub fn link(base: &str, values: &[&str]) -> String {
     let mut url = base.to_owned();
     for value in values {
         url.push('/');
-        for byte in value.bytes() {
-            if byte.is_ascii_alphanumeric() || b"-_".contains(&byte) {
-                url.push(char::from(byte));
-            } else {
-                url.push_str(&format!("%{byte:02X}"));
-            }
-        }
+        push_escaped(&mut url, value.as_bytes());
     }
     url
+}
+
+fn push_escaped(url: &mut String, value: &[u8]) {
+    for byte in value {
+        if byte.is_ascii_alphanumeric() || b"-_".contains(byte) {
+            url.push(char::from(*byte));
+        } else {
+            url.push_str(&format!("%{byte:02X}"));
+        }
+    }
 }
 
 /// `/Applications/A.app/Contents/MacOS/A` から `/Applications/A.app` を取り出す。
@@ -238,6 +246,9 @@ impl Opener for SystemOpener {
 pub(crate) const GROK_BUILD: &str = "com.todesktop.230313mzl4w4u92";
 
 const EDITORS: [&str; 3] = ["com.microsoft.VSCode", GROK_BUILD, "dev.zed.Zed"];
+
+/// 同じエディタの、Linux でのコマンド。Zed は、配り方によって名前が違う。
+const EDITOR_COMMANDS: [&str; 5] = ["code", "codium", "cursor", "zed", "zeditor"];
 
 fn open_on_mac(destination: &Destination) -> io::Result<()> {
     let open = || Command::new("/usr/bin/open");
@@ -292,20 +303,19 @@ fn open_on_linux(destination: &Destination) -> io::Result<()> {
     let open = |target: &std::ffi::OsStr| start(Command::new("xdg-open").arg(target));
     match destination {
         Destination::Url(url) => open(url.as_ref()),
-        Destination::Reveal(path) => open(path.parent().unwrap_or(path).as_ref()),
-        Destination::Folder(path) => open(path.as_ref()),
-        Destination::Terminal(path) => start(Command::new("x-terminal-emulator").current_dir(path)),
-        Destination::Run { folder, command } => {
-            let shell = std::env::var_os("SHELL").unwrap_or_else(|| "/bin/sh".into());
-            start(
-                Command::new("x-terminal-emulator")
-                    .current_dir(folder)
-                    .arg("-e")
-                    .arg(shell)
-                    .args(["-l", "-i", "-c", &resume::shell_line(command)]),
-            )
+        Destination::Reveal(path) => {
+            reveal(path).or_else(|_| open(path.parent().unwrap_or(path).as_ref()))
         }
-        Destination::Editor(path) => start(Command::new("code").arg(path)),
+        Destination::Folder(path) => open(path.as_ref()),
+        Destination::Terminal(path) => start(terminal(path).arg("-l")),
+        Destination::Run { folder, command } => {
+            start(terminal(folder).args(["-l", "-i", "-c", &resume::shell_line(command)]))
+        }
+        Destination::Editor(path) => {
+            let mut installed = EDITOR_COMMANDS.iter().filter_map(|name| which(name));
+            let editor = installed.next().ok_or(io::ErrorKind::NotFound)?;
+            start(Command::new(editor).arg(path))
+        }
         Destination::Text(path) => {
             let mut query = Command::new("xdg-mime");
             let app = query.args(["query", "default", "text/plain"]).output()?;
@@ -321,11 +331,61 @@ fn open_on_linux(destination: &Destination) -> io::Result<()> {
     }
 }
 
-/// 開いたアプリが終わるまで戻らないコマンドがあるため、起動だけを確かめる。
+/// 標準のターミナルを開き、`folder` でシェルを動かす。引数は、シェルに渡るものを後から足す。
+///
+/// 動かすものを渡さないと、`folder` ではなくホームで開くターミナルがある。
+fn terminal(folder: &Path) -> Command {
+    let shell = std::env::var_os("SHELL").unwrap_or_else(|| "/bin/sh".into());
+    let mut command = Command::new("x-terminal-emulator");
+    command.current_dir(folder).arg("-e").arg(shell);
+    command
+}
+
+/// ファイルマネージャーで、選んだ状態にする。
+fn reveal(path: &Path) -> io::Result<()> {
+    run(Command::new("gdbus")
+        .args(["call", "--session", "--timeout", "5"])
+        .args(["--dest", "org.freedesktop.FileManager1"])
+        .args(["--object-path", "/org/freedesktop/FileManager1"])
+        .args(["--method", "org.freedesktop.FileManager1.ShowItems"])
+        .args([format!("['{}']", file_url(path)), String::new()]))
+}
+
+fn file_url(path: &Path) -> String {
+    let mut url = "file://".to_owned();
+    for name in path.iter().skip(1) {
+        url.push('/');
+        push_escaped(&mut url, name.as_encoded_bytes());
+    }
+    url
+}
+
+static OWN: Mutex<Vec<&str>> = Mutex::new(Vec::new());
+
+/// 自分のためだけに決めた環境変数 `name` を、ここから開くアプリに引き継がない。
+pub fn keep_own(name: &'static str) {
+    lock(&OWN).push(name);
+}
+
+/// 開けないことが分かるまで待つ時間。
+const START_LIMIT: Duration = Duration::from_secs(1);
+
+/// 開いたアプリが終わるまで戻らないコマンドがあるため、すぐに失敗しないことだけを確かめる。
 fn start(command: &mut Command) -> io::Result<()> {
+    for name in lock(&OWN).iter() {
+        command.env_remove(name);
+    }
     let mut child = command.spawn()?;
+    let limit = Instant::now() + START_LIMIT;
+    while Instant::now() < limit {
+        if let Some(status) = child.try_wait()? {
+            let failed = || io::Error::other(format!("{:?}: {status}", command.get_program()));
+            return status.success().then_some(()).ok_or_else(failed);
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
     // 待たないと、終わった後もプロセスの一覧に残る。
-    std::thread::spawn(move || child.wait());
+    thread::spawn(move || child.wait());
     Ok(())
 }
 
@@ -383,6 +443,25 @@ mod tests {
             link("codex://threads", &["../a?b#c"]),
             "codex://threads/%2E%2E%2Fa%3Fb%23c"
         );
+    }
+
+    #[test]
+    fn a_path_cannot_escape_from_the_list_of_files_to_show() {
+        assert_eq!(
+            file_url(Path::new("/a b/it's 'x'], ['é")),
+            "file:///a%20b/it%27s%20%27x%27%5D%2C%20%5B%27%C3%A9"
+        );
+    }
+
+    /// 開けるアプリがない `xdg-open` は、すぐに失敗を返す。
+    #[cfg(unix)]
+    #[test]
+    fn only_a_command_that_fails_at_once_is_a_failure() {
+        let shell = |line: &str| start(Command::new("/bin/sh").args(["-c", line]));
+        assert!(shell("exit 0").is_ok());
+        assert!(shell("exit 4").is_err());
+        assert!(shell("sleep 2; exit 4").is_ok());
+        assert!(start(&mut Command::new("/nonexistent")).is_err());
     }
 
     #[test]

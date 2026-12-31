@@ -8,7 +8,8 @@ import { sourceName } from "./text";
 interface WorkspaceMenuProps {
   session: Session;
   anchor: Anchor;
-  fileManager: string;
+  /** ファイルマネージャーで開く項目の文 */
+  filesText: string;
   onClose: () => void;
   onOpen: () => void;
   onOpenWith: (openWith: OpenWith) => void;
@@ -81,7 +82,7 @@ interface WorkspaceItemsProps extends WorkspaceMenuProps {
 
 /** 作業フォルダに対する操作。 */
 function WorkspaceItems(props: WorkspaceItemsProps) {
-  const { session, fileManager, onOpenWith, onCopy } = props;
+  const { session, filesText, onOpenWith, onCopy } = props;
   const t = useT();
   const { cwd, summary } = session;
   if (!cwd) return null;
@@ -89,9 +90,7 @@ function WorkspaceItems(props: WorkspaceItemsProps) {
   return (
     <>
       <MenuItem onSelect={() => onOpenWith("terminal")}>{t("menu.terminal")}</MenuItem>
-      <MenuItem onSelect={() => onOpenWith("files")}>
-        {t("menu.files", { app: fileManager })}
-      </MenuItem>
+      <MenuItem onSelect={() => onOpenWith("files")}>{filesText}</MenuItem>
       <MenuItem onSelect={() => onOpenWith("editor")}>{t("menu.editor")}</MenuItem>
       {props.children}
       <MenuItem onSelect={() => onCopy(cwd)}>{t("menu.copyPath")}</MenuItem>

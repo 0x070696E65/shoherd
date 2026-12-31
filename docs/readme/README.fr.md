@@ -166,7 +166,7 @@ ShoHerd conserve ses propres réglages dans `~/Library/Application Support/app.p
 - OpenCode n’enregistre pas ses demandes d’autorisation. ShoHerd affiche une session en attente quand une commande ou une modification de fichier n’a pas commencé après quelques secondes. Il ne peut pas savoir quand une page web ou un serveur MCP attend une autorisation.
 - OpenCode exécute toutes ses sessions dans un seul processus en arrière-plan : ShoHerd ne peut donc pas les arrêter une par une.
 - Les octets envoyés et reçus ne sont mesurés que sous macOS, et seulement quand ShoHerd est ouvert.
-- Sous Linux, tous les tests automatiques réussissent sur Ubuntu 24.04, mais la zone de notification, les notifications, les sons et l’ouverture d’autres apps n’ont pas été essayés sur un vrai bureau.
+- Sous Linux, l’app a été essayée sur Ubuntu 26.04 (GNOME, arm64) dans une machine virtuelle. Elle n’a pas été essayée sur x64, sur un ordinateur avec GPU, ni avec d’autres bureaux.
 
 ## Contribuer
 

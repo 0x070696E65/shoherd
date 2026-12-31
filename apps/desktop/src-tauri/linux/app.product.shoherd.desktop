@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ShoHerd
+Comment=See what your AI coding agents are doing
+Comment[ja]=AI コーディングエージェントが今していることを見る
+Exec=shoherd-desktop
+Icon=shoherd-desktop
+Terminal=false
+Categories=Development;
+Keywords=ai;agent;monitor;
+StartupWMClass=shoherd-desktop
