@@ -9,7 +9,7 @@ use shoherd_adapters::{HarnessHomes, SystemProcesses};
 use shoherd_core::{LimitKind, Millis, Session, Snapshot, Status, Summary, ToolCall};
 use shoherd_service::{Monitor, Store, config_dir};
 
-use crate::text::Text;
+use crate::text::{Text, clock, line, memory};
 
 const INTERVAL: Duration = Duration::from_secs(2);
 
@@ -59,22 +59,25 @@ fn now() -> Millis {
 }
 
 fn render(snapshot: &Snapshot, text: Text) -> String {
-    let watched: Vec<_> = snapshot
-        .sessions
-        .iter()
-        .filter(|session| !session.excluded)
-        .collect();
-    let warnings = watched.iter().filter(|session| is_warning(session)).count();
-    let counts = [
-        ("count", &*watched.len().to_string()),
-        ("warnings", &warnings.to_string()),
-    ];
-    let mut output = text.fill("cli.summary", &counts) + "\n";
-    for session in watched {
+    let mut output = header(&snapshot.sessions, text) + "\n";
+    for session in snapshot.sessions.iter().filter(|one| !one.excluded) {
         output.push('\n');
         output.push_str(&render_session(session, snapshot.taken_at, text));
     }
     output
+}
+
+/// 見出しの件数。画面と同じく、監視中のものだけを数える。
+pub fn header<'a>(sessions: impl IntoIterator<Item = &'a Session>, text: Text) -> String {
+    let watched = sessions.into_iter().filter(|session| !session.excluded);
+    let (count, warnings) = watched.fold((0, 0), |(count, warnings), session| {
+        (count + 1, warnings + usize::from(is_warning(session)))
+    });
+    let counts: [(_, &str); 2] = [
+        ("count", &count.to_string()),
+        ("warnings", &warnings.to_string()),
+    ];
+    text.fill("cli.summary", &counts)
 }
 
 fn is_warning(session: &Session) -> bool {
@@ -84,7 +87,7 @@ fn is_warning(session: &Session) -> bool {
     ) || !session.conflicts.is_empty()
 }
 
-fn render_session(session: &Session, now: Millis, text: Text) -> String {
+pub fn render_session(session: &Session, now: Millis, text: Text) -> String {
     let time = match (session.turn_started_at, session.last_duration) {
         (Some(started_at), _) => {
             format!("{} {}", text.get("row.elapsed"), clock(now - started_at))
@@ -93,15 +96,15 @@ fn render_session(session: &Session, now: Millis, text: Text) -> String {
         (None, None) => String::new(),
     };
     let usage = match (session.process.cpu, session.process.memory) {
-        (Some(cpu), Some(memory)) => {
+        (Some(cpu), Some(used)) => {
             let gpu = match session.process.gpu {
-                used if used >= 1.0 => format!("  GPU {used:.0}%"),
+                gpu if gpu >= 1.0 => format!("  GPU {gpu:.0}%"),
                 _ => String::new(),
             };
             format!(
                 "CPU {cpu:.0}%{gpu}  {} {}",
                 text.get("usage.memory"),
-                size(memory)
+                memory(used)
             )
         }
         _ => String::new(),
@@ -138,15 +141,11 @@ fn render_session(session: &Session, now: Millis, text: Text) -> String {
             text.fill("row.conflict", &[("peers", &session.conflicts.join(", "))])
         ));
     }
-    // 題やコマンドに含まれる制御文字で、端末を操作されないようにする。
-    let lines: Vec<_> = lines
-        .iter()
-        .map(|line| line.replace(char::is_control, " "))
-        .collect();
+    let lines: Vec<_> = lines.iter().map(|one| line(one)).collect();
     lines.join("\n") + "\n"
 }
 
-fn status_key(status: Status) -> &'static str {
+pub fn status_key(status: Status) -> &'static str {
     match status {
         Status::Running => "status.running",
         Status::Compacting => "status.compacting",
@@ -228,25 +227,6 @@ fn local_time(at: Millis) -> Option<String> {
     let time = jiff::Timestamp::from_millisecond(at).ok()?;
     let local = time.to_zoned_datetime(jiff::tz::TimeZone::system());
     Some(local.strftime("%m/%d %H:%M").to_string())
-}
-
-fn clock(duration: Millis) -> String {
-    let seconds = duration.max(0) / 1000;
-    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
-    if hours > 0 {
-        format!("{hours:02}:{minutes:02}:{seconds:02}")
-    } else {
-        format!("{minutes:02}:{seconds:02}")
-    }
-}
-
-fn size(bytes: u64) -> String {
-    let mb = bytes / (1 << 20);
-    if mb >= 1024 {
-        format!("{}.{} GB", mb / 1024, mb % 1024 * 10 / 1024)
-    } else {
-        format!("{mb} MB")
-    }
 }
 
 #[cfg(test)]

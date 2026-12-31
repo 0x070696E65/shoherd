@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::fs::{File, Metadata};
-use std::io;
+use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 
 use shoherd_core::{Harness, LogFacts, Millis, Turn};
@@ -11,8 +11,9 @@ use crate::agy::AgyParser;
 use crate::claude::ClaudeParser;
 use crate::codex::{CodexParser, thread_name};
 use crate::discover::to_millis;
+use crate::disk::open_log;
 use crate::grok::GrokParser;
-use crate::lines::{next_line_start, read_lines};
+use crate::lines::{each_line, next_line_start, read_lines};
 
 /// 先頭から読む量。作業ディレクトリと最初の指示が入る。
 const HEAD: u64 = 256 * 1024;
@@ -110,6 +111,20 @@ impl LogTail {
     pub fn replace(&mut self, facts: LogFacts) {
         *self.tail.parser.facts_mut() = facts;
     }
+}
+
+/// 会話ログを1度だけ読んで、分かったこと。
+///
+/// 圧縮した記録は先頭だけを読むので、分かるのは題名と始まりだけ。
+pub fn read_facts(harness: Harness, path: &Path) -> io::Result<LogFacts> {
+    if path.extension().is_some_and(|kind| kind == "zst") {
+        let mut parser = parser(harness)();
+        each_line(open_log(path)?.take(HEAD), |line| parser.push(line))?;
+        return Ok(parser.facts().clone());
+    }
+    let mut tail = LogTail::new(harness, path.to_owned());
+    tail.update()?;
+    Ok(tail.facts().clone())
 }
 
 /// 行が増えていくファイルの読み取り位置と、そこまでを読んだ `P`

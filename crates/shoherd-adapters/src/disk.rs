@@ -10,10 +10,12 @@ use std::time::{Duration, UNIX_EPOCH};
 use rayon::prelude::*;
 use ruzstd::decoding::StreamingDecoder;
 use serde::Deserialize;
-use shoherd_core::{Harness, Millis};
+use shoherd_core::{Author, Harness, Millis};
 
 use crate::codex::conversation_in;
+use crate::context::read_remarks;
 use crate::discover::{entries, to_millis};
+use crate::log::read_facts;
 use crate::tally::crew;
 use crate::{HarnessHomes, agy, grok, opencode};
 
@@ -289,13 +291,43 @@ pub struct Conversation {
     /// 一緒に移す、サブエージェントの会話の ID
     pub children: Vec<String>,
     pub name: String,
-    /// 会話の題名。会話ごとのファイルがない OpenCode だけが持つ
+    /// 会話の一覧に書かれた題名。Claude Code と Codex では、ここにはない
     pub title: Option<String>,
     /// 会話ログと、同じ名前のフォルダ。OpenCode では空
     pub paths: Vec<PathBuf>,
     /// `paths` は、必ずこの中にある
     pub root: PathBuf,
     pub size: Size,
+}
+
+impl Conversation {
+    /// `read_remarks` と `read_context` に渡す場所。
+    pub fn log(&self) -> Option<PathBuf> {
+        match self.harness {
+            Harness::ClaudeCode | Harness::Codex => self.paths.first().cloned(),
+            Harness::Agy => Some(agy::transcript(&self.root, &self.session_id)),
+            Harness::Grok => Some(self.paths.first()?.join(grok::EVENTS)),
+            Harness::OpenCode => Some(opencode::database(&self.root).join(&self.session_id)),
+        }
+    }
+
+    /// 会話の題名か、なければ最初の指示。
+    ///
+    /// 会話ログを読むので、`conversations` では求めない。
+    pub fn heading(&self) -> Option<String> {
+        if self.title.is_some() {
+            return self.title.clone();
+        }
+        let log = self.log()?;
+        if matches!(self.harness, Harness::Grok | Harness::OpenCode) {
+            let remarks = read_remarks(self.harness, &log).ok()?;
+            let mut own = remarks.into_iter().filter(|one| one.author == Author::User);
+            return own.next().map(|one| one.text);
+        }
+        let facts = read_facts(self.harness, &log).ok()?;
+        let heading = facts.title.or(facts.first_prompt);
+        heading.filter(|text| !text.trim().is_empty())
+    }
 }
 
 /// agy、Grok、OpenCode が保存している、1つの会話。
@@ -862,7 +894,7 @@ pub(crate) mod tests {
         let db = rusqlite::Connection::open(app.join("conversation_summaries.db")).unwrap();
         db.execute_batch(
             "CREATE TABLE conversation_summaries (conversation_id, workspace_uris TEXT NOT NULL,
-               parent_conversation_id TEXT, app_data_dir, project_id)",
+               parent_conversation_id TEXT, app_data_dir, project_id, title)",
         )
         .unwrap();
         for (number, folder, parent) in rows {
@@ -876,7 +908,7 @@ pub(crate) mod tests {
                 folder => (format!("[\"file://{folder}\"]"), "p"),
             };
             db.execute(
-                "INSERT INTO conversation_summaries VALUES (?, ?, ?, '', ?)",
+                "INSERT INTO conversation_summaries VALUES (?, ?, ?, '', ?, '題')",
                 [
                     uuid(*number),
                     folders,
@@ -973,6 +1005,56 @@ pub(crate) mod tests {
         assert_eq!(same.paths, parent.paths);
         assert!(Path::new(&parent.name).starts_with(&t3));
         assert_eq!(conversation_at(&homes, Harness::Agy, &log(4)), None);
+    }
+
+    #[test]
+    fn a_conversation_is_named_by_its_title_or_the_first_prompt() {
+        let dir = tempfile::tempdir().unwrap();
+        let homes = homes(dir.path());
+        let project = homes.claude.join("projects/-w");
+        let said = r#"{"type":"user","timestamp":"2026-12-24T01:00:00Z","message":{"content":"始めの指示"}}"#;
+        let titled = r#"{"type":"ai-title","aiTitle":"付いた題"}"#;
+        write(&project.join("a.jsonl"), &format!("{said}\n{titled}\n"));
+        write(&project.join("b.jsonl"), &format!("{said}\n"));
+
+        let day = homes.codex.join("sessions/2026/12/24");
+        let item = r#"{"type":"UserMessage","content":[{"type":"text","text":"始めの指示"}]}"#;
+        let log = format!(
+            r#"{{"type":"event_msg","timestamp":"2026-12-24T01:00:00Z","payload":{{"type":"item_completed","item":{item}}}}}"#
+        ) + "\n";
+        let name = |number| format!("rollout-2026-12-24T01-00-00-{}.jsonl", uuid(number));
+        write(&day.join(name(1)), &log);
+        let packed = compress_to_vec(log.as_bytes(), CompressionLevel::Fastest);
+        fs::write(day.join(name(2) + ".zst"), packed).unwrap();
+
+        agy_app(
+            &homes.gemini.join("antigravity-cli"),
+            &[(3, "/w/api", None)],
+        );
+        let grok = homes.grok.join("sessions/%2Fw");
+        let info = r#""info":{"cwd":"/w"}"#;
+        let titled = format!(r#"{{{info},"generated_title":"付いた題"}}"#);
+        write(&grok.join("g1/summary.json"), &titled);
+        write(&grok.join("g2/summary.json"), &format!("{{{info}}}"));
+        let update = r#"{"sessionUpdate":"user_message_chunk","content":{"text":"始めの指示"}}"#;
+        let update = format!(r#"{{"timestamp":1,"params":{{"update":{update}}}}}"#);
+        write(&grok.join("g2/updates.jsonl"), &format!("{update}\n"));
+
+        let named = |harness| {
+            let groups = found(&homes, harness).into_iter();
+            let all = groups.flat_map(|group| group.conversations);
+            let mut named: Vec<_> = all.map(|one| (one.name.clone(), one.heading())).collect();
+            named.sort();
+            let named = named.into_iter().map(|(_, heading)| heading);
+            named.collect::<Vec<_>>()
+        };
+        let (title, prompt) = (Some("付いた題".into()), Some("始めの指示".into()));
+        let both = [title, prompt.clone()];
+        assert_eq!(named(Harness::ClaudeCode), both);
+        // 題名は別のファイルにあるので、`codex_thread_names` で補う。
+        assert_eq!(named(Harness::Codex), [prompt.clone(), prompt]);
+        assert_eq!(named(Harness::Agy), [Some("題".into())]);
+        assert_eq!(named(Harness::Grok), both);
     }
 
     #[test]

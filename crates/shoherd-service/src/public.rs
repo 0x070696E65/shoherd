@@ -13,12 +13,13 @@ use std::time::Duration;
 
 use shoherd_adapters::{HarnessHomes, ProcessSource, read_context};
 use shoherd_core::{
-    ActionKind, Contents, Context, DiskFolder, DiskReport, DiskView, MarkColor, Millis, Session,
-    Snapshot,
+    ActionKind, Contents, Context, ContextPart, DiskFolder, DiskReport, DiskView, MarkColor,
+    Millis, Session, Snapshot,
 };
 
+use crate::history::{Archive, History, HistoryFilter, HistoryRow};
 use crate::made::MadeView;
-use crate::network::{NetworkView, Part, Place};
+use crate::network::{NetworkView, Place};
 use crate::open::{OpenWith, Opener};
 use crate::refused::Refused;
 use crate::service::{Error, Ports, Service};
@@ -79,6 +80,16 @@ impl PublicApi {
         self.service.settings()
     }
 
+    /// 監視から外しているセッションの ID。一覧に出なくなった古いものも含む。
+    pub fn excluded(&self) -> Vec<String> {
+        self.service
+            .lock_store()
+            .excluded()
+            .iter()
+            .cloned()
+            .collect()
+    }
+
     pub fn session(&self, id: &str) -> Result<Session, Error> {
         self.service.session(id)
     }
@@ -90,14 +101,9 @@ impl PublicApi {
         Ok(read_context(session.harness, &log)?)
     }
 
-    pub fn network(
-        &self,
-        id: &str,
-        kind: Option<ActionKind>,
-        part: &Part,
-    ) -> Result<NetworkView, Error> {
-        let view = self.service.network(id, None, kind, part)?;
-        view.ok_or(Error::NotFound)
+    /// 新しい順の、すべての通信。`kind` を渡すと、その種類だけにする。
+    pub fn network(&self, id: &str, kind: Option<ActionKind>) -> Result<NetworkView, Error> {
+        self.service.whole_network(id, kind)
     }
 
     pub fn network_contents(&self, id: &str, row: &Place) -> Result<Contents, Error> {
@@ -114,6 +120,24 @@ impl PublicApi {
         self.service.session_folder(id, path)
     }
 
+    /// 保存されているすべての会話を探す。
+    pub fn archive(&self) -> Archive {
+        self.service.archive()
+    }
+
+    pub fn history(&self, archive: &Archive, filter: &HistoryFilter) -> History {
+        self.service.history(archive, filter)
+    }
+
+    pub fn conversation(&self, archive: &Archive, id: &str) -> Result<HistoryRow, Error> {
+        self.service.history_one(archive, id)
+    }
+
+    /// `disk` で調べたメモリの、ファイルの中身。
+    pub fn memory_text(&self, entry_id: &str, name: &str) -> Result<String, Error> {
+        self.service.memory_text(entry_id, name)
+    }
+
     /// 会話履歴、メモリ、ストレージを調べる。
     pub fn disk(&self, view: DiskView) -> DiskReport {
         self.service.measure(view)
@@ -122,6 +146,28 @@ impl PublicApi {
     /// `disk` で調べた行の、フォルダの中の1段分。
     pub fn disk_folder(&self, entry_id: &str, part: &str) -> Result<DiskFolder, Error> {
         self.service.disk_folder(entry_id, part)
+    }
+
+    /// 終わった CLI の会話を、続きから開くフォルダとコマンド。まだ動いているものは `None`
+    pub fn resume_command(&self, id: &str) -> Option<(PathBuf, Vec<String>)> {
+        let session = self.service.session(id).ok()?;
+        let table = self.service.lock_monitor().list_processes()?;
+        self.service.resume_command(&session, &table)
+    }
+
+    /// 今エージェントに送られている内容の全文を、画面の「コンテキストを開く」と同じ文書にする。
+    pub fn context_document(&self, title: Option<&str>, context: &Context) -> String {
+        self.service.document(title, context)
+    }
+
+    /// 合計と、項目ごとの量だけを並べた文。
+    pub fn context_outline(&self, context: &Context) -> String {
+        self.service.context_outline(context)
+    }
+
+    /// 1つの項目だけの文書。
+    pub fn part_document(&self, part: &ContextPart) -> String {
+        self.service.part_document(part)
     }
 
     /// 元のツールを開く。

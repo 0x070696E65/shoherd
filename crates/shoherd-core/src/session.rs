@@ -228,6 +228,27 @@ pub enum Origin {
     Unknown,
 }
 
+impl Origin {
+    /// 画面に出す名前。分からなければ `None`
+    pub fn label(self) -> Option<&'static str> {
+        Some(match self {
+            Self::ClaudeCli => "Claude Code CLI",
+            Self::CodexCli => "Codex CLI",
+            Self::ChatGpt => "ChatGPT",
+            Self::T3Code => "T3 Code",
+            Self::Orca => "Orca",
+            Self::Cmux => "cmux",
+            Self::Herdr => "Herdr",
+            Self::AgyCli => "agy",
+            Self::Antigravity => "Antigravity",
+            Self::GrokCli => "Grok CLI",
+            Self::OpenCodeCli => "OpenCode",
+            Self::VsCode => "VS Code",
+            Self::Unknown => return None,
+        })
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ProcessState {

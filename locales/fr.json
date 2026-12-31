@@ -571,5 +571,16 @@
   "cli.summary": "Surveillées : {count} | alertes : {warnings}",
   "cli.logs": "Journaux : {count}",
   "cli.logsUnreadable": "Journaux : {count} (illisibles : {unreadable})",
-  "cli.missing": "Introuvable"
+  "cli.missing": "Introuvable",
+  "cli.noSession": "Aucune session ne correspond à {id}. La liste couvre les {hours} dernières heures. Les conversations plus anciennes sont dans shoherd history",
+  "cli.noConversation": "Aucune conversation ne correspond à {id}",
+  "cli.noMatch": "Rien ne correspond à {name}",
+  "cli.ambiguous": "{id} correspond à plusieurs éléments. Ajoutez des caractères pour en choisir un :",
+  "cli.noDisplay": "Il n’y a pas d’écran ici, rien ne peut donc être ouvert. Utilisez ces informations dans votre terminal :",
+  "cli.folder": "Dossier",
+  "cli.app": "Application",
+  "cli.resume": "Pour continuer",
+  "cli.lastActive": "Dernière activité",
+  "cli.rest": "{count} de plus. Augmentez --limit pour les afficher",
+  "cli.earlier": "{count} plus anciens. Pour les afficher : {command}"
 }

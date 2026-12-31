@@ -14,6 +14,7 @@ license = "MIT"
 [workspace.dependencies]
 shoherd-core = { path = "crates/shoherd-core" }
 shoherd-adapters = { path = "crates/shoherd-adapters" }
+shoherd-e2e = { path = "crates/shoherd-e2e" }
 shoherd-service = { path = "crates/shoherd-service" }
 base64 = "0.23"
 clap = { version = "4.6", features = ["derive"] }

@@ -45,6 +45,49 @@ pub enum DiskSource {
     OpenCode,
 }
 
+impl DiskSource {
+    pub const ALL: [Self; 9] = [
+        Self::ClaudeCode,
+        Self::Codex,
+        Self::T3Code,
+        Self::ClaudeDesktop,
+        Self::Cmux,
+        Self::Orca,
+        Self::Agy,
+        Self::Grok,
+        Self::OpenCode,
+    ];
+
+    /// `shoherd` コマンドの引数に使う名前。
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::ClaudeCode => "claude-code",
+            Self::Codex => "codex",
+            Self::T3Code => "t3-code",
+            Self::ClaudeDesktop => "claude-desktop",
+            Self::Cmux => "cmux",
+            Self::Orca => "orca",
+            Self::Agy => "agy",
+            Self::Grok => "grok",
+            Self::OpenCode => "opencode",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::ClaudeCode => "Claude Code",
+            Self::Codex => "Codex",
+            Self::T3Code => "T3 Code",
+            Self::ClaudeDesktop => "Claude Desktop",
+            Self::Cmux => "cmux",
+            Self::Orca => "Orca",
+            Self::Agy => "Antigravity (agy)",
+            Self::Grok => "Grok",
+            Self::OpenCode => "OpenCode",
+        }
+    }
+}
+
 impl From<Harness> for DiskSource {
     fn from(harness: Harness) -> Self {
         match harness {

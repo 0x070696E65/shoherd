@@ -269,7 +269,30 @@ impl Service {
         if seen == Some(mark.as_str()) {
             return Ok(None);
         }
-        let rows = self.exchanges(&session, &log)?;
+        let mut view = self.all_traffic(&session, &log, mark, kind)?;
+        view.more = cut(&mut view.rows, part);
+        Ok(Some(view))
+    }
+
+    /// 選んだ種類の、すべての行。
+    pub(crate) fn whole_network(
+        &self,
+        id: &str,
+        kind: Option<ActionKind>,
+    ) -> Result<NetworkView, Error> {
+        let session = self.session(id)?;
+        let log = self.log_of(&session)?;
+        self.all_traffic(&session, &log, String::new(), kind)
+    }
+
+    fn all_traffic(
+        &self,
+        session: &Session,
+        log: &Path,
+        mark: String,
+        kind: Option<ActionKind>,
+    ) -> Result<NetworkView, Error> {
+        let rows = self.exchanges(session, log)?;
         let mut counts = BTreeMap::new();
         let (mut sent, mut received) = (0, 0);
         for row in &rows {
@@ -283,17 +306,15 @@ impl Service {
         let rows: Vec<_> = rows.into_iter().filter(is_shown).collect();
         let total = rows.len();
         let spans = lock(&self.network.recording).log.spans().to_vec();
-        let mut rows = divided(rows, &spans);
-        let more = cut(&mut rows, part);
-        Ok(Some(NetworkView {
+        Ok(NetworkView {
             mark,
-            rows,
-            more,
+            rows: divided(rows, &spans),
+            more: false,
             total,
             counts,
             sent,
             received,
-        }))
+        })
     }
 
     /// 1つの行で、送った内容と受け取った内容。

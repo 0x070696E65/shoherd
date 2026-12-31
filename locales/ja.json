@@ -571,5 +571,16 @@
   "cli.summary": "監視中 {count} 件 | 警告 {warnings} 件",
   "cli.logs": "ログ {count} 件",
   "cli.logsUnreadable": "ログ {count} 件（読めない項目 {unreadable} 件）",
-  "cli.missing": "見つかりません"
+  "cli.missing": "見つかりません",
+  "cli.noSession": "{id} に当てはまるセッションがありません。一覧に出るのは直近{hours}時間のものです。古い会話は shoherd history で探せます",
+  "cli.noConversation": "{id} に当てはまる会話がありません",
+  "cli.noMatch": "{name} に当てはまるものがありません",
+  "cli.ambiguous": "{id} に当てはまるものが複数あります。続きの文字を足して、1つに決めてください:",
+  "cli.noDisplay": "画面のない環境なので、開けません。ターミナルで次の情報を使ってください:",
+  "cli.folder": "フォルダ",
+  "cli.app": "アプリ",
+  "cli.resume": "続きから開くコマンド",
+  "cli.lastActive": "最後の動き",
+  "cli.rest": "ほか {count} 件。--limit を増やすと表示します",
+  "cli.earlier": "これより前に {count} 件あります。表示するコマンド: {command}"
 }

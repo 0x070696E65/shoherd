@@ -8,9 +8,10 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
+use rusqlite::types::ValueRef;
 use serde::Deserialize;
 use serde_json::Value;
-use shoherd_core::{Author, Context, ContextDraft, Harness, Millis, PartKind, estimate};
+use shoherd_core::{Author, Context, ContextDraft, Harness, Millis, PartKind, Remark, estimate};
 
 use super::{Call, Calls, readable, title_of};
 use crate::calls::opencode_output;
@@ -30,6 +31,35 @@ pub fn read(place: &Path) -> io::Result<Context> {
     };
     let (draft, tokens) = read_database(db, |db| gather(db, id))?;
     Ok(draft.finish(Harness::OpenCode, tokens, None))
+}
+
+/// 会話のすべての発言。圧縮して送られなくなったものも含む。
+pub fn remarks(place: &Path) -> io::Result<Vec<Remark>> {
+    let Some((db, id)) = split(place) else {
+        return Ok(Vec::new());
+    };
+    read_database(db, |db| {
+        let mut query = db.prepare(
+            "SELECT m.time_created, m.type, m.data, p.data FROM session_message m \
+             LEFT JOIN session_part p ON p.message_id = m.id AND m.type = 'assistant' \
+             WHERE m.session_id = ?1 AND m.type IN ('user', 'assistant') ORDER BY m.seq, p.ordinal",
+        )?;
+        let mut rows = query.query([id])?;
+        let mut found = Vec::new();
+        while let Some(row) = rows.next()? {
+            let (at, kind): (Millis, String) = (row.get(0)?, row.get(1)?);
+            if kind == "user" {
+                let data = serde_json::from_slice::<Message>(bytes(row, 2)?).unwrap_or_default();
+                found.push(Remark::new(Author::User, Some(at), &data.text));
+            } else if row.get_ref(3)? != ValueRef::Null
+                && let Ok(part) = serde_json::from_slice::<Part>(bytes(row, 3)?)
+                && part.kind == "text"
+            {
+                found.push(Remark::new(Author::Agent, Some(at), &part.text));
+            }
+        }
+        Ok(found)
+    })
 }
 
 #[derive(Default, Deserialize)]
@@ -220,6 +250,21 @@ mod tests {
         fake.message("a", 4, "compaction", 1400, &done("要約"));
         fake.message("a", 5, "compaction", 1500, &json!({"status": "failed"}));
         fake.message("a", 6, "user", 1600, &json!({"text": "続けて"}));
+
+        fake.part("a", 3, 0, 1250, &json!({"type": "text", "text": "直した"}));
+        let remarks = remarks(&fake.place("a")).unwrap();
+        let said: Vec<_> = remarks
+            .iter()
+            .map(|one| (one.author, one.text.as_str()))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                (Author::User, "昔"),
+                (Author::Agent, "直した"),
+                (Author::User, "続けて"),
+            ]
+        );
 
         let context = read(&fake.place("a")).unwrap();
         assert_eq!(

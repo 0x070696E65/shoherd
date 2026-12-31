@@ -45,7 +45,7 @@ impl Service {
         let session = self.session(id)?;
         let context = read_context(session.harness, &self.log_of(&session)?)?;
         let path = self.config.join(FOLDER).join(file_name(&session));
-        write_private(&path, &self.document(&session, &context))?;
+        write_private(&path, &self.document(session.title.as_deref(), &context))?;
         Ok(self.ports.opener.open(&Destination::Text(path))?)
     }
 
@@ -61,20 +61,38 @@ impl Service {
         log.ok_or(Error::NotFound)
     }
 
-    fn document(&self, session: &Session, context: &Context) -> String {
-        let title = session.title.as_deref().map_or_else(
+    pub(crate) fn document(&self, title: Option<&str>, context: &Context) -> String {
+        let title = title.map_or_else(
             || self.message("session.untitled"),
             |title| title.replace('\n', " "),
         );
-        let mut text = format!("# {title}\n\n{}\n", self.total(context));
+        let mut text = format!("# {title}\n\n{}", self.context_outline(context));
+        for part in &context.parts {
+            self.write_part(&mut text, part, "##");
+        }
+        text
+    }
+
+    /// 合計と、項目ごとの量。
+    pub(crate) fn context_outline(&self, context: &Context) -> String {
+        let mut text = self.total(context) + "\n";
         for part in &context.parts {
             let _ = writeln!(text, "- {}", self.outline(part));
             for inner in &part.parts {
                 let _ = writeln!(text, "  - {}", self.outline(inner));
             }
         }
-        for part in &context.parts {
-            self.write_part(&mut text, part, "##");
+        text
+    }
+
+    /// 1つの項目だけの文書。
+    pub(crate) fn part_document(&self, part: &ContextPart) -> String {
+        let mut text = format!("# {}\n", self.outline(part));
+        for entry in &part.entries {
+            self.write_entry(&mut text, entry, "##");
+        }
+        for inner in &part.parts {
+            self.write_part(&mut text, inner, "##");
         }
         text
     }

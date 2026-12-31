@@ -192,8 +192,12 @@ pub fn viewer(session: &Session, table: &ProcessTable) -> Option<u32> {
 }
 
 /// 引数で会話を指定して起動したプロセス。
+///
+/// `shoherd open <ID>` のように、会話を調べているだけの ShoHerd は除く。
 pub fn opened_with(session_id: &str, table: &ProcessTable) -> Option<u32> {
-    let has = |process: &&ProcessInfo| process.args.iter().any(|arg| arg == session_id);
+    let has = |process: &&ProcessInfo| {
+        process.name != "shoherd" && process.args.iter().any(|arg| arg == session_id)
+    };
     table.iter().find(has).map(|process| process.pid)
 }
 
@@ -420,6 +424,22 @@ mod tests {
         );
         assert_eq!(app("-zsh"), None);
         assert_eq!(app("x.app/Contents/MacOS/x"), None);
+    }
+
+    #[test]
+    fn a_command_that_asks_about_a_conversation_does_not_have_it_open() {
+        let process = |pid, name: &str, args: &[&str]| ProcessInfo {
+            pid,
+            name: name.into(),
+            args: args.iter().map(|&arg| arg.to_owned()).collect(),
+            ..ProcessInfo::default()
+        };
+        let asking = process(1, "shoherd", &["shoherd", "open", "s1"]);
+        let resumed = process(2, "claude", &["claude", "--resume", "s1"]);
+        let table = ProcessTable::new(vec![asking.clone()]);
+        assert_eq!(opened_with("s1", &table), None);
+        let table = ProcessTable::new(vec![asking, resumed]);
+        assert_eq!(opened_with("s1", &table), Some(2));
     }
 
     #[test]

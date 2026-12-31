@@ -61,6 +61,11 @@ pub fn conversation_of(transcript: &Path) -> Option<(&str, &str)> {
     Some((app.file_name()?.to_str()?, folder.file_name()?.to_str()?))
 }
 
+/// アプリのフォルダにある会話の、会話ログの場所。
+pub(crate) fn transcript(folder: &Path, id: &str) -> PathBuf {
+    folder.join("brain").join(id).join(TRANSCRIPT)
+}
+
 /// 会話ログの場所から、アプリのフォルダを取り出す。
 pub(crate) fn folder_of(transcript: &Path) -> Option<&Path> {
     transcript.ancestors().nth(5)
@@ -106,8 +111,13 @@ pub(crate) fn stored(folder: &Path) -> Vec<Stored> {
     let summaries = folder.join("conversation_summaries.db");
     let mut places = sqlite::read_any(&summaries, |db| read_places(db, &app)).unwrap_or_default();
     let stored = found.into_iter().map(|(id, paths)| {
-        let ((cwd, has_no_project), parent) = places.remove(&id).unwrap_or_default();
+        let Listed {
+            title,
+            place: (cwd, has_no_project),
+            parent,
+        } = places.remove(&id).unwrap_or_default();
         Stored {
+            title,
             id,
             cwd,
             has_no_project,
@@ -128,21 +138,30 @@ fn place_of(folders: &str, project: &str) -> Place {
     (cwd, has_no_project)
 }
 
-/// 会話ごとの、場所と親。
-fn read_places(
-    db: &Connection,
-    app: &str,
-) -> rusqlite::Result<HashMap<String, (Place, Option<String>)>> {
+#[derive(Default)]
+struct Listed {
+    title: Option<String>,
+    place: Place,
+    parent: Option<String>,
+}
+
+/// 会話ごとの、題名、場所、親。
+fn read_places(db: &Connection, app: &str) -> rusqlite::Result<HashMap<String, Listed>> {
     let mut query = db.prepare(
-        "SELECT conversation_id, workspace_uris, parent_conversation_id, project_id
+        "SELECT conversation_id, workspace_uris, parent_conversation_id, project_id, title
          FROM conversation_summaries WHERE app_data_dir IN ('', ?)",
     )?;
     let rows = query.query_map([app], |row| {
         let folders: String = row.get(1)?;
         let parent: Option<String> = row.get(2)?;
         let project: String = row.get(3)?;
-        let parent = parent.filter(|id| !id.is_empty());
-        Ok((row.get(0)?, (place_of(&folders, &project), parent)))
+        let title: Option<String> = row.get(4)?;
+        let listed = Listed {
+            title: title.filter(|title| !title.trim().is_empty()),
+            place: place_of(&folders, &project),
+            parent: parent.filter(|id| !id.is_empty()),
+        };
+        Ok((row.get(0)?, listed))
     })?;
     rows.collect()
 }

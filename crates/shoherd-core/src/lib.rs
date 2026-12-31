@@ -25,7 +25,8 @@ pub use alerts::{Alert, AlertKind, AlertTracker};
 pub use attention::{Attention, Look};
 pub use contents::{Contents, Piece, PieceKind};
 pub use context::{
-    Author, Context, ContextDraft, ContextEntry, ContextPart, IMAGE_TOKENS, PartKind, estimate,
+    Author, Context, ContextDraft, ContextEntry, ContextPart, IMAGE_TOKENS, PartKind, Remark,
+    estimate,
 };
 pub use disk::*;
 pub use footprint::{Footprint, Recent, total_gpu};

@@ -10,7 +10,9 @@ use std::io::{self, BufRead};
 use serde::Deserialize;
 use serde_json::Value;
 use serde_json::value::RawValue;
-use shoherd_core::{Author, Context, ContextDraft, Harness, IMAGE_TOKENS, Millis, PartKind};
+use shoherd_core::{
+    Author, Context, ContextDraft, Harness, IMAGE_TOKENS, Millis, PartKind, Remark,
+};
 
 use super::{Call, Calls, Said, body, tag, title_of};
 use crate::codex::tool_call;
@@ -54,6 +56,33 @@ pub fn read(log: impl BufRead) -> io::Result<Context> {
         }
     })?;
     Ok(reading.finish())
+}
+
+/// 会話のすべての発言。圧縮して送られなくなったものと、やり直して捨てたものも含む。
+pub fn remarks(log: impl BufRead) -> io::Result<Vec<Remark>> {
+    let mut found = Vec::new();
+    each_line(log, |line| {
+        if let Ok(Line {
+            kind,
+            timestamp,
+            payload: Some(payload),
+        }) = serde_json::from_slice::<Line>(line)
+            && kind == "response_item"
+            && payload.get().contains("\"message\"")
+            && let Ok(item) = serde_json::from_str::<Value>(payload.get())
+            && item["type"] == "message"
+        {
+            let at = timestamp.as_deref().and_then(parse_time);
+            if item["role"] == "assistant" {
+                let texts = texts(&item);
+                found.extend(texts.map(|(text, _)| Remark::new(Author::Agent, at, text)));
+            } else {
+                let own = said(&item).filter(|one| one.is_own);
+                found.extend(own.map(|one| Remark::new(Author::User, at, &one.text)));
+            }
+        }
+    })?;
+    Ok(found)
 }
 
 impl Reading {

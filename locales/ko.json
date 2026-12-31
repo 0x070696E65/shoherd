@@ -571,5 +571,16 @@
   "cli.summary": "감시 중 {count}개 | 경고 {warnings}개",
   "cli.logs": "로그 {count}개",
   "cli.logsUnreadable": "로그 {count}개(읽을 수 없음 {unreadable}개)",
-  "cli.missing": "찾을 수 없음"
+  "cli.missing": "찾을 수 없음",
+  "cli.noSession": "{id}에 해당하는 세션이 없습니다. 목록에는 최근 {hours}시간의 세션만 표시됩니다. 이전 대화는 shoherd history에서 찾을 수 있습니다",
+  "cli.noConversation": "{id}에 해당하는 대화가 없습니다",
+  "cli.noMatch": "{name}에 해당하는 항목이 없습니다",
+  "cli.ambiguous": "{id}에 해당하는 항목이 여러 개입니다. 글자를 더 입력해 하나로 정하세요:",
+  "cli.noDisplay": "화면이 없는 환경이라 열 수 없습니다. 터미널에서 다음 정보를 사용하세요:",
+  "cli.folder": "폴더",
+  "cli.app": "앱",
+  "cli.resume": "이어서 여는 명령",
+  "cli.lastActive": "마지막 활동",
+  "cli.rest": "{count}개 더 있습니다. --limit 값을 늘리면 표시됩니다",
+  "cli.earlier": "이전 항목이 {count}개 있습니다. 표시하는 명령: {command}"
 }

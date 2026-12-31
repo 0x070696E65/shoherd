@@ -571,5 +571,16 @@
   "cli.summary": "{count} watched | {warnings} warnings",
   "cli.logs": "Logs: {count}",
   "cli.logsUnreadable": "Logs: {count} (unreadable: {unreadable})",
-  "cli.missing": "Not found"
+  "cli.missing": "Not found",
+  "cli.noSession": "No session matches {id}. This list covers the last {hours} hours. Older conversations are in shoherd history",
+  "cli.noConversation": "No conversation matches {id}",
+  "cli.noMatch": "Nothing matches {name}",
+  "cli.ambiguous": "{id} matches more than one. Add more characters to pick one:",
+  "cli.noDisplay": "There is no screen here, so nothing can be opened. Use these in your terminal:",
+  "cli.folder": "Folder",
+  "cli.app": "App",
+  "cli.resume": "To continue",
+  "cli.lastActive": "Last active",
+  "cli.rest": "{count} more. Raise --limit to show them",
+  "cli.earlier": "{count} earlier. To show them: {command}"
 }

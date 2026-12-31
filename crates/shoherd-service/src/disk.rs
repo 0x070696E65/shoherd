@@ -101,7 +101,7 @@ struct Measured {
 /// 計測には時間がかかるので、読み取りに使うものと結果を別々に守る。
 #[derive(Default)]
 pub struct Disk {
-    scanner: Mutex<DiskScanner>,
+    pub(crate) scanner: Mutex<DiskScanner>,
     commands: Mutex<CommandStore>,
     measured: Mutex<HashMap<DiskView, Measured>>,
     plan: Mutex<Option<Plan>>,
@@ -279,6 +279,19 @@ impl Service {
                 Some(entry.location.join(&part.name))
             }
         }
+    }
+
+    /// メモリのファイル。調べた後にリンクへ置き換えられたものは認めない。
+    pub(crate) fn memory_file(&self, entry_id: &str, name: &str) -> Option<PathBuf> {
+        let place = DiskPlace::Part(name.to_owned());
+        let path = self.disk_location(DiskView::Memory, entry_id, &place)?;
+        let measured = lock(&self.disk.measured);
+        let Target::Memory { folder, .. } =
+            measured.get(&DiskView::Memory)?.targets.get(entry_id)?
+        else {
+            return None;
+        };
+        (is_inside(&path, Some(folder)) && is_text_file(&path)).then_some(path)
     }
 
     /// エージェントが作ったフォルダの中の1段分。`part` は、そのフォルダからの場所で、空なら直下。
@@ -747,9 +760,11 @@ fn history_entry(group: ConversationGroup) -> (DiskEntry, Option<Target>) {
     let sizes = group.conversations.iter().map(|one| one.size);
     let list = group.conversations.iter().map(|one| DiskPart {
         name: one.name.clone(),
+        // 会話ごとのファイルがあるものは、開く場所が分かるよう、ファイルの名前で見せる。
         title: one
             .title
             .as_deref()
+            .filter(|_| is_permanent(one))
             .and_then(display_line)
             .map(|title| mask(&title)),
         bytes: one.size.bytes,

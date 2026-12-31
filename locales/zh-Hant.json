@@ -571,5 +571,16 @@
   "cli.summary": "監看中 {count} 個 | {warnings} 個警告",
   "cli.logs": "{count} 個記錄檔",
   "cli.logsUnreadable": "{count} 個記錄檔（{unreadable} 項無法讀取）",
-  "cli.missing": "找不到"
+  "cli.missing": "找不到",
+  "cli.noSession": "沒有符合 {id} 的工作階段。清單只包含最近 {hours} 小時的工作階段。更早的對話可用 shoherd history 尋找",
+  "cli.noConversation": "沒有符合 {id} 的對話",
+  "cli.noMatch": "沒有符合 {name} 的項目",
+  "cli.ambiguous": "{id} 符合多個項目。請補上更多字元以選定一個：",
+  "cli.noDisplay": "此環境沒有螢幕，無法開啟。請在終端機使用以下資訊：",
+  "cli.folder": "資料夾",
+  "cli.app": "App",
+  "cli.resume": "繼續對話的指令",
+  "cli.lastActive": "最近活動",
+  "cli.rest": "還有 {count} 項。調高 --limit 即可顯示",
+  "cli.earlier": "更早的還有 {count} 項。顯示指令：{command}"
 }

@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::OptionalExtension;
 use serde_json::{Map, Value};
-use shoherd_core::{Author, Context, ContextDraft, Harness, Millis, PartKind, estimate};
+use shoherd_core::{Author, Context, ContextDraft, Harness, Millis, PartKind, Remark, estimate};
 
 use super::{Call, Calls, Said, add_tool, readable, tag, title_of};
 use crate::agy::{self, Step, conversation_database, split_request};
@@ -42,6 +42,23 @@ pub fn read(log: &Path) -> io::Result<Context> {
         record.as_deref().and_then(Request::read).as_ref(),
         &steps,
     ))
+}
+
+/// 会話のすべての発言。圧縮して送られなくなったものも含む。
+pub fn remarks(log: &Path) -> io::Result<Vec<Remark>> {
+    let mut found = Vec::new();
+    for step in steps(log)? {
+        let at = time(&step);
+        match step.kind.as_str() {
+            "USER_INPUT" => {
+                let own = said(&step.content).into_iter().filter(|one| one.is_own);
+                found.extend(own.map(|one| Remark::new(Author::User, at, &one.text)));
+            }
+            "PLANNER_RESPONSE" => found.push(Remark::new(Author::Agent, at, &step.content)),
+            _ => {}
+        }
+    }
+    Ok(found)
 }
 
 fn last_record(database: &Path) -> io::Result<Option<Vec<u8>>> {

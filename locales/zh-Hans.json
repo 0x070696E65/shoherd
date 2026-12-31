@@ -571,5 +571,16 @@
   "cli.summary": "监视中 {count} 个 | {warnings} 个警告",
   "cli.logs": "{count} 个日志",
   "cli.logsUnreadable": "{count} 个日志（{unreadable} 项无法读取）",
-  "cli.missing": "未找到"
+  "cli.missing": "未找到",
+  "cli.noSession": "没有与 {id} 匹配的会话。列表只包含最近 {hours} 小时的会话。更早的对话可用 shoherd history 查找",
+  "cli.noConversation": "没有与 {id} 匹配的对话",
+  "cli.noMatch": "没有与 {name} 匹配的内容",
+  "cli.ambiguous": "{id} 匹配到多项。请补充更多字符以确定一项：",
+  "cli.noDisplay": "此环境没有屏幕，无法打开。请在终端中使用以下信息：",
+  "cli.folder": "文件夹",
+  "cli.app": "应用",
+  "cli.resume": "继续对话的命令",
+  "cli.lastActive": "最近活动",
+  "cli.rest": "还有 {count} 项。增大 --limit 即可显示",
+  "cli.earlier": "更早的还有 {count} 项。显示命令：{command}"
 }

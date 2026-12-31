@@ -8,7 +8,7 @@ use std::time::{Duration, SystemTime};
 use shoherd_core::{DiskView, MarkColor};
 use shoherd_e2e::scenario;
 use shoherd_e2e::world::{MINUTE, World, claude};
-use shoherd_service::{Error, OpenWith, Part, Place, PublicApi, Settings};
+use shoherd_service::{Error, HistoryFilter, OpenWith, Place, PublicApi, Settings};
 
 type Files = BTreeMap<PathBuf, (Vec<u8>, SystemTime)>;
 
@@ -40,7 +40,7 @@ fn files_of(world: &World) -> Files {
 fn read_session(api: &PublicApi, id: &str) {
     api.session(id).unwrap();
     let _ = api.context(id);
-    if let Ok(view) = api.network(id, None, &Part::Latest) {
+    if let Ok(view) = api.network(id, None) {
         for row in &view.rows {
             let place = Place {
                 at: row.exchange.at,
@@ -54,6 +54,30 @@ fn read_session(api: &PublicApi, id: &str) {
             let _ = api.session_folder(id, Path::new(&file.name));
         }
     }
+}
+
+/// 保存されている会話とメモリの、読む操作のすべて。
+fn read_stored(api: &PublicApi) {
+    let archive = api.archive();
+    let all = HistoryFilter {
+        limit: usize::MAX,
+        ..HistoryFilter::default()
+    };
+    let history = api.history(&archive, &all);
+    assert!(history.count > 5);
+    assert_eq!(history.count, history.conversations.len());
+    for one in &history.conversations {
+        assert_eq!(api.conversation(&archive, &one.id).as_ref(), Ok(one));
+        archive.remarks(&one.id).unwrap();
+        let _ = archive.context(&one.id);
+    }
+    let memory = api.disk(DiskView::Memory);
+    let files = memory.entries.iter().flat_map(|entry| {
+        let parts = entry.parts.iter();
+        parts.map(|part| (entry.id.as_str(), part.name.as_str()))
+    });
+    let texts = files.filter_map(|(id, name)| api.memory_text(id, name).ok());
+    assert!(texts.count() > 1);
 }
 
 #[test]
@@ -77,6 +101,7 @@ fn no_operation_deletes_or_stops_anything() {
             let _ = api.disk_folder(&entry.id, "");
         }
     }
+    read_stored(&api);
     // 読むだけなら、設定のファイルも作らない。
     assert!(!world.root.join("config").exists());
 

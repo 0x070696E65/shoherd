@@ -317,9 +317,26 @@ impl Service {
 
     /// 終わった CLI のセッションを、ターミナルで続きから開く。
     fn resume(&self, session: &Session, table: &ProcessTable) -> Result<(), Error> {
+        let (folder, command) = self.resume_command(session, table).ok_or(Error::NotFound)?;
+        if !lock(&self.resumed).begin(&session.id, Instant::now()) {
+            return Ok(());
+        }
+        let opened = (self.ports.opener).open(&Destination::Run { folder, command });
+        if opened.is_err() {
+            lock(&self.resumed).cancel(&session.id);
+        }
+        Ok(opened?)
+    }
+
+    /// 終わった CLI のセッションを、続きから開くフォルダとコマンド。
+    pub(crate) fn resume_command(
+        &self,
+        session: &Session,
+        table: &ProcessTable,
+    ) -> Option<(PathBuf, Vec<String>)> {
         // 動いているが、tmux の中などでターミナルが分からないもの。
         if opened_with(&session.session_id, table).is_some() {
-            return Err(Error::NotFound);
+            return None;
         }
         let home = self.ports.home.as_deref();
         let homes = self.homes();
@@ -333,17 +350,7 @@ impl Service {
         let program = settings.command(session.harness);
         let command = resume::command(session, table, program, data.as_deref());
         let folder = session.cwd.clone().filter(|folder| folder.is_dir());
-        let (Some(command), Some(folder)) = (command, folder) else {
-            return Err(Error::NotFound);
-        };
-        if !lock(&self.resumed).begin(&session.id, Instant::now()) {
-            return Ok(());
-        }
-        let opened = (self.ports.opener).open(&Destination::Run { folder, command });
-        if opened.is_err() {
-            lock(&self.resumed).cancel(&session.id);
-        }
-        Ok(opened?)
+        Some((folder?, command?))
     }
 
     /// 元のツールの中で、そのセッションを開くリンク。

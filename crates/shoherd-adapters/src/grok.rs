@@ -17,8 +17,8 @@ use serde::Deserialize;
 use serde_json::Value;
 use serde_json::value::RawValue;
 use shoherd_core::{
-    Activity, Harness, LimitKind, LogFacts, Millis, PendingTool, ToolCall, Turn, TurnEnd,
-    first_line,
+    Activity, Author, Harness, LimitKind, LogFacts, Millis, PendingTool, Remark, ToolCall, Turn,
+    TurnEnd, first_line,
 };
 
 use crate::discover::{entries, modified_at};
@@ -28,7 +28,7 @@ use crate::log::{Parser, Tail, parse_time, start_turn};
 use crate::process::open_files;
 use crate::{HarnessHomes, ProcessInfo};
 
-const EVENTS: &str = "events.jsonl";
+pub(crate) const EVENTS: &str = "events.jsonl";
 /// エージェントメモリの中の、覚え書きを置くフォルダ。ほかは、覚え書きから作り直す索引など
 const NOTES: [&str; 2] = ["topics", "observations"];
 pub(crate) const UPDATES: &str = "updates.jsonl";
@@ -79,6 +79,7 @@ pub(crate) fn stored(folder: &Path) -> Vec<Stored> {
         let summary = serde_json::from_slice::<Summary>(&summary).unwrap_or_default();
         let id = name_of(&path);
         Stored {
+            title: summary.title(),
             cwd: summary.info.cwd,
             has_no_project: false,
             parent: parents.remove(&id),
@@ -414,6 +415,38 @@ pub(crate) fn context_tokens(conversation: &Path) -> io::Result<Option<u64>> {
     Ok(story.facts.context_tokens)
 }
 
+/// 会話のすべての発言。`chat_history.jsonl` は圧縮すると書き直されるが、こちらには残る。
+///
+/// 1つの返事は、続けて書かれた何行かに分かれる。
+pub(crate) fn remarks(events: &Path) -> io::Result<Vec<Remark>> {
+    let mut found: Vec<(Author, Millis, String)> = Vec::new();
+    let mut was_speaking = false;
+    each_line(open_log(&events.with_file_name(UPDATES))?, |line| {
+        let Ok(Line { timestamp, params }) = serde_json::from_slice::<Line>(line) else {
+            return;
+        };
+        let at = params.meta.agent_timestamp_ms.unwrap_or(timestamp * 1000);
+        let update = params.update;
+        let is_speaking = update.kind == "agent_message_chunk";
+        let text = update.text();
+        match found.last_mut().filter(|_| is_speaking && was_speaking) {
+            Some((_, _, last)) => last.push_str(&text),
+            None if is_speaking => found.push((Author::Agent, at, text)),
+            // サブエージェントの結果も、利用者の指示と同じ形で渡される。
+            None if update.kind == "user_message_chunk"
+                && !text.starts_with("<system-reminder>") =>
+            {
+                found.push((Author::User, at, text));
+            }
+            None => {}
+        }
+        was_speaking = is_speaking;
+    })?;
+    let remarks = found.into_iter();
+    let remarks = remarks.map(|(author, at, text)| Remark::new(author, Some(at), &text));
+    Ok(remarks.collect())
+}
+
 impl Parser for Story {
     fn facts(&self) -> &LogFacts {
         &self.facts
@@ -514,6 +547,14 @@ struct Summary {
     session_kind: Option<String>,
 }
 
+impl Summary {
+    fn title(&self) -> Option<String> {
+        let titles = [&self.generated_title, &self.session_summary];
+        let mut titles = titles.into_iter().flatten();
+        titles.find(|title| !title.trim().is_empty()).cloned()
+    }
+}
+
 #[derive(Debug, Default, Deserialize)]
 struct Info {
     cwd: Option<PathBuf>,
@@ -576,9 +617,8 @@ impl GrokConversation {
     /// 終わったかは `events.jsonl` で決める。ただし、裏のサブエージェントが終わると自分で再開するので、
     /// その直後と、次の指示だけが先に読めた間は、処理中として扱う（specs/GrokTurn.tla）。
     pub fn complete(&self, log: &mut LogFacts, now: Millis) -> Option<Activity> {
-        let title = |text: &Option<String>| text.clone().filter(|text| !text.trim().is_empty());
         let summary = &self.summary;
-        log.title = title(&summary.generated_title).or_else(|| title(&summary.session_summary));
+        log.title = summary.title();
         log.cwd.clone_from(&summary.info.cwd);
 
         let Story {

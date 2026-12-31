@@ -20,9 +20,11 @@ shoherd-core.workspace = true
 shoherd-service.workspace = true
 clap.workspace = true
 jiff.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 sys-locale.workspace = true
 
 [dev-dependencies]
+shoherd-e2e.workspace = true
 rusqlite.workspace = true
 tempfile.workspace = true

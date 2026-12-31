@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use serde_json::value::RawValue;
 use shoherd_core::{
-    Author, Context, ContextDraft, Harness, IMAGE_TOKENS, Millis, PartKind, estimate,
+    Author, Context, ContextDraft, Harness, IMAGE_TOKENS, Millis, PartKind, Remark, estimate,
 };
 
 use super::{Call, Said, add_tool, body, readable, tag, title_of};
@@ -80,6 +80,15 @@ struct Attachment {
     tools: Vec<Tool>,
 }
 
+impl Attachment {
+    /// 処理中に、利用者が送った指示か。
+    fn is_instruction(&self) -> bool {
+        self.kind == "queued_command"
+            && self.command_mode.as_deref() == Some("prompt")
+            && !self.is_meta
+    }
+}
+
 #[derive(Deserialize)]
 struct InstructionFile {
     path: Option<String>,
@@ -142,6 +151,63 @@ pub fn read(log: impl BufRead) -> io::Result<Context> {
 }
 
 /// 要約を過去のものとし、残された行だけにする。
+/// 会話のすべての発言。圧縮して送られなくなったものと、やり直して捨てたものも含む。
+pub fn remarks(log: impl BufRead) -> io::Result<Vec<Remark>> {
+    let mut found = Vec::new();
+    let mut seen = HashSet::new();
+    each_line(log, |line| {
+        if memmem::find(line, b"\"uuid\"").is_none() {
+            return;
+        }
+        let Ok(line) = serde_json::from_slice::<Line>(line) else {
+            return;
+        };
+        if line.is_sidechain {
+            return;
+        }
+        // 圧縮のときに残した発言は、もう一度書かれることがある。
+        if let Some(row) = row(line).filter(|row| seen.insert(row.id.clone())) {
+            found.extend(spoken(&row));
+        }
+    })?;
+    Ok(found)
+}
+
+fn spoken(row: &Row) -> Vec<Remark> {
+    let (author, texts): (_, Vec<String>) = match &row.body {
+        Body::Reply(message) => (Author::Agent, texts(&message.content)),
+        Body::User {
+            is_meta: false,
+            content,
+        } => {
+            let said = texts(content)
+                .into_iter()
+                .flat_map(|text| said(&text, false));
+            let own = said.filter(|one| one.is_own).map(|one| one.text);
+            (Author::User, own.collect())
+        }
+        Body::Note { attachment, .. } if attachment.is_instruction() => {
+            (Author::User, vec![body(&attachment.prompt).0])
+        }
+        _ => return Vec::new(),
+    };
+    let texts = texts.iter().filter(|text| !text.trim().is_empty());
+    texts
+        .map(|text| Remark::new(author, row.at, text))
+        .collect()
+}
+
+/// 文の部品。思考、画像、ツールの呼び出しと結果は除く。
+fn texts(content: &Value) -> Vec<String> {
+    let Value::Array(blocks) = content else {
+        return content.as_str().map(str::to_owned).into_iter().collect();
+    };
+    let texts = blocks.iter().filter(|block| block["type"] == "text");
+    texts
+        .filter_map(|block| block["text"].as_str().map(str::to_owned))
+        .collect()
+}
+
 fn compact(rows: &mut Vec<Row>, draft: &mut ContextDraft, compaction: Option<Compaction>) {
     for row in rows.iter() {
         if let Body::Summary(text) = &row.body {
@@ -418,9 +484,7 @@ fn note(attachment: &Attachment, text: &str, at: Option<Millis>, draft: &mut Con
         | "deferred_tools_delta"
         | "invoked_skills" => PartKind::Skills,
         // 処理中に送った指示も、ここに記録される。ほかのエージェントからのものは、利用者の発言にしない。
-        "queued_command"
-            if attachment.command_mode.as_deref() == Some("prompt") && !attachment.is_meta =>
-        {
+        "queued_command" if attachment.is_instruction() => {
             let (prompt, _) = body(&attachment.prompt);
             let title = prompt.lines().find(|line| !line.trim().is_empty());
             draft.add_remark(Author::User, title.map(str::to_owned), at, text);

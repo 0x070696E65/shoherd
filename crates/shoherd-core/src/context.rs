@@ -141,6 +141,24 @@ impl Author {
     }
 }
 
+/// 会話の中の、1つの発言。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Remark {
+    pub author: Author,
+    /// Grok の一部の記録のように、時刻が残らないこともある
+    pub at: Option<Millis>,
+    pub text: String,
+}
+
+impl Remark {
+    /// 秘密の値は、ここで伏せる。
+    pub fn new(author: Author, at: Option<Millis>, text: &str) -> Self {
+        let text = mask(text.trim());
+        Self { author, at, text }
+    }
+}
+
 impl ContextPart {
     fn messages(parts: Vec<Self>) -> Self {
         Self {

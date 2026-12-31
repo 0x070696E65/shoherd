@@ -571,5 +571,16 @@
   "cli.summary": "Monitorate: {count} | avvisi: {warnings}",
   "cli.logs": "Log: {count}",
   "cli.logsUnreadable": "Log: {count} (illeggibili: {unreadable})",
-  "cli.missing": "Non trovato"
+  "cli.missing": "Non trovato",
+  "cli.noSession": "Nessuna sessione corrisponde a {id}. L’elenco copre le ultime {hours} ore. Le conversazioni precedenti sono in shoherd history",
+  "cli.noConversation": "Nessuna conversazione corrisponde a {id}",
+  "cli.noMatch": "Nulla corrisponde a {name}",
+  "cli.ambiguous": "{id} corrisponde a più elementi. Aggiungi altri caratteri per sceglierne uno:",
+  "cli.noDisplay": "Qui non c’è uno schermo, quindi non si può aprire nulla. Usa queste informazioni nel terminale:",
+  "cli.folder": "Cartella",
+  "cli.app": "App",
+  "cli.resume": "Per continuare",
+  "cli.lastActive": "Ultima attività",
+  "cli.rest": "Altri {count}. Aumenta --limit per mostrarli",
+  "cli.earlier": "{count} precedenti. Per mostrarli: {command}"
 }

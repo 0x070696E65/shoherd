@@ -50,7 +50,7 @@ pub use claude::{ClaudeProcess, claude_processes};
 pub use cmux::{CmuxReader, CmuxSurface};
 pub use codex_server::CodexServers;
 pub use commands::CommandStore;
-pub use context::{context_files, read_context};
+pub use context::{context_files, read_context, read_remarks};
 pub use discover::{LogFile, recent_logs};
 pub use disk::{
     Conversation, ConversationGroup, DiskScanner, FileStamp, Memory, Size, Stamps, children_of,
@@ -59,7 +59,7 @@ pub use disk::{
 pub use find::{FoundConversation, find_conversations};
 pub use folders::MadeFolder;
 pub use grok::{GrokConversation, GrokReader, is_grok};
-pub use log::{LogTail, codex_thread_names};
+pub use log::{LogTail, codex_thread_names, read_facts};
 pub use made::{Made, MadeReader};
 pub use names::{Resolver, SystemResolver};
 pub use opencode::{
