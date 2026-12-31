@@ -127,14 +127,27 @@ pub fn mcp_entry(
 
 /// `harness` の、`project` の設定にある `name`。どのアカウントでも、同じものが読まれる。
 ///
-/// どれが使われるかはツールが決めるので、書いてあるものをすべて返す。
+/// どれが使われるかはツールが決めるので、書いてあるものをすべて返す。読めないファイルがあれば、
+/// そこに書いてあるかもしれないので、ほかのファイルにあっても返さない。
 pub fn project_mcp_entries(harness: Harness, project: &Path, name: &str) -> Vec<McpEntry> {
     let configs = match harness {
         Harness::ClaudeCode => vec![json(&project.join(".mcp.json"))],
         Harness::Codex => vec![toml(&project.join(".codex/config.toml"))],
         Harness::Grok => vec![toml(&project.join(".grok/config.toml"))],
         Harness::Agy => vec![json(&project.join(".agents/mcp_config.json"))],
-        Harness::OpenCode => open_code(project, &OPENCODE_FILES[..4]),
+        Harness::OpenCode => {
+            let files = &OPENCODE_FILES[..4];
+            let configs = open_code(project, files);
+            let has_text = |file: &str| {
+                let about = project.join(file).symlink_metadata();
+                about.is_ok_and(|about| about.len() > 0)
+            };
+            let mut all = files.iter().zip(&configs);
+            if all.any(|(file, config)| config.is_null() && has_text(file)) {
+                return Vec::new();
+            }
+            configs
+        }
     };
     configs.iter().flat_map(|one| named(one, name)).collect()
 }
@@ -400,6 +413,12 @@ mod tests {
             open_code_config(dir.path(), "shoherd"),
             file(".opencode/opencode.json")
         );
+        for text in ["{ broken", &" ".repeat(MAX_CONFIG as usize + 1)] {
+            write(".opencode/opencode.json", text);
+            assert_eq!(find(Harness::OpenCode), []);
+        }
+        write(".opencode/opencode.json", "");
+        assert_eq!(find(Harness::OpenCode).len(), 1);
     }
 
     /// 書いてあるのは、どれも本物の `mcp add` が書いた形。
