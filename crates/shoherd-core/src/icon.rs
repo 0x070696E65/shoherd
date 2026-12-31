@@ -182,6 +182,27 @@ impl IconArt {
     }
 }
 
+/// 折れ線を、1辺が `frame` の枠に描いた絵。1辺が `side` の、左上から並べた濃さを返す。
+pub fn line_alpha(points: &[(f32, f32)], width: f32, frame: f32, side: u16) -> Vec<u8> {
+    let canvas = Pixmap::new(side.into(), side.into());
+    let (Some(mut canvas), Some(path)) = (canvas, straight(points.to_vec(), false)) else {
+        return vec![0; usize::from(side).pow(2)];
+    };
+    let zoom = f32::from(side) / frame;
+    let place = Transform::from_scale(zoom, zoom);
+    canvas.stroke_path(&path, &ink(false), &round_line(width), place, None);
+    canvas.pixels().iter().map(|pixel| pixel.alpha()).collect()
+}
+
+fn round_line(width: f32) -> Stroke {
+    Stroke {
+        width,
+        line_cap: LineCap::Round,
+        line_join: LineJoin::Round,
+        ..Stroke::default()
+    }
+}
+
 fn ink(erases: bool) -> Paint<'static> {
     let mut paint = Paint {
         anti_alias: true,
@@ -245,12 +266,7 @@ impl Piece {
         let is_line = part.ink == Ink::Stroke || !is_closed;
         Some(Self {
             path,
-            stroke: is_line.then(|| Stroke {
-                width: part.width.clamp(0.6, 8.0),
-                line_cap: LineCap::Round,
-                line_join: LineJoin::Round,
-                ..Stroke::default()
-            }),
+            stroke: is_line.then(|| round_line(part.width.clamp(0.6, 8.0))),
             erases: part.ink == Ink::Erase,
             motions: part.motions.iter().take(MAX_MOTIONS).copied().collect(),
         })

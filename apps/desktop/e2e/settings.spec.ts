@@ -112,7 +112,6 @@ test("メニューバーのアイコンの動きは最初からオンで、止�
   page,
   app,
 }) => {
-  test.skip(process.platform !== "darwin", "動くのは macOS だけ");
   await openSettings(page, "アイコン");
   const animation = page.getByLabel("メニューバーのアイコンを動かす");
   await expect(animation).toBeChecked();

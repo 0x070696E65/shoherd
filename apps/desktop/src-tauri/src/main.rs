@@ -11,6 +11,7 @@ mod linux;
 mod menu_icons;
 #[cfg(target_os = "macos")]
 mod menu_motion;
+mod motion;
 #[cfg(target_os = "macos")]
 mod notification;
 #[cfg(target_os = "macos")]
@@ -20,10 +21,11 @@ mod placement;
 mod pointer;
 #[cfg(target_os = "macos")]
 mod tray_art;
+#[cfg(target_os = "linux")]
+mod tray_motion;
 #[cfg(target_os = "macos")]
 mod tray_overlay;
 mod update;
-#[cfg(any(target_os = "macos", test))]
 mod wave;
 #[cfg(target_os = "macos")]
 mod webview;

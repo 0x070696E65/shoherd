@@ -30,7 +30,7 @@ pub use context::{
 };
 pub use disk::*;
 pub use footprint::{Footprint, Recent, total_gpu};
-pub use icon::{IconArt, IconDesign, icon_png, icon_schema, painted};
+pub use icon::{IconArt, IconDesign, icon_png, icon_schema, line_alpha, painted};
 pub use judge::{Judged, Thresholds, judge};
 pub use load::Load;
 pub use mask::mask;

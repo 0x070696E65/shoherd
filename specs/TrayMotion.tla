@@ -1,6 +1,7 @@
 ----------------------------- MODULE TrayMotion ----------------------------
 (* メニューバーの動く絵の、動かし始めと止め方の仕様。                        *)
-(* 実装は apps/desktop/src-tauri/src/tray_overlay.rs                         *)
+(* 実装は apps/desktop/src-tauri/src/ の tray_overlay.rs（macOS）と           *)
+(* tray_motion.rs（Linux）                                                   *)
 (* 止めるときは、止まった絵と同じ姿勢になるまで待ってから外す。待つ間に      *)
 (* また動かすことになっても、前の待ちが、動いている絵を外さないことを        *)
 (* 確かめる。                                                                *)

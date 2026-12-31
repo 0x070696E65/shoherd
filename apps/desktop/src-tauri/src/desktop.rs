@@ -9,7 +9,7 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use shoherd_core::{IconArt, IconDesign, Origin, Status, painted, sheep};
+use shoherd_core::{IconArt, IconDesign, Load, Origin, Status, painted, sheep};
 use shoherd_service::{Desktop, PathPrompt, Tray, TraySession, TrayUpdate};
 use tauri::image::Image;
 use tauri::menu::{IconMenuItem, Menu, MenuItem, PredefinedMenuItem};
@@ -18,6 +18,8 @@ use tauri::utils::platform::bundle_type;
 use tauri::{AppHandle, Manager, Wry, include_image};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_notification::NotificationExt;
+
+use crate::motion::Show;
 
 pub struct SystemDesktop {
     app: AppHandle,
@@ -85,7 +87,11 @@ impl TrayMenu {
             app,
             &[&summary, &line()?, &open, &settings, &line()?, &quit],
         )?;
-        let icon = TrayIconBuilder::new()
+        #[cfg(target_os = "macos")]
+        let icon = TrayIconBuilder::new();
+        #[cfg(target_os = "linux")]
+        let icon = TrayIconBuilder::with_id(crate::tray_motion::ID);
+        let icon = icon
             .icon_templated(still(Some(&sheep()), false))
             .menu(&menu)
             .build(app)?;
@@ -140,21 +146,25 @@ impl TrayMenu {
         self.settings.set_text(&tray.settings)?;
         self.quit.set_text(&tray.quit)?;
         let image = still(tray.icon.as_deref(), tray.is_paused);
+        #[cfg(target_os = "macos")]
         self.icon.set_icon_templated(Some(image))?;
         self.show_count(tray.unnoticed)?;
+        let is_moving = !tray.is_paused && tray.load != Load::Calm;
+        let show = is_moving.then(|| Show {
+            load: tray.load,
+            icon: tray.icon.clone(),
+        });
         #[cfg(target_os = "macos")]
+        self.icon.with_inner_tray_icon(move |icon| {
+            if let Some(item) = icon.ns_status_item() {
+                crate::tray_overlay::show(&item, show);
+            }
+        })?;
+        #[cfg(target_os = "linux")]
         {
-            use shoherd_core::Load;
-            let is_moving = !tray.is_paused && tray.load != Load::Calm;
-            let show = is_moving.then(|| crate::tray_overlay::Show {
-                load: tray.load,
-                icon: tray.icon.clone(),
-            });
-            self.icon.with_inner_tray_icon(move |icon| {
-                if let Some(item) = icon.ns_status_item() {
-                    crate::tray_overlay::show(&item, show);
-                }
-            })?;
+            let icon = self.icon.clone();
+            self.app
+                .run_on_main_thread(move || crate::tray_motion::show(&icon, image, show))?;
         }
         self.icon.set_tooltip(Some(&tray.summary))
     }

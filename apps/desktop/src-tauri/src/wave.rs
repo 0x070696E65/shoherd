@@ -6,6 +6,7 @@ use shoherd_core::Load;
 
 /// 絵の1辺の長さ
 pub const SIDE: f64 = 44.0;
+pub const LINE_WIDTH: f64 = 3.6;
 /// 線の左端、右端、基準の高さ。止まっているアイコンと揃える
 const LEFT: f64 = 3.9;
 const RIGHT: f64 = 40.1;

@@ -36,11 +36,8 @@ export function IconCard({ settings, info, isShown, change }: Props) {
   });
   const fail = (error: unknown) => toast(t("icon.failed", { reason: describeError(error, t) }));
   const { trayAnimation, trayIcon, customIcon } = settings;
-  // Linux では、アイコンを動かせない。
-  const canMove = info.platform === "macos";
-  const isMoving = canMove && trayAnimation;
   const picture = (preview: IconPreview | null | undefined) =>
-    preview && <Picture preview={preview} isMoving={isMoving} />;
+    preview && <Picture preview={preview} isMoving={trayAnimation} />;
   const builtIn = (kind: "sheep" | "dog" | "penguin" | "rocket"): Choice => ({
     kind,
     name: t(`icon.${kind}`),
@@ -52,7 +49,7 @@ export function IconCard({ settings, info, isShown, change }: Props) {
     builtIn("dog"),
     builtIn("penguin"),
     builtIn("rocket"),
-    { kind: "wave", name: t("icon.wave"), picture: <Wave isMoving={isMoving} /> },
+    { kind: "wave", name: t("icon.wave"), picture: <Wave isMoving={trayAnimation} /> },
   ];
   if (customIcon !== null) {
     icons.push({ kind: "custom", name: customIcon, picture: picture(previews?.custom) });
@@ -61,14 +58,12 @@ export function IconCard({ settings, info, isShown, change }: Props) {
 
   return (
     <Card title={t("icon.card")}>
-      {canMove && (
-        <Toggle
-          label={t("settings.trayAnimation")}
-          note={t("settings.trayAnimationNote")}
-          checked={trayAnimation}
-          onChange={(checked) => change({ trayAnimation: checked })}
-        />
-      )}
+      <Toggle
+        label={t("settings.trayAnimation")}
+        note={t("settings.trayAnimationNote")}
+        checked={trayAnimation}
+        onChange={(checked) => change({ trayAnimation: checked })}
+      />
       <Row label={t("icon.choice")}>
         {(id) => (
           <MenuButton
@@ -118,7 +113,7 @@ export function IconCard({ settings, info, isShown, change }: Props) {
       >
         {(created, title) => (
           <span className="icon-large">
-            <Picture preview={created.preview} isMoving={isMoving} label={title} />
+            <Picture preview={created.preview} isMoving={trayAnimation} label={title} />
           </span>
         )}
       </Creator>

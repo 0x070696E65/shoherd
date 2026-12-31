@@ -6,12 +6,11 @@
 //! 使っていない画面のメニューバーには、macOS がアイコンの写しを、層の動きを除いて出す。
 //! 絵を見せる指定と画像を隠す指定は動きとして付け、写しには止まったアイコンが、ほかの
 //! アイコンと同じ薄さで出るようにする。
-//! Linux ではアイコンを変えるたびにファイルを書くことになるため、動かさない。
+//! Linux での動かし方は `tray_motion.rs` に書く。
 
 use std::cell::RefCell;
 use std::ptr::NonNull;
 use std::rc::Rc;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use block2::RcBlock;
@@ -24,22 +23,14 @@ use objc2_app_kit::{
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSNumber, NSRunLoop, NSRunLoopCommonModes, NSString, NSTimer};
 use objc2_quartz_core::{CABasicAnimation, CALayer, CAMediaTiming, CATransaction};
-use shoherd_core::{IconDesign, Load};
 
+use crate::motion::Show;
 use crate::tray_art::{Art, DesignArt, Scene, WaveArt};
 
 /// スリープの後などに、1回で大きく進めない
 const LONGEST_STEP: Duration = Duration::from_millis(100);
 /// ボタンの横幅より十分に長い
 const FAR: f64 = 10_000.0;
-
-/// 重ねて動かすもの。
-#[derive(Clone, PartialEq)]
-pub struct Show {
-    pub load: Load,
-    /// `None` なら波
-    pub icon: Option<Arc<IconDesign>>,
-}
 
 struct Overlay {
     button: Retained<NSStatusBarButton>,
