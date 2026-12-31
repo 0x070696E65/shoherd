@@ -25,7 +25,7 @@ These files are in `~/Library/Application Support/app.product.shoherd` on macOS 
 
 | When | Where | What is sent |
 | --- | --- | --- |
-| Looking up the names of the hosts your agents connect to | Your DNS server | IP addresses and candidate host names |
+| Looking up the names of the hosts your agents connect to | The DNS server set on your computer | IP addresses and candidate host names |
 | Checking for a new version at launch and every hour, and downloading it when you choose to update | GitHub | A request for the file. As with any connection, GitHub can see your IP address. You can turn off the automatic check in Settings. |
 | Making an icon or a sound | The tool you choose: Claude Code, Codex, or Antigravity | The description you type, and the current draft when you change an icon. The privacy policy of that tool’s provider applies. |
 | Logging in to or out of a tool from Settings | The tool’s own command connects to its service | What that command sends |
