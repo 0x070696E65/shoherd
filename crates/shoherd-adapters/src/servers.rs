@@ -91,6 +91,8 @@ pub struct McpEntry {
     pub command: Vec<String>,
     /// 止めていないか
     pub is_on: bool,
+    /// 環境変数を渡しているか。中身は読まない
+    pub has_env: bool,
 }
 
 /// `harness` の、全体の設定に登録してある `name`。`data` は、そのアカウントのデータの場所
@@ -144,9 +146,12 @@ fn entry(config: &Value, name: &str) -> Option<McpEntry> {
         Value::Array(all) => all.iter().filter_map(Value::as_str).collect(),
         one => Vec::from_iter(one.as_str()),
     });
+    // OpenCode は `environment` と書く。
+    let is_set = |name: &str| server[name].as_object().is_some_and(|all| !all.is_empty());
     Some(McpEntry {
         command: words.map(str::to_owned).collect(),
         is_on: server["enabled"] != false && server["disabled"] != true,
+        has_env: is_set("env") || is_set("environment"),
     })
 }
 
@@ -324,6 +329,29 @@ mod tests {
         assert_eq!(found, HashMap::from(expected));
     }
 
+    #[test]
+    fn variables_given_to_a_server_of_a_project_are_noticed() {
+        let dir = tempfile::tempdir().unwrap();
+        let has_env = |harness| {
+            let entry = project_mcp_entry(harness, dir.path(), "shoherd").unwrap();
+            entry.has_env
+        };
+        let write = |file: &str, text: &str| write(&dir.path().join(file), text);
+        let table = "[mcp_servers.shoherd]\ncommand = \"shoherd\"\n";
+        write(".codex/config.toml", table);
+        assert!(!has_env(Harness::Codex));
+        write(
+            ".codex/config.toml",
+            &format!("{table}[mcp_servers.shoherd.env]\nA = \"1\"\n"),
+        );
+        assert!(has_env(Harness::Codex));
+        write(
+            "opencode.json",
+            r#"{"mcp": {"shoherd": {"command": ["shoherd", "mcp"], "environment": {"A": "1"}}}}"#,
+        );
+        assert!(has_env(Harness::OpenCode));
+    }
+
     /// 書いてあるのは、どれも本物の `mcp add` が書いた形。
     #[test]
     fn an_entry_is_found_in_the_settings_of_each_tool() {
@@ -335,6 +363,7 @@ mod tests {
             Some(McpEntry {
                 command: vec!["/Apps/Sho Herd".into(), "mcp".into()],
                 is_on,
+                has_env: false,
             })
         };
         let all = [

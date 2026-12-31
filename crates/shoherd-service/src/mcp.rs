@@ -19,6 +19,8 @@ use crate::service::{Error, PathPrompt, Service, lock};
 
 /// 登録先の候補に出す、最近のプロジェクトの数。
 const MAX_PROJECTS: usize = 12;
+/// `install.sh` がコマンドを入れる場所。ホームからの相対パス
+const COMMAND: &str = ".local/bin/shoherd";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -42,7 +44,13 @@ pub enum Registered {
 }
 
 /// 登録する場所と、今の登録。
-type Slot = (Tool, Option<McpEntry>);
+struct Slot {
+    tool: Tool,
+    /// 同じ名前の行があるか
+    has_entry: bool,
+    /// その行で、ShoHerd を使えるか
+    is_registered: bool,
+}
 
 impl Service {
     /// `project` での、すべてのプロジェクトなら `None` での、今の状態。
@@ -122,7 +130,7 @@ impl Service {
         let slots = self.mcp_slots(harness, project);
         Ok(match registered {
             true => self::registered(&slots) == Registered::All,
-            false => slots.iter().all(|(_, entry)| entry.is_none()),
+            false => !slots.iter().any(|slot| slot.has_entry),
         })
     }
 
@@ -181,7 +189,11 @@ impl Service {
         let homes = self.homes();
         if let Some(project) = project {
             let entry = project_mcp_entry(harness, project, NAME);
-            return vec![(self.tool(harness, homes.main(harness)), entry)];
+            return vec![Slot {
+                tool: self.tool(harness, homes.main(harness)),
+                has_entry: entry.is_some(),
+                is_registered: entry.is_some_and(|entry| self.is_own(&entry)),
+            }];
         }
         // ふだん使う場所と、使っている別のアカウントの場所。
         let main = homes.main(harness);
@@ -193,15 +205,35 @@ impl Service {
             let home = self.ports.home.as_deref()?;
             mcp_entry(harness, &homes, home, account, NAME)
         };
-        accounts
-            .map(|account| (self.tool(harness, account), entry(account)))
-            .collect()
+        let slot = |account: &Path| {
+            let entry = entry(account);
+            Slot {
+                tool: self.tool(harness, account),
+                has_entry: entry.is_some(),
+                is_registered: entry.as_ref().is_some_and(is_usable),
+            }
+        };
+        accounts.map(slot).collect()
+    }
+
+    /// プロジェクトの設定は、リポジトリと一緒に他人から渡されることがある。
+    /// 名前だけが同じ別のコマンドを「登録済み」と出さないように、ShoHerd を動かすものだけを認める。
+    fn is_own(&self, entry: &McpEntry) -> bool {
+        let [program, argument] = entry.command.as_slice() else {
+            return false;
+        };
+        let real = |path: PathBuf| path.canonicalize().ok();
+        let command = self.ports.home.as_ref().map(|home| home.join(COMMAND));
+        let own = [self.ports.desktop.program(), command];
+        let is_same = |own: PathBuf| real(own).is_some_and(|own| real(program.into()) == Some(own));
+        let program_is_own = program == NAME
+            || Path::new(program).is_absolute() && own.into_iter().flatten().any(is_same);
+        entry.is_on && !entry.has_env && argument == "mcp" && program_is_own
     }
 }
 
 fn registered(slots: &[Slot]) -> Registered {
-    let is_registered = |(_, entry): &&Slot| entry.as_ref().is_some_and(is_usable);
-    match slots.iter().filter(is_registered).count() {
+    match slots.iter().filter(|slot| slot.is_registered).count() {
         0 => Registered::None,
         count if count == slots.len() => Registered::All,
         _ => Registered::Some,
@@ -215,18 +247,18 @@ fn orders<'a>(
     program: Option<&'a Path>,
 ) -> Vec<Order<'a>> {
     let mut orders = Vec::new();
-    for (tool, entry) in slots {
+    for slot in slots {
         // 利用者が自分で書いた、動く登録は変えない。
-        if program.is_some() && entry.as_ref().is_some_and(is_usable) {
+        if program.is_some() && slot.is_registered {
             continue;
         }
         let order = |program| Order {
-            tool: tool.clone(),
+            tool: slot.tool.clone(),
             project,
             program,
         };
         // Claude Code は同じ名前の登録を断り、Grok は止めた印を残すので、先に外す。
-        orders.extend(entry.as_ref().map(|_| order(None)));
+        orders.extend(slot.has_entry.then(|| order(None)));
         orders.extend(program.map(|program| order(Some(program))));
     }
     orders

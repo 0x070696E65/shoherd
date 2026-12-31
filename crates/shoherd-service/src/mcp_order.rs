@@ -75,6 +75,7 @@ impl Order<'_> {
 }
 
 /// `agy mcp add` は、全体の設定にしか書けない。プロジェクトの設定は、OS に入っている道具で書き換える。
+/// `-I` を付けないと、Python はプロジェクトに置かれた `json.py` を読み込んで動かす。
 fn edit_agy_project(program: Option<&Path>) -> String {
     let file = ".agents/mcp_config.json";
     let server =
@@ -101,7 +102,7 @@ fn edit_agy_project(program: Option<&Path>) -> String {
     let server = server
         .map(|server| format!(" {server}"))
         .unwrap_or_default();
-    format!("python3 -c {} {file}{server}", quoted(&script))
+    format!("python3 -I -c {} {file}{server}", quoted(&script))
 }
 
 #[cfg(all(test, unix))]
@@ -218,6 +219,8 @@ mod tests {
             let text = fs::read(&file).unwrap_or_default();
             (is_done, serde_json::from_slice(&text).unwrap_or_default())
         };
+        // プロジェクトの中のコードは、動かさない。
+        fs::write(dir.path().join("json.py"), "raise SystemExit(1)").unwrap();
         let own = json!({"command": PROGRAM, "args": ["mcp"]});
         assert_eq!(run(true), (true, json!({"mcpServers": {"shoherd": own}})));
         assert_eq!(run(false), (true, json!({"mcpServers": {}})));

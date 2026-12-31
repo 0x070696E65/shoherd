@@ -91,12 +91,13 @@ pub fn find(harness: Harness) -> Option<PathBuf> {
 /// 利用者がターミナルで使えるコマンド。
 pub fn which(name: &str) -> Option<PathBuf> {
     env::split_paths(search_path())
-        .filter(|dir| dir.is_absolute())
         .map(|dir| dir.join(name))
         .find(|path| path.is_file())
 }
 
 /// 利用者のシェルの `PATH`。アプリとして起動すると、環境変数には最小限のものしかない。
+///
+/// プロジェクトの中でも動かすので、そこにある同じ名前のものを指しうる、相対の場所は除く。
 fn search_path() -> &'static str {
     static PATH: OnceLock<String> = OnceLock::new();
     PATH.get_or_init(|| {
@@ -118,8 +119,14 @@ fn search_path() -> &'static str {
         let usual = usual.iter().filter_map(|dir| dir.to_str());
         let system = ["/opt/homebrew/bin", "/usr/local/bin"];
         let all = found.into_iter().chain([own.as_str()]);
-        all.chain(usual).chain(system).collect::<Vec<_>>().join(":")
+        let all: Vec<_> = all.chain(usual).chain(system).collect();
+        only_absolute(&all.join(":"))
     })
+}
+
+fn only_absolute(path: &str) -> String {
+    let dirs = path.split(':').filter(|dir| dir.starts_with('/'));
+    dirs.collect::<Vec<_>>().join(":")
 }
 
 /// 標準入力を渡して終わるまで待ち、標準出力を返す。失敗で終わったらエラーにする。
@@ -215,6 +222,12 @@ mod tests {
             Ok((false, b"no\n".to_vec()))
         );
         assert_eq!(run(Command::new("/none"), "", limit), Err(AskError::Failed));
+    }
+
+    #[test]
+    fn places_that_depend_on_the_current_folder_are_not_searched() {
+        let path = "/usr/bin:.::node_modules/.bin:~/bin:/bin:";
+        assert_eq!(only_absolute(path), "/usr/bin:/bin");
     }
 
     #[test]

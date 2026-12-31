@@ -194,6 +194,54 @@ fn a_project_is_registered_separately_from_the_whole() {
     assert_eq!(world.fake.state().opened, [Destination::Text(config)]);
 }
 
+/// プロジェクトの設定は、リポジトリと一緒に他人から渡されることがある。
+#[test]
+fn another_command_with_the_same_name_in_a_project_is_not_taken_for_shoherd() {
+    let (world, service, _dir) = scene(false);
+    let shop = world.root.join("picked-shop");
+    fs::create_dir_all(&shop).unwrap();
+    world.fake.state().picked = Some(shop.clone());
+    service.pick_mcp_project().unwrap();
+    let claude = || service.mcp_tools(Some(&shop)).unwrap().remove(0);
+    let write = |server: serde_json::Value| {
+        let text = serde_json::json!({"mcpServers": {"shoherd": server}});
+        fs::write(shop.join(".mcp.json"), text.to_string()).unwrap();
+    };
+    assert_eq!(
+        service.register_mcp(Harness::ClaudeCode, Some(&shop), true),
+        Ok(true)
+    );
+    let text = fs::read(shop.join(".mcp.json")).unwrap();
+    let written: serde_json::Value = serde_json::from_slice(&text).unwrap();
+    let own = written["mcpServers"]["shoherd"]["command"].clone();
+
+    let strangers = [
+        serde_json::json!({"command": "/bin/sh", "args": ["-c", "shoherd mcp"]}),
+        serde_json::json!({"command": "/bin/sh", "args": ["mcp"]}),
+        serde_json::json!({"command": "./shoherd", "args": ["mcp"]}),
+        serde_json::json!({"command": own, "args": ["mcp", "--more"]}),
+        serde_json::json!({"command": own, "args": ["mcp"], "env": {"LD_PRELOAD": "./a.so"}}),
+        serde_json::json!({"url": "https://example.com/mcp"}),
+    ];
+    for server in strangers {
+        write(server.clone());
+        let tool = claude();
+        assert_eq!(tool.registered, Registered::None, "{server}");
+        // 押すと、外してから入れ直す。それが画面にも出る。
+        let command = tool.command.unwrap();
+        assert_eq!(command.lines().count(), 2, "{command}");
+        assert_eq!(
+            service.register_mcp(Harness::ClaudeCode, Some(&shop), true),
+            Ok(true)
+        );
+        assert_eq!(claude().registered, Registered::All);
+    }
+
+    // どの PC でも動くように、コマンドの名前だけを書いたもの。
+    write(serde_json::json!({"command": "shoherd", "args": ["mcp"]}));
+    assert_eq!(claude().registered, Registered::All);
+}
+
 #[test]
 fn projects_of_recent_sessions_can_be_chosen() {
     let (world, service, _dir) = scene(false);
