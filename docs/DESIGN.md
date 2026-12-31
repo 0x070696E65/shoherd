@@ -209,7 +209,7 @@ apps/lp                  公式サイト。HTML を書き出して配り、ア�
 
 技術構成では SQLite を候補にしていたが、v0.1 で永続化するのは設定、除外リスト、行の色、ShoHerd から終了したセッションの印（30日）だけなので、JSON ファイル1つにする。
 
-保存先は macOS が `~/Library/Application Support/app.product.shoherd/`、Linux が `$XDG_CONFIG_HOME/shoherd/`。`XDG_CONFIG_HOME` がなければ `~/.config` を使う。一時ファイルに書いてから置き換える。壊れていた場合は初期値で動き、次に保存するときに `settings.json.broken` へ退避する。
+保存先は macOS が `~/Library/Application Support/app.product.shoherd/`、Linux が `$XDG_CONFIG_HOME/shoherd/`。`XDG_CONFIG_HOME` がなければ `~/.config` を使う。一時ファイルに書いてから置き換える。壊れていた場合は初期値で動き（会話の中身をエージェントに渡す設定だけは、オフにする）、次に保存するときに `settings.json.broken` へ退避する。
 
 アプリと `shoherd` コマンドの両方が書く。保存するときは、`settings.json.lock` に OS の鍵（`flock`）をかけ、読み直してから変える。鍵は、持っているプロセスが止まれば外れる。アプリは監視のたびに更新時刻を見て、変わっていれば読み直す。設定そのものを変えるのはアプリだけで、コマンドが変えるのは、監視対象外と行の色に限る。決まりは `specs/Settings.tla` に書く。
 

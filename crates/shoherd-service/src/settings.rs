@@ -353,12 +353,20 @@ impl Store {
     /// 別のプロセスが保存していれば、読み直す。読めなければ、今の内容を使い続ける。
     pub fn refresh(&mut self) {
         let current = fs::metadata(&self.path).ok();
-        if current.as_ref().map(Stamp::of) == self.stamp {
+        let current = current.as_ref().map(Stamp::of);
+        if current.is_some() && current == self.stamp {
             return;
         }
-        if let Ok((stored, stamp)) = read(&self.path) {
-            self.stored = stored;
-            self.stamp = Some(stamp);
+        match read(&self.path) {
+            Ok((stored, stamp)) => {
+                self.stored = stored;
+                self.stamp = Some(stamp);
+            }
+            // 渡さないと選んでいたかもしれない。選んだ内容を一度も読めていないなら、渡さない側にする。
+            Err(error) if self.stamp.is_none() && error.kind() != io::ErrorKind::NotFound => {
+                self.stored.settings.share_contents = false;
+            }
+            Err(_) => {}
         }
     }
 
@@ -617,17 +625,22 @@ mod tests {
         let path = dir.path().join(FILE_NAME);
         fs::write(&path, "{broken").unwrap();
 
+        // 「中身を渡さない」を選んでいたかどうかは、もう分からない。
+        let defaults = Settings {
+            share_contents: false,
+            ..Settings::default()
+        };
         // CLI は壊れたファイルにも触らない。
-        assert_eq!(
-            Store::open_read_only(dir.path()).settings(),
-            &Settings::default()
-        );
+        let store = Store::open_read_only(dir.path());
+        assert_eq!(store.settings(), &defaults);
         assert!(path.exists());
 
         let mut store = Store::open(dir.path());
-        assert_eq!(store.settings(), &Settings::default());
+        assert_eq!(store.settings(), &defaults);
         store.set_excluded(&["a".into()], true).unwrap();
-        assert!(Store::open(dir.path()).excluded().contains("a"));
+        let next = Store::open(dir.path());
+        assert!(next.excluded().contains("a"));
+        assert_eq!(next.settings(), &defaults);
         let kept = fs::read_to_string(dir.path().join("settings.json.broken"));
         assert_eq!(kept.unwrap(), "{broken");
     }
@@ -688,7 +701,8 @@ mod tests {
         let refused = hold(&path, Duration::from_millis(20)).unwrap_err();
         assert_eq!(refused.kind(), io::ErrorKind::TimedOut);
         drop(held);
-        hold(&path, Duration::ZERO).unwrap();
+        // 並んで動く別のテストが子プロセスを作る一瞬、鍵はそちらにも残る。
+        hold(&path, Duration::from_secs(5)).unwrap();
     }
 
     /// 次のテストが、別のプロセスとして動かす。

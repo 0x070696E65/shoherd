@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use serde_json::{Value, json};
+use shoherd_adapters::ListedFile;
 use shoherd_core::{Contents, Piece, mask};
 use shoherd_service::{Handout, NetworkRow, NetworkView};
 
@@ -38,8 +39,8 @@ pub struct Files {
 enum Known {
     /// ShoHerd が書き出したもの。秘密の値は、もう伏せてある
     Written,
-    /// ツールかエージェントのファイル。渡したときの、リンクをたどった先
-    Original(PathBuf),
+    /// ツールかエージェントのファイル
+    Original(ListedFile),
 }
 
 impl Files {
@@ -56,9 +57,8 @@ impl Files {
 
     /// `read_text` で読めるようにする。リンクは、一覧にない場所を指しているかもしれないので除く。
     pub fn allow(&self, path: &Path) {
-        let is_file = fs::symlink_metadata(path).is_ok_and(|file| file.is_file());
-        if let Some(real) = path.canonicalize().ok().filter(|_| is_file) {
-            self.remember(path, Known::Original(real));
+        if let Ok(file) = ListedFile::find(path) {
+            self.remember(path, Known::Original(file));
         }
     }
 
@@ -90,7 +90,7 @@ impl Files {
         };
         let text = match known.ok_or_else(refused)? {
             Known::Written => fs::read_to_string(path),
-            Known::Original(real) => original(path, &real),
+            Known::Original(file) => original(path, file),
         };
         let text = text.map_err(|error| Failure::new("failed", error.to_string()))?;
         let part = part(
@@ -114,17 +114,10 @@ impl Files {
     }
 }
 
-/// 渡した後に、リンクを別の場所へ向けられたものは読まない。
-fn original(path: &Path, real: &Path) -> io::Result<String> {
-    if path.canonicalize()? != real {
-        return Err(io::ErrorKind::NotFound.into());
-    }
-    if fs::metadata(real)?.len() > MAX_ORIGINAL {
-        return Err(io::ErrorKind::FileTooLarge.into());
-    }
+fn original(path: &Path, file: ListedFile) -> io::Result<String> {
+    let text = file.read(path, MAX_ORIGINAL)?;
     // 秘密の値は、何行かにわたることがある。分ける前に、全体で伏せる。
-    let text = mask(&String::from_utf8_lossy(&fs::read(real)?));
-    Ok(block(&text))
+    Ok(block(&mask(&String::from_utf8_lossy(&text))))
 }
 
 struct Part {

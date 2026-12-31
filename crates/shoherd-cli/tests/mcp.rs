@@ -376,6 +376,14 @@ fn contents_are_withheld_when_the_user_says_so() {
     );
     let refused = client.refusal("read_text", json!({"path": open["file"]["path"]}));
     assert!(refused.contains("turned off"), "{refused}");
+
+    // 設定が壊れて読めないときは、渡さない側にする。
+    let context = |client: &mut Client| client.call("get_context", json!({"id": "long-talk"}));
+    let settings = config(&home).join("settings.json");
+    fs::write(&settings, r#"{"settings":{"shareContents":true}}"#).unwrap();
+    assert!(context(&mut client)["file"].is_object());
+    fs::write(&settings, "{broken").unwrap();
+    assert!(context(&mut client)["file"].is_null());
 }
 
 /// すべてのファイルの場所と中身。設定と鍵のファイルは除く。
