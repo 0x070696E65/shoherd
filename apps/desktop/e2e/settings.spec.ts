@@ -756,13 +756,11 @@ test("アイコンを言葉で頼んで描いてもらい、直してから使�
   ]);
   await expect(icons.locator("img")).toHaveCount(5);
   await expect(icons.locator("svg.icon-picture")).toHaveCount(1);
-  await expectMotion(icons, process.platform === "darwin");
-  if (process.platform === "darwin") {
-    await page.keyboard.press("Escape");
-    await saveSettings(page, () => page.getByLabel("メニューバーのアイコンを動かす").click());
-    await choice.click();
-    await expectMotion(icons, false);
-  }
+  await expectMotion(icons, true);
+  await page.keyboard.press("Escape");
+  await saveSettings(page, () => page.getByLabel("メニューバーのアイコンを動かす").click());
+  await choice.click();
+  await expectMotion(icons, false);
   await saveSettings(page, () => button(icons, "波").click());
   await expect(page.getByLabel("表示するアイコン: 波")).toBeVisible();
   expect((await app.control("state")).trayIcon).toBe(null);
