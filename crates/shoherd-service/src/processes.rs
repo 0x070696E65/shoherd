@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use shoherd_adapters::{
-    ClaudeProcess, ProcessInfo, ProcessTable, is_agy, is_codex, is_grok, is_opencode,
+    ClaudeProcess, ProcessInfo, ProcessTable, is_agy, is_codex, is_grok, is_opencode, is_t3,
 };
 use shoherd_core::{
     Activity, Harness, Leftover, Liveness, LogFacts, Millis, Origin, PendingTool, ProcessFacts,
@@ -597,10 +597,15 @@ fn belongs_to(process: &ProcessInfo, origin: Origin, table: &ProcessTable) -> bo
         Origin::Orca => &["Orca", "orca"],
         _ => return false,
     };
+    let is_marked = |process: &ProcessInfo| {
+        let program = process.args.first();
+        program.is_some_and(|program| marks.iter().any(|mark| program.contains(mark)))
+            // 画面のない PC では、アプリの代わりに `t3` コマンドが動かす。
+            || (origin == Origin::T3Code && is_t3(process))
+    };
     std::iter::once(process)
         .chain(table.ancestors(process.pid))
-        .filter_map(|process| process.args.first())
-        .any(|program| marks.iter().any(|mark| program.contains(mark)))
+        .any(is_marked)
 }
 
 fn unknown() -> Attached {

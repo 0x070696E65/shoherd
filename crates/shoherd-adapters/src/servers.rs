@@ -172,7 +172,7 @@ mod tests {
         HarnessHomes {
             claude: place(".claude"),
             codex: place(".codex"),
-            t3: place(".t3"),
+            t3: vec![place(".t3")],
             cmux: place(".cmux"),
             gemini: place(".gemini"),
             grok: place(".grok"),

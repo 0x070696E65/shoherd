@@ -3,13 +3,44 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use rusqlite::Connection;
 use serde::Deserialize;
 use shoherd_core::Millis;
 
 use crate::log::parse_time;
+use crate::process::{ProcessInfo, open_files};
 use crate::sqlite::{self, Stamp};
+
+/// 保存先の中の、DB の場所
+const DATABASE: &str = "userdata/statev2.sqlite";
+
+/// `t3` コマンドで動くサーバーと、そこから各ツールを動かすプロセスか。
+pub fn is_t3(process: &ProcessInfo) -> bool {
+    process.name == "t3"
+}
+
+/// サーバーが開いている DB。
+pub(crate) fn databases_of(pid: u32) -> Vec<String> {
+    let mut files = open_files(pid);
+    files.retain(|path| path.ends_with(DATABASE));
+    files.sort();
+    files.dedup();
+    files
+        .iter()
+        .map(|path| path.display().to_string())
+        .collect()
+}
+
+/// DB の場所から分かる、T3 Code の保存先。`--base-dir` か `T3CODE_HOME` で変えられる。
+pub fn t3_home(database: &str) -> Option<&Path> {
+    let database = Path::new(database);
+    database
+        .ancestors()
+        .nth(2)
+        .filter(|_| database.ends_with(DATABASE))
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct T3Thread {
@@ -21,6 +52,8 @@ pub struct T3Thread {
     pub worktree: Option<PathBuf>,
     /// 利用者がこのスレッドを最後に見た時刻
     pub visited_at: Option<Millis>,
+    /// このスレッドを記録している保存先
+    pub home: Arc<Path>,
 }
 
 /// 終わるまで、スレッドを完了とみなさない裏の処理。
@@ -88,32 +121,81 @@ pub fn environment_id(home: &Path) -> Option<String> {
     (!id.is_empty()).then(|| id.to_owned())
 }
 
+/// 1つの保存先から、最後に読めた内容。
+#[derive(Debug)]
+struct Source {
+    home: PathBuf,
+    stamp: Stamp,
+    data: Arc<T3Data>,
+}
+
 /// DB が変わったときだけ読み直す。読めない間は、最後に読めた内容を使う。
 #[derive(Debug, Default)]
 pub struct T3Reader {
-    stamp: Option<(PathBuf, Stamp)>,
-    data: T3Data,
+    sources: Vec<Source>,
+    /// すべての保存先を合わせたもの。1つだけなら、写しを作らない
+    data: Arc<T3Data>,
 }
 
 impl T3Reader {
-    pub fn refresh(&mut self, home: &Path) -> &T3Data {
-        let path = home.join("userdata/statev2.sqlite");
-        if !sqlite::is_open(&path) {
-            return &self.data;
+    pub fn refresh(&mut self, homes: &[PathBuf]) -> &T3Data {
+        let count = self.sources.len();
+        self.sources.retain(|source| homes.contains(&source.home));
+        let mut is_changed = self.sources.len() != count;
+        for home in homes {
+            is_changed |= self.reread(home);
         }
-        let stamp = (path.clone(), sqlite::stamp(&path));
-        if self.stamp.as_ref() != Some(&stamp)
-            && let Ok(data) = sqlite::read_open(&path, read)
-        {
-            self.data = data;
-            self.stamp = Some(stamp);
+        if is_changed {
+            self.data = match &self.sources[..] {
+                [only] => Arc::clone(&only.data),
+                sources => Arc::new(joined(sources)),
+            };
         }
         &self.data
     }
+
+    /// 読み直したら `true`
+    fn reread(&mut self, home: &Path) -> bool {
+        let path = home.join(DATABASE);
+        if !sqlite::is_open(&path) {
+            return false;
+        }
+        let stamp = sqlite::stamp(&path);
+        let known = self.sources.iter().position(|source| source.home == home);
+        if known.is_some_and(|index| self.sources[index].stamp == stamp) {
+            return false;
+        }
+        let Ok(data) = sqlite::read_open(&path, |db| read(db, home)) else {
+            return false;
+        };
+        let source = Source {
+            home: home.to_owned(),
+            stamp,
+            data: Arc::new(data),
+        };
+        match known {
+            Some(index) => self.sources[index] = source,
+            None => self.sources.push(source),
+        }
+        true
+    }
 }
 
-fn read(db: &Connection) -> rusqlite::Result<T3Data> {
+fn joined(sources: &[Source]) -> T3Data {
+    let mut all = T3Data::default();
+    for data in sources.iter().map(|source| T3Data::clone(&source.data)) {
+        all.natives.extend(data.natives);
+        all.threads.extend(data.threads);
+        all.children.extend(data.children);
+        all.asking.extend(data.asking);
+        all.pending.extend(data.pending);
+    }
+    all
+}
+
+fn read(db: &Connection, home: &Path) -> rusqlite::Result<T3Data> {
     let mut data = T3Data::default();
+    let home = Arc::from(home);
 
     // 同じセッションに複数の記録があれば、新しいほうを使う。
     let mut query = db.prepare(
@@ -154,6 +236,7 @@ fn read(db: &Connection) -> rusqlite::Result<T3Data> {
             is_side_chat: row.get::<_, Option<bool>>(5)?.unwrap_or_default(),
             worktree: worktree.map(PathBuf::from),
             visited_at: visited_at.as_deref().and_then(parse_time),
+            home: Arc::clone(&home),
         };
         Ok((row.get::<_, String>(0)?, thread))
     })?;
@@ -233,7 +316,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let db = database(dir.path());
         let mut reader = T3Reader::default();
-        let data = reader.refresh(dir.path());
+        let data = reader.refresh(&[dir.path().to_owned()]);
 
         let (id, thread) = data.thread_of("n1").unwrap();
         assert_eq!((id, thread.title.as_deref()), ("new", Some("親の作業")));
@@ -257,7 +340,12 @@ mod tests {
         drop(db);
         let files = || fs::read_dir(dir.path().join("userdata")).unwrap().count();
         assert_eq!(files(), 1);
-        assert!(reader.refresh(dir.path()).thread_of("n1").is_some());
+        assert!(
+            reader
+                .refresh(&[dir.path().to_owned()])
+                .thread_of("n1")
+                .is_some()
+        );
         assert_eq!(files(), 1);
     }
 
@@ -294,7 +382,7 @@ mod tests {
             }
             let before = files();
             assert_eq!(before.len(), 3);
-            let data = reader.refresh(&home);
+            let data = reader.refresh(std::slice::from_ref(&home));
             assert_eq!(data.threads["new"].title.as_deref(), Some(title));
             assert!(files() == before);
         }
@@ -305,7 +393,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let db = database(dir.path());
         let mut reader = T3Reader::default();
-        assert!(reader.refresh(dir.path()).asking.is_empty());
+        assert!(reader.refresh(&[dir.path().to_owned()]).asking.is_empty());
         db.execute_batch(
             "CREATE TABLE orchestration_v2_projection_runtime_requests (thread_id, status, created_at);
             INSERT INTO orchestration_v2_projection_runtime_requests VALUES
@@ -315,8 +403,53 @@ mod tests {
               ('kid', 'cancelled', '1970-01-01T00:00:03.000Z');",
         )
         .unwrap();
-        let asking = &reader.refresh(dir.path()).asking;
+        let asking = &reader.refresh(&[dir.path().to_owned()]).asking;
         assert_eq!(asking, &HashMap::from([("new".to_owned(), 2000)]));
+    }
+
+    #[test]
+    fn threads_of_every_server_are_found_even_after_one_stops() {
+        let dir = tempfile::tempdir().unwrap();
+        let homes = ["desktop", "server"].map(|name| dir.path().join(name));
+        let [desktop, server] = homes.each_ref().map(|home| database(home));
+        server
+            .execute_batch(
+                r#"UPDATE orchestration_v2_projection_provider_threads
+                SET thread_id = 's-' || thread_id,
+                    payload_json = replace(payload_json, '"n1"', '"s1"');
+                UPDATE orchestration_v2_projection_threads
+                SET thread_id = 's-' || thread_id, title = 'サーバーの作業';"#,
+            )
+            .unwrap();
+        let mut reader = T3Reader::default();
+        let mut found = |homes: &[PathBuf]| {
+            let data = reader.refresh(homes);
+            ["n1", "s1"].map(|id| {
+                let (_, thread) = data.thread_of(id)?;
+                Some((thread.title.clone()?, thread.home.to_path_buf()))
+            })
+        };
+        let own = Some(("親の作業".to_owned(), homes[0].clone()));
+        let other = Some(("サーバーの作業".to_owned(), homes[1].clone()));
+        assert_eq!(found(&homes[..1]), [own.clone(), None]);
+        assert_eq!(found(&homes), [own.clone(), other.clone()]);
+
+        // 片方が止まっても、もう片方が変わっても、最後に読めた内容を使う。
+        drop(desktop);
+        server
+            .execute_batch("UPDATE orchestration_v2_projection_subagents SET status = 'idle'")
+            .unwrap();
+        assert_eq!(found(&homes), [own, other]);
+        assert_eq!(found(&[]), [None, None]);
+    }
+
+    #[test]
+    fn a_home_is_known_by_the_database_in_it() {
+        let home = |path| t3_home(path).map(Path::to_owned);
+        let found = home("/srv/t3/userdata/statev2.sqlite");
+        assert_eq!(found.as_deref(), Some(Path::new("/srv/t3")));
+        assert_eq!(home("/srv/t3/dev/statev2.sqlite"), None);
+        assert_eq!(home("/srv/t3/userdata/server-owner.sqlite"), None);
     }
 
     #[test]
@@ -324,11 +457,19 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let db = database(dir.path());
         let mut reader = T3Reader::default();
-        reader.refresh(dir.path());
+        reader.refresh(&[dir.path().to_owned()]);
         db.execute_batch("DROP TABLE orchestration_v2_projection_subagents")
             .unwrap();
-        assert!(reader.refresh(dir.path()).thread_of("n1").is_some());
-        assert_eq!(T3Reader::default().refresh(dir.path()), &T3Data::default());
+        assert!(
+            reader
+                .refresh(&[dir.path().to_owned()])
+                .thread_of("n1")
+                .is_some()
+        );
+        assert_eq!(
+            T3Reader::default().refresh(&[dir.path().to_owned()]),
+            &T3Data::default()
+        );
     }
 
     #[test]

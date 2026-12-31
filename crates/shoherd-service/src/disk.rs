@@ -232,7 +232,10 @@ impl Service {
             Harness::OpenCode,
         ];
         let skip = tools.iter().flat_map(|harness| homes.of(*harness));
-        let skip: Vec<_> = skip.chain([&*homes.t3]).map(Path::to_owned).collect();
+        let skip: Vec<_> = skip
+            .chain(homes.t3.iter().map(PathBuf::as_path))
+            .map(Path::to_owned)
+            .collect();
         let (tools, folders) = thread::scope(|scope| {
             let tools = scope.spawn(|| tool_data(homes, &home, &sources, &tally));
             let mut commands = lock(&self.disk.commands);

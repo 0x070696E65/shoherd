@@ -70,7 +70,7 @@ pub use process::{
     ProcessInfo, ProcessPlace, ProcessSource, ProcessTable, SystemProcesses, is_codex,
 };
 pub use servers::mcp_hosts;
-pub use t3::{T3Child, T3Data, T3Pending, T3Reader, T3Thread, environment_id};
+pub use t3::{T3Child, T3Data, T3Pending, T3Reader, T3Thread, environment_id, is_t3, t3_home};
 pub use tally::Tally;
 #[cfg(unix)]
 pub use terminal::open_terminal;
@@ -82,7 +82,8 @@ pub use traffic::{Moment, SystemTraffic, TrafficSource};
 pub struct HarnessHomes {
     pub claude: PathBuf,
     pub codex: PathBuf,
-    pub t3: PathBuf,
+    /// T3 Code。最初が、ふだん使うもの。サーバーごとに分けられる
+    pub t3: Vec<PathBuf>,
     pub cmux: PathBuf,
     pub gemini: PathBuf,
     pub grok: PathBuf,
@@ -93,7 +94,7 @@ pub struct HarnessHomes {
 }
 
 impl HarnessHomes {
-    /// 環境変数 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`GROK_HOME`、`XDG_DATA_HOME` を優先し、なければホームの中の決まった場所を使う。
+    /// 環境変数 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`GROK_HOME`、`T3CODE_HOME`、`XDG_DATA_HOME` を優先し、なければホームの中の決まった場所を使う。
     pub fn from_env() -> io::Result<Self> {
         let home = env::home_dir().ok_or_else(|| {
             io::Error::new(io::ErrorKind::NotFound, "cannot find the home directory")
@@ -104,6 +105,7 @@ impl HarnessHomes {
             env::var_os("CLAUDE_CONFIG_DIR"),
             env::var_os("CODEX_HOME"),
             env::var_os("GROK_HOME"),
+            env::var_os("T3CODE_HOME"),
             env::var_os("XDG_DATA_HOME"),
         ))
     }
@@ -113,6 +115,7 @@ impl HarnessHomes {
         claude: Option<OsString>,
         codex: Option<OsString>,
         grok: Option<OsString>,
+        t3: Option<OsString>,
         data: Option<OsString>,
     ) -> Self {
         let pick = |value: Option<OsString>, default: &str| {
@@ -124,7 +127,7 @@ impl HarnessHomes {
         Self {
             claude: pick(claude, ".claude"),
             codex: pick(codex, ".codex"),
-            t3: home.join(".t3"),
+            t3: vec![pick(t3, ".t3")],
             cmux: home.join(".cmuxterm"),
             gemini: home.join(".gemini"),
             grok: pick(grok, ".grok"),
@@ -280,7 +283,7 @@ mod tests {
     #[test]
     fn counts_only_log_files_under_each_harness() {
         let home = tempfile::tempdir().unwrap();
-        let homes = HarnessHomes::resolve(home.path(), None, None, None, None);
+        let homes = HarnessHomes::resolve(home.path(), None, None, None, None, None);
         write(homes.claude.join("projects/-projects-my-app/a.jsonl"));
         write(
             homes
@@ -323,7 +326,7 @@ mod tests {
     #[test]
     fn missing_directory_is_reported_as_missing() {
         let home = tempfile::tempdir().unwrap();
-        let homes = HarnessHomes::resolve(home.path(), None, None, None, None);
+        let homes = HarnessHomes::resolve(home.path(), None, None, None, None, None);
 
         assert!(
             detect_log_sources(&homes)
@@ -336,7 +339,7 @@ mod tests {
     #[test]
     fn symbolic_links_are_not_followed() {
         let home = tempfile::tempdir().unwrap();
-        let homes = HarnessHomes::resolve(home.path(), None, None, None, None);
+        let homes = HarnessHomes::resolve(home.path(), None, None, None, None, None);
         write(homes.claude.join("projects/app/a.jsonl"));
         std::os::unix::fs::symlink(
             homes.claude.join("projects"),
@@ -360,11 +363,13 @@ mod tests {
             Some("/data/claude".into()),
             Some("".into()),
             None,
+            Some("/data/t3".into()),
             Some("/data/share".into()),
         );
 
         assert_eq!(homes.claude, Path::new("/data/claude"));
         assert_eq!(homes.codex, Path::new("/home/me/.codex"));
+        assert_eq!(homes.t3, [Path::new("/data/t3")]);
         assert_eq!(homes.opencode, Path::new("/data/share/opencode"));
     }
 }

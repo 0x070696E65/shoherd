@@ -34,8 +34,12 @@ const LAG: Millis = 5_000;
 /// 会話を保存しているフォルダ。名前は、DB の `app_data_dir` と同じになる。
 pub(crate) fn folders(homes: &HarnessHomes) -> Vec<PathBuf> {
     let own = ["antigravity-cli", "antigravity"].map(|app| homes.gemini.join(app));
-    let accounts = entries(&homes.t3.join("userdata/providers/antigravity"), true);
-    let t3 = accounts.map(|(account, _)| account.join("antigravity-acp"));
+    let accounts = |home: &PathBuf| entries(&home.join("userdata/providers/antigravity"), true);
+    let t3 = homes
+        .t3
+        .iter()
+        .flat_map(accounts)
+        .map(|(account, _)| account.join("antigravity-acp"));
     own.into_iter().chain(t3).collect()
 }
 
@@ -678,9 +682,7 @@ mod tests {
         assert!(!reader.conversation(&log("c1")).unwrap().waiting);
 
         // T3 Code から動かしたものは、T3 Code のフォルダにある。
-        let t3 = homes
-            .t3
-            .join("userdata/providers/antigravity/a/antigravity-acp");
+        let t3 = homes.t3[0].join("userdata/providers/antigravity/a/antigravity-acp");
         let copy = t3.join("conversation_summaries.db");
         fs::create_dir_all(&t3).unwrap();
         db.execute("VACUUM INTO ?", [copy.to_str().unwrap()])

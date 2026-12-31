@@ -54,8 +54,6 @@ pub fn tool_data(
         (DiskSource::ClaudeCode, homes.claude.clone()),
         (DiskSource::Codex, homes.codex.clone()),
         (DiskSource::Codex, data("Codex")),
-        (DiskSource::T3Code, homes.t3.clone()),
-        (DiskSource::T3Code, homes.t3.join("userdata")),
         (DiskSource::T3Code, data("t3code-v2")),
         (DiskSource::ClaudeDesktop, claude_desktop_home(home)),
         (DiskSource::Cmux, homes.cmux.clone()),
@@ -79,7 +77,10 @@ pub fn tool_data(
         };
         Some((source, path.clone()))
     });
-    let opened: Vec<_> = opened.into_iter().chain(others).collect();
+    let t3 = homes.t3.iter();
+    let t3 = t3.flat_map(|home| [home.clone(), home.join("userdata")]);
+    let t3 = t3.map(|path| (DiskSource::T3Code, path));
+    let opened: Vec<_> = t3.chain(opened).chain(others).collect();
 
     let mut places = Vec::new();
     for (source, root) in &opened {
@@ -261,7 +262,7 @@ mod tests {
         HarnessHomes {
             claude: home.join(".claude"),
             codex: home.join(".codex"),
-            t3: home.join(".t3"),
+            t3: vec![home.join(".t3")],
             cmux: home.join(".cmuxterm"),
             gemini: home.join(".gemini"),
             grok: home.join(".grok"),
@@ -285,8 +286,8 @@ mod tests {
         write(homes.codex.join("memories_v2/m.md"), 9000);
         write(homes.codex.join("a.sqlite"), 9000);
         write(homes.codex.join("a.sqlite-wal"), 100);
-        write(homes.t3.join("worktrees/w/f"), 9000);
-        write(homes.t3.join("userdata/logs/l"), 9000);
+        write(homes.t3[0].join("worktrees/w/f"), 9000);
+        write(homes.t3[0].join("userdata/logs/l"), 9000);
         write(claude_desktop_home(home).join("vm_bundles/v"), 90_000);
         write(claude_desktop_home(home).join("Code Cache/c"), 9000);
         write(claude_desktop_home(home).join("GPUCache/c"), 90_000);
@@ -296,15 +297,11 @@ mod tests {
         write(home.join(".cache/codex-runtimes/a"), 9000);
         write(home.join(".local/share/claude/versions/1"), 9000);
         write(
-            homes
-                .t3
-                .join("userdata/providers/antigravity/a/antigravity-acp/conversations/c.db"),
+            homes.t3[0].join("userdata/providers/antigravity/a/antigravity-acp/conversations/c.db"),
             9000,
         );
         write(
-            homes
-                .t3
-                .join("userdata/providers/antigravity/a/antigravity-acp/bin/agy"),
+            homes.t3[0].join("userdata/providers/antigravity/a/antigravity-acp/bin/agy"),
             9000,
         );
         write(homes.gemini.join("antigravity-cli/brain/c/t.jsonl"), 9000);

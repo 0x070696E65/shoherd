@@ -148,7 +148,7 @@ mod tests {
         let homes = HarnessHomes {
             claude: dir.path().join("claude"),
             codex: dir.path().join("codex"),
-            t3: dir.path().join("t3"),
+            t3: vec![dir.path().join("t3")],
             cmux: dir.path().join("cmux"),
             gemini: dir.path().join("gemini"),
             grok: dir.path().join("grok"),

@@ -51,7 +51,7 @@ impl World {
         let homes = HarnessHomes {
             claude: dir.path().join("claude"),
             codex: dir.path().join("codex"),
-            t3: dir.path().join("t3"),
+            t3: vec![dir.path().join("t3")],
             cmux: dir.path().join("cmux"),
             gemini: dir.path().join("gemini"),
             grok: dir.path().join("grok"),
@@ -391,6 +391,61 @@ fn codex_threads_use_the_index_and_hide_subagents() {
     };
     world.store.update_settings(off).unwrap();
     assert!(world.sessions(0).is_empty());
+}
+
+/// 画面のない PC では、T3 Code を `t3` コマンドで動かす。保存先も変えられる。
+#[test]
+fn a_thread_of_the_t3_command_has_its_name_and_its_server() {
+    let mut world = World::new();
+    let repo = world.repo("api");
+    let log = (world.dir.path()).join("codex/sessions/2026/12/24/rollout-main.jsonl");
+    let meta = json!({"id": "main", "cwd": repo, "originator": "T3 Code"});
+    let line = |kind: &str, payload: Value| json!({"timestamp": time(0), "type": kind, "payload": payload});
+    let start = json!({"type": "task_started"});
+    let lines = [line("session_meta", meta), line("event_msg", start)];
+    world.append(&log, START, &lines);
+
+    let database = world.dir.path().join("srv/t3/userdata/statev2.sqlite");
+    fs::create_dir_all(database.parent().unwrap()).unwrap();
+    let db = rusqlite::Connection::open(&database).unwrap();
+    db.execute_batch(
+        r#"PRAGMA journal_mode = WAL;
+        CREATE TABLE orchestration_v2_projection_provider_threads (thread_id, updated_at, payload_json);
+        CREATE TABLE orchestration_v2_projection_threads (thread_id, title, payload_json);
+        CREATE TABLE orchestration_v2_projection_subagents (thread_id, status, started_at);
+        INSERT INTO orchestration_v2_projection_provider_threads VALUES
+          ('t', '1', '{"nativeThreadRef":{"nativeId":"main"}}');
+        INSERT INTO orchestration_v2_projection_threads VALUES ('t', 'サーバーの作業', '{}');"#,
+    )
+    .unwrap();
+    let process = |pid, parent, name: &str, args: &[&str]| ProcessInfo {
+        pid,
+        parent: Some(parent),
+        group: Some(pid),
+        name: name.into(),
+        args: args.iter().map(ToString::to_string).collect(),
+        memory: 1 << 20,
+        ..ProcessInfo::default()
+    };
+    let t3 = "/home/me/.t3/runtime/versions/1/t3";
+    let mut server = process(20, 1, "t3", &[t3, "serve"]);
+    server.conversations = vec![database.display().to_string()];
+    *world.processes.0.lock().unwrap() = vec![
+        server,
+        process(21, 20, "t3", &[t3, "__process-launcher"]),
+        process(22, 21, "codex", &["codex", "app-server"]),
+    ];
+
+    let sessions = world.sessions(0);
+    assert_eq!(sessions[0].title.as_deref(), Some("サーバーの作業"));
+    let view = &sessions[0].process;
+    assert_eq!((view.state, view.pid), (ProcessState::Shared, Some(22)));
+    assert_eq!(view.memory, Some(1 << 20));
+
+    // サーバーを止めた後も、名前は残る。
+    world.processes.0.lock().unwrap().clear();
+    let sessions = world.sessions(1);
+    assert_eq!(sessions[0].title.as_deref(), Some("サーバーの作業"));
 }
 
 #[test]

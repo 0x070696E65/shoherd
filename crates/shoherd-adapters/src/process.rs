@@ -9,6 +9,7 @@ use crate::codex;
 use crate::gpu::{self, GpuMeter};
 use crate::grok::{self, is_grok};
 use crate::opencode::{self, OPENCODE, is_opencode};
+use crate::t3::{self, is_t3};
 #[cfg(target_os = "macos")]
 use shoherd_core::Kin;
 use shoherd_core::{Machine, Millis};
@@ -32,7 +33,7 @@ pub struct ProcessInfo {
     pub gpu: f32,
     pub memory: u64,
     /// 開いている会話の ID。agy、Antigravity、Grok、Codex のプロセスでだけ調べる。
-    /// OpenCode では、開いている DB の場所
+    /// OpenCode と T3 Code では、開いている DB の場所
     pub conversations: Vec<String>,
 }
 
@@ -252,6 +253,8 @@ impl ProcessSource for SystemProcesses {
                 info.conversations = codex::conversations_of(pid);
             } else if is_opencode(&info) {
                 info.conversations = opencode::databases_of(pid);
+            } else if is_t3(&info) {
+                info.conversations = t3::databases_of(pid);
             }
             info
         });

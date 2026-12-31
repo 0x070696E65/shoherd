@@ -714,7 +714,7 @@ mod tests {
             let homes = HarnessHomes {
                 claude: home.join(".claude"),
                 codex: home.join(".codex"),
-                t3: home.join(".t3"),
+                t3: vec![home.join(".t3")],
                 cmux: home.join(".cmuxterm"),
                 gemini: home.join(".gemini"),
                 grok: home.join(".grok"),

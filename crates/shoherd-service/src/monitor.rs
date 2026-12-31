@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use shoherd_adapters::{
     AgyReader, ClaudeProcess, CmuxReader, CmuxSurface, CodexServers, GrokReader, HarnessHomes,
     LogFile, LogTail, OpenCodeReader, ProcessPlace, ProcessSource, ProcessTable, T3Reader,
-    claude_processes, codex_thread_names, opencode_database, recent_logs,
+    T3Thread, claude_processes, codex_thread_names, is_t3, opencode_database, recent_logs, t3_home,
 };
 use shoherd_core::{
     Alert, AlertKind, AlertTracker, Footprint, Harness, Millis, Origin, Recent, Session, Snapshot,
@@ -126,8 +126,9 @@ impl Monitor {
         }
         self.last_tick = Some(now);
 
-        let homes = settings.homes(&self.detected);
         let scan = self.scan(store, now);
+        self.follow_t3(scan.table.as_ref());
+        let homes = settings.homes(&self.detected);
         self.read_logs(&homes, settings, &scan, now);
         // 会話ログの後に読む。先に読むと、その間に始まった処理の途中の発言を、完了と間違える。
         if settings.agy {
@@ -303,8 +304,7 @@ impl Monitor {
 
     /// T3 Code で、ハーネスのセッションに対応するスレッドを最後に見た時刻。
     pub fn t3_visited(&mut self, homes: &HarnessHomes, session_id: &str) -> Option<Millis> {
-        let (_, thread) = self.t3.refresh(&homes.t3).thread_of(session_id)?;
-        thread.visited_at
+        self.t3_thread(homes, session_id)?.1.visited_at
     }
 
     /// ハーネスのセッションが動いている、または最後に動いていた cmux の画面。
@@ -312,19 +312,21 @@ impl Monitor {
         self.cmux.refresh(&homes.cmux).get(session_id).cloned()
     }
 
-    /// ハーネスのセッションに対応する、T3 Code のスレッド ID。
-    pub fn t3_thread(&mut self, homes: &HarnessHomes, session_id: &str) -> Option<String> {
-        let (id, _) = self.t3.refresh(&homes.t3).thread_of(session_id)?;
-        Some(id.to_owned())
+    /// ハーネスのセッションに対応する、T3 Code のスレッドの ID と内容。
+    pub fn t3_thread(
+        &mut self,
+        homes: &HarnessHomes,
+        session_id: &str,
+    ) -> Option<(&str, &T3Thread)> {
+        self.t3.refresh(&homes.t3).thread_of(session_id)
     }
 
     /// T3 Code が作り、今も残っている作業ツリーと、そのスレッド名。
     pub fn t3_worktrees(&mut self, homes: &HarnessHomes) -> Vec<(PathBuf, Option<String>)> {
-        let inside = homes.t3.join("worktrees");
         let mut found: HashMap<PathBuf, Option<String>> = HashMap::new();
         for thread in self.t3.refresh(&homes.t3).threads.values() {
             if let Some(path) = &thread.worktree
-                && path.starts_with(&inside)
+                && path.starts_with(thread.home.join("worktrees"))
                 && path.is_dir()
             {
                 found.insert(path.clone(), thread.title.clone());
@@ -335,6 +337,22 @@ impl Monitor {
 
     pub fn detected_homes(&self) -> &HarnessHomes {
         &self.detected
+    }
+
+    /// `t3` コマンドのサーバーは、保存先を変えられる。開いている DB から見つけ、止まった後も覚えておく。
+    fn follow_t3(&mut self, table: Option<&ProcessTable>) {
+        let servers = table.into_iter().flat_map(ProcessTable::iter);
+        let servers = servers.filter(|process| is_t3(process));
+        let databases = servers.flat_map(|process| &process.conversations);
+        for home in databases.filter_map(|database| t3_home(database)) {
+            // 開いているファイルの場所は、リンクをたどった先になる。
+            let is_same = |known: &PathBuf| {
+                known == home || known.canonicalize().is_ok_and(|known| known == home)
+            };
+            if !self.detected.t3.iter().any(is_same) {
+                self.detected.t3.push(home.to_owned());
+            }
+        }
     }
 
     fn read_logs(&mut self, homes: &HarnessHomes, settings: &Settings, scan: &Scan, now: Millis) {

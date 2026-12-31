@@ -344,9 +344,10 @@ impl Service {
             Origin::ChatGpt => Some(link("codex://threads", &[id])),
             Origin::T3Code => {
                 let homes = self.homes();
-                let environment = environment_id(&homes.t3)?;
-                let thread = self.lock_monitor().t3_thread(&homes, id)?;
-                Some(link("t3code://threads", &[&environment, &thread]))
+                let mut monitor = self.lock_monitor();
+                let (thread, found) = monitor.t3_thread(&homes, id)?;
+                let environment = environment_id(&found.home)?;
+                Some(link("t3code://threads", &[&environment, thread]))
             }
             Origin::Cmux => {
                 let homes = self.homes();

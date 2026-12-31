@@ -780,7 +780,7 @@ pub(crate) mod tests {
         HarnessHomes {
             claude: dir.join("claude"),
             codex: dir.join("codex"),
-            t3: dir.join("t3"),
+            t3: vec![dir.join("t3")],
             cmux: dir.join("cmux"),
             gemini: dir.join("gemini"),
             grok: dir.join("grok"),
@@ -899,7 +899,7 @@ pub(crate) mod tests {
         let homes = homes(dir.path());
         let cli = homes.gemini.join("antigravity-cli");
         let t3 = "userdata/providers/antigravity/a/antigravity-acp";
-        let t3 = homes.t3.join(t3);
+        let t3 = homes.t3[0].join(t3);
         let rows = [
             (1, "/w/api", None),
             (2, "", None),
