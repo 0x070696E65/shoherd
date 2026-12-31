@@ -212,6 +212,14 @@ impl Service {
         alerts
     }
 
+    /// 一覧だけを作り直す。設定も通信の記録も書かず、何も知らせない。
+    pub(crate) fn survey(&self) {
+        let mut monitor = self.lock_monitor();
+        self.lock_store().refresh();
+        let (snapshot, _) = monitor.tick(&self.store(), (self.ports.now)());
+        *lock(&self.snapshot) = Arc::new(snapshot);
+    }
+
     pub fn snapshot(&self) -> Arc<Snapshot> {
         lock(&self.snapshot).clone()
     }
@@ -220,6 +228,7 @@ impl Service {
         lock(&self.store).settings().clone()
     }
 
+    /// 設定の全体を置き換える。ほかのプロセスが同時に変えることはないので、アプリからだけ呼ぶ。
     pub fn update_settings(&self, mut settings: Settings) -> Result<Settings, Error> {
         if let Some(home) = &self.ports.home {
             settings.expand(home);

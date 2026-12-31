@@ -157,7 +157,7 @@ Grok が裏に回したコマンドは、応答の後も Grok が見ているの
 
 ### T3 Code
 
-`~/.t3/userdata/statev2.sqlite` の次の表だけを読む。
+`~/.t3/userdata/statev2.sqlite` の次の表だけを読む。`t3` コマンドのサーバーは保存先を変えられるので、動いているサーバーが開いている DB も探し、いくつあっても合わせて読む（[0.2.0 の対応方針](V0.2.0.md#t3-code-の保存先)）。
 
 - `orchestration_v2_projection_provider_threads`: ハーネスのセッション ID（`payload_json.nativeThreadRef.nativeId`）と `thread_id`
 - `orchestration_v2_projection_threads`: `title`、`worktree_path`、`payload_json.lineage`（`parentThreadId`、`relationshipToParent`）。`fork` は委譲ではないので、`subagent` だけを子とみなす
@@ -166,7 +166,7 @@ Grok が裏に回したコマンドは、応答の後も Grok が見ているの
 
 使う項目だけを `json_extract` で取り出し、DB か `-wal` の更新時刻が変わったときだけ問い合わせる（全項目を読むと1回37ミリ秒、必要な項目だけなら5〜8ミリ秒だった）。
 
-読めなかったときは最後に読めた内容を使い、それもなければ T3 Code の情報なしで監視を続ける。T3 Code の終了後は `-wal` がなく、読み取り専用で開けないことがある。`mode=ro` だけでは SQLite が `-shm` を書き換えるので、`readonly_shm=1` も付ける。
+読めなかったときは最後に読めた内容を使い、それもなければ T3 Code の情報なしで監視を続ける。T3 Code の終了後は `-wal` がなく、読み取り専用で開けないことがある。このときは `immutable=1` で読み、答えを待っているスレッドと裏の処理は、サーバーと一緒に終わったものとして使わない。`mode=ro` だけでは SQLite が `-shm` を書き換えるので、`readonly_shm=1` も付ける。
 
 ## 3. 構成
 
@@ -209,7 +209,9 @@ apps/lp                  公式サイト。HTML を書き出して配り、ア�
 
 技術構成では SQLite を候補にしていたが、v0.1 で永続化するのは設定、除外リスト、行の色、ShoHerd から終了したセッションの印（30日）だけなので、JSON ファイル1つにする。
 
-保存先は macOS が `~/Library/Application Support/app.product.shoherd/`、Linux が `$XDG_CONFIG_HOME/shoherd/`。`XDG_CONFIG_HOME` がなければ `~/.config` を使う。書き込むのはアプリだけで、CLI は読むだけにする（除外は CLI にも効く）。一時ファイルに書いてから置き換える。壊れていた場合は `settings.json.broken` に退避し、初期値で起動する。
+保存先は macOS が `~/Library/Application Support/app.product.shoherd/`、Linux が `$XDG_CONFIG_HOME/shoherd/`。`XDG_CONFIG_HOME` がなければ `~/.config` を使う。一時ファイルに書いてから置き換える。壊れていた場合は初期値で動き、次に保存するときに `settings.json.broken` へ退避する。
+
+アプリと `shoherd` コマンドの両方が書く。保存するときは、`settings.json.lock` に OS の鍵（`flock`）をかけ、読み直してから変える。鍵は、持っているプロセスが止まれば外れる。アプリは監視のたびに更新時刻を見て、変わっていれば読み直す。設定そのものを変えるのはアプリだけで、コマンドが変えるのは、監視対象外と行の色に限る。決まりは `specs/Settings.tla` に書く。
 
 表示条件と手動の並び順は画面だけの都合なので、WebView の localStorage に置く。
 

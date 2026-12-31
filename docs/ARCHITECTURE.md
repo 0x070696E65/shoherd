@@ -28,7 +28,7 @@ flowchart TB
     direction LR
     APP["デスクトップアプリ<br/>Tauri + React"]
     TRAY["トレイ・通知<br/>効果音"]
-    CLI["shoherd コマンド<br/>status / watch"]
+    CLI["shoherd コマンド<br/>status / watch / context"]
   end
 ```
 
@@ -39,7 +39,7 @@ flowchart TB
 | `shoherd-service` | 2秒ごとの監視、設定と通信の記録の保存、ツールを開く・終了・ゴミ箱 | 画面の都合を持つ |
 | `apps/desktop`（Rust 側） | 画面との受け渡し、トレイ、通知 | 判定 |
 | `apps/desktop`（React 側） | 表示、絞り込み、並び替え | ファイルやプロセスに触る |
-| `shoherd-cli` | ターミナルへの表示 | 設定の書き込み |
+| `shoherd-cli` | ターミナルへの表示 | 削除、プロセスの終了、ログイン、設定の変更（監視から外すことと、色だけは変えられる） |
 
 ## 2. 監視の流れ
 
@@ -143,9 +143,19 @@ flowchart TD
   H -->|押さない| J["通常の判定に戻す"]
 ```
 
+### コマンドと MCP に公開する操作
+
+コマンドと MCP は `Service` を直接使わず、`PublicApi`（`public.rs`）だけを使う。削除とプロセスの終了は、次の3つで防ぐ。
+
+1. `PublicApi` に、その操作がない。`shoherd-cli` から `Service` などを使うと、Clippy（`crates/shoherd-cli/clippy.toml`）が止める。
+2. `PublicApi` は、`Service` を読み取り専用で作る。
+3. ゴミ箱とシグナルの代わりに、いつも断る部品（`refused.rs`）を渡す。
+
+すべての操作を呼んでも、ファイルとプロセスが変わらないことを `crates/shoherd-e2e/tests/public.rs` で確かめる。
+
 ## 5. テストの構成
 
-状態の移り変わり（通知、終了、ゴミ箱、Codex の対応付け、通信の記録、アプリの更新など）は、実装の前に `specs/` の TLA+ で検査する。
+状態の移り変わり（通知、終了、ゴミ箱、Codex の対応付け、通信の記録、設定の保存、アプリの更新など）は、実装の前に `specs/` の TLA+ で検査する。
 
 本物の削除と終了は、どのテストでも実行しない。
 

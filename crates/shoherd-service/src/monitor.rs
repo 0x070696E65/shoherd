@@ -322,14 +322,20 @@ impl Monitor {
     }
 
     /// T3 Code が作り、今も残っている作業ツリーと、そのスレッド名。
+    ///
+    /// 容量の画面からゴミ箱へ移せるので、DB に書かれた場所をそのまま信じない。`..` やリンクをたどった先が、
+    /// 保存先の `worktrees` の中にあるものだけを返す。
     pub fn t3_worktrees(&mut self, homes: &HarnessHomes) -> Vec<(PathBuf, Option<String>)> {
         let mut found: HashMap<PathBuf, Option<String>> = HashMap::new();
         for thread in self.t3.refresh(&homes.t3).threads.values() {
-            if let Some(path) = &thread.worktree
-                && path.starts_with(thread.home.join("worktrees"))
+            let inside = thread.home.join("worktrees").canonicalize();
+            let path = thread.worktree.as_ref().map(|path| path.canonicalize());
+            if let (Ok(inside), Some(Ok(path))) = (inside, path)
+                && path != inside
+                && path.starts_with(&inside)
                 && path.is_dir()
             {
-                found.insert(path.clone(), thread.title.clone());
+                found.insert(path, thread.title.clone());
             }
         }
         found.into_iter().collect()

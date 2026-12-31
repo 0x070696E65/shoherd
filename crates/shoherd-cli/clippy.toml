@@ -1,0 +1,8 @@
+# コマンドと MCP から、削除やプロセスの終了を呼べないようにする。使ってよい操作は PublicApi にある。
+disallowed-types = [
+  { path = "shoherd_service::Service", reason = "PublicApi を使う" },
+  { path = "shoherd_service::Request", reason = "画面からの依頼は、公開していない操作を含む" },
+  { path = "shoherd_service::SystemTrash", reason = "削除は公開しない" },
+  { path = "shoherd_service::SystemSignals", reason = "プロセスの終了は公開しない" },
+  { path = "shoherd_service::SystemAgent", reason = "ログインと会話の削除は公開しない" },
+]

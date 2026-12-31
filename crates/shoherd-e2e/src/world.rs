@@ -11,7 +11,7 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 use shoherd_adapters::HarnessHomes;
 use shoherd_core::Millis;
-use shoherd_service::{Ports, Service};
+use shoherd_service::{Ports, PublicApi, PublicPorts, Service};
 
 use crate::fake::Fake;
 
@@ -83,6 +83,18 @@ impl World {
             ports,
             read_only,
         )
+    }
+
+    /// `shoherd` コマンドと MCP の入口。アプリと同じ設定のフォルダを使う。
+    pub fn public(&self) -> PublicApi {
+        let ports = PublicPorts {
+            opener: Box::new(self.fake.clone()),
+            now: Box::new(now),
+            home: Some(self.root.join("work")),
+            system_language: "ja".into(),
+        };
+        let config = self.root.join("config");
+        PublicApi::new(self.homes(), &config, Box::new(self.fake.clone()), ports)
     }
 
     /// Git のリポジトリに見えるフォルダ。

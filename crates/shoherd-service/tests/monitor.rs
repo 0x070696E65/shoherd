@@ -448,6 +448,49 @@ fn a_thread_of_the_t3_command_has_its_name_and_its_server() {
     assert_eq!(sessions[0].title.as_deref(), Some("サーバーの作業"));
 }
 
+/// 作業ツリーはゴミ箱に移せるので、DB の書き方で、ほかのフォルダを指せないようにする。
+#[test]
+fn only_worktrees_inside_the_home_of_t3_code_are_found() {
+    let mut world = World::new();
+    let home = world.dir.path().join("t3");
+    let trees = home.join("worktrees");
+    let outside = world.dir.path().join("important");
+    for folder in [&trees.join("app/fix"), &outside, &home.join("userdata")] {
+        fs::create_dir_all(folder).unwrap();
+    }
+    std::os::unix::fs::symlink(&outside, trees.join("link")).unwrap();
+    let db = rusqlite::Connection::open(home.join("userdata/statev2.sqlite")).unwrap();
+    db.execute_batch(
+        "PRAGMA journal_mode = WAL;
+        CREATE TABLE orchestration_v2_projection_provider_threads (thread_id, updated_at, payload_json);
+        CREATE TABLE orchestration_v2_projection_threads (thread_id, title, payload_json);
+        CREATE TABLE orchestration_v2_projection_subagents (thread_id, status, started_at);",
+    )
+    .unwrap();
+    let places = [
+        trees.join("app/fix"),
+        trees.join("../../important"),
+        trees.join("link"),
+        trees.join("app/.."),
+        trees.join("missing"),
+        outside,
+    ];
+    for (number, place) in places.iter().enumerate() {
+        let payload = json!({ "worktreePath": place }).to_string();
+        db.execute(
+            "INSERT INTO orchestration_v2_projection_threads VALUES (?, 'x', ?)",
+            (number.to_string(), payload),
+        )
+        .unwrap();
+    }
+
+    world.tick(0);
+    let homes = world.monitor.detected_homes().clone();
+    let found = world.monitor.t3_worktrees(&homes);
+    let own = trees.join("app/fix").canonicalize().unwrap();
+    assert_eq!(found, [(own, Some("x".to_owned()))]);
+}
+
 #[test]
 fn writing_subagents_keep_the_parent_active() {
     let mut world = World::new();

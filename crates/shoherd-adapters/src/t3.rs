@@ -157,7 +157,7 @@ impl T3Reader {
     /// 読み直したら `true`
     fn reread(&mut self, home: &Path) -> bool {
         let path = home.join(DATABASE);
-        if !sqlite::is_open(&path) {
+        if !path.exists() {
             return false;
         }
         let stamp = sqlite::stamp(&path);
@@ -165,9 +165,16 @@ impl T3Reader {
         if known.is_some_and(|index| self.sources[index].stamp == stamp) {
             return false;
         }
-        let Ok(data) = sqlite::read_open(&path, |db| read(db, home)) else {
+        // 止まっていても、スレッドの名前は分かる。
+        let is_open = sqlite::is_open(&path);
+        let Ok(mut data) = sqlite::read_any(&path, |db| read(db, home)) else {
             return false;
         };
+        if !is_open {
+            // 答えを待っていた会話も、裏の処理も、サーバーと一緒に終わっている。
+            data.asking.clear();
+            data.pending.clear();
+        }
         let source = Source {
             home: home.to_owned(),
             stamp,
@@ -405,6 +412,33 @@ mod tests {
         .unwrap();
         let asking = &reader.refresh(&[dir.path().to_owned()]).asking;
         assert_eq!(asking, &HashMap::from([("new".to_owned(), 2000)]));
+    }
+
+    #[test]
+    fn a_stopped_server_leaves_only_what_never_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let homes = [dir.path().to_owned()];
+        let db = database(dir.path());
+        db.execute_batch(
+            r#"CREATE TABLE orchestration_v2_projection_runtime_requests (thread_id, status, created_at);
+            INSERT INTO orchestration_v2_projection_runtime_requests VALUES
+              ('new', 'pending', '1970-01-01T00:00:01.000Z');
+            UPDATE orchestration_v2_projection_provider_threads
+            SET payload_json = '{"nativeThreadRef":{"nativeId":"n2"},"pendingBackgroundTasks":[{"kind":"subagent"}]}'
+            WHERE thread_id = 'kid';"#,
+        )
+        .unwrap();
+        let mut reader = T3Reader::default();
+        let held = |data: &T3Data| (data.asking.len(), data.pending.len());
+        assert_eq!(held(reader.refresh(&homes)), (1, 1));
+
+        drop(db);
+        for reader in [&mut reader, &mut T3Reader::default()] {
+            let data = reader.refresh(&homes);
+            assert_eq!(held(data), (0, 0));
+            let (_, thread) = data.thread_of("n1").unwrap();
+            assert_eq!(thread.title.as_deref(), Some("親の作業"));
+        }
     }
 
     #[test]
