@@ -12,6 +12,7 @@ mod commands;
 mod context;
 mod discover;
 mod disk;
+mod find;
 mod folders;
 pub mod git;
 mod gpu;
@@ -55,6 +56,7 @@ pub use disk::{
     Conversation, ConversationGroup, DiskScanner, FileStamp, Memory, Size, Stamps, children_of,
     conversation_at, conversation_stamps, folder_stamp, free_space, size_of, stamps_of,
 };
+pub use find::{FoundConversation, find_conversations};
 pub use folders::MadeFolder;
 pub use grok::{GrokConversation, GrokReader, is_grok};
 pub use log::{LogTail, codex_thread_names};

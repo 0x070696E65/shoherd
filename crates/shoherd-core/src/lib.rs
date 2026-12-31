@@ -14,6 +14,7 @@ mod load;
 mod mask;
 mod network;
 mod preset;
+mod report;
 mod session;
 mod sheep;
 mod text;
@@ -37,6 +38,7 @@ pub use network::{
     model_hosts,
 };
 pub use preset::{IconPreset, SoundPreset};
+pub use report::{CategoryReport, ContextReport, Count, Estimate, Source, ToolReport};
 pub use session::*;
 pub use sheep::sheep;
 pub use text::{display_line, first_line, plain_text};

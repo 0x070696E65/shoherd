@@ -22,3 +22,7 @@ clap.workspace = true
 jiff.workspace = true
 serde_json.workspace = true
 sys-locale.workspace = true
+
+[dev-dependencies]
+rusqlite.workspace = true
+tempfile.workspace = true

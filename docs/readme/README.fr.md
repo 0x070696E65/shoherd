@@ -140,7 +140,10 @@ La commande `shoherd` affiche les mêmes sessions dans un terminal.
 ```sh
 shoherd watch           # Affiche les sessions en continu (--once : une seule fois, --json : JSON)
 shoherd status          # Affiche où les données de chaque outil ont été trouvées
+shoherd context --session-id <ID> --json  # Volumes envoyés dans une session, sans le contenu
 ```
+
+`shoherd context` affiche en JSON les volumes de tokens et les noms des outils, sans le contenu de la conversation. [CLI-CONTEXT.md](../../CLI-CONTEXT.md) (en anglais) décrit la sortie, les erreurs et les limites.
 
 ## Confidentialité
 

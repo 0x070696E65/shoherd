@@ -140,7 +140,10 @@ cargo install --locked --path crates/shoherd-cli       # shoherd コマンド
 ```sh
 shoherd watch           # セッションを表示し続ける（--once で1回だけ、--json で JSON）
 shoherd status          # 各ツールのデータが見つかった場所を表示
+shoherd context --session-id <ID> --json  # 1つのセッションで送っている量（中身は出さない）
 ```
+
+`shoherd context` は、会話の中身を出さずに、トークン量とツール名を JSON で出します。出力、エラー、制限は [CLI-CONTEXT.ja.md](../CLI-CONTEXT.ja.md) にまとめています。
 
 ## プライバシー
 

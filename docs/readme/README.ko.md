@@ -140,7 +140,10 @@ cargo install --locked --path crates/shoherd-cli       # shoherd 명령
 ```sh
 shoherd watch           # 세션을 계속 표시 (--once: 한 번만, --json: JSON)
 shoherd status          # 각 도구의 데이터를 찾은 위치 표시
+shoherd context --session-id <ID> --json  # 한 세션에서 보내는 양 (내용은 제외)
 ```
+
+`shoherd context`는 대화 내용 없이 토큰 양과 도구 이름을 JSON으로 출력합니다. 출력, 오류, 제한 사항은 [CLI-CONTEXT.md](../../CLI-CONTEXT.md)(영어)에 정리되어 있습니다.
 
 ## 개인정보 보호
 
