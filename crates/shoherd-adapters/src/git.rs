@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Worktree {
     pub root: PathBuf,
+    /// 元のリポジトリの場所。`git worktree` で作った所でなければ、`root` と同じ
+    pub main: PathBuf,
     /// 元のリポジトリの名前。別の作業ツリーでも同じになる
     pub repository: String,
 }
@@ -22,6 +24,7 @@ pub fn worktree_of(path: &Path) -> Option<Worktree> {
     Some(Worktree {
         repository: name_of(&main)?,
         root,
+        main,
     })
 }
 

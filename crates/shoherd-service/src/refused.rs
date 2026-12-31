@@ -12,6 +12,7 @@ use shoherd_core::{Harness, Origin};
 use crate::agent::{Agent, Answer, AskError, Choice, Tool};
 use crate::inspect::Inspection;
 use crate::login::LoginRun;
+use crate::mcp_order::Order;
 use crate::notify::Tray;
 use crate::service::{Desktop, Error, PathPrompt};
 use crate::terminate::Signals;
@@ -57,7 +58,7 @@ impl Agent for Refused {
         false
     }
 
-    fn register(&self, _: &Tool, _: Option<&Path>) -> bool {
+    fn register(&self, _: &Order) -> bool {
         false
     }
 

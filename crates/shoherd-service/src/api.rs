@@ -158,14 +158,26 @@ pub enum Request {
         home: Option<PathBuf>,
     },
     /// ShoHerd を MCP のサーバーとして登録してあるツール
-    McpTools,
+    McpTools {
+        project: Option<PathBuf>,
+    },
+    /// 登録先に選べる、最近使ったプロジェクト
+    McpProjects,
+    PickMcpProject,
     /// そのとおりになったかを返す
     RegisterMcp {
         harness: Harness,
+        project: Option<PathBuf>,
         registered: bool,
+    },
+    /// 登録か解除のコマンドを、ターミナルで動かす
+    RunMcpCommand {
+        harness: Harness,
+        project: Option<PathBuf>,
     },
     OpenMcpConfig {
         harness: Harness,
+        project: Option<PathBuf>,
     },
     PickLogFolder {
         harness: Harness,
@@ -302,12 +314,20 @@ impl Service {
             } => json(&self.enter_login_code(harness, home.as_deref(), &code)?),
             Request::CancelLogin { harness } => json(&self.cancel_login(harness)),
             Request::Logout { harness, home } => json(&self.logout(harness, home.as_deref())?),
-            Request::McpTools => json(&self.mcp_tools()),
+            Request::McpTools { project } => json(&self.mcp_tools(project.as_deref())?),
+            Request::McpProjects => json(&self.mcp_projects()),
+            Request::PickMcpProject => json(&self.pick_mcp_project()?),
             Request::RegisterMcp {
                 harness,
+                project,
                 registered,
-            } => json(&self.register_mcp(harness, registered)?),
-            Request::OpenMcpConfig { harness } => json(&self.open_mcp_config(harness)?),
+            } => json(&self.register_mcp(harness, project.as_deref(), registered)?),
+            Request::RunMcpCommand { harness, project } => {
+                json(&self.run_mcp_command(harness, project.as_deref())?)
+            }
+            Request::OpenMcpConfig { harness, project } => {
+                json(&self.open_mcp_config(harness, project.as_deref())?)
+            }
             Request::PickLogFolder { harness } => json(&self.pick_log_folder(harness)?),
             Request::PickCommand { harness } => json(&self.pick_command(harness)?),
             Request::Autostart => json(&self.ports.desktop.autostart()?),

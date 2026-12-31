@@ -146,7 +146,7 @@ pub fn with_script(
 }
 
 /// シェルが何も読み替えない形にする。
-fn quoted(word: &str) -> String {
+pub fn quoted(word: &str) -> String {
     format!("'{}'", word.replace('\'', r"'\''"))
 }
 

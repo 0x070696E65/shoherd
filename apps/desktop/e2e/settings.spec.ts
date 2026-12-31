@@ -14,7 +14,8 @@ import {
 } from "./app";
 
 /** ツールの行。 */
-const provider = (page: Page, name: string) => page.locator(".provider", { hasText: name });
+const provider = (page: Page, name: string) =>
+  page.locator(".settings-section:not([hidden]) .provider", { hasText: name });
 const modelButton = (page: Page) => page.getByRole("button", { name: /^モデル: / });
 
 async function openProvider(page: Page, name: string) {

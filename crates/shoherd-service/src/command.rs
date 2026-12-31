@@ -18,11 +18,25 @@ const MARK: &str = "__SHOHERD_PATH__";
 
 /// `tool` を動かす準備。見つからなければ `None`
 pub fn prepare(tool: &Tool) -> Option<Command> {
-    let program = match &tool.command {
+    Some(with_environment(Command::new(program_of(tool)?), tool))
+}
+
+/// `script` をシェルで動かす準備。その中では、`tool` を名前だけで呼べる。
+pub fn shell(tool: &Tool, script: &str) -> Option<Command> {
+    program_of(tool)?;
+    let mut command = Command::new("/bin/sh");
+    command.args(["-c", script]);
+    Some(with_environment(command, tool))
+}
+
+fn program_of(tool: &Tool) -> Option<PathBuf> {
+    match &tool.command {
         Some(path) => Some(path.clone()).filter(|path| path.is_file()),
         None => find(tool.harness),
-    }?;
-    let mut command = Command::new(program);
+    }
+}
+
+fn with_environment(mut command: Command, tool: &Tool) -> Command {
     command.env("PATH", search_path());
     for (name, _) in env::vars_os() {
         let text = name.to_string_lossy();
@@ -39,7 +53,7 @@ pub fn prepare(tool: &Tool) -> Option<Command> {
             None => command.env_remove(variable),
         };
     }
-    Some(command)
+    command
 }
 
 /// データの場所を伝える環境変数。agy と OpenCode にはない。

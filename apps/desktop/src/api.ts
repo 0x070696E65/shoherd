@@ -368,6 +368,8 @@ export interface McpTool {
   installed: boolean;
   /** 登録してあるアカウント */
   registered: "all" | "some" | "none";
+  /** 登録するコマンド。すべてに登録してあれば、外すコマンド */
+  command: string | null;
 }
 
 export type LoginResult = "signed-in" | "failed" | "timed-out" | "cancelled";
@@ -613,11 +615,19 @@ export const api = {
   cancelLogin: (harness: Harness) => call<null>("cancel-login", { harness }),
   /** できなければ `false` */
   logout: (harness: Harness, home: string | null) => call<boolean>("logout", { harness, home }),
-  mcpTools: () => call<McpTool[]>("mcp-tools"),
+  /** `project` は登録先のプロジェクト。`null` なら、すべてのプロジェクト */
+  mcpTools: (project: string | null) => call<McpTool[]>("mcp-tools", { project }),
+  /** 最近使ったプロジェクト。新しい順 */
+  mcpProjects: () => call<string[]>("mcp-projects"),
+  pickMcpProject: () => call<string | null>("pick-mcp-project"),
   /** そのとおりにならなければ `false` */
-  registerMcp: (harness: Harness, registered: boolean) =>
-    call<boolean>("register-mcp", { harness, registered }),
-  openMcpConfig: (harness: Harness) => call<null>("open-mcp-config", { harness }),
+  registerMcp: (harness: Harness, project: string | null, registered: boolean) =>
+    call<boolean>("register-mcp", { harness, project, registered }),
+  /** `McpTool` の `command` を、ターミナルで動かす */
+  runMcpCommand: (harness: Harness, project: string | null) =>
+    call<null>("run-mcp-command", { harness, project }),
+  openMcpConfig: (harness: Harness, project: string | null) =>
+    call<null>("open-mcp-config", { harness, project }),
   pickLogFolder: (harness: Harness) => call<string | null>("pick-log-folder", { harness }),
   pickCommand: (harness: Harness) => call<string | null>("pick-command", { harness }),
   autostart: () => call<boolean>("autostart"),

@@ -1,11 +1,21 @@
 import { useId, useState, type ReactNode } from "react";
 import { isEnter } from "../common/keys";
 
+interface CardProps {
+  title: string;
+  /** 見出しの右に出すもの */
+  aside?: ReactNode;
+  children: ReactNode;
+}
+
 /** 見出しと、項目を1行ずつ並べた箱。 */
-export function Card({ title, children }: { title: string; children: ReactNode }) {
+export function Card({ title, aside, children }: CardProps) {
   return (
     <div className="card">
-      <h2>{title}</h2>
+      <div className="card-head">
+        <h2>{title}</h2>
+        {aside}
+      </div>
       <div className="card-rows">{children}</div>
     </div>
   );

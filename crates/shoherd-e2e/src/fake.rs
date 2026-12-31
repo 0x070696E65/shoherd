@@ -17,7 +17,7 @@ use shoherd_adapters::{
 use shoherd_core::{Harness, Machine, Millis, Origin};
 use shoherd_service::{
     Agent, Answer, AskError, Choice, Desktop, Destination, Effort, Error, Inspection, LoginRun,
-    Model, Offer, Opener, PathPrompt, Signals, Tool, Trash, Tray, Updater,
+    Model, Offer, Opener, Order, PathPrompt, Signals, Tool, Trash, Tray, Updater,
 };
 
 /// 起きたことの記録と、次に起こすこと。
@@ -350,17 +350,21 @@ impl Agent for Fake {
     }
 
     /// 本物と同じ場所に、同じ形で書く。Claude Code は、同じ名前があると断る。
-    fn register(&self, tool: &Tool, program: Option<&Path>) -> bool {
+    fn register(&self, order: &Order) -> bool {
         let mut state = self.state();
-        let home = tool
-            .home
-            .clone()
-            .filter(|home| home.starts_with(&self.root));
+        let (tool, program) = (&order.tool, order.program);
+        let home = (order.project.map(Path::to_owned)).or_else(|| tool.home.clone());
+        let home = home.filter(|home| home.starts_with(&self.root));
         let home = home.filter(|home| state.cannot_register_in.as_ref() != Some(home));
         let Some(home) = home.filter(|_| !state.cannot_register) else {
             return false;
         };
         let file = match tool.harness {
+            Harness::ClaudeCode if order.project.is_some() => home.join(".mcp.json"),
+            Harness::Codex if order.project.is_some() => home.join(".codex/config.toml"),
+            Harness::Grok if order.project.is_some() => home.join(".grok/config.toml"),
+            Harness::Agy if order.project.is_some() => home.join(".agents/mcp_config.json"),
+            Harness::OpenCode if order.project.is_some() => home.join("opencode.json"),
             Harness::ClaudeCode => home.join(".claude.json"),
             Harness::Codex | Harness::Grok => home.join("config.toml"),
             Harness::Agy => home.join("config/mcp_config.json"),

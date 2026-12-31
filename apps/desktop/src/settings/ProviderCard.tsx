@@ -1,5 +1,5 @@
-import { ChevronDown, Plus, X } from "lucide-react";
-import { Fragment, useId, useState } from "react";
+import { Plus, X } from "lucide-react";
+import { Fragment, useState } from "react";
 import {
   api,
   type Harness,
@@ -17,9 +17,9 @@ import { useToast } from "../common/toast";
 import { useEventListener } from "../effects/useEventListener";
 import { DownloadButton } from "./DownloadButton";
 import { Card, DraftInput } from "./fields";
+import { FoldRow } from "./FoldRow";
 import { LoginButton, LoginCode, LogoutButton, useIsLoggingIn } from "./LoginButton";
 import { isMissing, PROVIDER_NAMES, useProviders } from "./providers";
-import { ToolIcon } from "../common/ToolIcon";
 
 interface Tool {
   harness: Harness;
@@ -97,45 +97,34 @@ interface RowProps extends Omit<Props, "isShown"> {
 
 function Row({ tool, accounts, settings, info, change }: RowProps) {
   const t = useT();
-  const details = useId();
   const [isOpen, setIsOpen] = useState(false);
   const name = PROVIDER_NAMES[tool.harness];
   const main = accounts && (accounts[0] ?? null);
   return (
-    <div className="provider">
-      <div className="provider-head">
-        <button
-          type="button"
-          className="provider-toggle"
-          aria-expanded={isOpen}
-          aria-controls={details}
-          onClick={() => setIsOpen(!isOpen)}
-        >
-          <ToolIcon name={name} icon={info.toolIcons[tool.harness]} />
-          <span>
-            <span className="setting-label">{name}</span>
-            <State account={main} showsVersion />
-          </span>
-        </button>
-        {main && isMissing(main) && <DownloadButton link={tool.harness} name={name} />}
-        {main && !info.readOnly && <LoginButton account={main} />}
-        <input
-          className="switch"
-          type="checkbox"
-          role="switch"
-          aria-label={t("providers.watchTool", { tool: name })}
-          checked={settings[tool.watched]}
-          onChange={(event) => change({ [tool.watched]: event.target.checked })}
-        />
-        <ChevronDown className="provider-mark" size={16} aria-hidden />
-      </div>
-      {main && <LoginCode account={main} />}
-      {isOpen && (
-        <div className="provider-details" id={details}>
-          <Details {...{ tool, accounts, settings, info, change }} />
-        </div>
-      )}
-    </div>
+    <FoldRow
+      name={name}
+      icon={info.toolIcons[tool.harness]}
+      state={<State account={main} showsVersion />}
+      isOpen={isOpen}
+      onToggle={() => setIsOpen(!isOpen)}
+      actions={
+        <>
+          {main && isMissing(main) && <DownloadButton link={tool.harness} name={name} />}
+          {main && !info.readOnly && <LoginButton account={main} />}
+          <input
+            className="switch"
+            type="checkbox"
+            role="switch"
+            aria-label={t("providers.watchTool", { tool: name })}
+            checked={settings[tool.watched]}
+            onChange={(event) => change({ [tool.watched]: event.target.checked })}
+          />
+        </>
+      }
+      below={main && <LoginCode account={main} />}
+    >
+      <Details {...{ tool, accounts, settings, info, change }} />
+    </FoldRow>
   );
 }
 

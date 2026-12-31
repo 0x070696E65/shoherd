@@ -116,6 +116,20 @@ pub fn mcp_entry(
     configs.iter().find_map(|config| entry(config, name))
 }
 
+/// `harness` の、`project` の設定に登録してある `name`。どのアカウントでも、同じものが読まれる。
+pub fn project_mcp_entry(harness: Harness, project: &Path, name: &str) -> Option<McpEntry> {
+    let configs = match harness {
+        Harness::ClaudeCode => vec![json(&project.join(".mcp.json"))],
+        Harness::Codex => vec![toml(&project.join(".codex/config.toml"))],
+        Harness::Grok => vec![toml(&project.join(".grok/config.toml"))],
+        Harness::Agy => vec![json(&project.join(".agents/mcp_config.json"))],
+        Harness::OpenCode => ["opencode.jsonc", "opencode.json"]
+            .map(|file| with_comments(&project.join(file)))
+            .into(),
+    };
+    configs.iter().find_map(|config| entry(config, name))
+}
+
 fn entry(config: &Value, name: &str) -> Option<McpEntry> {
     let places = [
         &config["mcpServers"],

@@ -1,5 +1,6 @@
 //! CLI とアプリの入口。監視、設定、操作をまとめて持つ。
 
+use std::collections::HashSet;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -132,6 +133,8 @@ pub struct Service {
     resumed: Mutex<Resumed>,
     pub(crate) logins: Logins,
     pub(crate) registering: Mutex<()>,
+    /// MCP の登録先として、画面に出したか、利用者が選んだプロジェクト
+    pub(crate) projects: Mutex<HashSet<PathBuf>>,
     pub(crate) network: Network,
     pub(crate) made: MadeReadings,
     pub(crate) updates: Updates,
@@ -168,6 +171,7 @@ impl Service {
             resumed: Mutex::default(),
             logins: Logins::default(),
             registering: Mutex::default(),
+            projects: Mutex::default(),
             made: MadeReadings::default(),
             network: Network::new(config, Arc::clone(&ports.resolver)),
             updates: Updates::default(),
