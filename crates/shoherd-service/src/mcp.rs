@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use shoherd_adapters::git::worktree_of;
-use shoherd_adapters::{McpEntry, mcp_entry, project_mcp_entry};
+use shoherd_adapters::{McpEntry, mcp_entry, open_code_config, project_mcp_entries};
 use shoherd_core::Harness;
 
 use crate::agent::Tool;
@@ -162,10 +162,7 @@ impl Service {
         }
         let whole = self.homes().opencode_config;
         let folder = project.unwrap_or(&whole);
-        let mut files = ["opencode.jsonc", "opencode.json"]
-            .map(|name| folder.join(name))
-            .into_iter();
-        let file = files.find(|file| file.is_file()).ok_or(Error::NotFound)?;
+        let file = open_code_config(folder, NAME).ok_or(Error::NotFound)?;
         Ok(self.ports.opener.open(&Destination::Text(file))?)
     }
 
@@ -188,11 +185,11 @@ impl Service {
     fn mcp_slots(&self, harness: Harness, project: Option<&Path>) -> Vec<Slot> {
         let homes = self.homes();
         if let Some(project) = project {
-            let entry = project_mcp_entry(harness, project, NAME);
+            let entries = project_mcp_entries(harness, project, NAME);
             return vec![Slot {
                 tool: self.tool(harness, homes.main(harness)),
-                has_entry: entry.is_some(),
-                is_registered: entry.is_some_and(|entry| self.is_own(&entry)),
+                has_entry: !entries.is_empty(),
+                is_registered: !entries.is_empty() && entries.iter().all(|one| self.is_own(one)),
             }];
         }
         // ふだん使う場所と、使っている別のアカウントの場所。
@@ -228,7 +225,7 @@ impl Service {
         let is_same = |own: PathBuf| real(own).is_some_and(|own| real(program.into()) == Some(own));
         let program_is_own = program == NAME
             || Path::new(program).is_absolute() && own.into_iter().flatten().any(is_same);
-        entry.is_on && !entry.has_env && argument == "mcp" && program_is_own
+        entry.is_on && entry.is_plain && argument == "mcp" && program_is_own
     }
 }
 

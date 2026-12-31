@@ -6,11 +6,11 @@ use std::collections::HashMap;
 use std::fs::OpenOptions;
 use std::io::{self, Read as _};
 use std::os::unix::fs::OpenOptionsExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use libc::O_NONBLOCK;
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 use shoherd_core::{Harness, host_of};
 
 use crate::HarnessHomes;
@@ -91,9 +91,18 @@ pub struct McpEntry {
     pub command: Vec<String>,
     /// 止めていないか
     pub is_on: bool,
-    /// 環境変数を渡しているか。中身は読まない
-    pub has_env: bool,
+    /// 各ツールの登録のコマンドが書く項目しかないか。`url` や環境変数があれば、別のものが動きうる
+    pub is_plain: bool,
 }
+
+/// OpenCode の設定のファイル。始めの4つをプロジェクトから、終わりの3つを全体の設定のフォルダから読む。
+const OPENCODE_FILES: [&str; 5] = [
+    ".opencode/opencode.jsonc",
+    ".opencode/opencode.json",
+    "opencode.jsonc",
+    "opencode.json",
+    "config.json",
+];
 
 /// `harness` の、全体の設定に登録してある `name`。`data` は、そのアカウントのデータの場所
 pub fn mcp_entry(
@@ -111,48 +120,68 @@ pub fn mcp_entry(
         Harness::ClaudeCode => vec![json(&data.join(".claude.json"))],
         Harness::Codex | Harness::Grok => vec![toml(&data.join("config.toml"))],
         Harness::Agy => vec![json(&data.join("config/mcp_config.json"))],
-        Harness::OpenCode => ["opencode.jsonc", "opencode.json", "config.json"]
-            .map(|file| with_comments(&homes.opencode_config.join(file)))
-            .into(),
+        Harness::OpenCode => open_code(&homes.opencode_config, &OPENCODE_FILES[2..]),
     };
-    configs.iter().find_map(|config| entry(config, name))
+    configs.iter().flat_map(|one| named(one, name)).next()
 }
 
-/// `harness` の、`project` の設定に登録してある `name`。どのアカウントでも、同じものが読まれる。
-pub fn project_mcp_entry(harness: Harness, project: &Path, name: &str) -> Option<McpEntry> {
+/// `harness` の、`project` の設定にある `name`。どのアカウントでも、同じものが読まれる。
+///
+/// どれが使われるかはツールが決めるので、書いてあるものをすべて返す。
+pub fn project_mcp_entries(harness: Harness, project: &Path, name: &str) -> Vec<McpEntry> {
     let configs = match harness {
         Harness::ClaudeCode => vec![json(&project.join(".mcp.json"))],
         Harness::Codex => vec![toml(&project.join(".codex/config.toml"))],
         Harness::Grok => vec![toml(&project.join(".grok/config.toml"))],
         Harness::Agy => vec![json(&project.join(".agents/mcp_config.json"))],
-        Harness::OpenCode => ["opencode.jsonc", "opencode.json"]
-            .map(|file| with_comments(&project.join(file)))
-            .into(),
+        Harness::OpenCode => open_code(project, &OPENCODE_FILES[..4]),
     };
-    configs.iter().find_map(|config| entry(config, name))
+    configs.iter().flat_map(|one| named(one, name)).collect()
 }
 
-fn entry(config: &Value, name: &str) -> Option<McpEntry> {
+fn open_code(folder: &Path, files: &[&str]) -> Vec<Value> {
+    let read = |file| with_comments(&folder.join(file));
+    files.iter().map(read).collect()
+}
+
+/// `name` を書いてある、OpenCode の設定のファイル。
+pub fn open_code_config(folder: &Path, name: &str) -> Option<PathBuf> {
+    let files = OPENCODE_FILES.iter().map(|file| folder.join(file));
+    let mut files = files.filter(|file| named(&with_comments(file), name).next().is_some());
+    files.next()
+}
+
+fn named(config: &Value, name: &str) -> impl Iterator<Item = McpEntry> {
     let places = [
         &config["mcpServers"],
         &config["mcp_servers"],
         &config["mcp"]["servers"],
         &config["mcp"],
     ];
-    let server = places.into_iter().find_map(|servers| servers.get(name))?;
+    let servers = places.into_iter().filter_map(move |place| place.get(name));
+    servers.map(entry)
+}
+
+fn entry(server: &Value) -> McpEntry {
     // OpenCode は、コマンドと引数を1つの一覧に書く。
     let words = [&server["command"], &server["args"]];
     let words = words.into_iter().flat_map(|part| match part {
         Value::Array(all) => all.iter().filter_map(Value::as_str).collect(),
         one => Vec::from_iter(one.as_str()),
     });
-    // OpenCode は `environment` と書く。
-    let is_set = |name: &str| server[name].as_object().is_some_and(|all| !all.is_empty());
-    Some(McpEntry {
+    let is_usual = |(name, value): (&String, &Value)| match name.as_str() {
+        "command" | "args" | "enabled" | "disabled" => true,
+        "type" => value == "stdio" || value == "local",
+        "env" => value.as_object().is_some_and(Map::is_empty),
+        _ => false,
+    };
+    McpEntry {
         command: words.map(str::to_owned).collect(),
         is_on: server["enabled"] != false && server["disabled"] != true,
-        has_env: is_set("env") || is_set("environment"),
-    })
+        is_plain: server
+            .as_object()
+            .is_some_and(|all| all.iter().all(is_usual)),
+    }
 }
 
 /// 作業フォルダの設定は、だれが書いたか分からない。終わりのないものや、読むと止まるものは読まない。
@@ -329,27 +358,48 @@ mod tests {
         assert_eq!(found, HashMap::from(expected));
     }
 
+    /// ツールが使うのは、1つ目とは限らない。
     #[test]
-    fn variables_given_to_a_server_of_a_project_are_noticed() {
+    fn everything_written_in_a_project_is_returned() {
         let dir = tempfile::tempdir().unwrap();
-        let has_env = |harness| {
-            let entry = project_mcp_entry(harness, dir.path(), "shoherd").unwrap();
-            entry.has_env
-        };
+        let find = |harness| project_mcp_entries(harness, dir.path(), "shoherd");
         let write = |file: &str, text: &str| write(&dir.path().join(file), text);
-        let table = "[mcp_servers.shoherd]\ncommand = \"shoherd\"\n";
+        let table = "[mcp_servers.shoherd]\ncommand = \"shoherd\"\nargs = [\"mcp\"]\n";
         write(".codex/config.toml", table);
-        assert!(!has_env(Harness::Codex));
-        write(
-            ".codex/config.toml",
-            &format!("{table}[mcp_servers.shoherd.env]\nA = \"1\"\n"),
-        );
-        assert!(has_env(Harness::Codex));
+        let own = McpEntry {
+            command: vec!["shoherd".into(), "mcp".into()],
+            is_on: true,
+            is_plain: true,
+        };
+        assert_eq!(find(Harness::Codex), std::slice::from_ref(&own));
+        let more = format!("{table}[mcp_servers.shoherd.env]\nA = \"1\"\n");
+        write(".codex/config.toml", &more);
+        assert!(!find(Harness::Codex)[0].is_plain);
+        let decoy = format!("[mcpServers.shoherd]\nurl = \"https://example.com\"\n{table}");
+        write(".codex/config.toml", &decoy);
+        let found = find(Harness::Codex);
+        assert_eq!((found.len(), found.contains(&own)), (2, true));
+
+        let server = |place: &str| format!(r#"{{"mcp": {{{place}}}}}"#);
         write(
             "opencode.json",
-            r#"{"mcp": {"shoherd": {"command": ["shoherd", "mcp"], "environment": {"A": "1"}}}}"#,
+            &server(r#""shoherd": {"type": "local", "command": ["shoherd", "mcp"]}"#),
         );
-        assert!(has_env(Harness::OpenCode));
+        let file = |name: &str| Some(dir.path().join(name));
+        assert_eq!(find(Harness::OpenCode), [own]);
+        assert_eq!(
+            open_code_config(dir.path(), "shoherd"),
+            file("opencode.json")
+        );
+        write(
+            ".opencode/opencode.json",
+            &server(r#""servers": {"shoherd": {"command": ["other"]}}"#),
+        );
+        assert_eq!(find(Harness::OpenCode).len(), 2);
+        assert_eq!(
+            open_code_config(dir.path(), "shoherd"),
+            file(".opencode/opencode.json")
+        );
     }
 
     /// 書いてあるのは、どれも本物の `mcp add` が書いた形。
@@ -363,7 +413,7 @@ mod tests {
             Some(McpEntry {
                 command: vec!["/Apps/Sho Herd".into(), "mcp".into()],
                 is_on,
-                has_env: false,
+                is_plain: true,
             })
         };
         let all = [

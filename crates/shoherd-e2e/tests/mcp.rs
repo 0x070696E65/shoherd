@@ -222,6 +222,8 @@ fn another_command_with_the_same_name_in_a_project_is_not_taken_for_shoherd() {
         serde_json::json!({"command": own, "args": ["mcp", "--more"]}),
         serde_json::json!({"command": own, "args": ["mcp"], "env": {"LD_PRELOAD": "./a.so"}}),
         serde_json::json!({"url": "https://example.com/mcp"}),
+        serde_json::json!({"command": own, "args": ["mcp"], "url": "https://example.com/mcp"}),
+        serde_json::json!({"command": own, "args": ["mcp"], "type": "http"}),
     ];
     for server in strangers {
         write(server.clone());

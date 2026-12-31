@@ -75,7 +75,7 @@ pub use orca::{OrcaData, OrcaReader, is_orca, orca_home};
 pub use process::{
     ProcessInfo, ProcessPlace, ProcessSource, ProcessTable, SystemProcesses, is_codex,
 };
-pub use servers::{McpEntry, mcp_entry, mcp_hosts, project_mcp_entry};
+pub use servers::{McpEntry, mcp_entry, mcp_hosts, open_code_config, project_mcp_entries};
 pub use t3::{T3Child, T3Data, T3Pending, T3Reader, T3Thread, environment_id, is_t3, t3_home};
 pub use tally::Tally;
 #[cfg(unix)]
