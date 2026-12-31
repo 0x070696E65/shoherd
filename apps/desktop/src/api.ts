@@ -311,6 +311,8 @@ export interface Settings {
   iconMaker: Maker | null;
   /** 新しい版を自動で調べる */
   checkUpdates: boolean;
+  /** MCP でつないだエージェントに、会話とメモリの中身を渡す */
+  shareContents: boolean;
   welcomed: boolean;
 }
 

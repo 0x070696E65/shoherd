@@ -3,6 +3,7 @@ mod args;
 mod context;
 mod disk;
 mod history;
+mod mcp;
 mod network;
 mod sessions;
 mod text;
@@ -56,7 +57,7 @@ enum Command {
         #[command(flatten)]
         one: One,
         /// Open its folder in the file manager, a terminal or an editor instead
-        #[arg(long, value_parser = args::place())]
+        #[arg(long, value_parser = args::one_of::<OpenWith>())]
         with: Option<OpenWith>,
     },
     /// Stop watching sessions
@@ -67,7 +68,7 @@ enum Command {
     Label {
         #[command(flatten)]
         one: One,
-        #[arg(value_parser = args::color())]
+        #[arg(value_parser = args::one_of::<Chosen>())]
         color: Chosen,
     },
     /// Show what is being sent to the agent in a session
@@ -82,6 +83,8 @@ enum Command {
     Memory(disk::Memory),
     /// Show how much space AI agents use
     Storage(disk::Storage),
+    /// Let an agent use ShoHerd, as an MCP server on standard input and output
+    Mcp,
 }
 
 /// 色か、色なし。`Option` のままだと、clap が省略できる引数とみなす。
@@ -116,6 +119,10 @@ fn main() -> Result<ExitCode, Box<dyn Error>> {
             watch::run(*json, *once)?;
             return Ok(ExitCode::SUCCESS);
         }
+        Command::Mcp => {
+            mcp::serve()?;
+            return Ok(ExitCode::SUCCESS);
+        }
         Command::Context(wanted) => {
             if let Some(selector) = &wanted.session_id {
                 return context::report(selector);
@@ -130,7 +137,10 @@ fn main() -> Result<ExitCode, Box<dyn Error>> {
 /// 結果と、JSON で出すか。
 fn run(app: &App, command: &Command) -> (Outcome, bool) {
     match command {
-        Command::Status { .. } | Command::Watch { .. } => (Ok(String::new().into()), false),
+        // `main` が、`App` を作らずに動かす。
+        Command::Status { .. } | Command::Watch { .. } | Command::Mcp => {
+            (Ok(String::new().into()), false)
+        }
         Command::Sessions(wanted) => (sessions::list(app, wanted), wanted.json),
         Command::Session(one) => (sessions::show(app, &one.id, one.json), one.json),
         Command::Open { one, with } => (sessions::open(app, &one.id, *with, one.json), one.json),
@@ -202,7 +212,7 @@ mod tests {
             .collect();
         let agreed = [
             "status", "watch", "sessions", "session", "open", "exclude", "include", "label",
-            "context", "network", "files", "history", "memory", "storage",
+            "context", "network", "files", "history", "memory", "storage", "mcp",
         ];
         assert_eq!(names, agreed);
         Cli::command().debug_assert();

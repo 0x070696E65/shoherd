@@ -174,7 +174,7 @@ Grok が裏に回したコマンドは、応答の後も Grok が見ているの
 crates/shoherd-core      型、状態の判定、並び順に使う値、伏せ字、警告の重複抑制。入出力をしない
 crates/shoherd-adapters  ログ、プロセス、Git、T3 Code、容量の読み取り
 crates/shoherd-service   定期監視、設定の保存、操作（開く、終了、ゴミ箱）。CLI とアプリが使う
-crates/shoherd-cli       shoherd コマンド。読むことと、色を付ける、監視から外す、元のツールを開くことだけができる
+crates/shoherd-cli       shoherd コマンドと MCP サーバー。読むことと、色を付ける、監視から外す、元のツールを開くことだけができる
 crates/shoherd-e2e       E2E 用の HTTP サーバー。配布しない
 apps/desktop             Tauri（命令の受け渡し、トレイ、通知）と React（表示）
 apps/lp                  公式サイト。HTML を書き出して配り、アプリには含めない

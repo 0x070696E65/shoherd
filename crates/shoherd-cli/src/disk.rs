@@ -48,7 +48,7 @@ pub struct Storage {
 #[derive(Args)]
 pub struct Picked {
     /// Only data of this tool
-    #[arg(long, value_parser = args::source())]
+    #[arg(long, value_parser = args::one_of::<DiskSource>())]
     tool: Option<DiskSource>,
     #[command(flatten)]
     pub shown: Shown,

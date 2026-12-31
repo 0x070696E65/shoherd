@@ -27,6 +27,7 @@ rayon = "1.12"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSFileManager", "NSString", "NSURL"] }
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFDictionary", "CFNumber", "CFString"] }
 objc2-io-kit = { version = "0.3", default-features = false, features = ["std", "libc"] }
+rmcp = { version = "3", default-features = false, features = ["base64", "macros", "server", "transport-io"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 libc = "0.2"
 rustix = { version = "1", features = ["fs", "process", "pty", "stdio", "termios"] }
@@ -35,6 +36,7 @@ sys-locale = "0.3"
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 tempfile = "3"
 tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+tokio = { version = "1", features = ["macros", "rt", "signal", "sync"] }
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 
 [workspace.lints.clippy]

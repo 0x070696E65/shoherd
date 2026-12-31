@@ -15,30 +15,30 @@ use crate::watch::{header, render_session};
 #[derive(Args)]
 pub struct List {
     /// Only sessions in this state (can be repeated)
-    #[arg(long, value_parser = args::status())]
-    status: Vec<Status>,
+    #[arg(long, value_parser = args::one_of::<Status>())]
+    pub status: Vec<Status>,
     /// Only sessions of this tool
-    #[arg(long, value_parser = args::tool())]
-    tool: Option<Harness>,
+    #[arg(long, value_parser = args::one_of::<Harness>())]
+    pub tool: Option<Harness>,
     /// Only sessions whose folder contains this text
     #[arg(long)]
-    project: Option<String>,
+    pub project: Option<String>,
     /// Only sessions active within this time (30m, 24h, 7d)
     #[arg(long, value_parser = args::span)]
-    since: Option<Millis>,
+    pub since: Option<Millis>,
     /// Show at most this many
     #[arg(long)]
-    limit: Option<usize>,
+    pub limit: Option<usize>,
     /// Include sessions that are not watched
     #[arg(long)]
-    all: bool,
+    pub all: bool,
     /// Print JSON
     #[arg(long)]
     pub json: bool,
 }
 
 impl List {
-    fn accepts(&self, session: &Session, now: Millis) -> bool {
+    pub fn accepts(&self, session: &Session, now: Millis) -> bool {
         let is_in = |project: &String| {
             let cwd = session.cwd.as_deref().map(Path::to_string_lossy);
             session.project.contains(project) || cwd.is_some_and(|cwd| cwd.contains(project))

@@ -1,5 +1,7 @@
 //! `shoherd history`。保存されている会話の一覧と、その中身。
 
+use std::ops::Range;
+
 use clap::Args;
 use serde_json::json;
 use shoherd_core::{Harness, Millis, Remark};
@@ -19,7 +21,7 @@ pub struct Wanted {
     /// Conversation to read (its ID can be shortened). Lists conversations when omitted
     id: Option<String>,
     /// Only conversations of this tool
-    #[arg(long, value_parser = args::tool(), conflicts_with = "id")]
+    #[arg(long, value_parser = args::one_of::<Harness>(), conflicts_with = "id")]
     tool: Option<Harness>,
     /// Only conversations whose folder contains this text
     #[arg(long, conflicts_with = "id")]
@@ -112,9 +114,9 @@ fn read(app: &App, archive: &Archive, id: &str, wanted: &Wanted) -> Outcome {
     let count = remarks.len();
     let end = (wanted.before).map_or(count, |before| before.saturating_sub(1).min(count));
     let start = end.saturating_sub(wanted.limit(READ));
-    let shown = remarks[start..end].iter().zip(start + 1..);
+    let shown = &remarks[start..end];
     if wanted.json {
-        let messages = shown.map(|(remark, number)| {
+        let messages = shown.iter().zip(start + 1..).map(|(remark, number)| {
             json!({
                 "number": number,
                 "author": remark.author,
@@ -125,11 +127,7 @@ fn read(app: &App, archive: &Archive, id: &str, wanted: &Wanted) -> Outcome {
         let messages: Vec<_> = messages.collect();
         return json(&json!({"conversation": one, "messages": messages, "count": count}));
     }
-    let mut body = format!("{}\n{}\n", title(app, &one), about(app, &one));
-    for (remark, number) in shown {
-        body += &format!("\n{}\n", heading(app, remark, number, count));
-        body += &format!("{}\n", block(&remark.text));
-    }
+    let body = transcript(app, &one, &remarks, start..end);
     // 前の発言を読む書き方を、そのまま使える形で示す。
     let note = (start > 0).then(|| {
         let command = format!("shoherd history {id} --before {}", start + 1);
@@ -137,6 +135,17 @@ fn read(app: &App, archive: &Archive, id: &str, wanted: &Wanted) -> Outcome {
         app.text.fill("cli.earlier", &values)
     });
     Ok(Reply { body, note })
+}
+
+/// 題名と、`shown` の範囲の発言。発言には、始めから数えた番号を付ける。
+pub fn transcript(app: &App, one: &HistoryRow, remarks: &[Remark], shown: Range<usize>) -> String {
+    let mut body = format!("{}\n{}\n", title(app, one), about(app, one));
+    let numbers = shown.start + 1..;
+    for (remark, number) in remarks[shown].iter().zip(numbers) {
+        body += &format!("\n{}\n", heading(app, remark, number, remarks.len()));
+        body += &format!("{}\n", block(&remark.text));
+    }
+    body
 }
 
 fn heading(app: &App, remark: &Remark, number: usize, count: usize) -> String {

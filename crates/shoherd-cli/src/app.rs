@@ -69,7 +69,7 @@ impl Failure {
         json!({ "error": body })
     }
 
-    fn text(&self) -> String {
+    pub fn text(&self) -> String {
         let candidates = self.candidates.iter().take(MAX_CANDIDATES);
         let mut text = self.message.clone();
         for one in candidates {

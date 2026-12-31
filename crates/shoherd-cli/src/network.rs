@@ -17,7 +17,7 @@ pub struct Wanted {
     /// Session (its ID can be shortened)
     id: String,
     /// Only this kind of traffic
-    #[arg(long, value_parser = args::traffic())]
+    #[arg(long, value_parser = args::one_of::<ActionKind>())]
     kind: Option<ActionKind>,
     /// Show at most this many
     #[arg(long, default_value_t = LISTED)]
@@ -40,7 +40,11 @@ pub fn run(app: &App, wanted: &Wanted) -> Outcome {
     let view = view.map_err(|error| app.failure(&error))?;
     if let Some(row) = &wanted.row {
         let row = &view.rows[find(app, &view, row)?];
-        return contents(app, &session.id, row, wanted.json);
+        let contents = contents(app, &session.id, row)?;
+        if wanted.json {
+            return json(&json!({ "row": row, "contents": contents }));
+        }
+        return Ok(exchange(app, row, &contents).into());
     }
     let start = match &wanted.before {
         Some(row) => find(app, &view, row)? + 1,
@@ -82,7 +86,7 @@ pub fn run(app: &App, wanted: &Wanted) -> Outcome {
 }
 
 /// 縮めた ID の行の位置。
-fn find(app: &App, view: &NetworkView, given: &str) -> Result<usize, Failure> {
+pub fn find(app: &App, view: &NetworkView, given: &str) -> Result<usize, Failure> {
     let ids = || view.rows.iter().map(|row| row.exchange.id.as_str());
     let id = select(ids(), given).map_err(|found| {
         let missing = app.text.fill("cli.noMatch", &[("name", given)]);
@@ -112,7 +116,7 @@ fn describe(app: &App, row: &NetworkRow) -> String {
 }
 
 /// 何の通信か。言い方は画面と同じ。
-fn what(app: &App, action: &Action) -> String {
+pub fn what(app: &App, action: &Action) -> String {
     let text = app.text;
     let (name, about) = match action {
         Action::Model(call) => match &call.failure {
@@ -177,18 +181,19 @@ fn failed(app: &App, failure: &ModelFailure) -> String {
     }
 }
 
-fn contents(app: &App, session: &str, row: &NetworkRow, as_json: bool) -> Outcome {
+pub fn contents(app: &App, session: &str, row: &NetworkRow) -> Result<Contents, Failure> {
     let place = Place {
         at: row.exchange.at,
         id: row.exchange.id.clone(),
     };
     let contents = app.api.network_contents(session, &place);
-    let contents = contents.map_err(|error| app.failure(&error))?;
-    if as_json {
-        return json(&json!({ "row": row, "contents": contents }));
-    }
+    contents.map_err(|error| app.failure(&error))
+}
+
+/// 1行の、送ったものと受け取ったもの。
+pub fn exchange(app: &App, row: &NetworkRow, contents: &Contents) -> String {
     let mut body = describe(app, row) + "\n";
-    let Contents { sent, received, .. } = &contents;
+    let Contents { sent, received, .. } = contents;
     for (key, pieces) in [("network.sent", sent), ("network.received", received)] {
         body += &format!("\n── {}\n", app.text.get(key));
         if pieces.is_empty() {
@@ -198,7 +203,7 @@ fn contents(app: &App, session: &str, row: &NetworkRow, as_json: bool) -> Outcom
             body += &show(app, piece);
         }
     }
-    Ok(body.into())
+    body
 }
 
 fn show(app: &App, piece: &Piece) -> String {

@@ -103,6 +103,8 @@ pub struct Settings {
     pub icon_maker: Option<Maker>,
     /// 新しい版を自動で調べる
     pub check_updates: bool,
+    /// MCP でつないだエージェントに、会話とメモリの中身を渡す
+    pub share_contents: bool,
     pub welcomed: bool,
 }
 
@@ -152,6 +154,7 @@ impl Default for Settings {
             custom_icon: None,
             icon_maker: None,
             check_updates: true,
+            share_contents: true,
             welcomed: false,
         }
     }
@@ -458,7 +461,7 @@ impl Store {
         if !self.writable {
             return Err(io::Error::from(io::ErrorKind::PermissionDenied));
         }
-        let _lock = lock(&self.path, LOCK_WAIT)?;
+        let _lock = hold(&self.path.with_extension("json.lock"), LOCK_WAIT)?;
         // 覚えている内容を変えて書くと、別のプロセスが保存したものを消してしまう。
         match read(&self.path) {
             Ok((stored, stamp)) => {
@@ -483,16 +486,16 @@ impl Store {
     }
 }
 
-/// `path` を書くための鍵。捨てるか、プロセスが終わると外れる。
+/// `path` のファイルにかける、プロセスの間の鍵。捨てるか、プロセスが終わると外れる。
 ///
 /// 鍵のファイルは、ほかのプロセスが待っているかもしれないので消さない。
-fn lock(path: &Path, wait: Duration) -> io::Result<File> {
+pub(crate) fn hold(path: &Path, wait: Duration) -> io::Result<File> {
     fs::create_dir_all(path.parent().unwrap_or(Path::new(".")))?;
     let file = File::options()
         .create(true)
         .write(true)
         .truncate(false)
-        .open(path.with_extension("json.lock"))?;
+        .open(path)?;
     let started = Instant::now();
     loop {
         match file.try_lock() {
@@ -681,11 +684,11 @@ mod tests {
     fn a_store_gives_up_when_the_lock_is_never_released() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join(FILE_NAME);
-        let held = lock(&path, Duration::ZERO).unwrap();
-        let refused = lock(&path, Duration::from_millis(20)).unwrap_err();
+        let held = hold(&path, Duration::ZERO).unwrap();
+        let refused = hold(&path, Duration::from_millis(20)).unwrap_err();
         assert_eq!(refused.kind(), io::ErrorKind::TimedOut);
         drop(held);
-        lock(&path, Duration::ZERO).unwrap();
+        hold(&path, Duration::ZERO).unwrap();
     }
 
     /// 次のテストが、別のプロセスとして動かす。
@@ -695,7 +698,7 @@ mod tests {
         let Some(path) = env::var_os("SHOHERD_TEST_LOCK").map(PathBuf::from) else {
             return;
         };
-        let _lock = lock(&path, LOCK_WAIT).unwrap();
+        let _lock = hold(&path, LOCK_WAIT).unwrap();
         fs::write(path.with_extension("held"), "").unwrap();
         thread::sleep(Duration::from_secs(60));
     }
@@ -716,10 +719,10 @@ mod tests {
             assert!(started.elapsed() < Duration::from_secs(30), "鍵を持たない");
             thread::sleep(Duration::from_millis(5));
         }
-        assert!(lock(&path, Duration::ZERO).is_err());
+        assert!(hold(&path, Duration::ZERO).is_err());
         holder.kill().unwrap();
         holder.wait().unwrap();
-        lock(&path, Duration::ZERO).unwrap();
+        hold(&path, Duration::ZERO).unwrap();
     }
 
     #[test]

@@ -11,6 +11,7 @@ use serde::Serialize;
 use shoherd_adapters::{context_files, read_context};
 use shoherd_core::{Context, ContextEntry, ContextPart, Millis, PartKind, Session};
 
+use crate::handout;
 use crate::open::Destination;
 use crate::service::{Error, Service};
 
@@ -23,6 +24,27 @@ pub struct Reading {
     /// 読んだ記録の印
     pub mark: String,
     pub context: Context,
+}
+
+/// 全文と、項目ごとの場所。
+#[derive(Debug, Default, PartialEq)]
+pub struct Document {
+    pub text: String,
+    pub sections: Vec<Section>,
+}
+
+/// 項目が書かれている行。1から数え、始めの行は見出し。
+#[derive(Debug, PartialEq)]
+pub struct Section {
+    pub kind: PartKind,
+    pub first: usize,
+    pub last: usize,
+}
+
+impl Document {
+    fn lines(&self) -> usize {
+        self.text.matches('\n').count()
+    }
 }
 
 impl Service {
@@ -45,13 +67,17 @@ impl Service {
         let session = self.session(id)?;
         let context = read_context(session.harness, &self.log_of(&session)?)?;
         let path = self.config.join(FOLDER).join(file_name(&session));
-        write_private(&path, &self.document(session.title.as_deref(), &context))?;
+        let document = self.document(session.title.as_deref(), &context);
+        write_private(&path, &document.text)?;
         Ok(self.ports.opener.open(&Destination::Text(path))?)
     }
 
     /// 書き出したファイルを消す。会話の中身なので、アプリを終えた後に残さない。
+    ///
+    /// `shoherd mcp` が強制的に止められて残したものも、ここで消す。
     pub fn forget_contexts(&self) {
         let _ = fs::remove_dir_all(self.config.join(FOLDER));
+        handout::sweep(&self.config);
     }
 
     pub(crate) fn log_of(&self, session: &Session) -> Result<PathBuf, Error> {
@@ -61,16 +87,19 @@ impl Service {
         log.ok_or(Error::NotFound)
     }
 
-    pub(crate) fn document(&self, title: Option<&str>, context: &Context) -> String {
+    pub(crate) fn document(&self, title: Option<&str>, context: &Context) -> Document {
         let title = title.map_or_else(
             || self.message("session.untitled"),
             |title| title.replace('\n', " "),
         );
-        let mut text = format!("# {title}\n\n{}", self.context_outline(context));
+        let mut document = Document {
+            text: format!("# {title}\n\n{}", self.context_outline(context)),
+            sections: Vec::new(),
+        };
         for part in &context.parts {
-            self.write_part(&mut text, part, "##");
+            self.write_part(&mut document, part, "##");
         }
-        text
+        document
     }
 
     /// 合計と、項目ごとの量。
@@ -87,18 +116,30 @@ impl Service {
 
     /// 1つの項目だけの文書。
     pub(crate) fn part_document(&self, part: &ContextPart) -> String {
-        let mut text = format!("# {}\n", self.outline(part));
+        let mut document = Document {
+            text: format!("# {}\n", self.outline(part)),
+            sections: Vec::new(),
+        };
         for entry in &part.entries {
-            self.write_entry(&mut text, entry, "##");
+            self.write_entry(&mut document.text, entry, "##");
         }
         for inner in &part.parts {
-            self.write_part(&mut text, inner, "##");
+            self.write_part(&mut document, inner, "##");
         }
-        text
+        document.text
     }
 
     /// `mark` は、見出しの深さを表す `#`。
-    fn write_part(&self, text: &mut String, part: &ContextPart, mark: &str) {
+    fn write_part(&self, document: &mut Document, part: &ContextPart, mark: &str) {
+        let at = document.sections.len();
+        // 前の行の終わりに、空行と見出しが続く。
+        let first = document.lines() + 2;
+        document.sections.push(Section {
+            kind: part.kind,
+            first,
+            last: first,
+        });
+        let text = &mut document.text;
         let _ = write!(text, "\n{mark} {}\n", self.name(part.kind));
         if part.count == 0 {
             let _ = write!(text, "\n{}\n", self.message("context.missing"));
@@ -108,8 +149,9 @@ impl Service {
             self.write_entry(text, entry, &inner);
         }
         for part in &part.parts {
-            self.write_part(text, part, &inner);
+            self.write_part(document, part, &inner);
         }
+        document.sections[at].last = document.lines();
     }
 
     fn total(&self, context: &Context) -> String {
@@ -168,16 +210,15 @@ impl Service {
 
 /// 同じセッションを何度開いても、ファイルは増やさない。
 fn file_name(session: &Session) -> String {
-    let safe = |text: &str| -> String {
-        let is_safe = |c: char| c.is_alphanumeric() || "-_".contains(c);
-        let safe = text.chars().map(|c| if is_safe(c) { c } else { '-' });
-        safe.take(60).collect()
-    };
-    format!(
-        "{}-{}.md",
-        safe(&session.project),
-        safe(&session.session_id)
-    )
+    let (project, id) = (&session.project, &session.session_id);
+    format!("{}-{}.md", safe_name(project), safe_name(id))
+}
+
+/// ファイル名に使える文字だけにする。
+pub(crate) fn safe_name(text: &str) -> String {
+    let is_safe = |c: char| c.is_alphanumeric() || "-_".contains(c);
+    let safe = text.chars().map(|c| if is_safe(c) { c } else { '-' });
+    safe.take(60).collect()
 }
 
 /// すべてのファイルの、更新時刻と大きさ。どれかが書き換わると変わる。
@@ -195,14 +236,17 @@ pub(crate) fn mark_of(files: &[PathBuf]) -> String {
 
 pub(crate) fn write_private(path: &Path, text: &str) -> io::Result<()> {
     if let Some(folder) = path.parent() {
-        DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(folder)?;
+        private_folder(folder)?;
     }
     let mut options = OpenOptions::new();
     options.write(true).create(true).truncate(true).mode(0o600);
     options.open(path)?.write_all(text.as_bytes())
+}
+
+/// 本人だけが開けるフォルダ。
+pub(crate) fn private_folder(path: &Path) -> io::Result<()> {
+    let mut folder = DirBuilder::new();
+    folder.recursive(true).mode(0o700).create(path)
 }
 
 /// 画面と同じ「5.2k」の形にする。

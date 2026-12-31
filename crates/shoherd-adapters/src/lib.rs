@@ -17,6 +17,7 @@ mod folders;
 pub mod git;
 mod gpu;
 mod grok;
+mod heap;
 mod lines;
 mod log;
 mod made;
@@ -60,6 +61,7 @@ pub use disk::{
 pub use find::{FoundConversation, find_conversations};
 pub use folders::MadeFolder;
 pub use grok::{GrokConversation, GrokReader, is_grok};
+pub use heap::give_back_memory;
 pub use log::{LogTail, codex_thread_names, read_facts};
 pub use made::{Made, MadeReader};
 pub use names::{Resolver, SystemResolver};

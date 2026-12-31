@@ -14,9 +14,10 @@ use std::time::Duration;
 use shoherd_adapters::{HarnessHomes, ProcessSource, read_context};
 use shoherd_core::{
     ActionKind, Contents, Context, ContextPart, DiskFolder, DiskReport, DiskView, MarkColor,
-    Millis, Session, Snapshot,
+    Millis, Progress, Session, Snapshot,
 };
 
+use crate::context::Document;
 use crate::history::{Archive, History, HistoryFilter, HistoryRow};
 use crate::made::MadeView;
 use crate::network::{NetworkView, Place};
@@ -143,6 +144,11 @@ impl PublicApi {
         self.service.measure(view)
     }
 
+    /// ほかのスレッドで `disk` が調べている途中なら、その進み具合。
+    pub fn disk_progress(&self, view: DiskView) -> Option<Progress> {
+        self.service.disk_report(view).scanning
+    }
+
     /// `disk` で調べた行の、フォルダの中の1段分。
     pub fn disk_folder(&self, entry_id: &str, part: &str) -> Result<DiskFolder, Error> {
         self.service.disk_folder(entry_id, part)
@@ -156,7 +162,7 @@ impl PublicApi {
     }
 
     /// 今エージェントに送られている内容の全文を、画面の「コンテキストを開く」と同じ文書にする。
-    pub fn context_document(&self, title: Option<&str>, context: &Context) -> String {
+    pub fn context_document(&self, title: Option<&str>, context: &Context) -> Document {
         self.service.document(title, context)
     }
 

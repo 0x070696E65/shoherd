@@ -61,6 +61,7 @@
 | OS プロセス監視 | `sysinfo` または OS 固有 API | キャンセル後の残留プロセス検知（PID / 起動時刻 / 親子関係） |
 | Git worktree 調査 | `git` CLI 呼び出し または `gix` | 同一チェックアウト／別ブランチ衝突の検知 |
 | CLI 引数 | `clap` | `shoherd status` / `shoherd watch` など |
+| MCP サーバー | `rmcp`、`tokio` | `shoherd mcp`。接続の手順がある版（2025-11-25）とない版（2026-07-28）の両方に答える。`tokio` は1つのスレッドで動かし、調べる処理だけを別のスレッドに渡す |
 | トレイ・配置（Tauri） | `tauri`（`tray-icon`）+ `tauri-plugin-positioner` | メニューバー/トレイ直下へのポップオーバー表示、ドック非表示 |
 | 通知 | `tauri-plugin-notification` | 無進捗・残留プロセス・worktree 衝突・中断死の OS 通知 |
 | フロントエンド | TypeScript + Vite + React | チャート・テーブル・差分表示の生産性優先。初期は軽量な構成にする |

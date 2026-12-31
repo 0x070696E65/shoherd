@@ -159,7 +159,8 @@ pub fn status_key(status: Status) -> &'static str {
     }
 }
 
-fn summary(summary: &Summary, now: Millis, text: Text) -> String {
+/// 今していることか、止まっている理由。
+pub fn summary(summary: &Summary, now: Millis, text: Text) -> String {
     let tool = |call: &ToolCall| match &call.detail {
         Some(detail) => format!("{}: {detail}", call.name),
         None => call.name.clone(),

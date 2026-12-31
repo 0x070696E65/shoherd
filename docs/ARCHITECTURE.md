@@ -151,7 +151,23 @@ flowchart TD
 2. `PublicApi` は、`Service` を読み取り専用で作る。
 3. ゴミ箱とシグナルの代わりに、いつも断る部品（`refused.rs`）を渡す。
 
-すべての操作を呼んでも、ファイルとプロセスが変わらないことを `crates/shoherd-e2e/tests/public.rs` で確かめる。コマンドの名前が決めた一覧と同じことは、`shoherd-cli` の `main.rs` のテストで確かめる。
+すべての操作を呼んでも、ファイルとプロセスが変わらないことを `crates/shoherd-e2e/tests/public.rs` で確かめる。コマンドと MCP の道具の名前が決めた一覧と同じことは、`shoherd-cli` の `main.rs` と `mcp/mod.rs` のテストで確かめる。
+
+MCP（`shoherd mcp`）は、監視を続けず、呼ばれるたびに調べて手放す。会話の中身は結果に入れず、本人だけが読めるファイルに書き出してパスを返す。
+
+```mermaid
+sequenceDiagram
+  participant A as エージェント
+  participant M as shoherd mcp
+  participant F as 設定のフォルダの mcp/
+  A->>M: get_context（ID）
+  M->>M: 記録を読み、秘密の値を伏せる
+  M->>F: 全文を書き出す（0600）
+  M-->>A: 量、行の範囲、パス
+  A->>F: 要る行だけを読む
+  A->>M: 接続を閉じる
+  M->>F: 書き出したものを消す
+```
 
 保存された会話を読む操作は `history.rs` にある。`Archive` が全ツールの会話を1度だけ探し、ID の選択、一覧、発言、コンテキストの読み取りに使い回す。題名の一部は会話ログを読まないと分からないので、一覧に出す分だけを読む。
 

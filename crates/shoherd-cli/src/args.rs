@@ -4,93 +4,119 @@ use clap::builder::{PossibleValuesParser, TypedValueParser};
 use shoherd_core::{ActionKind, DiskSource, Harness, MarkColor, Millis, PartKind, Status};
 use shoherd_service::OpenWith;
 
+/// 名前で選ぶもの。コマンドの引数と MCP の道具で、同じ名前を使う。
+pub trait Named: Clone + Send + Sync + 'static {
+    fn choices() -> Vec<(&'static str, Self)>;
+
+    fn find(given: &str) -> Option<Self> {
+        let mut choices = Self::choices().into_iter();
+        choices
+            .find(|(name, _)| *name == given)
+            .map(|(_, value)| value)
+    }
+
+    fn names() -> Vec<&'static str> {
+        let choices = Self::choices().into_iter();
+        choices.map(|(name, _)| name).collect()
+    }
+}
+
 /// 名前の1つを選ばせ、値にする。
-fn one_of<T: Clone + Send + Sync + 'static, const N: usize>(
-    choices: [(&'static str, T); N],
-) -> impl TypedValueParser<Value = T> {
-    let names = PossibleValuesParser::new(choices.each_ref().map(|(name, _)| *name));
-    names.try_map(move |given| {
-        let mut choices = choices.iter();
-        let found = choices.find(|(name, _)| *name == given);
-        found.map(|(_, value)| value.clone()).ok_or("unknown name")
-    })
+pub fn one_of<T: Named>() -> impl TypedValueParser<Value = T> {
+    let names = PossibleValuesParser::new(T::names());
+    names.try_map(|given| T::find(&given).ok_or("unknown name"))
 }
 
-pub fn tool() -> impl TypedValueParser<Value = Harness> {
-    let tools = [
-        Harness::ClaudeCode,
-        Harness::Codex,
-        Harness::Agy,
-        Harness::Grok,
-        Harness::OpenCode,
-    ];
-    one_of(tools.map(|tool| (tool.key(), tool)))
+impl Named for Harness {
+    fn choices() -> Vec<(&'static str, Self)> {
+        let tools = [
+            Self::ClaudeCode,
+            Self::Codex,
+            Self::Agy,
+            Self::Grok,
+            Self::OpenCode,
+        ];
+        tools.map(|tool| (tool.key(), tool)).into()
+    }
 }
 
-pub fn source() -> impl TypedValueParser<Value = DiskSource> {
-    one_of(DiskSource::ALL.map(|source| (source.key(), source)))
+impl Named for DiskSource {
+    fn choices() -> Vec<(&'static str, Self)> {
+        Self::ALL.map(|source| (source.key(), source)).into()
+    }
 }
 
-pub fn status() -> impl TypedValueParser<Value = Status> {
-    one_of([
-        ("running", Status::Running),
-        ("compacting", Status::Compacting),
-        ("waiting", Status::Waiting),
-        ("stalled", Status::Stalled),
-        ("limited", Status::Limited),
-        ("orphan", Status::Orphan),
-        ("interrupted", Status::Interrupted),
-        ("stopped", Status::Stopped),
-        ("completed", Status::Completed),
-    ])
+impl Named for Status {
+    fn choices() -> Vec<(&'static str, Self)> {
+        vec![
+            ("running", Self::Running),
+            ("compacting", Self::Compacting),
+            ("waiting", Self::Waiting),
+            ("stalled", Self::Stalled),
+            ("limited", Self::Limited),
+            ("orphan", Self::Orphan),
+            ("interrupted", Self::Interrupted),
+            ("stopped", Self::Stopped),
+            ("completed", Self::Completed),
+        ]
+    }
 }
 
-pub fn color() -> impl TypedValueParser<Value = Option<MarkColor>> {
-    one_of([
-        ("red", Some(MarkColor::Red)),
-        ("orange", Some(MarkColor::Orange)),
-        ("yellow", Some(MarkColor::Yellow)),
-        ("green", Some(MarkColor::Green)),
-        ("blue", Some(MarkColor::Blue)),
-        ("purple", Some(MarkColor::Purple)),
-        ("gray", Some(MarkColor::Gray)),
-        ("none", None),
-    ])
+/// `none` で外す。
+impl Named for Option<MarkColor> {
+    fn choices() -> Vec<(&'static str, Self)> {
+        vec![
+            ("red", Some(MarkColor::Red)),
+            ("orange", Some(MarkColor::Orange)),
+            ("yellow", Some(MarkColor::Yellow)),
+            ("green", Some(MarkColor::Green)),
+            ("blue", Some(MarkColor::Blue)),
+            ("purple", Some(MarkColor::Purple)),
+            ("gray", Some(MarkColor::Gray)),
+            ("none", None),
+        ]
+    }
 }
 
-pub fn traffic() -> impl TypedValueParser<Value = ActionKind> {
-    let kinds = [
-        ActionKind::Model,
-        ActionKind::Mcp,
-        ActionKind::Web,
-        ActionKind::Command,
-        ActionKind::Other,
-    ];
-    one_of(kinds.map(|kind| (kind.key(), kind)))
+impl Named for ActionKind {
+    fn choices() -> Vec<(&'static str, Self)> {
+        let kinds = [
+            Self::Model,
+            Self::Mcp,
+            Self::Web,
+            Self::Command,
+            Self::Other,
+        ];
+        kinds.map(|kind| (kind.key(), kind)).into()
+    }
 }
 
-pub fn part() -> impl TypedValueParser<Value = PartKind> {
-    let parts = [
-        PartKind::Tools,
-        PartKind::System,
-        PartKind::Instructions,
-        PartKind::Summary,
-        PartKind::Skills,
-        PartKind::Messages,
-        PartKind::Remarks,
-        PartKind::Results,
-        PartKind::Added,
-        PartKind::PastSummaries,
-    ];
-    one_of(parts.map(|part| (part.key(), part)))
+impl Named for PartKind {
+    fn choices() -> Vec<(&'static str, Self)> {
+        let parts = [
+            Self::Tools,
+            Self::System,
+            Self::Instructions,
+            Self::Summary,
+            Self::Skills,
+            Self::Messages,
+            Self::Remarks,
+            Self::Results,
+            Self::Added,
+            Self::PastSummaries,
+        ];
+        parts.map(|part| (part.key(), part)).into()
+    }
 }
 
-pub fn place() -> impl TypedValueParser<Value = OpenWith> {
-    one_of([
-        ("files", OpenWith::Files),
-        ("terminal", OpenWith::Terminal),
-        ("editor", OpenWith::Editor),
-    ])
+impl Named for OpenWith {
+    fn choices() -> Vec<(&'static str, Self)> {
+        vec![
+            ("files", Self::Files),
+            ("terminal", Self::Terminal),
+            ("editor", Self::Editor),
+        ]
+    }
 }
 
 /// `30m`、`24h`、`7d`、`2w`

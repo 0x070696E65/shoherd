@@ -24,7 +24,7 @@ pub struct Wanted {
     #[arg(long, requires = "json", conflicts_with_all = ["id", "part", "full"])]
     pub session_id: Option<String>,
     /// Show the contents of one part
-    #[arg(long, value_parser = args::part(), conflicts_with = "full")]
+    #[arg(long, value_parser = args::one_of::<PartKind>(), conflicts_with = "full")]
     part: Option<PartKind>,
     /// Show everything as Markdown
     #[arg(long)]
@@ -35,11 +35,11 @@ pub struct Wanted {
 }
 
 /// 調べたセッションか、保存された会話。
-struct Source {
-    id: String,
-    harness: Harness,
-    title: Option<String>,
-    context: Context,
+pub struct Source {
+    pub id: String,
+    pub harness: Harness,
+    pub title: Option<String>,
+    pub context: Context,
 }
 
 pub fn run(app: &App, wanted: &Wanted) -> Outcome {
@@ -54,7 +54,7 @@ pub fn run(app: &App, wanted: &Wanted) -> Outcome {
             }));
         }
         let document = app.api.context_document(source.title.as_deref(), context);
-        return Ok(block(&document).into());
+        return Ok(block(&document.text).into());
     }
     if let Some(kind) = wanted.part {
         let part = part_of(&context.parts, kind)
@@ -78,7 +78,7 @@ pub fn run(app: &App, wanted: &Wanted) -> Outcome {
 }
 
 /// 一覧のセッションから探し、なければ保存された会話から探す。
-fn find(app: &App, given: &str) -> Result<Source, Failure> {
+pub fn find(app: &App, given: &str) -> Result<Source, Failure> {
     app.api.refresh();
     let listed = app.session(given);
     match listed {
