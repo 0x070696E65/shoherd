@@ -26,6 +26,26 @@ test("エージェントに登録すると、次のセッションから使え�
   await expect(codex).toContainText("未登録");
 });
 
+test("加えたアカウントに登録していなければ、足すことも、外すこともできる", async ({
+  page,
+  app,
+}) => {
+  await openSettings(page, "MCP");
+  await button(page, "Claude Code に登録").click();
+  const claude = tool(page, "Claude Code");
+  await expect(claude).toContainText("登録済み");
+  await app.control("account", { folder: "claude-work" });
+  await app.control("pick", { folder: "claude-work" });
+  await openSettings(page, "監視");
+  await page.locator(".provider", { hasText: "Claude Code" }).locator(".provider-head").click();
+  await saveSettings(page, () => button(page, "別のアカウントの保存先").click());
+  await openSettings(page, "MCP");
+  await expect(claude).toContainText("一部のアカウントだけ登録済み");
+  await expect(button(page, "Claude Code に登録")).toBeVisible();
+  await button(page, "Claude Code から解除").click();
+  await expect(claude).toContainText("未登録");
+});
+
 test("OpenCode は、設定のファイルを開いて外してもらう", async ({ page, app }) => {
   await app.control("install");
   await openSettings(page, "MCP");

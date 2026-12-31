@@ -52,7 +52,7 @@ pub use icon::IconPreviews;
 pub use inspect::{Inspection, Model};
 pub use login::{LoginResult, LoginRun};
 pub use made::MadeView;
-pub use mcp::McpTool;
+pub use mcp::{McpTool, Registered};
 pub use monitor::Monitor;
 pub use network::{NetworkRow, NetworkView, Part, Place};
 pub use notify::{Tray, TraySession, TrayUpdate, message};

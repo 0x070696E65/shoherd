@@ -366,7 +366,8 @@ export interface Provider {
 export interface McpTool {
   harness: Harness;
   installed: boolean;
-  registered: boolean;
+  /** 登録してあるアカウント */
+  registered: "all" | "some" | "none";
 }
 
 export type LoginResult = "signed-in" | "failed" | "timed-out" | "cancelled";

@@ -438,6 +438,7 @@
   "providers.commandOf": "{tool} 명령",
   "mcp.agents": "ShoHerd를 사용할 에이전트",
   "mcp.registered": "등록됨",
+  "mcp.partly": "일부 계정에만 등록됨",
   "mcp.unregistered": "등록 안 됨",
   "mcp.register": "등록",
   "mcp.registerOf": "{name}에 등록",

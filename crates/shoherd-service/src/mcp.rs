@@ -25,8 +25,17 @@ pub struct McpTool {
     pub harness: Harness,
     /// 使うコマンドがあるか
     pub installed: bool,
-    /// どのアカウントからも使えるか
-    pub registered: bool,
+    pub registered: Registered,
+}
+
+/// 登録してあるアカウント。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Registered {
+    All,
+    /// 残りのアカウントからは使えない
+    Some,
+    None,
 }
 
 impl Service {
@@ -34,7 +43,7 @@ impl Service {
         let tool = |harness| McpTool {
             harness,
             installed: self.is_installed(harness),
-            registered: self.is_registered(harness),
+            registered: self.registered(harness),
         };
         ALL.map(tool).into()
     }
@@ -65,7 +74,11 @@ impl Service {
             }
         }
         // コマンドが失敗を伝えないこともあるので、設定を読んで確かめる。
-        Ok(self.is_registered(harness) == registered)
+        if registered {
+            return Ok(self.registered(harness) == Registered::All);
+        }
+        let mut accounts = self.mcp_accounts(harness).into_iter();
+        Ok(accounts.all(|account| self.mcp_entry(harness, &account).is_none()))
     }
 
     /// 外すコマンドがないツールの、設定のファイルを開く。
@@ -86,11 +99,17 @@ impl Service {
         }
     }
 
-    fn is_registered(&self, harness: Harness) -> bool {
-        self.mcp_accounts(harness).iter().all(|account| {
+    fn registered(&self, harness: Harness) -> Registered {
+        let accounts = self.mcp_accounts(harness);
+        let is_registered = |account: &&PathBuf| {
             let entry = self.mcp_entry(harness, account);
             entry.as_ref().is_some_and(is_usable)
-        })
+        };
+        match accounts.iter().filter(is_registered).count() {
+            0 => Registered::None,
+            count if count == accounts.len() => Registered::All,
+            _ => Registered::Some,
+        }
     }
 
     /// ふだん使う場所と、使っている別のアカウントの場所。

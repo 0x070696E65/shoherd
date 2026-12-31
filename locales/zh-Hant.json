@@ -438,6 +438,7 @@
   "providers.commandOf": "{tool} 的指令",
   "mcp.agents": "可使用 ShoHerd 的代理",
   "mcp.registered": "已加入",
+  "mcp.partly": "僅加入部分帳號",
   "mcp.unregistered": "未加入",
   "mcp.register": "加入",
   "mcp.registerOf": "加入 {name}",

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use shoherd_core::Harness;
 use shoherd_e2e::world::World;
-use shoherd_service::{Destination, Error, Service, Settings};
+use shoherd_service::{Destination, Error, Registered, Service, Settings};
 
 const ALL: [Harness; 5] = [
     Harness::ClaudeCode,
@@ -25,7 +25,7 @@ fn scene(read_only: bool) -> (World, Service, tempfile::TempDir) {
 
 fn registered(service: &Service) -> Vec<Harness> {
     let tools = service.mcp_tools().into_iter();
-    let tools = tools.filter(|tool| tool.registered);
+    let tools = tools.filter(|tool| tool.registered == Registered::All);
     tools.map(|tool| tool.harness).collect()
 }
 
@@ -76,14 +76,24 @@ fn accounts_in_use_are_registered_together() {
     };
     service.update_settings(settings).unwrap();
     // 加えたアカウントからは、まだ使えない。
-    assert!(registered(&service).is_empty());
+    let claude = || service.mcp_tools()[0].registered;
+    assert_eq!(claude(), Registered::Some);
     assert_eq!(service.register_mcp(Harness::ClaudeCode, true), Ok(true));
     assert_eq!(registered(&service), [Harness::ClaudeCode]);
     assert!(used.join(".claude.json").exists());
     // 使っていない場所には、設定のファイルを作らせない。
     assert_eq!(fs::read_dir(&empty).unwrap().count(), 0);
+
+    // 片方から外せなければ、外せたことにしない。
+    let config = used.join(".claude.json");
+    let kept = fs::read(&config).unwrap();
+    world.fake.state().cannot_register_in = Some(used.clone());
+    assert_eq!(service.register_mcp(Harness::ClaudeCode, false), Ok(false));
+    assert_eq!(claude(), Registered::Some);
+    assert_eq!(fs::read(&config).unwrap(), kept);
+    world.fake.state().cannot_register_in = None;
     assert_eq!(service.register_mcp(Harness::ClaudeCode, false), Ok(true));
-    assert!(registered(&service).is_empty());
+    assert_eq!(claude(), Registered::None);
 }
 
 #[test]

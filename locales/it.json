@@ -438,6 +438,7 @@
   "providers.commandOf": "Comando di {tool}",
   "mcp.agents": "Agenti che possono usare ShoHerd",
   "mcp.registered": "Aggiunto",
+  "mcp.partly": "Aggiunto solo ad alcuni account",
   "mcp.unregistered": "Non aggiunto",
   "mcp.register": "Aggiungi",
   "mcp.registerOf": "Aggiungi a {name}",

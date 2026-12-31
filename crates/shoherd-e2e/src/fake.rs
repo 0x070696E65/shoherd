@@ -63,6 +63,8 @@ pub struct State {
     /// MCP に登録したツールと、登録したか（外したなら `false`）
     pub registered: Vec<(Harness, bool)>,
     pub cannot_register: bool,
+    /// 登録も解除もできないアカウント
+    pub cannot_register_in: Option<PathBuf>,
     pub autostart: bool,
     /// ログイン時の自動起動を登録できない
     pub cannot_autostart: bool,
@@ -354,6 +356,7 @@ impl Agent for Fake {
             .home
             .clone()
             .filter(|home| home.starts_with(&self.root));
+        let home = home.filter(|home| state.cannot_register_in.as_ref() != Some(home));
         let Some(home) = home.filter(|_| !state.cannot_register) else {
             return false;
         };

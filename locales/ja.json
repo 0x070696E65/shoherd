@@ -438,6 +438,7 @@
   "providers.commandOf": "{tool} のコマンド",
   "mcp.agents": "ShoHerd を使うエージェント",
   "mcp.registered": "登録済み",
+  "mcp.partly": "一部のアカウントだけ登録済み",
   "mcp.unregistered": "未登録",
   "mcp.register": "登録",
   "mcp.registerOf": "{name} に登録",

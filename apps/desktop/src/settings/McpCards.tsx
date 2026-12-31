@@ -10,6 +10,12 @@ import { PROVIDER_NAMES } from "./providers";
 
 const MCP_TOOLS = ["mcp-tools"];
 const TOOLS = Object.keys(PROVIDER_NAMES) as Harness[];
+/** 登録してあるアカウントごとの、見た目と文 */
+const STATES = {
+  all: ["in", "mcp.registered"],
+  some: ["out", "mcp.partly"],
+  none: ["", "mcp.unregistered"],
+} as const;
 
 interface Props {
   settings: Settings;
@@ -85,7 +91,8 @@ function ToolRow({ harness, icon, tool, readOnly }: ToolRowProps) {
   const name = PROVIDER_NAMES[harness];
   return (
     <Row label={name} icon={<ToolIcon name={name} icon={icon} />} note={<State tool={tool} />}>
-      {(id) => tool?.installed && !readOnly && <Action id={id} name={name} tool={tool} />}
+      {/* 名前を押しただけで登録しないように、ボタンと結び付けない。 */}
+      {() => tool?.installed && !readOnly && <Actions name={name} tool={tool} />}
     </Row>
   );
 }
@@ -93,34 +100,33 @@ function ToolRow({ harness, icon, tool, readOnly }: ToolRowProps) {
 function State({ tool }: { tool: McpTool | undefined }) {
   const t = useT();
   if (!tool) return t("providers.checking");
-  const isOn = tool.installed && tool.registered;
-  const off = tool.installed ? "mcp.unregistered" : "providers.notInstalled";
-  return (
-    <span className={`provider-state ${isOn ? "in" : ""}`}>{t(isOn ? "mcp.registered" : off)}</span>
-  );
+  if (!tool.installed) {
+    return <span className="provider-state">{t("providers.notInstalled")}</span>;
+  }
+  const [look, text] = STATES[tool.registered];
+  return <span className={`provider-state ${look}`}>{t(text)}</span>;
 }
 
-function Action({ id, name, tool }: { id: string; name: string; tool: McpTool }) {
+function Actions({ name, tool }: { name: string; tool: McpTool }) {
   const t = useT();
   const toast = useToast();
   const client = useQueryClient();
   const { harness, registered } = tool;
   const { mutate, isPending } = useMutation({
-    mutationFn: () => api.registerMcp(harness, !registered),
+    mutationFn: (wanted: boolean) => api.registerMcp(harness, wanted),
     networkMode: "always",
-    onSuccess: (isDone) => {
-      if (!isDone) toast(t(registered ? "mcp.unregisterFailed" : "mcp.registerFailed", { name }));
-      else if (!registered) toast(t("mcp.done", { name }));
+    onSuccess: (isDone, wanted) => {
+      if (!isDone) toast(t(wanted ? "mcp.registerFailed" : "mcp.unregisterFailed", { name }));
+      else if (wanted) toast(t("mcp.done", { name }));
     },
     onError: (error) => toast(describeError(error, t)),
     onSettled: () => client.invalidateQueries({ queryKey: MCP_TOOLS }),
   });
 
   // OpenCode には外すコマンドがないので、設定のファイルを開いて消してもらう。
-  if (registered && harness === "opencode") {
+  if (registered !== "none" && harness === "opencode") {
     return (
       <button
-        id={id}
         type="button"
         className="btn"
         aria-label={t("mcp.openConfigOf", { name })}
@@ -132,16 +138,31 @@ function Action({ id, name, tool }: { id: string; name: string; tool: McpTool })
       </button>
     );
   }
+  // 一部のアカウントにだけ残っているときは、どちらにも進める。
   return (
-    <button
-      id={id}
-      type="button"
-      className="btn"
-      aria-label={t(registered ? "mcp.unregisterOf" : "mcp.registerOf", { name })}
-      disabled={isPending}
-      onClick={() => mutate()}
-    >
-      {t(registered ? "mcp.unregister" : "mcp.register")}
-    </button>
+    <>
+      {registered !== "none" && (
+        <button
+          type="button"
+          className="btn"
+          aria-label={t("mcp.unregisterOf", { name })}
+          disabled={isPending}
+          onClick={() => mutate(false)}
+        >
+          {t("mcp.unregister")}
+        </button>
+      )}
+      {registered !== "all" && (
+        <button
+          type="button"
+          className="btn"
+          aria-label={t("mcp.registerOf", { name })}
+          disabled={isPending}
+          onClick={() => mutate(true)}
+        >
+          {t("mcp.register")}
+        </button>
+      )}
+    </>
   );
 }
