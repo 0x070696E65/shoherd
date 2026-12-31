@@ -185,9 +185,14 @@ impl Service {
     pub(crate) fn tick(&self, asked: bool) -> Vec<Alert> {
         // 同時に呼ばれても、古い設定や結果で上書きしないよう、最後まで監視を占有する。
         let mut monitor = self.lock_monitor();
-        // 保存できなくても監視は続ける。次の監視でもう一度保存する。
-        let _ = self.lock_store().start_unread((self.ports.now)());
-        let store = self.store();
+        let store = {
+            let mut store = self.lock_store();
+            // `shoherd` コマンドが変えたものも反映する。
+            store.refresh();
+            // 保存できなくても監視は続ける。次の監視でもう一度保存する。
+            let _ = store.start_unread((self.ports.now)());
+            store.clone()
+        };
         let is_paused = !store.settings().monitoring;
         if is_paused {
             self.stop_traffic();

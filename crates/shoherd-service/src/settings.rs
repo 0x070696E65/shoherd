@@ -2,9 +2,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
-use std::fs;
-use std::io;
+use std::fs::{self, File, Metadata, TryLockError};
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime};
 
 use serde::{Deserialize, Serialize};
 use shoherd_adapters::HarnessHomes;
@@ -15,6 +17,8 @@ use crate::provider::Maker;
 /// アプリのバンドル ID。設定のフォルダの名前にも使う
 pub const APP_ID: &str = "app.product.shoherd";
 const FILE_NAME: &str = "settings.json";
+/// もう一方のプロセスが保存し終わるのを待つ時間。ふつうは数ミリ秒で終わる
+const LOCK_WAIT: Duration = Duration::from_secs(2);
 const MAX_LISTED_HOURS: u32 = 30 * 24;
 /// 一覧に出せる、最も長い期間。設定で延ばしたときのため、一覧に添える記録はこの間残す。
 pub const LISTED_AT_MOST: Millis = hours(MAX_LISTED_HOURS);
@@ -290,39 +294,68 @@ struct Stored {
     autostart_decided: bool,
 }
 
-/// 設定の読み書き。CLI は読むだけにするため、`open_read_only` を使う。
+/// ファイルが置き換わったかを見分ける印。
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Stamp {
+    modified: Option<SystemTime>,
+    size: u64,
+    /// 更新時刻の細かさが足りない所でも、置き換わったことが分かるようにする
+    #[cfg(unix)]
+    number: u64,
+}
+
+impl Stamp {
+    fn of(metadata: &Metadata) -> Self {
+        Self {
+            modified: metadata.modified().ok(),
+            size: metadata.len(),
+            #[cfg(unix)]
+            number: std::os::unix::fs::MetadataExt::ino(metadata),
+        }
+    }
+}
+
+/// 設定の読み書き。
+///
+/// アプリと `shoherd` コマンドが同時に使う。守る条件は specs/Settings.tla に書いてある。
 #[derive(Debug, Clone)]
 pub struct Store {
     path: PathBuf,
     stored: Stored,
+    /// `stored` を読み書きしたときの印。読めていなければ `None`
+    stamp: Option<Stamp>,
     writable: bool,
 }
 
 impl Store {
     pub fn open(dir: &Path) -> Self {
-        let path = dir.join(FILE_NAME);
-        let stored = match read(&path) {
-            Ok(stored) => stored,
-            Err(error) if error.kind() == io::ErrorKind::InvalidData => {
-                // 壊れた内容は残しておき、初期値で始める。
-                let _ = fs::rename(&path, dir.join("settings.json.broken"));
-                Stored::default()
-            }
-            Err(_) => Stored::default(),
-        };
-        Self {
-            path,
-            stored,
-            writable: true,
-        }
+        Self::load(dir, true)
     }
 
     pub fn open_read_only(dir: &Path) -> Self {
-        let path = dir.join(FILE_NAME);
-        Self {
-            stored: read(&path).unwrap_or_default(),
-            path,
-            writable: false,
+        Self::load(dir, false)
+    }
+
+    fn load(dir: &Path, writable: bool) -> Self {
+        let mut store = Self {
+            path: dir.join(FILE_NAME),
+            stored: Stored::default(),
+            stamp: None,
+            writable,
+        };
+        store.refresh();
+        store
+    }
+
+    /// 別のプロセスが保存していれば、読み直す。読めなければ、今の内容を使い続ける。
+    pub fn refresh(&mut self) {
+        let current = fs::metadata(&self.path).ok();
+        if current.as_ref().map(Stamp::of) == self.stamp {
+            return;
+        }
+        if let Ok((stored, stamp)) = read(&self.path) {
+            self.stored = stored;
+            self.stamp = Some(stamp);
         }
     }
 
@@ -425,20 +458,71 @@ impl Store {
         if !self.writable {
             return Err(io::Error::from(io::ErrorKind::PermissionDenied));
         }
+        let _lock = lock(&self.path, LOCK_WAIT)?;
+        // 覚えている内容を変えて書くと、別のプロセスが保存したものを消してしまう。
+        match read(&self.path) {
+            Ok((stored, stamp)) => {
+                self.stored = stored;
+                self.stamp = Some(stamp);
+            }
+            Err(error) if is_broken(&error) => {
+                // 壊れた内容は、残しておく。
+                fs::rename(&self.path, self.path.with_extension("json.broken"))?;
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
         let mut next = self.stored.clone();
         change(&mut next);
         if next != self.stored {
             write_json(&self.path, &next)?;
             self.stored = next;
+            self.stamp = fs::metadata(&self.path).ok().as_ref().map(Stamp::of);
         }
         Ok(())
     }
 }
 
-fn read(path: &Path) -> io::Result<Stored> {
-    let mut stored: Stored = serde_json::from_slice(&fs::read(path)?)?;
+/// `path` を書くための鍵。捨てるか、プロセスが終わると外れる。
+///
+/// 鍵のファイルは、ほかのプロセスが待っているかもしれないので消さない。
+fn lock(path: &Path, wait: Duration) -> io::Result<File> {
+    fs::create_dir_all(path.parent().unwrap_or(Path::new(".")))?;
+    let file = File::options()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(path.with_extension("json.lock"))?;
+    let started = Instant::now();
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(file),
+            Err(TryLockError::WouldBlock) if started.elapsed() < wait => {
+                thread::sleep(Duration::from_millis(5));
+            }
+            Err(TryLockError::WouldBlock) => return Err(io::ErrorKind::TimedOut.into()),
+            // 鍵を使えないファイルシステムでも、保存はできるようにする。
+            Err(TryLockError::Error(_)) => return Ok(file),
+        }
+    }
+}
+
+fn is_broken(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::InvalidData | io::ErrorKind::UnexpectedEof
+    )
+}
+
+/// 読んだ内容と、その印。印は、読んだのと同じファイルから取る。
+fn read(path: &Path) -> io::Result<(Stored, Stamp)> {
+    let mut file = File::open(path)?;
+    let stamp = Stamp::of(&file.metadata()?);
+    let mut text = Vec::new();
+    file.read_to_end(&mut text)?;
+    let mut stored: Stored = serde_json::from_slice(&text)?;
     stored.settings = stored.settings.normalized();
-    Ok(stored)
+    Ok((stored, stamp))
 }
 
 /// 設定のフォルダに書く。
@@ -537,9 +621,105 @@ mod tests {
         );
         assert!(path.exists());
 
-        assert_eq!(Store::open(dir.path()).settings(), &Settings::default());
-        assert!(!path.exists());
-        assert!(dir.path().join("settings.json.broken").exists());
+        let mut store = Store::open(dir.path());
+        assert_eq!(store.settings(), &Settings::default());
+        store.set_excluded(&["a".into()], true).unwrap();
+        assert!(Store::open(dir.path()).excluded().contains("a"));
+        let kept = fs::read_to_string(dir.path().join("settings.json.broken"));
+        assert_eq!(kept.unwrap(), "{broken");
+    }
+
+    /// specs/Settings.tla の NothingIsLost と AppCatchesUp。
+    #[test]
+    fn changes_from_two_processes_are_all_kept() {
+        const EACH: usize = 40;
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = Store::open(dir.path());
+        app.start_unread(1).unwrap();
+        // 別々に開いたファイルには、同じプロセスの中でも、別のプロセスと同じように鍵がかかる。
+        thread::scope(|scope| {
+            for writer in ["app", "command", "another"] {
+                let mut store = Store::open(dir.path());
+                scope.spawn(move || {
+                    for number in 0..EACH {
+                        let id = format!("{writer}:{number}");
+                        store.set_excluded(&[id], true).unwrap();
+                    }
+                });
+            }
+        });
+        assert!(app.excluded().is_empty());
+        app.refresh();
+        assert_eq!(app.excluded().len(), 3 * EACH);
+
+        // 覚えている内容が古いままでも、相手の変更を消さない。
+        let mut command = Store::open(dir.path());
+        let settings = Settings {
+            codex: false,
+            ..Settings::default()
+        };
+        app.update_settings(settings).unwrap();
+        command.set_color("a", Some(MarkColor::Blue)).unwrap();
+        assert!(!command.settings().codex);
+        app.refresh();
+        assert_eq!(app.color("a"), Some(MarkColor::Blue));
+    }
+
+    #[test]
+    fn a_deleted_file_is_written_again_with_what_is_in_use() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open(dir.path());
+        store.set_excluded(&["a".into()], true).unwrap();
+        fs::remove_file(dir.path().join(FILE_NAME)).unwrap();
+        store.refresh();
+        assert!(store.excluded().contains("a"));
+        store.set_excluded(&["b".into()], true).unwrap();
+        assert_eq!(Store::open(dir.path()).excluded().len(), 2);
+    }
+
+    #[test]
+    fn a_store_gives_up_when_the_lock_is_never_released() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(FILE_NAME);
+        let held = lock(&path, Duration::ZERO).unwrap();
+        let refused = lock(&path, Duration::from_millis(20)).unwrap_err();
+        assert_eq!(refused.kind(), io::ErrorKind::TimedOut);
+        drop(held);
+        lock(&path, Duration::ZERO).unwrap();
+    }
+
+    /// 次のテストが、別のプロセスとして動かす。
+    #[test]
+    #[ignore = "鍵を持ったまま止められるのを待つ"]
+    fn hold_the_lock() {
+        let Some(path) = env::var_os("SHOHERD_TEST_LOCK").map(PathBuf::from) else {
+            return;
+        };
+        let _lock = lock(&path, LOCK_WAIT).unwrap();
+        fs::write(path.with_extension("held"), "").unwrap();
+        thread::sleep(Duration::from_secs(60));
+    }
+
+    /// specs/Settings.tla の LockIsHeldByAWriter。
+    #[test]
+    fn a_killed_process_does_not_leave_the_lock() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(FILE_NAME);
+        let mut holder = std::process::Command::new(env::current_exe().unwrap())
+            .args(["--ignored", "--exact", "settings::tests::hold_the_lock"])
+            .env("SHOHERD_TEST_LOCK", &path)
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let started = Instant::now();
+        while !path.with_extension("held").exists() {
+            assert!(started.elapsed() < Duration::from_secs(30), "鍵を持たない");
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert!(lock(&path, Duration::ZERO).is_err());
+        holder.kill().unwrap();
+        holder.wait().unwrap();
+        lock(&path, Duration::ZERO).unwrap();
     }
 
     #[test]
